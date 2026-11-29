@@ -18,6 +18,9 @@ import { UsersSupportComponent } from '@/app/modules/users/users-support/users-s
 import { UsersTabletsComponent } from '@/app/modules/users/users-tablets/users-tablets.component'
 import { User } from '@/app/modules/users/users.interface'
 
+// Paired kiosk tablets are built but not released yet; flip to show Users > Tablets
+const SHOW_KIOSK_TABLETS = false
+
 @Component({
   selector: 'app-users',
   imports: [
@@ -47,6 +50,7 @@ export class UsersComponent implements OnInit {
   // Other properties
   public username = this.$auth.user.username
   public isAdmin = this.$auth.user.admin
+  public readonly showKioskTablets = SHOW_KIOSK_TABLETS
 
   public ngOnInit(): void {
     // Set page title

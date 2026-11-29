@@ -6,14 +6,13 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 ### Highlights
 
-- feat(accessories): renovate the accessories tab: search, filters, grouping, room picker, labels and floors, and paired tablets
+- feat(accessories): renovate the accessories tab: search, filters, grouping, room picker, labels and floors
 
 ### UI Changes
 
 - feat(accessories): search, filter, group and sort accessories, with counts that follow the other filters, a reset, and a low battery filter
 - feat(accessories): choose an accessory's room from its info dialog, and manage the room layout while filtered without moving hidden accessories
 - feat(accessories): labels and floors for accessories, with group by floor
-- feat(accessories): paired kiosk tablets limited to their accessories and managed in users (kiosk mode is built but hidden for now)
 - fix(accessories): name bridges by a child bridge's name, then the advertised mdns name from hap-client, then the model
 
 ### Other Changes
