@@ -14,6 +14,11 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(accessories): choose an accessory's room from its info dialog, and manage the room layout while filtered without moving hidden accessories
 - feat(accessories): labels and floors for accessories, with group by floor
 - fix(accessories): name bridges by a child bridge's name, then the advertised mdns name from hap-client, then the model
+- feat(accessories): show camera snapshots on tiles and a live view over webrtc, with audio (opus, or aac-eld via ffmpeg) and hevc cameras (via ffmpeg)
+- feat(accessories): filter cameras and doorbells under a cameras category
+- feat(settings): turn camera snapshots and live view in accessories on or off under display
+- feat(accessories): limit camera streams and snapshots on small or busy machines, with clear messages and debug logging for troubleshooting
+- fix(server): allow blob images in the content security policy, for camera snapshots
 
 ### Other Changes
 

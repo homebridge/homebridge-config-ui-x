@@ -103,6 +103,7 @@ export class SettingsComponent implements OnInit {
       'setting-lighting',
       'setting-menu',
       'setting-temp',
+      'setting-cameras',
       'setting-terminal-font-size',
       'setting-terminal-font-weight',
       'setting-terminal-lighting-mode',
@@ -353,6 +354,9 @@ export class SettingsComponent implements OnInit {
   public readonly uiMetricsIsSaving = signal(false)
   public uiMetricsFormControl = new FormControl(true)
 
+  public readonly uiCamerasIsSaving = signal(false)
+  public uiCamerasFormControl = new FormControl(true)
+
   public readonly uiAccDebugIsSaving = signal(false)
   public uiAccDebugFormControl = new FormControl(false)
 
@@ -577,6 +581,7 @@ export class SettingsComponent implements OnInit {
       'setting-lighting': this.$translate.instant('settings.display.lighting_mode'),
       'setting-menu': this.$translate.instant('settings.display.menu_mode'),
       'setting-temp': this.$translate.instant('settings.display.temp_units'),
+      'setting-cameras': this.$translate.instant('settings.display.cameras'),
       'setting-terminal-font-size': this.$translate.instant('settings.terminal.theme'),
       'setting-terminal-font-weight': this.$translate.instant('settings.terminal.theme'),
       'setting-terminal-lighting-mode': this.$translate.instant('settings.terminal.theme'),
@@ -841,6 +846,11 @@ export class SettingsComponent implements OnInit {
     this.uiMetricsFormControl.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef), debounceTime(750))
       .subscribe(value => this.uiMetricsSave(value!))
+
+    this.uiCamerasFormControl.patchValue(this.$settings.env.accessoryCameras !== false, { emitEvent: false })
+    this.uiCamerasFormControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(value => this.uiCamerasSave(value!))
 
     this.enableMdnsAdvertiseFormControl.patchValue(this.$settings.env.enableMdnsAdvertise || false, { emitEvent: false })
     this.enableMdnsAdvertiseFormControl.valueChanges
@@ -1909,6 +1919,21 @@ export class SettingsComponent implements OnInit {
       console.error(error)
       this.$toastr.error(this.$errors.toToastMessage(error), this.$translate.instant('toast.title_error'))
       this.hbPackageIsSaving.set(false)
+    }
+  }
+
+  private async uiCamerasSave(value: boolean): Promise<void> {
+    try {
+      this.uiCamerasIsSaving.set(true)
+      this.$settings.setEnvItem('accessoryCameras', value)
+      await this.queueUiSettingChange('accessoryCameras', value)
+      setTimeout(() => {
+        this.uiCamerasIsSaving.set(false)
+      }, 1000)
+    } catch (error: any) {
+      console.error(error)
+      this.$toastr.error(this.$errors.toToastMessage(error), this.$translate.instant('toast.title_error'))
+      this.uiCamerasIsSaving.set(false)
     }
   }
 

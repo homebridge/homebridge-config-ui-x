@@ -75,6 +75,8 @@ async function bootstrap(): Promise<NestFastifyApplication> {
         imgSrc: [
           '\'self\'',
           'data:',
+          // Camera snapshots are fetched with the auth header and shown as object URLs
+          'blob:',
           'https://raw.githubusercontent.com',
           'https://user-images.githubusercontent.com',
         ],
