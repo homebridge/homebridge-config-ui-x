@@ -9,7 +9,7 @@ import { ValidationPipe } from '@nestjs/common'
 import { FastifyAdapter } from '@nestjs/platform-fastify'
 import { Test } from '@nestjs/testing'
 import { WsException } from '@nestjs/websockets'
-import { copy, remove } from 'fs-extra'
+import { copy, pathExists, remove, writeJson } from 'fs-extra'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthModule } from '../../src/core/auth/auth.module.js'
@@ -1069,6 +1069,181 @@ describe('AccessoriesController (e2e)', () => {
 
       await new Promise(setImmediate)
       expect(client.emit).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('accessory metadata', () => {
+    const adminClient = {
+      data: {
+        user: { username: 'admin', admin: true },
+      },
+    }
+    const guestClient = {
+      data: {
+        user: { username: 'guest', admin: false },
+      },
+    }
+    const empty = { labels: {}, floors: [] }
+    const sample = {
+      labels: {
+        uid1: ['Kitchen'],
+      },
+      floors: [
+        {
+          name: 'Ground',
+          rooms: ['Kitchen'],
+        },
+      ],
+    }
+
+    beforeEach(async () => {
+      await remove(configService.accessoryMetadataPath)
+      await remove(configService.legacyAccessoryViewsPath)
+    })
+
+    afterAll(async () => {
+      await remove(configService.accessoryMetadataPath)
+      await remove(configService.legacyAccessoryViewsPath)
+    })
+
+    it('get-metadata returns an empty default when nothing is saved', async () => {
+      const gateway = app.get(AccessoriesGateway)
+      expect(await gateway.getAccessoryMetadata(adminClient)).toEqual(empty)
+    })
+
+    it('save-metadata saves for the verified user and reads back, dropping unknown properties', async () => {
+      const gateway = app.get(AccessoriesGateway)
+      expect(await gateway.saveAccessoryMetadata(adminClient, {
+        ...sample,
+        views: [
+          { id: 'v' },
+        ],
+      })).toEqual(sample)
+      expect(await gateway.getAccessoryMetadata(adminClient)).toEqual(sample)
+    })
+
+    it('is isolated per user: another user cannot read or overwrite it', async () => {
+      const gateway = app.get(AccessoriesGateway)
+      await gateway.saveAccessoryMetadata(adminClient, sample)
+      expect(await gateway.getAccessoryMetadata(guestClient)).toEqual(empty)
+
+      // A client-supplied user/owner is ignored: the save lands on the verified user
+      const guestData = {
+        labels: {
+          g1: ['Mine'],
+        },
+        floors: [],
+      }
+      await gateway.saveAccessoryMetadata(guestClient, { ...guestData, user: 'admin', owner: 'admin' })
+      expect(await gateway.getAccessoryMetadata(adminClient)).toEqual(sample)
+      expect(await gateway.getAccessoryMetadata(guestClient)).toEqual(guestData)
+    })
+
+    it('save-metadata rejects invalid payloads without writing', async () => {
+      const gateway = app.get(AccessoriesGateway)
+      const invalid: any[] = [
+        {
+          ...empty,
+          labels: ['x'],
+        },
+        { ...empty, labels: 'x' },
+        { labels: {} },
+        { floors: [] },
+        {
+          ...empty,
+          floors: [
+            { name: 'x', rooms: 'kitchen' },
+          ],
+        },
+        {
+          ...empty,
+          floors: [
+            {
+              name: 'x'.repeat(101),
+              rooms: [],
+            },
+          ],
+        },
+        {
+          ...empty,
+          labels: {
+            uid1: Array.from({ length: 51 }).fill('a'),
+          },
+        },
+        {
+          ...empty,
+          labels: {
+            uid1: [
+              'x'.repeat(51),
+            ],
+          },
+        },
+        {
+          ...empty,
+          labels: {
+            uid1: [1],
+          },
+        },
+        {
+          ...empty,
+          floors: Array.from({ length: 51 }, () => ({ name: 'f', rooms: [] })),
+        },
+        undefined,
+      ]
+      for (const payload of invalid) {
+        expect(await gateway.saveAccessoryMetadata(adminClient, payload)).toBeInstanceOf(WsException)
+      }
+      expect(await gateway.getAccessoryMetadata(adminClient)).toEqual(empty)
+      expect(await gateway.saveAccessoryMetadata({}, empty)).toBeInstanceOf(WsException)
+      expect(await gateway.getAccessoryMetadata({})).toBeInstanceOf(WsException)
+    })
+
+    it('GET /accessories/metadata returns the authenticated user\'s metadata', async () => {
+      const gateway = app.get(AccessoriesGateway)
+      await gateway.saveAccessoryMetadata(adminClient, sample)
+
+      const res = await app.inject({
+        method: 'GET',
+        path: '/accessories/metadata',
+        headers: { authorization },
+      })
+      expect(res.statusCode).toBe(200)
+      expect(res.json()).toEqual(sample)
+
+      const anon = await app.inject({ method: 'GET', path: '/accessories/metadata' })
+      expect(anon.statusCode).toBe(401)
+    })
+
+    it('reads labels and floors from a legacy accessory-views.json until the user saves', async () => {
+      const gateway = app.get(AccessoriesGateway)
+      await writeJson(configService.legacyAccessoryViewsPath, {
+        admin: {
+          views: [
+            { id: 'v1', name: 'Night', state: {} },
+          ],
+          ...sample,
+        },
+        guest: {
+          views: [],
+          labels: {
+            g1: ['Guest'],
+          },
+          floors: [],
+        },
+      })
+
+      expect(await gateway.getAccessoryMetadata(adminClient)).toEqual(sample)
+      expect(await pathExists(configService.accessoryMetadataPath)).toBe(false)
+
+      // Once the user has an entry in the new file, the legacy one is no longer consulted for them
+      await gateway.saveAccessoryMetadata(adminClient, empty)
+      expect(await gateway.getAccessoryMetadata(adminClient)).toEqual(empty)
+      expect(await gateway.getAccessoryMetadata(guestClient)).toEqual({
+        labels: {
+          g1: ['Guest'],
+        },
+        floors: [],
+      })
     })
   })
 

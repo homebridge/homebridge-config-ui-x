@@ -49,7 +49,7 @@ const RE_COLON = /:/g
 
 vi.spyOn(globalThis.console, 'error')
 
-describe('BackupController (e2e)', { timeout: 10_000 }, () => {
+describe('BackupController (e2e)', () => {
   let app: NestFastifyApplication
 
   let authFilePath: string

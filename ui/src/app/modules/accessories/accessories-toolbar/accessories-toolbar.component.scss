@@ -1,0 +1,145 @@
+.accessories-topbar {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.accessories-actions {
+  flex-wrap: nowrap;
+}
+
+.accessories-search {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 480px;
+}
+
+.accessories-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.accessories-filter-badge {
+  position: absolute;
+  top: -0.4rem;
+  right: -0.4rem;
+  font-size: 0.65rem;
+}
+
+// Shared box for the Filters and Group/Sort dropdowns, with its own scroll for the sections.
+// Only lay it out while open: a display value here would override the dropdown's hidden state.
+.accessories-menu {
+  min-width: 16rem;
+  max-width: min(22rem, calc(100vw - 1rem));
+  max-height: 70vh;
+  overflow: hidden;
+
+  &.show {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.accessories-menu-header,
+.accessories-filters-footer {
+  flex: 0 0 auto;
+}
+
+.accessories-filters-footer .btn {
+  text-transform: none;
+}
+
+.accessories-menu-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+// On phones the panel spans the viewport, starting under the top bar (set when it opens)
+@media (max-width: 575.98px) {
+  .accessories-filters-menu {
+    position: fixed !important;
+    top: var(--accessories-filters-top, 0px) !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw;
+    max-height: calc(100vh - var(--accessories-filters-top, 0px));
+    margin: 0 !important;
+    transform: none !important;
+    border-radius: 0;
+  }
+}
+
+.accessories-menu-section {
+  padding: 0.5rem 0;
+}
+
+.accessories-menu-section + .accessories-menu-section {
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.accessories-menu-section-title {
+  margin-bottom: 0.25rem;
+}
+
+// One tick row per option, like the bridge filter menu: the theme's dropdown-item look, a fixed check column,
+// the label, and the count at the right in muted text.
+.accessories-menu-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+.accessories-check {
+  display: inline-block;
+  flex: 0 0 1.25rem;
+  width: 1.25rem;
+  margin-right: 0.5rem;
+  text-align: center;
+}
+
+.accessories-menu-label-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.accessories-suboption {
+  padding-left: 1.5rem;
+}
+
+.accessories-subcategories {
+  margin-top: 0.125rem;
+}
+
+.accessories-subcategories-title {
+  padding-left: 0.5rem;
+}
+
+.accessories-pill-count {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: 0.5rem;
+  color: var(--bs-secondary-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.accessories-reset-button {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+:host {
+  display: block;
+}
+
+:host(.accessories-toolbar-actions) {
+  display: inline-block;
+}
+
+.accessories-search-clear {
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
