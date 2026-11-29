@@ -3,10 +3,11 @@ import type { FakeCache, FakeIoNamespace, FakeModalService, FakeToastr, FakeWs }
 import type { ServiceType } from '@homebridge/hap-client'
 
 import { TestBed } from '@angular/core/testing'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { AccessoryInfoComponent } from '@/app/core/accessories/accessory-info/accessory-info.component'
+import { DEFAULT_FILTER_STATE } from '@/app/core/accessories/filters/accessory-filters'
 import { AuthService } from '@/app/core/auth/auth.service'
 import { CachedAccessoriesCacheService } from '@/app/core/caching/cached-accessories-cache.service'
 import { ServerPairingsCacheService } from '@/app/core/caching/server-pairings-cache.service'
@@ -52,6 +53,8 @@ describe('AccessoriesService', () => {
     pairingCacheValue?: any[]
     hapCacheError?: unknown
     pairingCacheError?: unknown
+    /** The reply to `get-metadata`. Defaults to an empty set. null makes the load fail. */
+    metadata?: any
   }
 
   /** A raw HAP characteristic, as the socket delivers it - no `setValue` yet. */
@@ -147,6 +150,11 @@ describe('AccessoriesService', () => {
     const layout = options.layout ?? []
     io.socket.respondTo('get-layout', () => JSON.parse(JSON.stringify(layout)))
     io.socket.respondTo('save-layout', () => ({ ok: true }))
+    const metadata = options.metadata === undefined
+      ? { labels: {}, floors: [] }
+      : options.metadata
+    io.socket.respondTo('get-metadata', () => JSON.parse(JSON.stringify(metadata)))
+    io.socket.respondTo('save-metadata', () => ({ ok: true }))
 
     toastr = toastrStub()
     modal = modalServiceSpy()
@@ -1584,6 +1592,582 @@ describe('AccessoriesService', () => {
     })
   })
 
+  describe('moving a service to another room', () => {
+    /** A service as it sits in a room, with the custom fields the layout keeps. */
+    function tile(uniqueId: string, extra: Record<string, unknown> = {}): ServiceTypeX {
+      return {
+        uniqueId,
+        serviceName: uniqueId,
+        customName: `${uniqueId} name`,
+        customType: 'Switch',
+        hidden: false,
+        onDashboard: true,
+        ...extra,
+      } as unknown as ServiceTypeX
+    }
+
+    /** Set the rooms directly. No session is started, so saveLayout only records the call. */
+    function setRooms(...rooms: Array<{ name: string, isDefault?: boolean, services: ServiceTypeX[] }>) {
+      service.rooms.set(rooms)
+    }
+
+    it('reports the room a service is in, or nothing for an unknown service', () => {
+      setRooms(
+        {
+          name: 'Kitchen',
+          services: [
+            tile('a'),
+          ],
+        },
+        {
+          name: 'Office',
+          services: [
+            tile('b'),
+          ],
+        },
+      )
+
+      expect(service.getRoomNameForService('b')).toBe('Office')
+      expect(service.getRoomNameForService('missing')).toBeUndefined()
+    })
+
+    it('takes the same service object out of its room and appends it to the target room', () => {
+      const moving = tile('a', { customName: 'Kettle', hidden: true, customType: 'Outlet' })
+      setRooms(
+        {
+          name: 'Kitchen',
+          services: [
+            tile('x'),
+            moving,
+            tile('y'),
+          ],
+        },
+        {
+          name: 'Office',
+          services: [
+            tile('z'),
+          ],
+        },
+      )
+
+      service.moveServiceToRoom('a', 'Office')
+
+      expect(idsIn('Kitchen')).toEqual(['x', 'y'])
+      expect(idsIn('Office')).toEqual(['z', 'a'])
+      expect(room('Office')!.services[1]).toBe(moving)
+      expect(moving.customName).toBe('Kettle')
+      expect(moving.hidden).toBe(true)
+      expect(moving.customType).toBe('Outlet')
+      expect(roomsHolding('a')).toEqual(['Office'])
+    })
+
+    it('leaves the order of the other services and rooms alone', () => {
+      setRooms(
+        {
+          name: 'Kitchen',
+          isDefault: true,
+          services: [
+            tile('a'),
+            tile('b'),
+            tile('c'),
+          ],
+        },
+        {
+          name: 'Office',
+          services: [
+            tile('d'),
+            tile('e'),
+          ],
+        },
+        {
+          name: 'Garage',
+          services: [
+            tile('f'),
+          ],
+        },
+      )
+
+      service.moveServiceToRoom('b', 'Garage')
+
+      expect(service.rooms().map(entry => entry.name)).toEqual(['Kitchen', 'Office', 'Garage'])
+      expect(idsIn('Kitchen')).toEqual(['a', 'c'])
+      expect(idsIn('Office')).toEqual(['d', 'e'])
+      expect(idsIn('Garage')).toEqual(['f', 'b'])
+      expect(room('Kitchen')!.isDefault).toBe(true)
+    })
+
+    it('hands the rooms signal new room objects so OnPush views refresh', () => {
+      setRooms(
+        {
+          name: 'Kitchen',
+          services: [
+            tile('a'),
+          ],
+        },
+        { name: 'Office', services: [] },
+      )
+      const before = service.rooms()
+
+      service.moveServiceToRoom('a', 'Office')
+
+      expect(service.rooms()).not.toBe(before)
+      expect(service.rooms()[0]).not.toBe(before[0])
+      expect(service.rooms()[1]).not.toBe(before[1])
+    })
+
+    it('saves the layout once after a move', () => {
+      setRooms(
+        {
+          name: 'Kitchen',
+          services: [
+            tile('a'),
+          ],
+        },
+        { name: 'Office', services: [] },
+      )
+      const save = vi.spyOn(service, 'saveLayout')
+
+      service.moveServiceToRoom('a', 'Office')
+
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+
+    it('does nothing when the service is in no room', () => {
+      setRooms({
+        name: 'Kitchen',
+        services: [
+          tile('a'),
+        ],
+      }, { name: 'Office', services: [] })
+      const before = service.rooms()
+      const save = vi.spyOn(service, 'saveLayout')
+
+      service.moveServiceToRoom('missing', 'Office')
+
+      expect(service.rooms()).toBe(before)
+      expect(save).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when the target room does not exist', () => {
+      setRooms({
+        name: 'Kitchen',
+        services: [
+          tile('a'),
+        ],
+      })
+      const before = service.rooms()
+      const save = vi.spyOn(service, 'saveLayout')
+
+      service.moveServiceToRoom('a', 'Attic')
+
+      expect(service.rooms()).toBe(before)
+      expect(idsIn('Kitchen')).toEqual(['a'])
+      expect(save).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when the service is already in that room', () => {
+      setRooms({
+        name: 'Kitchen',
+        services: [
+          tile('a'),
+          tile('b'),
+        ],
+      }, { name: 'Office', services: [] })
+      const before = service.rooms()
+      const save = vi.spyOn(service, 'saveLayout')
+
+      service.moveServiceToRoom('a', 'Kitchen')
+
+      expect(service.rooms()).toBe(before)
+      expect(idsIn('Kitchen')).toEqual(['a', 'b'])
+      expect(save).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('moving and flagging several services at once', () => {
+    afterEach(() => {
+      localStorage.clear()
+    })
+
+    /** A service in a room, with only the fields these tests read. */
+    function item(uniqueId: string, extra: Record<string, unknown> = {}): ServiceTypeX {
+      return {
+        uniqueId,
+        serviceName: uniqueId,
+        hidden: false,
+        onDashboard: false,
+        ...extra,
+      } as unknown as ServiceTypeX
+    }
+
+    function idsIn(roomName: string): string[] {
+      return service.rooms().find(room => room.name === roomName)!.services.map(entry => entry.uniqueId!)
+    }
+
+    beforeEach(() => {
+      service.rooms.set([
+        {
+          name: 'Kitchen',
+          services: [
+            item('a'),
+            item('b'),
+          ],
+        },
+        {
+          name: 'Office',
+          services: [
+            item('z'),
+          ],
+        },
+      ])
+    })
+
+    it('moves each service to the room and saves the layout once', () => {
+      const save = vi.spyOn(service, 'saveLayout')
+
+      service.moveServicesToRoom(['a', 'b'], 'Office')
+
+      expect(idsIn('Office')).toEqual(['z', 'a', 'b'])
+      expect(idsIn('Kitchen')).toEqual([])
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+
+    it('moves the services it can and skips the rest', () => {
+      const save = vi.spyOn(service, 'saveLayout')
+
+      service.moveServicesToRoom(['a', 'z', 'missing'], 'Office')
+
+      expect(idsIn('Office')).toEqual(['z', 'a'])
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+
+    it('saves nothing when no service moves', () => {
+      const save = vi.spyOn(service, 'saveLayout')
+
+      service.moveServicesToRoom(['z', 'missing'], 'Office')
+      service.moveServicesToRoom(['a'], 'Nowhere')
+
+      expect(save).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('placing a service by uniqueId', () => {
+    /** A service in a room, with only the fields these tests read. */
+    function item(uniqueId: string): ServiceTypeX {
+      return {
+        uniqueId,
+        serviceName: uniqueId,
+        hidden: false,
+        onDashboard: false,
+      } as unknown as ServiceTypeX
+    }
+
+    function idsIn(roomName: string): string[] {
+      return service.rooms().find(room => room.name === roomName)!.services.map(entry => entry.uniqueId!)
+    }
+
+    beforeEach(() => {
+      service.rooms.set([
+        {
+          name: 'Kitchen',
+          isDefault: true,
+          services: [
+            item('a'),
+            item('h'),
+            item('b'),
+            item('c'),
+          ],
+        },
+        {
+          name: 'Office',
+          services: [
+            item('z'),
+            item('y'),
+          ],
+        },
+      ])
+    })
+
+    it('places before the given service in the full list', () => {
+      service.placeService('c', 'Kitchen', 'b', null)
+
+      expect(idsIn('Kitchen')).toEqual(['a', 'h', 'c', 'b'])
+    })
+
+    it('places right after the given service when there is no before', () => {
+      service.placeService('a', 'Kitchen', null, 'b')
+
+      expect(idsIn('Kitchen')).toEqual(['h', 'b', 'a', 'c'])
+    })
+
+    it('places at the end when neither neighbour is given or present', () => {
+      service.placeService('a', 'Office', 'missing', null)
+
+      expect(idsIn('Office')).toEqual(['z', 'y', 'a'])
+      expect(idsIn('Kitchen')).toEqual(['h', 'b', 'c'])
+    })
+
+    it('moves between rooms', () => {
+      service.placeService('b', 'Office', 'y', null)
+
+      expect(idsIn('Kitchen')).toEqual(['a', 'h', 'c'])
+      expect(idsIn('Office')).toEqual(['z', 'b', 'y'])
+    })
+
+    it('reorders within a room, leaving hidden services where they are placed by the full list', () => {
+      service.placeService('a', 'Kitchen', null, 'c')
+
+      expect(idsIn('Kitchen')).toEqual(['h', 'b', 'c', 'a'])
+    })
+
+    it('keeps the default room flag', () => {
+      service.placeService('z', 'Kitchen', null, null)
+
+      expect(service.rooms().find(room => room.name === 'Kitchen')!.isDefault).toBe(true)
+    })
+
+    it('saves the layout once', () => {
+      const save = vi.spyOn(service, 'saveLayout')
+
+      service.placeService('b', 'Office', null, null)
+
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+
+    it('does nothing when the order does not change', () => {
+      const save = vi.spyOn(service, 'saveLayout')
+
+      service.placeService('b', 'Kitchen', 'c', null)
+      service.placeService('unknown', 'Kitchen', null, null)
+      service.placeService('a', 'Nowhere', null, null)
+
+      expect(save).not.toHaveBeenCalled()
+      expect(idsIn('Kitchen')).toEqual(['a', 'h', 'b', 'c'])
+    })
+  })
+
+  describe('placing a room by name', () => {
+    function room(name: string, isDefault = false): any {
+      return { name, isDefault, services: [] }
+    }
+
+    beforeEach(() => {
+      service.rooms.set([
+        room('Kitchen', true),
+        room('Hall'),
+        room('Office'),
+        room('Loft'),
+      ])
+    })
+
+    function names(): string[] {
+      return service.rooms().map(entry => entry.name)
+    }
+
+    it('places before the given room in the full list', () => {
+      service.placeRoom('Loft', 'Kitchen', null)
+
+      expect(names()).toEqual(['Loft', 'Kitchen', 'Hall', 'Office'])
+    })
+
+    it('places right after the given room when there is no before', () => {
+      service.placeRoom('Kitchen', null, 'Office')
+
+      expect(names()).toEqual(['Hall', 'Office', 'Kitchen', 'Loft'])
+    })
+
+    it('places at the end when neither neighbour is present', () => {
+      service.placeRoom('Hall', 'Missing', null)
+
+      expect(names()).toEqual(['Kitchen', 'Office', 'Loft', 'Hall'])
+    })
+
+    it('keeps the default room flag', () => {
+      service.placeRoom('Kitchen', null, 'Loft')
+
+      expect(service.rooms().find(entry => entry.name === 'Kitchen')!.isDefault).toBe(true)
+    })
+
+    it('saves the layout once, and nothing when the order is unchanged', () => {
+      const save = vi.spyOn(service, 'saveLayout')
+
+      service.placeRoom('Hall', 'Loft', null)
+      expect(save).toHaveBeenCalledTimes(1)
+
+      service.placeRoom('Hall', null, 'Office')
+      service.placeRoom('Nowhere', null, null)
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('the page filter', () => {
+    afterEach(() => {
+      localStorage.clear()
+      vi.restoreAllMocks()
+    })
+
+    it('remembers the filter in localStorage under its key', () => {
+      service.setFilterState({ ...DEFAULT_FILTER_STATE, search: 'kettle' })
+
+      expect(JSON.parse(localStorage.getItem('accessories-filter-v1')!).search).toBe('kettle')
+      expect(service.filterState().search).toBe('kettle')
+    })
+
+    it('changes the filter for this visit only when asked not to remember it', () => {
+      service.setFilterState({ ...DEFAULT_FILTER_STATE, search: 'kettle' }, false)
+
+      expect(service.filterState().search).toBe('kettle')
+      expect(localStorage.getItem('accessories-filter-v1')).toBeNull()
+    })
+
+    it('still works when storage refuses to save', () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('quota')
+      })
+
+      expect(() => service.setFilterState({ ...DEFAULT_FILTER_STATE, search: 'kettle' })).not.toThrow()
+      expect(service.filterState().search).toBe('kettle')
+    })
+
+    it('drops the removed battery filter and sort, and unknown state values, when loading a saved filter', () => {
+      localStorage.setItem('accessories-filter-v1', JSON.stringify({
+        search: 'kettle',
+        battery: ['low'],
+        sortBy: 'battery',
+        states: ['lowBattery', 'bogus'],
+      }))
+
+      const loaded = (service as unknown as { loadFilterState: () => Record<string, unknown> }).loadFilterState()
+
+      expect(loaded).toEqual({
+        ...DEFAULT_FILTER_STATE,
+        search: 'kettle',
+        states: ['lowBattery'],
+      })
+      expect('battery' in loaded).toBe(false)
+    })
+  })
+
+  describe('adding a room from the accessory information modal', () => {
+    beforeEach(() => {
+      setRooms()
+    })
+
+    function setRooms(...rooms: Array<{ name: string, isDefault?: boolean, services: ServiceTypeX[] }>) {
+      service.rooms.set(rooms)
+    }
+
+    it('appends a new, empty, non-default room and returns true', () => {
+      setRooms({ name: 'Kitchen', isDefault: true, services: [] })
+
+      expect(service.addRoom('Garage')).toBe(true)
+
+      expect(service.rooms().map(entry => entry.name)).toEqual(['Kitchen', 'Garage'])
+      expect(room('Garage')).toEqual({ name: 'Garage', isDefault: false, services: [] })
+    })
+
+    it('trims the name before storing it', () => {
+      expect(service.addRoom('  Garage  ')).toBe(true)
+
+      expect(room('Garage')).toBeDefined()
+      expect(service.rooms().map(entry => entry.name)).toEqual(['Garage'])
+    })
+
+    it('rejects a blank or whitespace-only name', () => {
+      expect(service.addRoom('')).toBe(false)
+      expect(service.addRoom('   ')).toBe(false)
+      expect(service.rooms()).toEqual([])
+    })
+
+    it('rejects a name that matches an existing room case-insensitively, ignoring surrounding spaces', () => {
+      setRooms({ name: 'Kitchen', services: [] })
+
+      expect(service.addRoom('kitchen')).toBe(false)
+      expect(service.addRoom(' KITCHEN ')).toBe(false)
+      expect(service.rooms().map(entry => entry.name)).toEqual(['Kitchen'])
+    })
+  })
+
+  describe('the room picked in the information modal, applied on save', () => {
+    /** Open the modal on hap-1, which the layout puts in Kitchen, with an Office room beside it. */
+    async function openOnKitchen() {
+      await start({
+        layout: [
+          { name: 'Kitchen', isDefault: true, services: [] },
+          { name: 'Office', services: [] },
+        ],
+      })
+      await settle()
+      sendData(rawHap())
+
+      const target = service.rooms()[0].services[0]
+      void service.showAccessoryInformation(target)
+      await settle()
+
+      return modal.lastOpened()!.ref
+    }
+
+    it('moves the accessory and saves once, with the field changes, when Save names another room', async () => {
+      const ref = await openOnKitchen()
+
+      ref.close({
+        customName: 'Kettle',
+        customType: undefined,
+        hidden: false,
+        onDashboard: false,
+        room: 'Office',
+      })
+      await settle()
+
+      expect(roomsHolding('hap-1')).toEqual(['Office'])
+      expect(room('Office')!.services[0].customName).toBe('Kettle')
+      expect(io.requests.filter(entry => entry.resource === 'save-layout')).toHaveLength(1)
+    })
+
+    it('creates a new room on save and moves the accessory into it', async () => {
+      const ref = await openOnKitchen()
+
+      ref.close({
+        customName: undefined,
+        customType: undefined,
+        hidden: false,
+        onDashboard: false,
+        room: 'Garage',
+      })
+      await settle()
+
+      expect(service.rooms().map(entry => entry.name)).toEqual(['Kitchen', 'Office', 'Garage'])
+      expect(roomsHolding('hap-1')).toEqual(['Garage'])
+      expect(io.requests.filter(entry => entry.resource === 'save-layout')).toHaveLength(1)
+    })
+
+    it('leaves the accessory where it is when Save does not name a room', async () => {
+      const ref = await openOnKitchen()
+
+      ref.close({
+        customName: 'Kettle',
+        customType: undefined,
+        hidden: false,
+        onDashboard: false,
+      })
+      await settle()
+
+      expect(roomsHolding('hap-1')).toEqual(['Kitchen'])
+      expect(io.requests.filter(entry => entry.resource === 'save-layout')).toHaveLength(1)
+    })
+
+    it('moves nothing and creates no room when the modal is dismissed', async () => {
+      const ref = await openOnKitchen()
+
+      ref.dismiss()
+      await settle()
+
+      expect(roomsHolding('hap-1')).toEqual(['Kitchen'])
+      expect(room('Garage')).toBeUndefined()
+      expect(io.requests.some(entry => entry.resource === 'save-layout')).toBe(false)
+    })
+  })
+
   describe('stopping a session', () => {
     it('ends the socket and clears the state', async () => {
       await start({
@@ -1683,6 +2267,418 @@ describe('AccessoriesService', () => {
       await service.start()
 
       expect(io.socket.payloadsFor('get-accessories')).toHaveLength(2)
+    })
+  })
+
+  describe('labels and floors', () => {
+    /** The payloads of every save-metadata request sent so far. */
+    function saves(): any[] {
+      return io.requests.filter(entry => entry.resource === 'save-metadata').map(entry => entry.payload)
+    }
+
+    /** Let the debounced save go out. */
+    function flushDebounce() {
+      vi.advanceTimersByTime(300)
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    describe('loading', () => {
+      it('loads the labels and floors on start', async () => {
+        await start({
+          metadata: {
+            labels: {
+              a1: ['Bedtime'],
+            },
+            floors: [
+              {
+                name: 'Ground',
+                rooms: ['Kitchen'],
+              },
+            ],
+          },
+        })
+
+        expect(io.requests.some(entry => entry.resource === 'get-metadata')).toBe(true)
+        expect(service.labels()).toEqual({
+          a1: ['Bedtime'],
+        })
+        expect(service.floors()).toEqual([
+          {
+            name: 'Ground',
+            rooms: ['Kitchen'],
+          },
+        ])
+      })
+
+      it('starts empty when the metadata cannot be read, and does not save over it', async () => {
+        await start({ metadata: null })
+
+        expect(service.labels()).toEqual({})
+        expect(service.floors()).toEqual([])
+
+        service.setLabels('a1', ['Bedtime'])
+        flushDebounce()
+
+        expect(saves()).toHaveLength(0)
+      })
+    })
+
+    describe('saving', () => {
+      it('sends the labels and floors together, once after a burst of changes', async () => {
+        await start()
+
+        service.setLabels('a1', ['Bedtime'])
+        service.setLabels('a1', ['Bedtime', 'Guest'])
+        service.addFloor('Ground')
+        flushDebounce()
+
+        expect(saves()).toEqual([
+          {
+            labels: {
+              a1: ['Bedtime', 'Guest'],
+            },
+            floors: [
+              {
+                name: 'Ground',
+                rooms: [],
+              },
+            ],
+          },
+        ])
+      })
+
+      it('emits metadataSaved once the save is acknowledged', async () => {
+        await start()
+        const saved = vi.fn()
+        service.metadataSaved.subscribe(saved)
+
+        service.setLabels('a1', ['Bedtime'])
+        flushDebounce()
+
+        expect(saved).toHaveBeenCalledTimes(1)
+      })
+
+      it('gives the filter the labels and floors, with no pinned or excluded lists', async () => {
+        await start({
+          metadata: {
+            labels: {
+              a1: ['Bedtime'],
+            },
+            floors: [
+              {
+                name: 'Ground',
+                rooms: ['Kitchen'],
+              },
+            ],
+          },
+        })
+
+        const context = service.filterContext()
+
+        expect(context.labels?.get('a1')).toEqual(['Bedtime'])
+        expect(context.floors).toEqual([
+          {
+            name: 'Ground',
+            rooms: ['Kitchen'],
+          },
+        ])
+        expect(context).not.toHaveProperty('pinned')
+        expect(context).not.toHaveProperty('excluded')
+      })
+    })
+
+    describe('labels', () => {
+      it('sets the labels of an accessory, trimmed and without repeats or blanks', async () => {
+        await start()
+
+        service.setLabels('a1', [
+          ' Bedtime ',
+          'Bedtime',
+          '',
+          '  ',
+          'Guest',
+        ])
+
+        expect(service.labels()).toEqual({
+          a1: ['Bedtime', 'Guest'],
+        })
+      })
+
+      it('removes the entry when the labels are emptied', async () => {
+        await start({
+          metadata: {
+            labels: {
+              a1: ['Bedtime'],
+            },
+            floors: [],
+          },
+        })
+
+        service.setLabels('a1', [])
+
+        expect(service.labels()).toEqual({})
+      })
+
+      it('sends nothing when the labels did not change', async () => {
+        await start({
+          metadata: {
+            labels: {
+              a1: ['Bedtime'],
+            },
+            floors: [],
+          },
+        })
+
+        service.setLabels('a1', ['Bedtime'])
+        flushDebounce()
+
+        expect(saves()).toHaveLength(0)
+      })
+
+      it('ignores an accessory with no id', async () => {
+        await start()
+
+        service.setLabels('', ['Bedtime'])
+        flushDebounce()
+
+        expect(service.labels()).toEqual({})
+        expect(saves()).toHaveLength(0)
+      })
+
+      it('sets the labels from the accessory information modal on Save, with the rest of the changes', async () => {
+        await start({
+          layout: [
+            { name: 'Kitchen', isDefault: true, services: [] },
+          ],
+        })
+        await settle()
+        sendData(rawHap())
+        const target = service.rooms()[0].services[0]
+        void service.showAccessoryInformation(target)
+        await settle()
+
+        modal.lastOpened()!.ref.close({
+          customName: 'Kettle',
+          customType: undefined,
+          hidden: false,
+          onDashboard: false,
+          labels: ['Bedtime'],
+        })
+        await settle()
+
+        expect(service.labels()[target.uniqueId!]).toEqual(['Bedtime'])
+        flushDebounce()
+        expect(saves()[0].labels).toEqual({
+          [target.uniqueId!]: ['Bedtime'],
+        })
+      })
+    })
+
+    describe('floors', () => {
+      it('puts a room on a floor, taking it off the floor it was on', async () => {
+        await start({
+          metadata: {
+            labels: {},
+            floors: [
+              {
+                name: 'Ground',
+                rooms: ['Kitchen'],
+              },
+              { name: 'Upstairs', rooms: [] },
+            ],
+          },
+        })
+
+        service.setRoomFloor('Kitchen', 'Upstairs')
+
+        expect(service.floors()).toEqual([
+          { name: 'Ground', rooms: [] },
+          {
+            name: 'Upstairs',
+            rooms: ['Kitchen'],
+          },
+        ])
+      })
+
+      it('takes a room off every floor with null', async () => {
+        await start({
+          metadata: {
+            labels: {},
+            floors: [
+              {
+                name: 'Ground',
+                rooms: ['Kitchen'],
+              },
+            ],
+          },
+        })
+
+        service.setRoomFloor('Kitchen', null)
+
+        expect(service.floors()).toEqual([
+          { name: 'Ground', rooms: [] },
+        ])
+      })
+
+      it('creates a floor that does not exist yet, and reuses one that differs only in case', async () => {
+        await start({
+          metadata: {
+            labels: {},
+            floors: [
+              { name: 'Ground', rooms: [] },
+            ],
+          },
+        })
+
+        service.setRoomFloor('Kitchen', 'Basement')
+        service.setRoomFloor('Hall', 'ground')
+
+        expect(service.floors()).toEqual([
+          {
+            name: 'Ground',
+            rooms: ['Hall'],
+          },
+          {
+            name: 'Basement',
+            rooms: ['Kitchen'],
+          },
+        ])
+      })
+
+      it('sends nothing when the room is already on that floor', async () => {
+        await start({
+          metadata: {
+            labels: {},
+            floors: [
+              {
+                name: 'Ground',
+                rooms: ['Kitchen'],
+              },
+            ],
+          },
+        })
+
+        service.setRoomFloor('Kitchen', 'Ground')
+        flushDebounce()
+
+        expect(saves()).toHaveLength(0)
+      })
+
+      it('adds an empty floor, refusing blanks and duplicates', async () => {
+        await start({
+          metadata: {
+            labels: {},
+            floors: [
+              { name: 'Ground', rooms: [] },
+            ],
+          },
+        })
+
+        expect(service.addFloor('  Upstairs ')).toBe(true)
+        expect(service.addFloor('ground')).toBe(false)
+        expect(service.addFloor('   ')).toBe(false)
+        expect(service.floors().map(floor => floor.name)).toEqual(['Ground', 'Upstairs'])
+      })
+
+      it('renames a floor, keeping its rooms, and refuses a name another floor has', async () => {
+        await start({
+          metadata: {
+            labels: {},
+            floors: [
+              {
+                name: 'Ground',
+                rooms: ['Kitchen'],
+              },
+              { name: 'Upstairs', rooms: [] },
+            ],
+          },
+        })
+
+        expect(service.renameFloor('Ground', 'Upstairs')).toBe(false)
+        expect(service.renameFloor('Ground', '  Main  ')).toBe(true)
+        expect(service.renameFloor('Missing', 'Other')).toBe(false)
+
+        expect(service.floors()).toEqual([
+          {
+            name: 'Main',
+            rooms: ['Kitchen'],
+          },
+          { name: 'Upstairs', rooms: [] },
+        ])
+      })
+
+      it('deletes a floor and leaves its rooms on no floor', async () => {
+        await start({
+          metadata: {
+            labels: {},
+            floors: [
+              {
+                name: 'Ground',
+                rooms: ['Kitchen'],
+              },
+            ],
+          },
+        })
+
+        expect(service.deleteFloor('Ground')).toBe(true)
+        expect(service.deleteFloor('Ground')).toBe(false)
+
+        expect(service.floors()).toEqual([])
+      })
+
+      it('follows a room rename into the floors', async () => {
+        await start({
+          metadata: {
+            labels: {},
+            floors: [
+              {
+                name: 'Ground',
+                rooms: ['Kitchen'],
+              },
+            ],
+          },
+        })
+
+        service.renameRoomInFloors('Kitchen', 'Kitchenette')
+        service.renameRoomInFloors('Kitchen', 'Kitchenette')
+
+        expect(service.floors()).toEqual([
+          {
+            name: 'Ground',
+            rooms: ['Kitchenette'],
+          },
+        ])
+      })
+
+      it('follows a room delete into the floors', async () => {
+        await start({
+          metadata: {
+            labels: {},
+            floors: [
+              {
+                name: 'Ground',
+                rooms: ['Kitchen', 'Hall'],
+              },
+            ],
+          },
+        })
+
+        service.removeRoomFromFloors('Kitchen')
+
+        expect(service.floors()).toEqual([
+          {
+            name: 'Ground',
+            rooms: ['Hall'],
+          },
+        ])
+      })
     })
   })
 })

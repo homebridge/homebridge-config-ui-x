@@ -5,6 +5,7 @@ import { getWsUser } from '../../core/auth/guards/ws-token.js'
 import { WsGuard } from '../../core/auth/guards/ws.guard.js'
 import { devServerCorsConfig } from '../../core/cors.config.js'
 import { AccessoriesService } from './accessories.service.js'
+import { parseSaveAccessoryMetadata } from './accessory-metadata.dto.js'
 
 @UseGuards(WsGuard)
 @WebSocketGateway({
@@ -48,6 +49,30 @@ export class AccessoriesGateway {
       return await this.accessoriesService.saveAccessoryLayout(user.username, payload?.layout)
     } catch (e) {
       return new WsException(e)
+    }
+  }
+
+  // Labels and floors are per user, identified by the verified socket user; the client cannot name another user.
+  @SubscribeMessage('get-metadata')
+  async getAccessoryMetadata(client: any) {
+    const user = getWsUser(client)
+    if (!user) {
+      return new WsException('Unauthorized')
+    }
+    return await this.accessoriesService.getAccessoryMetadata(user.username)
+  }
+
+  @SubscribeMessage('save-metadata')
+  async saveAccessoryMetadata(client: any, payload: any) {
+    const user = getWsUser(client)
+    if (!user) {
+      return new WsException('Unauthorized')
+    }
+    try {
+      const data = await parseSaveAccessoryMetadata(payload)
+      return await this.accessoriesService.saveAccessoryMetadata(user.username, data)
+    } catch (e) {
+      return new WsException(e?.message ?? 'Invalid accessory metadata')
     }
   }
 }

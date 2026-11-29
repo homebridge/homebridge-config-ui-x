@@ -17,7 +17,7 @@ import { PluginsGateway } from '../../src/modules/plugins/plugins.gateway.js'
 import { PluginsModule } from '../../src/modules/plugins/plugins.module.js'
 import { PluginsService } from '../../src/modules/plugins/plugins.service.js'
 
-describe('PluginsGateway (e2e)', { timeout: 10_000 }, () => {
+describe('PluginsGateway (e2e)', () => {
   let app: NestFastifyApplication
 
   let authFilePath: string

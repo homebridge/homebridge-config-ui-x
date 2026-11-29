@@ -1,3 +1,5 @@
+import process from 'node:process'
+
 import { defineConfig } from 'vitest/config'
 
 /**
@@ -23,6 +25,8 @@ export default defineConfig({
     // the module, so adding an unrelated spec elsewhere could silently strip
     // the mock out of another one.
     isolate: true,
+    // GitHub's shared runners can be several times slower than a local machine
+    testTimeout: process.env.CI ? 20_000 : 5_000,
     server: {
       deps: {
         // The alias only applies to imports Vite resolves itself, so the
