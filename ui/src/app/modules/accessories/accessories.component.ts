@@ -1,41 +1,62 @@
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup, moveItemInArray } from '@angular/cdk/drag-drop'
 import { NgTemplateOutlet } from '@angular/common'
 import { ChangeDetectionStrategy, Component, computed, createEnvironmentInjector, DestroyRef, EnvironmentInjector, inject, OnDestroy, OnInit, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
-import { FormsModule } from '@angular/forms'
-import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap/dropdown'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { DragulaModule, DragulaService } from 'ng2-dragula'
+import { ToastrService } from 'ngx-toastr'
 
 import { ServiceTypeX } from '@/app/core/accessories/accessories.interfaces'
 import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { AccessoryTileComponent } from '@/app/core/accessories/accessory-tile/accessory-tile.component'
+import { buildBatteryIndex } from '@/app/core/accessories/filters/accessory-battery'
+import { AccessoryFilterState, AccessoryGroup, FLOOR_OTHER_KEY, groupAndSort, isFilterActive } from '@/app/core/accessories/filters/accessory-filters'
+import { RoomSummary, summarizeRoom } from '@/app/core/accessories/filters/room-summary'
+import { advertisedBridgeName, serviceBridgeName } from '@/app/core/accessories/filters/service-helpers'
 import { AuthService } from '@/app/core/auth/auth.service'
 import { listenUntilDestroyed } from '@/app/core/communication/socket-listener'
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
+import { ConvertTempPipe } from '@/app/core/pipes/convert-temp.pipe'
 import { ChildBridgeStatusResponse } from '@/app/core/server.interfaces'
 import { SettingsService } from '@/app/core/ui/settings.service'
+import { AccessoriesToolbarComponent } from '@/app/modules/accessories/accessories-toolbar/accessories-toolbar.component'
 import { AccessorySupportComponent } from '@/app/modules/accessories/accessory-support/accessory-support.component'
 import { AddRoomComponent } from '@/app/modules/accessories/add-room/add-room.component'
 import { DragHerePlaceholderComponent } from '@/app/modules/accessories/drag-here-placeholder/drag-here-placeholder.component'
 import { EditRoomComponent } from '@/app/modules/accessories/edit-room/edit-room.component'
 import { ADD_ROOM_MODAL_DATA, EDIT_ROOM_MODAL_DATA } from '@/app/modules/accessories/modal-data-tokens'
+import { KioskDevicesService } from '@/app/modules/kiosk/kiosk-devices.service'
+
+/** localStorage key for the collapsed group ids */
+const COLLAPSED_STORAGE_KEY = 'accessories-collapsed-v1'
+
+/**
+ * How manage-layout mode lets the user move things, from the view the user chose:
+ * - dragula: room groups in layout order with no filter, dragged with dragula
+ * - filtered: room groups in layout order with a filter, dragged with CDK by uniqueId
+ * - sorted: rooms grouped, sorted by something else, so tiles move between rooms only
+ * - ungrouped: grouped by category, bridge, floor or nothing, so tiles cannot move
+ * - off: manage-layout mode is off
+ */
+export type ManageView = 'dragula' | 'filtered' | 'sorted' | 'ungrouped' | 'off'
 
 @Component({
   selector: 'app-accessories',
   imports: [
     NgTemplateOutlet,
     NgbTooltip,
-    NgbDropdown,
-    NgbDropdownToggle,
-    NgbDropdownMenu,
-    NgbDropdownItem,
     DragulaModule,
     AccessoryTileComponent,
+    AccessoriesToolbarComponent,
+    ConvertTempPipe,
     DragHerePlaceholderComponent,
     TranslatePipe,
-    FormsModule,
+    CdkDrag,
+    CdkDragHandle,
+    CdkDropList,
+    CdkDropListGroup,
   ],
   standalone: true,
   templateUrl: './accessories.component.html',
@@ -44,12 +65,14 @@ import { ADD_ROOM_MODAL_DATA, EDIT_ROOM_MODAL_DATA } from '@/app/modules/accesso
 })
 export class AccessoriesComponent implements OnInit, OnDestroy {
   protected $accessories = inject(AccessoriesService)
+  private $modal = inject(NgbModal)
+  /** Injected so the tablets' accessories follow the layout and labels while this page is open */
+  public readonly $kioskDevices = inject(KioskDevicesService)
 
   private destroyRef = inject(DestroyRef)
   private $auth = inject(AuthService)
   private dragulaService = inject(DragulaService)
   private injector = inject(EnvironmentInjector)
-  private $modal = inject(NgbModal)
   private $settings = inject(SettingsService)
   private $translate = inject(TranslateService)
   private $ws = inject(WsService)
@@ -65,22 +88,107 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
   public enableAccessories = this.$settings.env.enableAccessories
   // The room/tile layout starts locked; toggleLayoutLock opens it for editing
   public readonly layoutLocked = signal<boolean>(true)
-  public readonly hideHidden = signal(true)
   public readonly linkInsecure = '<a href="https://github.com/homebridge/homebridge-config-ui-x/wiki/Enabling-Accessory-Control" target="_blank"><i class="fas fa-up-right-from-square primary-text"></i></a>'
   public readonly hasPlugins = signal(this.$settings.env.hasInstalledPlugins ?? true)
   public manageLayoutMode = false
-  private previousBridgeSelection: string[] | null = null
 
   // Signal references for persisted properties from service (persist across navigation)
   public readonly availableBridges = this.$accessories.availableBridges
-  public readonly selectedBridges = this.$accessories.selectedBridges
+  public readonly filter = this.$accessories.filterState
+  public readonly collapsed = signal<ReadonlySet<string>>(this.loadCollapsed())
+  public readonly placeholders = Array.from({ length: 10 })
+  private $toastr = inject(ToastrService)
+
+  /** Bumped when a bridge is renamed on the socket, so the labelled rooms are rebuilt */
+  private readonly bridgeNamesVersion = signal(0)
 
   /**
-   * Computed property to check if filter UI should be shown
+   * The rooms with each bridge named the way the page shows it (the name from the child bridge
+   * status when known, else the name it advertises). The filter and the bridge facet match by these names.
    */
-  public readonly shouldShowFilters = computed(() =>
-    this.hasPlugins() && this.availableBridges().length > 0,
+  public readonly labelledRooms = computed(() => {
+    this.bridgeNamesVersion()
+    return this.$accessories.rooms().map(room => ({
+      ...room,
+      services: room.services.map(service => this.withBridgeName(service)),
+    }))
+  })
+
+  public readonly batteryIndex = computed(() =>
+    buildBatteryIndex(this.labelledRooms().flatMap(room => room.services)),
   )
+
+  /** The accessories to show, filtered, grouped and sorted */
+  public readonly groups = computed<AccessoryGroup[]>(() =>
+    groupAndSort(this.labelledRooms(), this.filter(), this.batteryIndex(), this.$accessories.filterContext()),
+  )
+
+  /** Group key of the rooms on no floor, shown with its translated label */
+  protected readonly floorOtherKey = FLOOR_OTHER_KEY
+
+  public readonly labels = this.$accessories.labels
+
+  /** Whether any filter is set, so manage-layout mode uses the filtered drag-and-drop */
+  public readonly filterActive = computed(() => isFilterActive(this.filter()))
+
+  /**
+   * Every room in layout order, with the services the filter shows in it (none for a room whose
+   * services are all filtered out). Used in filtered manage-layout mode, so each room can be a drop target.
+   */
+  public readonly manageRooms = computed<AccessoryGroup[]>(() => {
+    const visible = this.groups()
+    return this.labelledRooms().map(room => ({
+      key: room.name,
+      label: room.name,
+      services: visible.find(group => group.key === room.name)?.services ?? [],
+    }))
+  })
+
+  public readonly totalCount = computed(() =>
+    this.labelledRooms().reduce((count, room) => count + room.services.length, 0),
+  )
+
+  public readonly shownCount = computed(() =>
+    this.groups().reduce((count, group) => count + group.services.length, 0),
+  )
+
+  public readonly allCollapsed = computed(() => {
+    const groups = this.groups()
+    return groups.length > 0 && groups.every(group => this.collapsed().has(this.groupId(group)))
+  })
+
+  /** The name a service's bridge is shown under: the name from the child bridge status socket when known, else the advertised name */
+  private withBridgeName(service: ServiceTypeX): ServiceTypeX {
+    const username = service.instance?.username
+    if (!username) {
+      return service
+    }
+    const name = this.bridgeUsernameToNameMap.get(username) || advertisedBridgeName(service) || service.instance?.name
+    if (!name || name === serviceBridgeName(service)) {
+      return service
+    }
+    const bridge = typeof service.bridge === 'object' && service.bridge !== null
+      ? service.bridge
+      : {}
+    return {
+      ...service,
+      instance: {
+        ...service.instance,
+        name,
+      },
+      bridge: {
+        ...bridge,
+        username,
+        name,
+      },
+    } as unknown as ServiceTypeX
+  }
+
+  /** Called when a bridge name arrives or changes on the socket */
+  private bridgeNamesChanged(): void {
+    this.bridgeNamesVersion.update(version => version + 1)
+    this.updateAvailableBridges()
+  }
 
   // Getter/setter for dragula two-way binding
   public get rooms(): Array<{ name: string, isDefault?: boolean, services: ServiceTypeX[] }> {
@@ -94,15 +202,15 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
   constructor() {
     const dragulaService = this.dragulaService
 
-    // Drag-and-drop is restricted to manage-layout mode, where filters are guaranteed off and the
-    // dragula model + DOM stay 1-to-1. Allowing drag while filters hide items causes the model
-    // splice to operate on the wrong indexes (#2790).
+    // Dragula is used only in manage-layout mode with no filter, where the model and the DOM stay
+    // 1-to-1. While a filter hides items, manage-layout uses CDK drag-and-drop by uniqueId instead,
+    // because dragula's index splices would hit the wrong accessory (#2790).
     dragulaService.createGroup('rooms-bag', {
-      moves: (_el, _container, handle) => this.manageLayoutMode && !!handle?.classList.contains('drag-handle'),
+      moves: (_el, _container, handle) => this.usesDragula() && !!handle?.classList.contains('drag-handle'),
     })
 
     dragulaService.createGroup('services-bag', {
-      moves: el => this.manageLayoutMode && !el?.classList.contains('no-drag'),
+      moves: el => this.usesDragula() && !el?.classList.contains('no-drag'),
     })
 
     // Save the room and service layout
@@ -119,14 +227,6 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
     // Set page title
     const title = this.$translate.instant('menu.label_accessories')
     this.$settings.setPageTitle(title)
-
-    // Initialize selectedBridges if null or empty - default to showing all bridges
-    const selected = this.selectedBridges()
-    if ((selected === null || selected.length === 0) && this.availableBridges().length > 0) {
-      this.selectedBridges.set([
-        ...this.availableBridges(),
-      ])
-    }
 
     void this.$accessories.start()
 
@@ -204,6 +304,8 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
           isDefault: room.isDefault || false,
           existingRooms: this.$accessories.rooms(),
           currentRoomIndex: roomIndex,
+          floors: this.$accessories.floors().map(floor => floor.name),
+          currentFloor: this.$accessories.floors().find(floor => floor.rooms.includes(room.name))?.name ?? null,
         },
       },
     ], this.injector)
@@ -215,7 +317,7 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
     })
 
     try {
-      const result: { name?: string, isDefault?: boolean, delete?: boolean } = await ref.result
+      const result: { name?: string, isDefault?: boolean, floor?: string | null, delete?: boolean } = await ref.result
 
       // Handle delete mode
       if (result?.delete) {
@@ -266,6 +368,7 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
 
         // Remove the room
         this.$accessories.rooms.update(current => current.filter((_, idx) => idx !== roomIndex))
+        this.$accessories.removeRoomFromFloors(roomToDelete.name)
 
         // Save the layout to persist the changes
         this.$accessories.saveLayout()
@@ -292,6 +395,12 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
           ? { ...r, name: result.name!, isDefault: result.isDefault ?? false }
           : r,
       ))
+
+      // Keep the floors pointing at the room under its new name, then apply the floor picked
+      this.$accessories.renameRoomInFloors(room.name, result.name)
+      if (result.floor !== undefined) {
+        this.$accessories.setRoomFloor(result.name, result.floor)
+      }
 
       // Save the layout to persist the changes
       this.$accessories.saveLayout()
@@ -336,6 +445,7 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
     listenUntilDestroyed(this.destroyRef, this.ioStatus.socket).on('homebridge-status', (data: any) => {
       if (data.username) {
         this.bridgeUsernameToNameMap.set(data.username, 'Homebridge')
+        this.bridgeNamesChanged()
       }
     })
 
@@ -348,6 +458,7 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
 
     listenUntilDestroyed(this.destroyRef, this.ioChild.socket).on('child-bridge-status-update', (data: ChildBridgeStatusResponse) => {
       this.bridgeUsernameToNameMap.set(data.username, data.name)
+      this.bridgeNamesChanged()
     })
   }
 
@@ -359,22 +470,21 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
       data.forEach((bridge) => {
         this.bridgeUsernameToNameMap.set(bridge.username, bridge.name)
       })
+      this.bridgeNamesChanged()
     })
   }
 
   /**
    * Update the list of available bridges from the current accessories
-   * Uses custom names from config if available
+   * Each bridge is named as the labelled rooms name it (the socket name when known, else the advertised name)
    */
   private updateAvailableBridges(): void {
     const bridges = new Set<string>()
 
-    this.$accessories.rooms().forEach((room) => {
+    this.labelledRooms().forEach((room) => {
       room.services.forEach((service) => {
         if (service.instance?.username) {
-          // Use custom name from mapping if available, otherwise fallback to instance.name
-          const customName = this.bridgeUsernameToNameMap.get(service.instance.username)
-          const bridgeName = customName || service.instance.name
+          const bridgeName = serviceBridgeName(service)
           if (bridgeName) {
             bridges.add(bridgeName)
           }
@@ -396,29 +506,10 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
     // Only update if the bridge list has changed AND is not fewer bridges than before
     // This prevents race condition where WebSocket bridge names haven't loaded yet
     const currentAvailable = this.availableBridges()
-    const currentSelected = this.selectedBridges()
     const shouldUpdate = JSON.stringify(newBridges) !== JSON.stringify(currentAvailable)
       && newBridges.length >= currentAvailable.length
 
     if (shouldUpdate) {
-      if (currentSelected === null || currentSelected.length === 0) {
-        // First initialization or no bridges selected - select all bridges by default
-        this.selectedBridges.set([...newBridges])
-      } else {
-        // Check if we were showing all bridges before the update
-        const wasShowingAll = currentSelected.length === currentAvailable.length
-          && currentAvailable.length > 0
-
-        if (wasShowingAll) {
-          // If showing all, keep showing all even when new bridges appear
-          this.selectedBridges.set([...newBridges])
-        } else {
-          // Remove any selected bridges that no longer exist, but don't add new ones
-          this.selectedBridges.set(currentSelected.filter(bridge => newBridges.includes(bridge)))
-        }
-      }
-
-      // Update available bridges after handling selection
       this.availableBridges.set(newBridges)
     }
   }
@@ -441,163 +532,214 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
     )))
   }
 
-  /**
-   * Check if a service should be displayed based on current filters
-   */
-  public shouldDisplayService(service: ServiceTypeX): boolean {
-    // In manage layout mode, show ALL accessories so the dragula model and DOM stay 1-to-1 (#2790).
-    // Filtering inside the dragula container desynchronises model indexes from DOM indexes,
-    // which causes drops to move the wrong (unrelated) accessory.
-    if (this.manageLayoutMode) {
-      return true
-    }
-
-    // Check hidden filter
-    if (this.hideHidden() && service.hidden) {
-      return false
-    }
-
-    // Check bridge filter
-    if (service.instance?.username) {
-      // Use custom name from mapping if available, otherwise fallback to instance.name
-      const customName = this.bridgeUsernameToNameMap.get(service.instance.username)
-      const bridgeName = customName || service.instance.name
-
-      const selected = this.selectedBridges()
-
-      // If not initialized yet, show all
-      if (selected === null) {
-        return true
-      }
-
-      // If no bridges selected, show nothing
-      if (selected.length === 0) {
-        return false
-      }
-
-      // Show only if bridge is in selected list
-      if (bridgeName && !selected.includes(bridgeName)) {
-        return false
-      }
-    }
-
-    return true
+  /** Called by the toolbar with the next filter. Manage-layout mode changes nothing about it. */
+  public onFilterChange(next: AccessoryFilterState): void {
+    this.$accessories.setFilterState(next)
   }
 
   /**
-   * Toggle a bridge in the filter
-   */
-  public toggleBridge(bridgeName: string): void {
-    // If in manage layout mode, start fresh with just this bridge selected
-    if (this.manageLayoutMode) {
-      this.selectedBridges.set([bridgeName])
-      this.manageLayoutMode = false
-      this.previousBridgeSelection = null
-
-      if (!this.layoutLocked()) {
-        this.toggleLayoutLock()
-      }
-      return
-    }
-
-    // Normal toggle behavior when not in manage layout mode
-    const current = this.selectedBridges() ?? []
-    const index = current.indexOf(bridgeName)
-    if (index === -1) {
-      this.selectedBridges.set([...current, bridgeName])
-    } else {
-      this.selectedBridges.set(current.filter((_, i) => i !== index))
-    }
-
-    if (!this.layoutLocked()) {
-      this.toggleLayoutLock()
-    }
-  }
-
-  /**
-   * Check if a bridge is selected
-   */
-  public isBridgeSelected(bridgeName: string): boolean {
-    // In manage layout mode, no bridges should show as selected
-    if (this.manageLayoutMode) {
-      return false
-    }
-    return this.selectedBridges()?.includes(bridgeName) ?? false
-  }
-
-  /**
-   * Toggle between all bridges and no bridges
-   */
-  public clearBridgeFilter(): void {
-    // If in manage layout mode, selecting "All Bridges" should select all
-    if (this.manageLayoutMode) {
-      this.selectedBridges.set([
-        ...this.availableBridges(),
-      ])
-      this.manageLayoutMode = false
-      this.previousBridgeSelection = null
-
-      if (!this.layoutLocked()) {
-        this.toggleLayoutLock()
-      }
-      return
-    }
-
-    if (this.isShowingAllBridges) {
-      // All bridges selected, so unselect everything
-      this.selectedBridges.set([])
-    } else {
-      // Not all bridges selected, so select all
-      this.selectedBridges.set([
-        ...this.availableBridges(),
-      ])
-    }
-
-    if (!this.layoutLocked()) {
-      this.toggleLayoutLock()
-    }
-  }
-
-  /**
-   * Check if all bridges are shown (all bridges selected)
-   */
-  public get isShowingAllBridges(): boolean {
-    const selected = this.selectedBridges()
-    const available = this.availableBridges()
-    return selected !== null
-      && selected.length === available.length
-      && available.length > 0
-      && !this.manageLayoutMode
-  }
-
-  /**
-   * Toggle manage layout mode
+   * Toggle manage layout mode. The filter, grouping and sort stay as the user set them. Manage mode
+   * only adds editing, and the drag behaviour follows the view (see manageView).
    */
   public toggleManageLayout(): void {
-    this.manageLayoutMode = !this.manageLayoutMode
-
     if (this.manageLayoutMode) {
-      // Save current bridge selection
-      const current = this.selectedBridges()
-      this.previousBridgeSelection = current
-        ? [...current]
-        : null
-
-      // Unlock layout
-      if (this.layoutLocked()) {
-        this.toggleLayoutLock()
-      }
-    } else {
-      // Restore previous bridge selection when toggling off via the button
-      this.selectedBridges.set(this.previousBridgeSelection
-        ? [...this.previousBridgeSelection]
-        : null)
-      this.previousBridgeSelection = null
-
-      // Lock layout when exiting manage mode
+      this.manageLayoutMode = false
       if (!this.layoutLocked()) {
         this.toggleLayoutLock()
       }
+      return
     }
+
+    this.manageLayoutMode = true
+    if (this.layoutLocked()) {
+      this.toggleLayoutLock()
+    }
+  }
+
+  /** The drag behaviour for the view the user chose, with manage-layout mode on */
+  public manageView(): ManageView {
+    if (!this.manageLayoutMode) {
+      return 'off'
+    }
+    const { groupBy, sortBy } = this.filter()
+    if (groupBy !== 'room') {
+      return 'ungrouped'
+    }
+    if (sortBy !== 'manual') {
+      return 'sorted'
+    }
+    return this.filterActive()
+      ? 'filtered'
+      : 'dragula'
+  }
+
+  /** Whether dragula does the drag-and-drop: room grouping, manual sort, no filter */
+  public usesDragula(): boolean {
+    return this.manageView() === 'dragula'
+  }
+
+  /** Whether CDK moves tiles by uniqueId and rooms can be reordered: room grouping, manual sort, with a filter */
+  public manageFiltered(): boolean {
+    return this.manageView() === 'filtered'
+  }
+
+  /** Whether tiles move between rooms only, while sorted by something other than layout order */
+  public manageSorted(): boolean {
+    return this.manageView() === 'sorted'
+  }
+
+  /** Whether the room headers and every room are shown in manage-layout mode (room grouping, not dragula) */
+  public manageRoomRows(): boolean {
+    return this.manageLayoutMode && this.filter().groupBy === 'room' && !this.usesDragula()
+  }
+
+  /** Whether tiles can be dragged at all, in the normal filtered view or in manage-layout mode */
+  public tilesDraggable(): boolean {
+    return this.canDragBetweenRooms() || this.manageFiltered() || this.manageSorted()
+  }
+
+  /**
+   * Whether tiles can be dragged onto another room's group in the normal view, while a room grouping is filtered.
+   */
+  public canDragBetweenRooms(): boolean {
+    return !this.manageLayoutMode && this.filter().groupBy === 'room' && isFilterActive(this.filter())
+  }
+
+  /** The room groups the page shows: every room in manage-layout mode with room grouping, else the filtered groups */
+  public displayGroups(): AccessoryGroup[] {
+    return this.manageRoomRows()
+      ? this.manageRooms()
+      : this.groups()
+  }
+
+  /** The translated name of the sort in use, for the manage-layout sort hint */
+  public sortLabel(): string {
+    return this.$translate.instant(`accessories.toolbar.sort_${this.filter().sortBy}`)
+  }
+
+  /** How many of a room's services the filter hides */
+  public hiddenCountFor(group: AccessoryGroup): number {
+    const total = this.labelledRooms().find(room => room.name === group.key)?.services.length ?? 0
+    return total - group.services.length
+  }
+
+  /** Index of a room in the full rooms list, for the room's edit dialog */
+  public roomIndexOf(roomName: string): number {
+    return this.$accessories.rooms().findIndex(room => room.name === roomName)
+  }
+
+  /**
+   * A tile was dropped into a room's group. In filtered manage-layout mode it is placed by uniqueId
+   * among the full room. Otherwise it moves between rooms (appended to the target room), and a drop
+   * within the same group does nothing.
+   */
+  public onRoomDrop(event: CdkDragDrop<string, string, string>): void {
+    if (this.manageFiltered()) {
+      this.placeDroppedTile(event)
+      return
+    }
+    if (event.previousContainer === event.container || !(this.canDragBetweenRooms() || this.manageSorted())) {
+      return
+    }
+    const uniqueId = event.item.data
+    const roomName = event.container.data
+    if (!uniqueId || !roomName) {
+      return
+    }
+    this.$accessories.moveServicesToRoom([uniqueId], roomName)
+    this.$toastr.success(this.$translate.instant('accessories.move.moved', { room: roomName }))
+  }
+
+  /**
+   * Place a dropped tile by uniqueId, using its neighbours in the visible group after the drop.
+   * Hidden services keep their places in the full room.
+   */
+  private placeDroppedTile(event: CdkDragDrop<string, string, string>): void {
+    const uniqueId = event.item.data
+    const roomName = event.container.data
+    const group = this.displayGroups().find(entry => entry.key === roomName)
+    if (!uniqueId || !group) {
+      return
+    }
+    const others = group.services.map(service => service.uniqueId ?? '').filter(id => id !== uniqueId)
+    const before = others[event.currentIndex] ?? null
+    const after = event.currentIndex > 0
+      ? (others[event.currentIndex - 1] ?? null)
+      : null
+    this.$accessories.placeService(uniqueId, roomName, before, after)
+  }
+
+  /**
+   * A room header was dropped in filtered manage-layout mode. Places the room among the full rooms
+   * list by its visible neighbours, so rooms hidden by the filter keep their order.
+   */
+  public onRoomReorder(event: CdkDragDrop<unknown>): void {
+    if (!this.manageFiltered() || event.previousIndex === event.currentIndex) {
+      return
+    }
+    const names = this.displayGroups().map(group => group.key)
+    const roomName = names[event.previousIndex]
+    if (!roomName) {
+      return
+    }
+    const order = [...names]
+    moveItemInArray(order, event.previousIndex, event.currentIndex)
+    const index = event.currentIndex
+    this.$accessories.placeRoom(roomName, order[index + 1] ?? null, index > 0
+      ? (order[index - 1] ?? null)
+      : null)
+  }
+
+  /** Room badges for a group, computed from the services shown in it */
+  public summaryFor(group: AccessoryGroup): RoomSummary {
+    return summarizeRoom(group.services, this.batteryIndex())
+  }
+
+  /** Identifies a group across renders, including its grouping, so collapse state is per view */
+  public groupId(group: AccessoryGroup): string {
+    return `${this.filter().groupBy}:${group.key}`
+  }
+
+  public isCollapsed(group: AccessoryGroup): boolean {
+    return this.collapsed().has(this.groupId(group))
+  }
+
+  public toggleGroup(group: AccessoryGroup): void {
+    const next = new Set(this.collapsed())
+    const id = this.groupId(group)
+    if (next.has(id)) {
+      next.delete(id)
+    } else {
+      next.add(id)
+    }
+    this.setCollapsed(next)
+  }
+
+  /** Collapse every group on screen, or expand them all when they are already collapsed */
+  public toggleAllGroups(): void {
+    this.setCollapsed(this.allCollapsed()
+      ? new Set()
+      : new Set(this.groups().map(group => this.groupId(group))))
+  }
+
+  private setCollapsed(next: ReadonlySet<string>): void {
+    this.collapsed.set(next)
+    try {
+      localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify([...next]))
+    } catch {
+      // Storage unavailable: collapse still works for this visit
+    }
+  }
+
+  private loadCollapsed(): ReadonlySet<string> {
+    try {
+      const parsed: unknown = JSON.parse(localStorage.getItem(COLLAPSED_STORAGE_KEY) ?? '[]')
+      if (Array.isArray(parsed)) {
+        return new Set(parsed.filter((entry): entry is string => typeof entry === 'string'))
+      }
+    } catch {
+      // Corrupt or unavailable storage: start with every group expanded
+    }
+    return new Set()
   }
 }

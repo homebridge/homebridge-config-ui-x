@@ -6,10 +6,12 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslateService } from '@ngx-translate/core'
 import { ToastrService } from 'ngx-toastr'
 import { firstValueFrom, Subject } from 'rxjs'
-import { takeUntil } from 'rxjs/operators'
+import { takeUntil, timeout } from 'rxjs/operators'
 
 import { AccessoryLayout, AccessoryLayoutService, ServiceTypeX } from '@/app/core/accessories/accessories.interfaces'
+import { attachControlHelpers } from '@/app/core/accessories/accessory-control'
 import { AccessoryInfoComponent } from '@/app/core/accessories/accessory-info/accessory-info.component'
+import { AccessoryFilterState, AccessoryFloor, AccessorySortBy, AccessoryStateFilter, DEFAULT_FILTER_STATE, FilterContext } from '@/app/core/accessories/filters/accessory-filters'
 import { buildLowBatterySet, sameAccessoryServices } from '@/app/core/accessories/low-battery'
 import { AuthService } from '@/app/core/auth/auth.service'
 import { CachedAccessoriesCacheService } from '@/app/core/caching/cached-accessories-cache.service'
@@ -17,6 +19,15 @@ import { ServerPairingsCacheService } from '@/app/core/caching/server-pairings-c
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 import { ACCESSORY_INFO_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { HttpErrorService } from '@/app/core/utilities/http-error.service'
+
+/** localStorage key for the accessories page filter, grouping and sort */
+const FILTER_STORAGE_KEY = 'accessories-filter-v1'
+const STATE_FILTER_VALUES: AccessoryStateFilter[] = ['on', 'notResponding', 'lowBattery']
+const SORT_BY_VALUES: AccessorySortBy[] = ['manual', 'name', 'category']
+/** Quiet time after the last label or floor change before they are sent */
+const METADATA_SAVE_DELAY = 300
+/** How long to wait for `get-metadata` before giving up on the saved labels and floors */
+const METADATA_LOAD_TIMEOUT = 10000
 
 @Injectable({
   providedIn: 'root',
@@ -62,7 +73,13 @@ export class AccessoriesService {
     'History', // Eve History
   ])
 
+  private metadataSaveTimer: ReturnType<typeof setTimeout> | null = null
+  // Saves are held back until the saved labels and floors have loaded, so a failed load can never
+  // overwrite what the server holds with an empty list
+  private metadataLoaded = false
+
   public layoutSaved = new Subject()
+  public metadataSaved = new Subject<void>()
   public accessoryData = new Subject()
   public hapReadyForControl = false
   public matterReadyForControl = false
@@ -70,7 +87,8 @@ export class AccessoriesService {
   public accessoryLayout!: AccessoryLayout
   private originalLayout!: AccessoryLayout
   public readonly availableBridges = signal<string[]>([])
-  public readonly selectedBridges = signal<string[] | null>(null)
+  /** Filter, grouping and sort for the accessories page. Lives here so it survives navigation. */
+  public readonly filterState = signal<AccessoryFilterState>(this.loadFilterState())
   public bridgeUsernameToNameMap: Map<string, string> = new Map()
   public readonly rooms = signal<Array<{
     name: string
@@ -80,6 +98,10 @@ export class AccessoriesService {
 
   /** uniqueIds of the services whose accessory reports a low battery, rebuilt when the rooms change */
   public readonly lowBatteryIds = computed(() => buildLowBatterySet(this.rooms().flatMap(room => room.services)))
+  /** uniqueId -> labels for each accessory that has any */
+  public readonly labels = signal<Record<string, string[]>>({})
+  /** Floors, each with the rooms on it */
+  public readonly floors = signal<AccessoryFloor[]>([])
 
   constructor() {
     if (this.$auth.user.admin) {
@@ -176,7 +198,19 @@ export class AccessoriesService {
           : s)),
       })))
 
+      // A room picked in the modal is applied on Save, here, so the move and the
+      // field changes above go out in the same single save
+      if (result.room) {
+        this.addRoom(result.room)
+        this.moveServiceInLayout(updated.uniqueId ?? '', result.room)
+      }
+
       this.saveLayout()
+
+      // Labels are staged in the modal too, and go out with the same Save
+      if (Array.isArray(result.labels)) {
+        this.setLabels(updated.uniqueId ?? '', result.labels)
+      }
     } catch {
       // Modal dismissed - do not save
     }
@@ -187,10 +221,18 @@ export class AccessoriesService {
   /**
    * Stop the accessory control session
    */
+  /** Whether a session is running on this page (between start() and stop()) */
+  public get sessionRunning(): boolean {
+    return this.sessionActive
+  }
+
   public stop() {
     // Complete all subscriptions
     this.stop$.next()
     this.stop$.complete()
+
+    // Send any labels or floors still waiting out their debounce while the socket is open
+    this.flushMetadataSave()
 
     // Mark the session inactive so any in-flight `accessories-data` event that
     // lands between `io.end()` and the socket actually closing is dropped
@@ -222,6 +264,9 @@ export class AccessoriesService {
     this.ambiguousNameIds.clear()
     this.accessoryLayout = undefined as any
     this.originalLayout = undefined as any
+    this.labels.set({})
+    this.floors.set([])
+    this.metadataLoaded = false
 
     // Reset the internal unsubscribe channel for the next session. The public
     // Subjects persist for the lifetime of this singleton service.
@@ -317,6 +362,455 @@ export class AccessoriesService {
     this.listen('matter-accessories-ready-for-control', () => {
       this.matterReadyForControl = true
     })
+
+    await this.loadMetadata()
+  }
+
+  /**
+   * The name of the room a service currently sits in, or undefined if it is in none
+   */
+  public getRoomNameForService(uniqueId: string): string | undefined {
+    return this.rooms().find(room => room.services.some(service => service.uniqueId === uniqueId))?.name
+  }
+
+  /**
+   * Set the page filter. Pass persist = false to change it for this visit only,
+   * for example while manage-layout mode forces the default filter.
+   */
+  public setFilterState(state: AccessoryFilterState, persist = true): void {
+    this.filterState.set(state)
+    if (!persist) {
+      return
+    }
+    try {
+      localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(state))
+    } catch {
+      // Storage unavailable (private window or blocked): the filter still works for this visit
+    }
+  }
+
+  private loadFilterState(): AccessoryFilterState {
+    try {
+      const raw = localStorage.getItem(FILTER_STORAGE_KEY)
+      if (raw) {
+        const saved = JSON.parse(raw) as Record<string, unknown>
+        // Keep only the fields the filter still has, with the values it still knows
+        const state: AccessoryFilterState = { ...DEFAULT_FILTER_STATE }
+        for (const key of Object.keys(DEFAULT_FILTER_STATE) as Array<keyof AccessoryFilterState>) {
+          const expected = Array.isArray(DEFAULT_FILTER_STATE[key])
+            ? 'array'
+            : typeof DEFAULT_FILTER_STATE[key]
+          const actual = Array.isArray(saved[key])
+            ? 'array'
+            : typeof saved[key]
+          if (key in saved && actual === expected) {
+            (state as unknown as Record<string, unknown>)[key] = saved[key]
+          }
+        }
+        state.states = state.states.filter(value => STATE_FILTER_VALUES.includes(value))
+        if (!SORT_BY_VALUES.includes(state.sortBy)) {
+          state.sortBy = DEFAULT_FILTER_STATE.sortBy
+        }
+        return state
+      }
+    } catch {
+      // Corrupt or unavailable storage: start from the defaults
+    }
+    return { ...DEFAULT_FILTER_STATE }
+  }
+
+  /**
+   * Move a service to the end of another room, then save the layout.
+   * The service object itself is moved, so its custom fields come with it.
+   * Does nothing if the service or room is unknown, or it is already in that room.
+   */
+  public moveServiceToRoom(uniqueId: string, roomName: string): void {
+    if (this.moveServiceInLayout(uniqueId, roomName)) {
+      this.saveLayout()
+    }
+  }
+
+  /**
+   * Move several services to another room, then save the layout once.
+   * Services that are unknown or already in that room are skipped.
+   */
+  public moveServicesToRoom(uniqueIds: string[], roomName: string): void {
+    let moved = false
+    for (const uniqueId of uniqueIds) {
+      moved = this.moveServiceInLayout(uniqueId, roomName) || moved
+    }
+    if (moved) {
+      this.saveLayout()
+    }
+  }
+
+  /**
+   * Place a service in a room by uniqueId, then save the layout once. The room's FULL services
+   * list is used: before `beforeUniqueId` if it is given and present, else right after
+   * `afterUniqueId` if that is given and present, else at the end. Services hidden by a filter
+   * keep their places. Does nothing if nothing changes.
+   */
+  public placeService(uniqueId: string, targetRoom: string, beforeUniqueId: string | null, afterUniqueId: string | null): void {
+    const current = this.rooms()
+    const source = current.find(room => room.services.some(service => service.uniqueId === uniqueId))
+    const target = current.find(room => room.name === targetRoom)
+    if (!source || !target) {
+      return
+    }
+
+    const service = source.services.find(entry => entry.uniqueId === uniqueId)!
+    const sourceServices = source.services.filter(entry => entry.uniqueId !== uniqueId)
+    const base = source === target
+      ? sourceServices
+      : target.services
+    const insertAt = this.insertIndex(base.map(entry => entry.uniqueId ?? ''), beforeUniqueId, afterUniqueId)
+    const targetServices = [
+      ...base.slice(0, insertAt),
+      service,
+      ...base.slice(insertAt),
+    ]
+
+    if (source === target && targetServices.every((entry, index) => entry === target.services[index])) {
+      return
+    }
+
+    this.rooms.set(current.map((room) => {
+      if (room === target) {
+        return {
+          ...room,
+          services: targetServices,
+        }
+      }
+      if (room === source) {
+        return {
+          ...room,
+          services: sourceServices,
+        }
+      }
+      return { ...room }
+    }))
+    this.saveLayout()
+  }
+
+  /**
+   * Place a room by name, then save the layout once. Uses the FULL rooms list with the same
+   * before/after/end rule as placeService. Rooms hidden by a filter keep their relative order.
+   * The default room flag is kept. Does nothing if nothing changes.
+   */
+  public placeRoom(roomName: string, beforeRoomName: string | null, afterRoomName: string | null): void {
+    const current = this.rooms()
+    const from = current.findIndex(room => room.name === roomName)
+    if (from === -1) {
+      return
+    }
+
+    const moving = current[from]
+    const rest = current.filter((_, index) => index !== from)
+    const insertAt = this.insertIndex(rest.map(room => room.name), beforeRoomName, afterRoomName)
+    const reordered = [
+      ...rest.slice(0, insertAt),
+      moving,
+      ...rest.slice(insertAt),
+    ]
+
+    if (reordered.every((room, index) => room === current[index])) {
+      return
+    }
+
+    this.rooms.set(reordered.map(room => ({ ...room })))
+    this.saveLayout()
+  }
+
+  /**
+   * Index to insert at in a list of keys: before `before` if present, else after `after` if present,
+   * else the end.
+   */
+  private insertIndex(keys: string[], before: string | null, after: string | null): number {
+    if (before !== null && keys.includes(before)) {
+      return keys.indexOf(before)
+    }
+    if (after !== null && keys.includes(after)) {
+      return keys.indexOf(after) + 1
+    }
+    return keys.length
+  }
+
+  /**
+   * The move itself, without saving. Returns whether the service moved.
+   */
+  private moveServiceInLayout(uniqueId: string, roomName: string): boolean {
+    const current = this.rooms()
+    const source = current.find(room => room.services.some(service => service.uniqueId === uniqueId))
+    const target = current.find(room => room.name === roomName)
+    if (!source || !target || source.name === target.name) {
+      return false
+    }
+
+    const service = source.services.find(entry => entry.uniqueId === uniqueId)!
+    this.rooms.set(current.map((room) => {
+      if (room === source) {
+        return {
+          ...room,
+          services: room.services.filter(entry => entry.uniqueId !== uniqueId),
+        }
+      }
+      if (room === target) {
+        return {
+          ...room,
+          services: [...room.services, service],
+        }
+      }
+      return { ...room }
+    }))
+
+    return true
+  }
+
+  /**
+   * Add an empty room. Returns false, and adds nothing, if the trimmed name is blank
+   * or matches an existing room case-insensitively. The layout is saved by the next move.
+   */
+  public addRoom(name: string): boolean {
+    const trimmed = name.trim()
+    if (!trimmed) {
+      return false
+    }
+
+    const lowered = trimmed.toLowerCase()
+    if (this.rooms().some(room => room.name.trim().toLowerCase() === lowered)) {
+      return false
+    }
+
+    this.rooms.update(current => [
+      ...current,
+      { name: trimmed, isDefault: false, services: [] },
+    ])
+    return true
+  }
+
+  /**
+   * Load the saved labels and floors. A failure leaves them empty and blocks saving,
+   * so the page still works without them.
+   */
+  private async loadMetadata(): Promise<void> {
+    try {
+      const payload = await firstValueFrom(this.io.request('get-metadata').pipe(timeout(METADATA_LOAD_TIMEOUT)))
+      if (!payload || typeof payload !== 'object') {
+        throw new Error('No saved metadata in the reply')
+      }
+      this.labels.set(payload.labels && typeof payload.labels === 'object'
+        ? payload.labels
+        : {})
+      this.floors.set(Array.isArray(payload.floors)
+        ? payload.floors
+        : [])
+      this.metadataLoaded = true
+    } catch (error) {
+      console.warn('Could not load saved accessory metadata:', error)
+      this.labels.set({})
+      this.floors.set([])
+      this.metadataLoaded = false
+    }
+  }
+
+  /**
+   * Save labels and floors after a short quiet time, so a burst of changes is one request
+   */
+  public saveMetadata(): void {
+    if (this.metadataSaveTimer !== null) {
+      clearTimeout(this.metadataSaveTimer)
+    }
+    this.metadataSaveTimer = setTimeout(() => {
+      this.metadataSaveTimer = null
+      this.saveMetadataNow()
+    }, METADATA_SAVE_DELAY)
+  }
+
+  /** Send any save still waiting out its quiet time, now */
+  private flushMetadataSave(): void {
+    if (this.metadataSaveTimer !== null) {
+      clearTimeout(this.metadataSaveTimer)
+      this.metadataSaveTimer = null
+      this.saveMetadataNow()
+    }
+  }
+
+  /**
+   * Send the labels and floors
+   */
+  private saveMetadataNow(): void {
+    if (!this.sessionActive || !this.metadataLoaded) {
+      return
+    }
+
+    this.io.request('save-metadata', {
+      labels: this.labels(),
+      floors: this.floors(),
+    })
+      .pipe(takeUntilDestroyed(this.$destroyRef))
+      .subscribe({
+        next: () => this.metadataSaved.next(),
+        error: (error) => {
+          console.error(error)
+          this.$toastr.error(this.$errors.toToastMessage(error), this.$translate.instant('toast.title_error'))
+        },
+      })
+  }
+
+  /**
+   * The labels and floors as a filter context, for matching and grouping
+   */
+  public filterContext(): FilterContext {
+    return {
+      labels: new Map(Object.entries(this.labels())),
+      floors: this.floors(),
+    }
+  }
+
+  /**
+   * Set an accessory's labels. Blank and repeated labels are dropped. Nothing is sent if nothing changed.
+   */
+  public setLabels(uniqueId: string, labels: string[]): void {
+    if (!uniqueId) {
+      return
+    }
+
+    const cleaned = [
+      ...new Set(labels.map(label => label.trim()).filter(label => label !== '')),
+    ]
+    const current = this.labels()
+    if (JSON.stringify(current[uniqueId] ?? []) === JSON.stringify(cleaned)) {
+      return
+    }
+
+    const next = { ...current }
+    if (cleaned.length) {
+      next[uniqueId] = cleaned
+    } else {
+      delete next[uniqueId]
+    }
+    this.labels.set(next)
+    this.saveMetadata()
+  }
+
+  /**
+   * Put a room on a floor, or on none (null). It leaves any other floor it was on.
+   * A floor name that does not exist yet is created.
+   */
+  public setRoomFloor(room: string, floor: string | null): void {
+    const name = floor?.trim() ?? ''
+    const before = JSON.stringify(this.floors())
+
+    let floors = this.floors().map(entry => ({
+      ...entry,
+      rooms: entry.rooms.filter(existing => existing !== room),
+    }))
+
+    if (name) {
+      const lowered = name.toLowerCase()
+      const existing = floors.find(entry => entry.name.toLowerCase() === lowered)
+      if (existing) {
+        floors = floors.map(entry => entry === existing
+          ? {
+              ...entry,
+              rooms: [...entry.rooms, room],
+            }
+          : entry)
+      } else {
+        floors = [
+          ...floors,
+          {
+            name,
+            rooms: [room],
+          },
+        ]
+      }
+    }
+
+    if (JSON.stringify(floors) === before) {
+      return
+    }
+    this.floors.set(floors)
+    this.saveMetadata()
+  }
+
+  /** Add an empty floor. Returns false for a blank or a duplicate name. */
+  public addFloor(name: string): boolean {
+    const trimmed = name.trim()
+    const lowered = trimmed.toLowerCase()
+    if (!trimmed || this.floors().some(entry => entry.name.toLowerCase() === lowered)) {
+      return false
+    }
+
+    this.floors.update(current => [
+      ...current,
+      {
+        name: trimmed,
+        rooms: [],
+      },
+    ])
+    this.saveMetadata()
+    return true
+  }
+
+  /** Rename a floor. Returns false for a blank name, an unknown floor, or a name another floor has. */
+  public renameFloor(from: string, to: string): boolean {
+    const trimmed = to.trim()
+    const lowered = trimmed.toLowerCase()
+    if (!trimmed || !this.floors().some(entry => entry.name === from)) {
+      return false
+    }
+    if (trimmed !== from && this.floors().some(entry => entry.name.toLowerCase() === lowered)) {
+      return false
+    }
+
+    this.floors.update(current => current.map(entry => entry.name === from
+      ? {
+          ...entry,
+          name: trimmed,
+        }
+      : entry))
+    this.saveMetadata()
+    return true
+  }
+
+  /** Delete a floor. Its rooms stay where they are, on no floor. */
+  public deleteFloor(name: string): boolean {
+    if (!this.floors().some(entry => entry.name === name)) {
+      return false
+    }
+    this.floors.update(current => current.filter(entry => entry.name !== name))
+    this.saveMetadata()
+    return true
+  }
+
+  /** Follow a room rename into the floors */
+  public renameRoomInFloors(from: string, to: string): void {
+    if (from === to) {
+      return
+    }
+    const before = JSON.stringify(this.floors())
+    this.floors.update(current => current.map(entry => ({
+      ...entry,
+      rooms: entry.rooms.map(room => room === from
+        ? to
+        : room),
+    })))
+    if (JSON.stringify(this.floors()) !== before) {
+      this.saveMetadata()
+    }
+  }
+
+  /** Follow a room delete into the floors */
+  public removeRoomFromFloors(room: string): void {
+    const before = JSON.stringify(this.floors())
+    this.floors.update(current => current.map(entry => ({
+      ...entry,
+      rooms: entry.rooms.filter(existing => existing !== room),
+    })))
+    if (JSON.stringify(this.floors()) !== before) {
+      this.saveMetadata()
+    }
   }
 
   /**
@@ -792,79 +1286,11 @@ export class AccessoriesService {
    */
   private generateHelpers() {
     this.accessories.services.forEach((service) => {
-      const serviceX = service as ServiceTypeX
-
-      // Matter accessories use cluster-based control
-      if (serviceX.protocol === 'matter') {
-        if (!serviceX.getCluster) {
-          serviceX.getCluster = (clusterName: string) => {
-            const clusters = serviceX.clusters || {}
-
-            if (!clusters[clusterName]) {
-              return null
-            }
-
-            return {
-              attributes: clusters[clusterName],
-              /**
-               * Fire-and-forget: emits a WebSocket message and resolves immediately.
-               * The promise never rejects; errors are not surfaced to callers.
-               * Try/catch blocks around setAttributes calls are therefore no-ops for
-               * transport errors but kept for documentation and future-proofing.
-               */
-              setAttributes: (attributes: Record<string, unknown>) => new Promise<void>((resolve) => {
-                if (!this.matterReadyForControl) {
-                  console.warn('Matter control attempted but not ready for control:', {
-                    matterReadyForControl: this.matterReadyForControl,
-                    uniqueId: service.uniqueId,
-                    cluster: clusterName,
-                  })
-                  return resolve(undefined)
-                }
-
-                this.io.socket.emit('accessory-control', {
-                  set: {
-                    uniqueId: service.uniqueId,
-                    cluster: clusterName,
-                    attributes,
-                  },
-                })
-                return resolve(undefined)
-              }),
-            }
-          }
-        }
-      } else {
-        // HAP accessories use characteristic-based control
-        if (!service.getCharacteristic) {
-          service.getCharacteristic = ((type: string) => {
-            const characteristic = service.serviceCharacteristics.find(x => x.type === type)
-
-            if (!characteristic) {
-              return null
-            }
-
-            characteristic.setValue = ((value: number | string | boolean) => new Promise<void>((resolve) => {
-              if (!this.hapReadyForControl) {
-                return resolve(undefined)
-              }
-
-              this.io.socket.emit('accessory-control', {
-                set: {
-                  uniqueId: service.uniqueId,
-                  aid: service.aid,
-                  siid: service.iid,
-                  iid: characteristic.iid,
-                  value,
-                },
-              })
-              return resolve(undefined)
-            })) as any
-
-            return characteristic
-          }) as any
-        }
-      }
+      attachControlHelpers(service as ServiceTypeX, {
+        send: payload => this.io.socket.emit('accessory-control', payload),
+        hapReady: () => this.hapReadyForControl,
+        matterReady: () => this.matterReadyForControl,
+      })
     })
   }
 
