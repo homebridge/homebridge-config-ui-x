@@ -9,6 +9,10 @@ export default defineConfig({
       include: ['src/**/*.ts'],
     },
     fileParallelism: false,
+    // GitHub's shared runners (macOS above all) can be several times slower than a local machine,
+    // so CI allows each test and hook 30s instead of failing a release on a slow runner
+    testTimeout: process.env.CI ? 30_000 : 10_000,
+    hookTimeout: process.env.CI ? 30_000 : 10_000,
     // Vitest otherwise adds a large, mostly identical job summary to every
     // operating-system/Node.js combination in the release matrix. Keep GitHub
     // failure annotations, but leave the workflow-level summary concise.
