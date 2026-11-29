@@ -41,6 +41,14 @@ export class AccessoriesController {
   }
 
   @ApiOperation({
+    summary: 'Get the accessory labels and floors for the authenticating user.',
+  })
+  @Get('/metadata')
+  getAccessoryMetadata(@Request() req) {
+    return this.accessoriesService.getAccessoryMetadata(req.user.username)
+  }
+
+  @ApiOperation({
     summary: 'Get a single accessory and refresh its characteristics.',
     description: 'Get the `uniqueId` from `GET /api/accessories`.',
   })

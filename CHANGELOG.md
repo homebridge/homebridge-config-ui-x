@@ -2,6 +2,30 @@
 
 All notable changes to `homebridge-config-ui-x` will be documented in this file. This project tries to adhere to [Semantic Versioning](http://semver.org/).
 
+## v5.31.0 (Pending Release)
+
+### Highlights
+
+- feat(accessories): renovate the accessories tab: search, filters, grouping, room picker, labels and floors
+
+### UI Changes
+
+- feat(accessories): search, filter, group and sort accessories, with counts that follow the other filters, a reset, and a low battery filter
+- feat(accessories): choose an accessory's room from its info dialog, and manage the room layout while filtered without moving hidden accessories
+- feat(accessories): labels and floors for accessories, with group by floor
+- fix(accessories): name bridges by a child bridge's name, then the advertised mdns name from hap-client, then the model
+
+### Other Changes
+
+- fix(build): subset the font awesome fonts from a full copy each time, so an icon added after the first local build is included
+- test: allow slow ci runners 30s per server test and hook and 20s per ui test
+
+### Homebridge Dependencies
+
+- `@homebridge/hap-client` @ `v5.5.0`
+- `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
+- `@homebridge/plugin-ui-utils` @ `v2.3.1`
+
 ## v5.30.2 (2026-11-29)
 
 ### Highlights

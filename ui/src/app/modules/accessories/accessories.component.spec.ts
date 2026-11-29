@@ -1,7 +1,7 @@
 import type { FakeIoNamespace, FakeModalService, FakeSettings, FakeWs } from '@/testing'
 
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core'
-import { TestBed } from '@angular/core/testing'
+import { ComponentFixture, TestBed } from '@angular/core/testing'
 import { provideRouter } from '@angular/router'
 import { TranslatePipe } from '@ngx-translate/core'
 import { DragulaService } from 'ng2-dragula'
@@ -9,6 +9,8 @@ import { Subject } from 'rxjs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AccessoriesService } from '@/app/core/accessories/accessories.service'
+import { DEFAULT_FILTER_STATE } from '@/app/core/accessories/filters/accessory-filters'
+import { ConvertTempPipe } from '@/app/core/pipes/convert-temp.pipe'
 import { AccessoriesComponent } from '@/app/modules/accessories/accessories.component'
 import { AccessorySupportComponent } from '@/app/modules/accessories/accessory-support/accessory-support.component'
 import { AddRoomComponent } from '@/app/modules/accessories/add-room/add-room.component'
@@ -25,11 +27,11 @@ import { provideFakes, provideTestTranslate } from '@/testing/providers'
  * tiles hidden, the model indexes and the DOM indexes no longer line up, and a
  * drop moves an accessory the user was not touching.
  *
- * The fix is that the two are mutually exclusive - manage-layout mode shows
- * everything and suspends the filter, and picking a filter leaves manage-layout
- * mode. That interaction is what most of these specs are about, along with the
- * bridge names, which come from the child-bridge socket rather than the
- * accessory data and so can be missing.
+ * The fix is that the two never share a drag system. Manage-layout mode with no
+ * filter uses dragula, where every tile is shown and the model stays 1-to-1 with
+ * the DOM. With a filter on, manage-layout mode uses CDK drag-and-drop, which moves
+ * accessories by uniqueId, so hidden tiles keep their places. Each bridge is named by
+ * the name it advertises on its accessories.
  */
 describe('accessoriesComponent', () => {
   let settings: FakeSettings
@@ -41,25 +43,26 @@ describe('accessoriesComponent', () => {
   let accessoryData: Subject<any>
   let dragula: Record<string, ReturnType<typeof vi.fn>>
   let dropEvents: Subject<any>
+  let fixture: ComponentFixture<AccessoriesComponent>
 
   /**
    * Build the page.
    * @param options - how to set it up
    * @param options.rooms - the room layout the service reports
    * @param options.availableBridges - the bridges the filter can offer
-   * @param options.selectedBridges - the filter's starting state
-   * @param options.bridgeNames - the username-to-name map the service holds
+   * @param options.filter - the filter's starting state
    * @param options.env - settings env overrides
    * @param options.admin - whether the signed-in user is an admin
+   * @param options.bridgeNames - the username-to-name map the service holds
    * @param options.childBridges - what the child-bridge socket reports
    */
   async function open(options: {
     rooms?: any[]
     availableBridges?: string[]
-    selectedBridges?: string[] | null
-    bridgeNames?: Map<string, string>
+    filter?: Record<string, any>
     env?: Record<string, any>
     admin?: boolean
+    bridgeNames?: Map<string, string>
     childBridges?: Array<{ username: string, name: string }>
   } = {}) {
     TestBed.resetTestingModule()
@@ -76,10 +79,41 @@ describe('accessoriesComponent', () => {
     childIo.socket.respondTo('get-homebridge-child-bridge-status', options.childBridges ?? [])
 
     accessories = {
+      bridgeUsernameToNameMap: new Map<string, string>(options.bridgeNames ?? []),
       rooms: signal(options.rooms ?? []),
       availableBridges: signal(options.availableBridges ?? []),
-      selectedBridges: signal<string[] | null>(options.selectedBridges ?? null),
-      bridgeUsernameToNameMap: options.bridgeNames ?? new Map<string, string>(),
+      layoutSaved: new Subject<void>(),
+      metadataSaved: new Subject<void>(),
+      labels: signal<Record<string, string[]>>({}),
+      floors: signal<any[]>([]),
+      filterContext: vi.fn(() => ({
+        labels: new Map(),
+        floors: [],
+      })),
+      renameRoomInFloors: vi.fn(),
+      removeRoomFromFloors: vi.fn(),
+      setRoomFloor: vi.fn(),
+      filterState: signal<any>({
+        ...DEFAULT_FILTER_STATE,
+        ...(options.filter ?? {}),
+      }),
+      setFilterState: vi.fn((state: any) => accessories.filterState.set(state)),
+      moveServicesToRoom: vi.fn(),
+      getRoomNameForService: vi.fn((uniqueId: string) => accessories.rooms().find((room: any) => room.services.some((service: any) => service.uniqueId === uniqueId))?.name),
+      addRoom: vi.fn((name: string) => {
+        const trimmed = name.trim()
+        const taken = accessories.rooms().some((room: any) => room.name.toLowerCase() === trimmed.toLowerCase())
+        if (!trimmed || taken) {
+          return false
+        }
+        accessories.rooms.update((current: any[]) => [
+          ...current,
+          { name: trimmed, services: [] },
+        ])
+        return true
+      }),
+      placeService: vi.fn(),
+      placeRoom: vi.fn(),
       accessoryData,
       start: vi.fn(async () => undefined),
       stop: vi.fn(),
@@ -115,12 +149,12 @@ describe('accessoriesComponent', () => {
     // layout to do anything useful
     TestBed.overrideComponent(AccessoriesComponent, {
       set: {
-        imports: [TranslatePipe],
+        imports: [TranslatePipe, ConvertTempPipe],
         schemas: [NO_ERRORS_SCHEMA],
       },
     })
 
-    const fixture = TestBed.createComponent(AccessoriesComponent)
+    fixture = TestBed.createComponent(AccessoriesComponent)
     fixture.detectChanges()
     await fixture.whenStable()
 
@@ -129,6 +163,11 @@ describe('accessoriesComponent', () => {
     }
 
     return fixture.componentInstance
+  }
+
+  /** A room as the page receives it. */
+  function roomOf(name: string, services: any[]): any {
+    return { name, services }
   }
 
   /**
@@ -161,28 +200,6 @@ describe('accessoriesComponent', () => {
       expect(accessories.start).toHaveBeenCalled()
     })
 
-    it('shows every bridge the first time the page is opened', async () => {
-      const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: null,
-      })
-
-      // A brand new user has never chosen a filter, and an empty selection means
-      // nothing at all is shown
-      expect(page.selectedBridges()).toEqual(['Homebridge', 'Hue'])
-    })
-
-    it('keeps a filter the user chose earlier', async () => {
-      const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Hue'],
-      })
-
-      // The selection lives on the service so it survives navigating away and
-      // back
-      expect(page.selectedBridges()).toEqual(['Hue'])
-    })
-
     it('starts with the layout locked', async () => {
       const page = await open()
 
@@ -192,28 +209,6 @@ describe('accessoriesComponent', () => {
       expect(page.manageLayoutMode).toBe(false)
     })
 
-    it('hides hidden accessories to begin with', async () => {
-      const page = await open()
-
-      expect(page.hideHidden()).toBe(true)
-    })
-
-    it('offers the filter only when there is something to filter', async () => {
-      expect((await open({ availableBridges: [] })).shouldShowFilters()).toBe(false)
-      expect((await open({
-        availableBridges: ['Homebridge'],
-      })).shouldShowFilters()).toBe(true)
-    })
-
-    it('hides the filter when no plugins are installed', async () => {
-      const page = await open({
-        availableBridges: ['Homebridge'],
-        env: { hasInstalledPlugins: false },
-      })
-
-      expect(page.shouldShowFilters()).toBe(false)
-    })
-
     it('stops the feed when the page closes', async () => {
       await open()
 
@@ -221,190 +216,281 @@ describe('accessoriesComponent', () => {
 
       expect(accessories.stop).toHaveBeenCalled()
     })
+
+    it('uses the saved filter, so the toolbar opens as the user left it', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+        filter: {
+          rooms: ['Kitchen'],
+          showHidden: true,
+        },
+      })
+
+      expect(page.filter().rooms).toEqual(['Kitchen'])
+      expect(page.filter().showHidden).toBe(true)
+    })
+
+    it('does not offer the toolbar when no plugins are installed', async () => {
+      const page = await open({
+        env: { hasInstalledPlugins: false },
+      })
+
+      expect(page.hasPlugins()).toBe(false)
+    })
   })
 
-  describe('deciding which tiles to show', () => {
-    it('shows an accessory from a selected bridge', async () => {
+  describe('the filtered result', () => {
+    it('shows the accessories of every room by default', async () => {
       const page = await open({
-        availableBridges: ['Homebridge'],
-        selectedBridges: ['Homebridge'],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+          roomOf('Office', [
+            makeService({ uniqueId: 'b' }),
+          ]),
+        ],
       })
 
-      expect(page.shouldDisplayService(makeService())).toBe(true)
+      expect(page.groups().map(group => group.key)).toEqual(['Kitchen', 'Office'])
+      expect(page.shownCount()).toBe(2)
+      expect(page.totalCount()).toBe(2)
     })
 
-    it('hides an accessory from a bridge that is filtered out', async () => {
+    it('hides hidden accessories until the user asks for them', async () => {
       const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Hue'],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+            makeService({ uniqueId: 'h', hidden: true }),
+          ]),
+        ],
       })
 
-      expect(page.shouldDisplayService(makeService())).toBe(false)
-    })
+      expect(page.shownCount()).toBe(1)
 
-    it('hides everything when no bridge is selected', async () => {
-      const page = await open({
-        availableBridges: ['Homebridge'],
-        selectedBridges: [],
-      })
-      page.selectedBridges.set([])
-
-      expect(page.shouldDisplayService(makeService())).toBe(false)
-    })
-
-    it('shows everything before a filter has been decided', async () => {
-      const page = await open({ availableBridges: [] })
-      page.selectedBridges.set(null)
-
-      expect(page.shouldDisplayService(makeService())).toBe(true)
-    })
-
-    it('matches on the custom bridge name rather than the reported one', async () => {
-      const page = await open({
-        availableBridges: ['Kitchen Bridge'],
-        selectedBridges: ['Kitchen Bridge'],
-        bridgeNames: new Map([
-          ['0E:11:11:11:11:11', 'Kitchen Bridge'],
-        ]),
+      page.onFilterChange({
+        ...page.filter(),
+        showHidden: true,
       })
 
-      // The bridge name in the filter is the one from the child-bridge socket,
-      // which is what the user renamed it to; the accessory only knows the
-      // original
-      expect(page.shouldDisplayService(makeService())).toBe(true)
+      expect(page.shownCount()).toBe(2)
     })
 
-    it('hides a hidden accessory', async () => {
+    it('narrows to the rooms picked', async () => {
       const page = await open({
-        availableBridges: ['Homebridge'],
-        selectedBridges: ['Homebridge'],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+          roomOf('Office', [
+            makeService({ uniqueId: 'b' }),
+          ]),
+        ],
+        filter: {
+          rooms: ['Office'],
+        },
       })
 
-      expect(page.shouldDisplayService(makeService({ hidden: true }))).toBe(false)
+      expect(page.groups().map(group => group.key)).toEqual(['Office'])
+      expect(page.shownCount()).toBe(1)
     })
 
-    it('shows a hidden accessory once the user asks for it', async () => {
+    it('searches the custom name, ignoring case', async () => {
       const page = await open({
-        availableBridges: ['Homebridge'],
-        selectedBridges: ['Homebridge'],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a', customName: 'Kettle' }),
+            makeService({ uniqueId: 'b', customName: 'Lamp' }),
+          ]),
+        ],
+        filter: { search: 'KETT' },
       })
-      page.hideHidden.set(false)
 
-      expect(page.shouldDisplayService(makeService({ hidden: true }))).toBe(true)
+      expect(page.groups()[0].services.map(service => service.uniqueId)).toEqual(['a'])
     })
 
-    it('shows an accessory with no bridge of its own', async () => {
+    it('filters by the bridge name each accessory advertises', async () => {
       const page = await open({
-        availableBridges: ['Homebridge'],
-        selectedBridges: [],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({
+              uniqueId: 'a',
+              instance: { username: 'AA:11', name: 'Kitchen Bridge' },
+            }),
+            makeService({
+              uniqueId: 'b',
+              instance: { username: 'BB:22', name: 'Homebridge' },
+            }),
+          ]),
+        ],
+        availableBridges: ['Kitchen Bridge', 'Homebridge'],
+        filter: {
+          bridges: ['Kitchen Bridge'],
+        },
       })
 
-      // Nothing to filter it by, so filtering it out would make it unreachable
-      expect(page.shouldDisplayService(makeService({ instance: undefined }))).toBe(true)
+      expect(page.groups()[0].services.map(service => service.uniqueId)).toEqual(['a'])
+    })
+
+    it('drops rooms with nothing left once a filter is on', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a', customName: 'Kettle' }),
+          ]),
+          roomOf('Office', [
+            makeService({ uniqueId: 'b', customName: 'Lamp' }),
+          ]),
+        ],
+        filter: { search: 'lamp' },
+      })
+
+      expect(page.groups().map(group => group.key)).toEqual(['Office'])
+    })
+
+    it('groups by category, keyed by the category', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a', type: 'Lightbulb' }),
+            makeService({ uniqueId: 'b', type: 'TemperatureSensor' }),
+          ]),
+        ],
+        filter: { groupBy: 'category' },
+      })
+
+      expect(page.groups().map(group => group.key)).toEqual(['lights', 'sensors'])
+      expect(page.groups().map(group => group.label)).toEqual(['accessories.categories.lights', 'accessories.categories.sensors'])
+    })
+
+    it('sorts by name when asked', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'b', customName: 'Lamp' }),
+            makeService({ uniqueId: 'a', customName: 'Kettle' }),
+          ]),
+        ],
+        filter: { sortBy: 'name' },
+      })
+
+      expect(page.groups()[0].services.map(service => service.uniqueId)).toEqual(['a', 'b'])
     })
 
     it('shows absolutely everything in manage layout mode', async () => {
       const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Hue'],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+            makeService({ uniqueId: 'h', hidden: true }),
+          ]),
+        ],
       })
 
       page.toggleManageLayout()
+      fixture.detectChanges()
 
-      // The heart of #2790: the dragula model and the DOM have to stay 1-to-1,
-      // and a hidden tile breaks that, so every filter is suspended here
-      expect(page.shouldDisplayService(makeService())).toBe(true)
-      expect(page.shouldDisplayService(makeService({ hidden: true }))).toBe(true)
+      // The drag model and the DOM must match one-to-one, so the hidden tile is still drawn
+      expect(fixture.nativeElement.querySelectorAll('app-accessory-tile').length).toBe(2)
     })
   })
 
   describe('manage layout mode', () => {
-    it('unlocks the layout and remembers the filter', async () => {
+    it('unlocks the layout and keeps the filter while on', async () => {
       const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Hue'],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+        filter: {
+          rooms: ['Kitchen'],
+          showHidden: true,
+        },
       })
 
       page.toggleManageLayout()
 
       expect(page.manageLayoutMode).toBe(true)
       expect(page.layoutLocked()).toBe(false)
+      expect(page.filter().rooms).toEqual(['Kitchen'])
+      expect(page.filter().showHidden).toBe(true)
     })
 
-    it('puts the filter back when the user leaves it', async () => {
+    it('keeps the grouping, sort and filters unchanged when manage layout turns on and off', async () => {
       const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Hue'],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+        filter: {
+          groupBy: 'category',
+          sortBy: 'name',
+          rooms: ['Kitchen'],
+        },
       })
+      const before = {
+        ...page.filter(),
+      }
 
       page.toggleManageLayout()
-      page.toggleManageLayout()
+      expect(page.filter()).toEqual(before)
 
-      // Rearranging rooms is not meant to lose the filter the user was working
-      // with beforehand
-      expect(page.selectedBridges()).toEqual(['Hue'])
-      expect(page.layoutLocked()).toBe(true)
+      page.toggleManageLayout()
       expect(page.manageLayoutMode).toBe(false)
-    })
-
-    it('shows no bridge as selected while rearranging', async () => {
-      const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Hue'],
-      })
-
-      page.toggleManageLayout()
-
-      // The filter is suspended rather than changed, so showing a tick would
-      // claim a filter that is not being applied
-      expect(page.isBridgeSelected('Hue')).toBe(false)
-      expect(page.isShowingAllBridges).toBe(false)
-    })
-
-    it('leaves manage mode when a bridge is picked from the filter', async () => {
-      const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Hue'],
-      })
-      page.toggleManageLayout()
-
-      page.toggleBridge('Homebridge')
-
-      // Picking a filter is the user saying they are done rearranging; carrying
-      // on with a filter applied is the state that reorders the wrong accessory
-      expect(page.manageLayoutMode).toBe(false)
-      expect(page.selectedBridges()).toEqual(['Homebridge'])
       expect(page.layoutLocked()).toBe(true)
+      expect(page.filter()).toEqual(before)
+      expect(accessories.setFilterState).not.toHaveBeenCalled()
     })
 
-    it('leaves manage mode when all bridges are picked', async () => {
+    it('lets the user change the grouping, sort and filters while manage layout is on', async () => {
       const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Hue'],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
       })
       page.toggleManageLayout()
 
-      page.clearBridgeFilter()
+      page.onFilterChange({
+        ...page.filter(),
+        groupBy: 'bridge',
+        sortBy: 'name',
+      })
 
-      expect(page.manageLayoutMode).toBe(false)
-      expect(page.selectedBridges()).toEqual(['Homebridge', 'Hue'])
-      expect(page.layoutLocked()).toBe(true)
+      expect(page.filter().groupBy).toBe('bridge')
+      expect(page.filter().sortBy).toBe('name')
+      expect(page.manageLayoutMode).toBe(true)
     })
 
-    it('does not restore the old filter when leaving through the filter', async () => {
+    it('keeps manage mode when a filter is picked, and keeps the layout unlocked', async () => {
       const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Hue'],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+        filter: {
+          rooms: ['Kitchen'],
+        },
       })
-      page.toggleManageLayout()
-      page.toggleBridge('Homebridge')
 
       page.toggleManageLayout()
-      page.toggleManageLayout()
+      page.onFilterChange({
+        ...page.filter(),
+        rooms: ['Office'],
+      })
 
-      // The remembered selection is cleared on that exit, so a later round trip
-      // restores what the user last chose rather than something older
-      expect(page.selectedBridges()).toEqual(['Homebridge'])
+      expect(page.manageLayoutMode).toBe(true)
+      expect(page.layoutLocked()).toBe(false)
+      expect(page.filter().rooms).toEqual(['Office'])
     })
 
     it('only allows dragging while in manage layout mode', async () => {
@@ -467,94 +553,129 @@ describe('accessoriesComponent', () => {
     })
   })
 
-  describe('the bridge filter', () => {
-    it('adds and removes a bridge', async () => {
+  describe('the toolbar filter', () => {
+    it('applies the filter the toolbar emits, and saves it', async () => {
       const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Homebridge'],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
       })
 
-      page.toggleBridge('Hue')
-      expect(page.selectedBridges()).toEqual(['Homebridge', 'Hue'])
-
-      page.toggleBridge('Homebridge')
-      expect(page.selectedBridges()).toEqual(['Hue'])
-    })
-
-    it('reports which bridges are selected', async () => {
-      const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Hue'],
+      page.onFilterChange({
+        ...page.filter(),
+        search: 'kettle',
       })
 
-      expect(page.isBridgeSelected('Hue')).toBe(true)
-      expect(page.isBridgeSelected('Homebridge')).toBe(false)
+      expect(accessories.setFilterState).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'kettle' }))
+      expect(page.filter().search).toBe('kettle')
+    })
+  })
+
+  describe('collapsing groups', () => {
+    afterEach(() => {
+      localStorage.clear()
     })
 
-    it('knows when everything is shown', async () => {
+    it('collapses a group and remembers it', async () => {
       const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Homebridge', 'Hue'],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
       })
 
-      expect(page.isShowingAllBridges).toBe(true)
+      page.toggleGroup(page.groups()[0])
+
+      expect(page.isCollapsed(page.groups()[0])).toBe(true)
+      expect(localStorage.getItem('accessories-collapsed-v1')).toContain('room:Kitchen')
     })
 
-    it('does not call an empty list of bridges "all"', async () => {
-      const page = await open({ availableBridges: [], selectedBridges: [] })
-
-      // With nothing to select, "all bridges" would light up on a page showing
-      // no filter at all
-      expect(page.isShowingAllBridges).toBe(false)
-    })
-
-    it('unselects everything when all are already selected', async () => {
+    it('opens with the groups collapsed last time', async () => {
+      localStorage.setItem('accessories-collapsed-v1', JSON.stringify(['room:Kitchen']))
       const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Homebridge', 'Hue'],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
       })
 
-      page.clearBridgeFilter()
-
-      expect(page.selectedBridges()).toEqual([])
+      expect(page.isCollapsed(page.groups()[0])).toBe(true)
     })
 
-    it('selects everything when only some are selected', async () => {
+    it('ignores saved data it cannot read', async () => {
+      localStorage.setItem('accessories-collapsed-v1', '{not json')
       const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Hue'],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
       })
 
-      page.clearBridgeFilter()
-
-      expect(page.selectedBridges()).toEqual(['Homebridge', 'Hue'])
+      expect(page.isCollapsed(page.groups()[0])).toBe(false)
     })
 
-    it('locks the layout again whenever the filter changes', async () => {
+    it('collapses every group, then expands them all', async () => {
       const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Hue'],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+          roomOf('Office', [
+            makeService({ uniqueId: 'b' }),
+          ]),
+        ],
       })
-      page.toggleLayoutLock()
-      expect(page.layoutLocked()).toBe(false)
 
-      page.toggleBridge('Homebridge')
+      page.toggleAllGroups()
+      expect(page.allCollapsed()).toBe(true)
 
-      // An unlocked layout plus an active filter is exactly the combination that
-      // reorders the wrong accessory
-      expect(page.layoutLocked()).toBe(true)
+      page.toggleAllGroups()
+      expect(page.allCollapsed()).toBe(false)
+      expect(page.groups().some(group => page.isCollapsed(group))).toBe(false)
+    })
+  })
+
+  describe('room badges', () => {
+    it('hides the badges that are zero', async () => {
+      await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a', type: 'Switch' }),
+          ]),
+        ],
+      })
+      fixture.detectChanges()
+
+      expect(fixture.nativeElement.querySelectorAll('.badge-summary').length).toBe(0)
     })
 
-    it('locks the layout again when the filter is cleared', async () => {
-      const page = await open({
-        availableBridges: ['Homebridge', 'Hue'],
-        selectedBridges: ['Hue'],
+    it('shows the average temperature of the room', async () => {
+      await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({
+              uniqueId: 'a',
+              type: 'TemperatureSensor',
+              values: { CurrentTemperature: 20 },
+            }),
+            makeService({
+              uniqueId: 'b',
+              type: 'TemperatureSensor',
+              values: { CurrentTemperature: 22 },
+            }),
+          ]),
+        ],
       })
-      page.toggleLayoutLock()
+      fixture.detectChanges()
 
-      page.clearBridgeFilter()
-
-      expect(page.layoutLocked()).toBe(true)
+      const badges = fixture.nativeElement.querySelectorAll('.badge-summary')
+      expect(badges.length).toBe(1)
+      expect(badges[0].textContent).toContain('21')
     })
   })
 
@@ -629,24 +750,39 @@ describe('accessoriesComponent', () => {
         childBridges: [
           { username: '0E:11:11:11:11:11', name: 'Kitchen Bridge' },
         ],
+        rooms: [
+          roomOf('Kitchen', [
+            makeService(),
+          ]),
+        ],
         availableBridges: ['Kitchen Bridge'],
-        selectedBridges: ['Kitchen Bridge'],
+        filter: {
+          bridges: ['Kitchen Bridge'],
+        },
       })
 
       // The name the user gave the bridge only exists on this feed, and it is
       // what the filter matches against
-      expect(page.shouldDisplayService(makeService())).toBe(true)
+      expect(page.shownCount()).toBe(1)
     })
 
     it('picks up a bridge renamed while the page is open', async () => {
       const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService(),
+          ]),
+        ],
         availableBridges: ['Kitchen Bridge'],
-        selectedBridges: ['Kitchen Bridge'],
+        filter: {
+          bridges: ['Kitchen Bridge'],
+        },
       })
+      expect(page.shownCount()).toBe(0)
 
       childIo.socket.fire('child-bridge-status-update', { username: '0E:11:11:11:11:11', name: 'Kitchen Bridge' })
 
-      expect(page.shouldDisplayService(makeService())).toBe(true)
+      expect(page.shownCount()).toBe(1)
     })
 
     it('re-reads the available bridges when the accessories change', async () => {
@@ -1056,6 +1192,26 @@ describe('accessoriesComponent', () => {
       page.updateAvailableBridges()
     }
 
+    it('names a child bridge from the child-bridge feed and the main bridge from its advertised name', async () => {
+      const page = await open({
+        rooms: [
+          room([
+            service('0E:11:11:11:11:11', 'homebridge'),
+            service('0E:22:22:22:22:22', 'Hue Bridge 3F2A'),
+          ]),
+        ],
+        childBridges: [
+          { username: '0E:22:22:22:22:22', name: 'Hue' },
+        ],
+      })
+
+      recompute(page)
+
+      expect(accessories.availableBridges()).toEqual(['homebridge', 'Hue'])
+      const names = page.labelledRooms()[0].services.map((s: any) => s.instance.name)
+      expect(names).toEqual(['homebridge', 'Hue'])
+    })
+
     it('lists the bridge each accessory belongs to', async () => {
       const page = await open({
         rooms: [
@@ -1088,21 +1244,18 @@ describe('accessoriesComponent', () => {
       expect(accessories.availableBridges()).toEqual(['Homebridge', 'Apple Bridge', 'Zebra Bridge'])
     })
 
-    it('prefers the name the user gave a bridge in the config', async () => {
+    it('names each bridge by the name it advertises', async () => {
       const page = await open({
         rooms: [
           room([
-            service('0E:22:22:22:22:22', 'homebridge-example'),
+            service('0E:22:22:22:22:22', 'Kitchen Bridge'),
           ]),
         ],
-        bridgeNames: new Map([
-          ['0E:22:22:22:22:22', 'My Own Name'],
-        ]),
       })
 
       recompute(page)
 
-      expect(accessories.availableBridges()).toEqual(['My Own Name'])
+      expect(accessories.availableBridges()).toEqual(['Kitchen Bridge'])
     })
 
     it('lists a bridge once however many accessories it has', async () => {
@@ -1134,70 +1287,7 @@ describe('accessoriesComponent', () => {
       expect(accessories.availableBridges()).toEqual([])
     })
 
-    it('selects every bridge the first time the list is built', async () => {
-      // The filter starts as "show everything"
-      const page = await open({
-        rooms: [
-          room([
-            service('0E:11:11:11:11:11', 'Homebridge'),
-          ]),
-        ],
-        selectedBridges: null,
-      })
-
-      recompute(page)
-
-      expect(accessories.selectedBridges()).toEqual(['Homebridge'])
-    })
-
-    it('keeps showing everything when a new bridge appears', async () => {
-      const page = await open({
-        rooms: [
-          room([
-            service('0E:11:11:11:11:11', 'Homebridge'),
-          ]),
-        ],
-        availableBridges: ['Homebridge'],
-        selectedBridges: ['Homebridge'],
-      })
-      accessories.rooms.set([
-        room([
-          service('0E:11:11:11:11:11', 'Homebridge'),
-          service('0E:22:22:22:22:22', 'New Bridge'),
-        ]),
-      ])
-
-      recompute(page)
-
-      expect(accessories.selectedBridges()).toEqual(['Homebridge', 'New Bridge'])
-    })
-
-    it('leaves a narrowed filter narrowed when a new bridge appears', async () => {
-      // The user deliberately hid a bridge; a new one must not undo that
-      const page = await open({
-        rooms: [
-          room([
-            service('0E:11:11:11:11:11', 'Homebridge'),
-            service('0E:22:22:22:22:22', 'Kitchen Bridge'),
-          ]),
-        ],
-        availableBridges: ['Homebridge', 'Kitchen Bridge'],
-        selectedBridges: ['Homebridge'],
-      })
-      accessories.rooms.set([
-        room([
-          service('0E:11:11:11:11:11', 'Homebridge'),
-          service('0E:22:22:22:22:22', 'Kitchen Bridge'),
-          service('0E:33:33:33:33:33', 'New Bridge'),
-        ]),
-      ])
-
-      recompute(page)
-
-      expect(accessories.selectedBridges()).toEqual(['Homebridge'])
-    })
-
-    it('drops a selected bridge that has gone away', async () => {
+    it('lists the bridges now present, dropping one that has gone', async () => {
       // ⚠️ Only when the new list is not *shorter* than the old one — a shorter list
       // is treated as the names not having arrived yet (see the case below), so a
       // bridge that really has gone is dropped when another appears in its place
@@ -1209,13 +1299,11 @@ describe('accessoriesComponent', () => {
           ]),
         ],
         availableBridges: ['Apple Bridge', 'Gone Bridge'],
-        selectedBridges: ['Gone Bridge'],
       })
 
       recompute(page)
 
       expect(accessories.availableBridges()).toEqual(['Apple Bridge', 'New Bridge'])
-      expect(accessories.selectedBridges()).not.toContain('Gone Bridge')
     })
 
     it('keeps a bridge in the list when the new pass is shorter', async () => {
@@ -1228,12 +1316,11 @@ describe('accessoriesComponent', () => {
           ]),
         ],
         availableBridges: ['Apple Bridge', 'Kitchen Bridge'],
-        selectedBridges: ['Kitchen Bridge'],
       })
 
       recompute(page)
 
-      expect(accessories.selectedBridges()).toEqual(['Kitchen Bridge'])
+      expect(accessories.availableBridges()).toEqual(['Apple Bridge', 'Kitchen Bridge'])
     })
 
     it('ignores a pass that sees fewer bridges than the last one', async () => {
@@ -1247,7 +1334,6 @@ describe('accessoriesComponent', () => {
           ]),
         ],
         availableBridges: ['Homebridge', 'Kitchen Bridge'],
-        selectedBridges: ['Homebridge', 'Kitchen Bridge'],
       })
 
       recompute(page)
@@ -1263,12 +1349,400 @@ describe('accessoriesComponent', () => {
           ]),
         ],
         availableBridges: ['Homebridge'],
-        selectedBridges: ['Homebridge'],
       })
 
       recompute(page)
 
-      expect(accessories.selectedBridges()).toEqual(['Homebridge'])
+      expect(accessories.availableBridges()).toEqual(['Homebridge'])
+    })
+  })
+
+  describe('moving tiles', () => {
+    it('shows no per-tile move menu on the tiles, and moves tiles by drag only', async () => {
+      await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'kettle' }),
+          ]),
+          roomOf('Office', []),
+        ],
+        filter: {
+          groupBy: 'room',
+          rooms: ['Kitchen'],
+        },
+      })
+
+      expect(fixture.nativeElement.querySelector('.accessory-move')).toBeNull()
+      expect(fixture.nativeElement.querySelector('.accessory-move-toggle')).toBeNull()
+    })
+
+    it('drops a tile into another room group and moves it by its uniqueId', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'kettle' }),
+          ]),
+          roomOf('Office', []),
+        ],
+        filter: {
+          groupBy: 'room',
+          rooms: ['Kitchen'],
+        },
+      })
+      const from = { data: 'Kitchen' }
+      const to = { data: 'Office' }
+
+      page.onRoomDrop({
+        previousContainer: from,
+        container: to,
+        item: { data: 'kettle' },
+      } as any)
+
+      expect(accessories.moveServicesToRoom).toHaveBeenCalledTimes(1)
+      expect(accessories.moveServicesToRoom).toHaveBeenCalledWith(['kettle'], 'Office')
+    })
+
+    it('ignores a drop within the same room group', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'kettle' }),
+            makeService({ uniqueId: 'ceiling' }),
+          ]),
+        ],
+        filter: {
+          groupBy: 'room',
+          rooms: ['Kitchen'],
+        },
+      })
+      const group = { data: 'Kitchen' }
+
+      page.onRoomDrop({
+        previousContainer: group,
+        container: group,
+        item: { data: 'kettle' },
+      } as any)
+
+      expect(accessories.moveServicesToRoom).not.toHaveBeenCalled()
+    })
+
+    it('does not allow drops between rooms while no filter is on', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'kettle' }),
+          ]),
+          roomOf('Office', []),
+        ],
+        filter: { groupBy: 'room' },
+      })
+
+      expect(page.canDragBetweenRooms()).toBe(false)
+      page.onRoomDrop({
+        previousContainer: { data: 'Kitchen' },
+        container: { data: 'Office' },
+        item: { data: 'kettle' },
+      } as any)
+
+      expect(accessories.moveServicesToRoom).not.toHaveBeenCalled()
+    })
+
+    it('keeps the filtered drag off the normal view while in manage layout mode', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'kettle' }),
+          ]),
+          roomOf('Office', []),
+        ],
+        filter: {
+          groupBy: 'room',
+          rooms: ['Kitchen'],
+        },
+      })
+      expect(page.canDragBetweenRooms()).toBe(true)
+
+      page.manageLayoutMode = true
+
+      expect(page.canDragBetweenRooms()).toBe(false)
+    })
+  })
+
+  describe('manage layout with a filter', () => {
+    /** Kitchen has a hidden tile between visible ones; the filter keeps Kitchen and Office in view */
+    async function openFiltered() {
+      return open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+            makeService({ uniqueId: 'h', hidden: true }),
+            makeService({ uniqueId: 'b' }),
+            makeService({ uniqueId: 'c' }),
+          ]),
+          roomOf('Hall', [
+            makeService({ uniqueId: 'hall-1' }),
+          ]),
+          roomOf('Office', [
+            makeService({ uniqueId: 'x' }),
+            makeService({ uniqueId: 'y' }),
+          ]),
+        ],
+        filter: {
+          groupBy: 'room',
+          rooms: ['Kitchen', 'Office'],
+        },
+      })
+    }
+
+    it('places a tile reordered within a room by its visible neighbours', async () => {
+      const page = await openFiltered()
+      page.toggleManageLayout()
+      const group = { data: 'Kitchen' }
+
+      // Visible Kitchen is a, b, c. c moves to the top.
+      page.onRoomDrop({
+        previousContainer: group,
+        container: group,
+        item: { data: 'c' },
+        previousIndex: 2,
+        currentIndex: 0,
+      } as any)
+
+      expect(accessories.placeService).toHaveBeenCalledWith('c', 'Kitchen', 'a', null)
+      expect(accessories.moveServicesToRoom).not.toHaveBeenCalled()
+    })
+
+    it('places a tile moved into another room between its visible neighbours', async () => {
+      const page = await openFiltered()
+      page.toggleManageLayout()
+
+      // Visible Office is x, y. a is dropped at position 1, between x and y.
+      page.onRoomDrop({
+        previousContainer: { data: 'Kitchen' },
+        container: { data: 'Office' },
+        item: { data: 'a' },
+        previousIndex: 0,
+        currentIndex: 1,
+      } as any)
+
+      expect(accessories.placeService).toHaveBeenCalledWith('a', 'Office', 'y', 'x')
+    })
+
+    it('reorders a room by its visible neighbours', async () => {
+      const page = await openFiltered()
+      page.toggleManageLayout()
+
+      // Every room is a row now, Kitchen, Hall, Office. Kitchen moves to the end, after Office.
+      page.onRoomReorder({
+        previousIndex: 0,
+        currentIndex: 2,
+      } as any)
+
+      expect(accessories.placeRoom).toHaveBeenCalledWith('Kitchen', null, 'Office')
+    })
+
+    it('uses dragula with no filter, and CDK with a filter, never both', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+      })
+      const servicesGroup = dragula.createGroup.mock.calls.find(call => call[0] === 'services-bag')![1]
+      const tile = document.createElement('div')
+
+      page.toggleManageLayout()
+      expect(page.usesDragula()).toBe(true)
+      expect(page.manageFiltered()).toBe(false)
+      expect(page.tilesDraggable()).toBe(false)
+      expect(servicesGroup.moves(tile, null, tile)).toBe(true)
+
+      page.onFilterChange({
+        ...page.filter(),
+        rooms: ['Kitchen'],
+      })
+      expect(page.usesDragula()).toBe(false)
+      expect(page.manageFiltered()).toBe(true)
+      expect(page.tilesDraggable()).toBe(true)
+      expect(servicesGroup.moves(tile, null, tile)).toBe(false)
+    })
+
+    it('renders every room in filtered manage mode, including empty ones', async () => {
+      const page = await openFiltered()
+      page.toggleManageLayout()
+      fixture.detectChanges()
+
+      // Hall has only filtered-out services, so it has no visible tiles but is still a row
+      expect(fixture.nativeElement.querySelectorAll('section.accessory-group').length).toBe(3)
+      expect(fixture.nativeElement.textContent).toContain('accessories.manage_no_matches')
+    })
+
+    it('drops a tile into an empty room, placed at the end of its full list', async () => {
+      const page = await openFiltered()
+      page.toggleManageLayout()
+
+      page.onRoomDrop({
+        previousContainer: { data: 'Kitchen' },
+        container: { data: 'Hall' },
+        item: { data: 'a' },
+        previousIndex: 0,
+        currentIndex: 0,
+      } as any)
+
+      expect(accessories.placeService).toHaveBeenCalledWith('a', 'Hall', null, null)
+    })
+
+    it('reorders an empty room by its neighbours', async () => {
+      const page = await openFiltered()
+      page.toggleManageLayout()
+
+      // Rows are Kitchen, Hall, Office. Hall moves to the top, before Kitchen.
+      page.onRoomReorder({
+        previousIndex: 1,
+        currentIndex: 0,
+      } as any)
+
+      expect(accessories.placeRoom).toHaveBeenCalledWith('Hall', 'Kitchen', null)
+    })
+  })
+
+  describe('manage layout views', () => {
+    /** Two rooms, one with two tiles, so a drop has something to move */
+    async function openView(filter: Record<string, any>) {
+      return open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'kettle' }),
+            makeService({ uniqueId: 'ceiling' }),
+          ]),
+          roomOf('Office', []),
+        ],
+        filter,
+      })
+    }
+
+    it('uses dragula for room grouping in manual sort with no filter, and shows the layout hint', async () => {
+      const page = await openView({ groupBy: 'room', sortBy: 'manual' })
+      const servicesGroup = dragula.createGroup.mock.calls.find(call => call[0] === 'services-bag')![1]
+      const tile = document.createElement('div')
+
+      page.toggleManageLayout()
+      fixture.detectChanges()
+
+      expect(page.manageView()).toBe('dragula')
+      expect(page.usesDragula()).toBe(true)
+      expect(page.manageFiltered()).toBe(false)
+      expect(page.manageSorted()).toBe(false)
+      expect(page.tilesDraggable()).toBe(false)
+      expect(servicesGroup.moves(tile, null, tile)).toBe(true)
+      expect(fixture.nativeElement.textContent).toContain('accessories.manage_layout_hint')
+    })
+
+    it('uses CDK with every room and room reordering for room grouping in manual sort with a filter', async () => {
+      const page = await openView({
+        groupBy: 'room',
+        sortBy: 'manual',
+        rooms: ['Kitchen'],
+      })
+      const servicesGroup = dragula.createGroup.mock.calls.find(call => call[0] === 'services-bag')![1]
+      const tile = document.createElement('div')
+
+      page.toggleManageLayout()
+      fixture.detectChanges()
+
+      expect(page.manageView()).toBe('filtered')
+      expect(page.usesDragula()).toBe(false)
+      expect(page.manageFiltered()).toBe(true)
+      expect(page.tilesDraggable()).toBe(true)
+      expect(page.displayGroups().map(group => group.key)).toEqual(['Kitchen', 'Office'])
+      expect(servicesGroup.moves(tile, null, tile)).toBe(false)
+      expect(fixture.nativeElement.textContent).toContain('accessories.manage_filtered_hint')
+    })
+
+    it('moves tiles between rooms only, with room reordering off, for room grouping in another sort', async () => {
+      const page = await openView({ groupBy: 'room', sortBy: 'name' })
+      const servicesGroup = dragula.createGroup.mock.calls.find(call => call[0] === 'services-bag')![1]
+      const tile = document.createElement('div')
+
+      page.toggleManageLayout()
+      fixture.detectChanges()
+
+      expect(page.manageView()).toBe('sorted')
+      expect(page.usesDragula()).toBe(false)
+      expect(page.manageFiltered()).toBe(false)
+      expect(page.manageSorted()).toBe(true)
+      expect(page.tilesDraggable()).toBe(true)
+      expect(servicesGroup.moves(tile, null, tile)).toBe(false)
+      expect(fixture.nativeElement.textContent).toContain('accessories.manage_sorted_hint')
+    })
+
+    it('disables tile drag when not grouped by room, and shows the group-by-room hint', async () => {
+      const page = await openView({ groupBy: 'category' })
+
+      page.toggleManageLayout()
+      fixture.detectChanges()
+
+      expect(page.manageView()).toBe('ungrouped')
+      expect(page.usesDragula()).toBe(false)
+      expect(page.tilesDraggable()).toBe(false)
+      expect(page.manageRoomRows()).toBe(false)
+      expect(fixture.nativeElement.textContent).toContain('accessories.manage_ungrouped_hint')
+    })
+
+    it('moves a tile into another room when sorted, appending it, with one call', async () => {
+      const page = await openView({ groupBy: 'room', sortBy: 'name' })
+      page.toggleManageLayout()
+
+      page.onRoomDrop({
+        previousContainer: { data: 'Kitchen' },
+        container: { data: 'Office' },
+        item: { data: 'kettle' },
+      } as any)
+
+      expect(accessories.moveServicesToRoom).toHaveBeenCalledTimes(1)
+      expect(accessories.moveServicesToRoom).toHaveBeenCalledWith(['kettle'], 'Office')
+      expect(accessories.placeService).not.toHaveBeenCalled()
+    })
+
+    it('does nothing for a drop within the same room when sorted', async () => {
+      const page = await openView({ groupBy: 'room', sortBy: 'name' })
+      page.toggleManageLayout()
+      const group = { data: 'Kitchen' }
+
+      page.onRoomDrop({
+        previousContainer: group,
+        container: group,
+        item: { data: 'kettle' },
+        previousIndex: 0,
+        currentIndex: 1,
+      } as any)
+
+      expect(accessories.moveServicesToRoom).not.toHaveBeenCalled()
+      expect(accessories.placeService).not.toHaveBeenCalled()
+    })
+
+    it('does not reorder rooms when sorted', async () => {
+      const page = await openView({ groupBy: 'room', sortBy: 'name' })
+      page.toggleManageLayout()
+
+      page.onRoomReorder({ previousIndex: 0, currentIndex: 1 } as any)
+
+      expect(accessories.placeRoom).not.toHaveBeenCalled()
+    })
+
+    it('does not move tiles between groups when not grouped by room, even in manage layout', async () => {
+      const page = await openView({ groupBy: 'category' })
+      page.toggleManageLayout()
+
+      page.onRoomDrop({
+        previousContainer: { data: 'Kitchen' },
+        container: { data: 'Office' },
+        item: { data: 'kettle' },
+      } as any)
+
+      expect(accessories.moveServicesToRoom).not.toHaveBeenCalled()
+      expect(accessories.placeService).not.toHaveBeenCalled()
     })
   })
 })
