@@ -189,6 +189,12 @@ describe('SettingsComponent', () => {
         'f',
       ],
       [
+        'uiCamerasFormControl',
+        false,
+        'accessoryCameras',
+        false,
+      ],
+      [
         'uiMenuFormControl',
         'freeze',
         'menuMode',
@@ -265,6 +271,14 @@ describe('SettingsComponent', () => {
       await change('uiMetricsFormControl', false)
 
       expect(uiPatch()).toMatchObject({ disableServerMetricsMonitoring: true })
+    })
+
+    it('turns the camera switch into the accessoryCameras option, on by default', async () => {
+      expect(component.uiCamerasFormControl.value).toBe(true)
+
+      await change('uiCamerasFormControl', false)
+
+      expect(uiPatch()).toMatchObject({ accessoryCameras: false })
     })
 
     it('turns the login switch into an auth mode', async () => {
@@ -1061,6 +1075,12 @@ describe('SettingsComponent', () => {
         control: 'uiMetricsFormControl',
         value: false,
         saving: 'uiMetricsIsSaving',
+        ...UI_CONFIG,
+      },
+      {
+        control: 'uiCamerasFormControl',
+        value: false,
+        saving: 'uiCamerasIsSaving',
         ...UI_CONFIG,
       },
       {
