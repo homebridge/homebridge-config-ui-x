@@ -1,0 +1,52 @@
+<div class="modal-content">
+  <div class="modal-header">
+    <div>
+      <p class="grey-text small mb-0">{{ 'accessories.live_view.title' | translate }}</p>
+      <h5 class="modal-title">{{ name }}</h5>
+    </div>
+    <button
+      type="button"
+      class="btn-close"
+      [attr.aria-label]="'form.button_close' | translate"
+      (click)="dismiss()"
+    ></button>
+  </div>
+  <div class="modal-body">
+    @if (supported()) {
+      <video #video class="w-100 bg-black rounded" autoplay playsinline muted></video>
+    }
+    <p
+      class="mt-3 mb-0"
+      role="status"
+      aria-live="polite"
+      [class.red-text]="state().status === 'error'"
+      [class.grey-text]="state().status !== 'error'"
+    >
+      {{ status().key | translate: status().params }}
+    </p>
+    @if (supported() && transcoded()) {
+      <p class="grey-text small mt-1 mb-0">{{ 'accessories.live_view.transcoded' | translate }}</p>
+    }
+  </div>
+  <div class="modal-footer">
+    @if (supported() && audio()) {
+      <button
+        type="button"
+        class="btn btn-outline-secondary me-auto"
+        [attr.aria-pressed]="unmuted()"
+        (click)="toggleSound()"
+      >
+        <i
+          class="fas me-1"
+          aria-hidden="true"
+          [class.fa-volume-high]="unmuted()"
+          [class.fa-volume-xmark]="!unmuted()"
+        ></i>
+        {{ 'accessories.live_view.sound' | translate }}
+      </button>
+    }
+    <button type="button" class="btn btn-secondary" (click)="dismiss()">
+      {{ 'form.button_close' | translate }}
+    </button>
+  </div>
+</div>

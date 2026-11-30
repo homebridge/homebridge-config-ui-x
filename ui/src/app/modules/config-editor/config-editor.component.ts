@@ -1099,6 +1099,12 @@ export class ConfigEditorComponent implements OnInit, OnDestroy {
                             },
                           ],
                         },
+                        accessoryCameras: {
+                          title: this.$translate.instant('settings.display.cameras'),
+                          description: this.$translate.instant('settings.display.cameras_desc'),
+                          type: 'boolean',
+                          default: true,
+                        },
                         temp: {
                           title: this.$translate.instant('settings.linux.temp'),
                           type: 'string',

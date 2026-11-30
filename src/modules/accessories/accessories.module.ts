@@ -8,6 +8,7 @@ import { LoggerModule } from '../../core/logger/logger.module.js'
 import { AccessoriesController } from './accessories.controller.js'
 import { AccessoriesGateway } from './accessories.gateway.js'
 import { AccessoriesService } from './accessories.service.js'
+import { CameraStreamsService } from './camera/camera-streams.service.js'
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { AccessoriesService } from './accessories.service.js'
   providers: [
     AccessoriesService,
     AccessoriesGateway,
+    CameraStreamsService,
   ],
   exports: [
     AccessoriesService,

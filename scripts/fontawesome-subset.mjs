@@ -21,6 +21,7 @@ import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
+import process from 'node:process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -125,9 +126,16 @@ const names = [...icons].sort()
 const fonts = ['fa-solid-900.woff2', 'fa-regular-400.woff2', 'fa-brands-400.woff2']
 
 // Subset from the full fonts every time, not from the previous run's subset
+// The full solid font is over 100 KiB; a smaller one is a previous run's subset and must never become the copy
+const FULL_SOLID_MIN_BYTES = 50 * 1024
 const fullDir = resolve(faWebfontsDir, '.full')
-if (!existsSync(fullDir)) {
-  mkdirSync(fullDir)
+const fullCopyIsSubset = existsSync(fullDir) && fileSize(resolve(fullDir, 'fa-solid-900.woff2')) < FULL_SOLID_MIN_BYTES
+if (!existsSync(fullDir) || fullCopyIsSubset) {
+  if (fileSize(resolve(faWebfontsDir, 'fa-solid-900.woff2')) < FULL_SOLID_MIN_BYTES) {
+    console.error('[fa-subset] the installed Font Awesome fonts are already subset and no full copy exists; reinstall @fortawesome/fontawesome-free (npm install --prefix ui --force) and build again')
+    process.exit(1)
+  }
+  mkdirSync(fullDir, { recursive: true })
   for (const f of fonts) {
     copyFileSync(resolve(faWebfontsDir, f), resolve(fullDir, f))
   }

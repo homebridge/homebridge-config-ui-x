@@ -157,6 +157,8 @@ export interface HomebridgeUiConfig {
    */
   temp?: string
   tempUnits?: string
+  /** Show camera snapshots on accessory tiles and allow the live view. Absent means on. */
+  accessoryCameras?: boolean
   wallpaper?: string
   linux?: {
     shutdown?: string

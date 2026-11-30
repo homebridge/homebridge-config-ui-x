@@ -11,6 +11,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 ### UI Changes
 
 - feat(accessories): search, filters, grouping, room picker, labels and floors (#3158) (@NorthernMan54)
+- feat(accessories): camera snapshots on tiles, and a live view over webrtc (#3159) (@NorthernMan54)
 
 ### Homebridge Dependencies
 

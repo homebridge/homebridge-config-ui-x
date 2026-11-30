@@ -1,3 +1,5 @@
+import type { OnGatewayDisconnect } from '@nestjs/websockets'
+
 import { Inject, UseGuards } from '@nestjs/common'
 import { SubscribeMessage, WebSocketGateway, WsException } from '@nestjs/websockets'
 
@@ -6,6 +8,7 @@ import { WsGuard } from '../../core/auth/guards/ws.guard.js'
 import { devServerCorsConfig } from '../../core/cors.config.js'
 import { AccessoriesService } from './accessories.service.js'
 import { parseSaveAccessoryMetadata } from './accessory-metadata.dto.js'
+import { CameraStreamsService } from './camera/camera-streams.service.js'
 
 @UseGuards(WsGuard)
 @WebSocketGateway({
@@ -13,10 +16,27 @@ import { parseSaveAccessoryMetadata } from './accessory-metadata.dto.js'
   allowEIO3: true,
   cors: devServerCorsConfig,
 })
-export class AccessoriesGateway {
+export class AccessoriesGateway implements OnGatewayDisconnect {
   constructor(
     @Inject(AccessoriesService) private readonly accessoriesService: AccessoriesService,
+    @Inject(CameraStreamsService) private readonly cameraStreamsService: CameraStreamsService,
   ) {}
+
+  // A live camera view lasts as long as the socket that asked for it
+  handleDisconnect(client: any) {
+    this.cameraStreamsService.endForOwner(client).catch(() => {})
+  }
+
+  // Answers { sessionId, answer } for a WebRTC offer of the camera's live video, or throws a WsException
+  @SubscribeMessage('camera-start')
+  async startCamera(client: any, payload: { uniqueId: string, offer: string }) {
+    return await this.cameraStreamsService.start(client, payload)
+  }
+
+  @SubscribeMessage('camera-stop')
+  async stopCamera(client: any, payload: { sessionId: string }) {
+    return await this.cameraStreamsService.stop(client, payload)
+  }
 
   @SubscribeMessage('get-accessories')
   connect(client: any, payload: any) {

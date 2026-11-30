@@ -137,6 +137,7 @@ const CATEGORY_ICON: Record<AccessoryCategory, string> = {
   climate: 'fa-temperature-half',
   covers: 'fa-table-cells',
   security: 'fa-shield-halved',
+  cameras: 'fa-video',
   sensors: 'fa-gauge-high',
   media: 'fa-tv',
   other: 'fa-circle-question',

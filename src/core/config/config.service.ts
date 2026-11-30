@@ -258,6 +258,7 @@ export class ConfigService {
         ...toReturn.env,
         disableServerMetricsMonitoring: this.ui.disableServerMetricsMonitoring,
         enableAccessories: this.homebridgeInsecureMode,
+        accessoryCameras: this.ui.accessoryCameras !== false,
         enableTerminalAccess: this.enableTerminalAccess,
         restrictLogsToAdmins: this.restrictLogsToAdmins,
         enableMdnsAdvertise: Boolean(this.ui.enableMdnsAdvertise),

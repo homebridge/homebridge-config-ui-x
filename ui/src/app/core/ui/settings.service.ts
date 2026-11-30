@@ -31,6 +31,8 @@ export class SettingsService implements OnDestroy {
   private static readonly RETRY_DELAYS_MS = [1000, 2000, 5000]
 
   public restartToastRef: ActiveToast<any> | null = null
+  /** Emits the key of each env setting changed at runtime, such as accessoryCameras */
+  public envChanged = new Subject<string>()
   public terminalSettingsChanged = new Subject<{ fontSize?: number, fontWeight?: string, lightingMode?: 'light' | 'dark' }>()
 
   public env: EnvInterface = {} as EnvInterface
@@ -282,6 +284,7 @@ export class SettingsService implements OnDestroy {
     } else {
       (this.env as Record<string, any>)[key] = value
     }
+    this.envChanged.next(key)
   }
 
   /**

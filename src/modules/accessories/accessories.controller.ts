@@ -1,4 +1,8 @@
+import type { FastifyReply } from 'fastify'
+import type { Buffer } from 'node:buffer'
+
 import {
+  BadGatewayException,
   Body,
   Controller,
   Get,
@@ -6,13 +10,15 @@ import {
   Param,
   Put,
   Request,
+  Res,
+  ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common'
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger'
 
 import { JwtAuthGuard } from '../../core/auth/guards/jwt-auth.guard.js'
 import { AccessorySetCharacteristicDto } from './accessories.dto.js'
-import { AccessoriesService } from './accessories.service.js'
+import { AccessoriesService, CameraBusyError, CameraSnapshotError } from './accessories.service.js'
 
 @ApiTags('Accessories')
 @ApiBearerAuth()
@@ -46,6 +52,40 @@ export class AccessoriesController {
   @Get('/metadata')
   getAccessoryMetadata(@Request() req) {
     return this.accessoriesService.getAccessoryMetadata(req.user.username)
+  }
+
+  @ApiOperation({
+    summary: 'Get a live JPEG snapshot from a camera.',
+    description: 'Cached for 10 seconds per camera. Get the `uniqueId` from `GET /api/accessories`.',
+  })
+  @ApiParam({ name: 'uniqueId' })
+  @Get('/:uniqueId/snapshot')
+  async getCameraSnapshot(@Param('uniqueId') uniqueId: string, @Res({ passthrough: true }) res: FastifyReply) {
+    // Lets a browser page on another origin (the dev server) read the reason
+    res.header('Access-Control-Expose-Headers', 'Retry-After, X-Snapshot-Reason')
+    let image: Buffer | null
+    try {
+      image = await this.accessoriesService.getCameraSnapshot(uniqueId)
+    } catch (e) {
+      if (e instanceof CameraBusyError) {
+        res.header('X-Snapshot-Reason', 'busy')
+        res.header('Retry-After', String(e.retryAfter))
+        throw new ServiceUnavailableException('The machine is busy. Try the snapshot again later.')
+      }
+      if (e instanceof CameraSnapshotError) {
+        res.header('X-Snapshot-Reason', e.reason)
+        throw new BadGatewayException('Could not get a snapshot from the camera.')
+      }
+      throw e
+    }
+    res.header('Cache-Control', 'no-store')
+    if (!image) {
+      res.header('X-Snapshot-Reason', 'no-image')
+      res.status(204)
+      return undefined
+    }
+    res.header('Content-Type', 'image/jpeg')
+    return image
   }
 
   @ApiOperation({

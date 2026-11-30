@@ -16,6 +16,7 @@ export interface BridgeConfig {
 export interface EnvInterface {
   platform: 'darwin' | 'win32' | 'linux' | 'freebsd'
   enableAccessories: boolean
+  accessoryCameras: boolean
   enableTerminalAccess: boolean
   restrictLogsToAdmins?: boolean
   featureFlags?: FeatureFlags
