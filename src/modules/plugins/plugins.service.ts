@@ -39,7 +39,7 @@ import { HttpService } from '@nestjs/axios'
 import { BadRequestException, Inject, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common'
 import axios from 'axios'
 import { cyan, green, red, yellow } from 'bash-color'
-import { createFile, ensureDir, pathExists, pathExistsSync, readJson, remove } from 'fs-extra/esm'
+import { ensureDir, pathExists, pathExistsSync, readJson, remove } from 'fs-extra/esm'
 import NodeCache from 'node-cache'
 import pLimit from 'p-limit'
 import { firstValueFrom } from 'rxjs'
@@ -834,12 +834,6 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       throw new Error('Cannot uninstall the Homebridge UI.')
     }
 
-    // Legacy support for offline docker updates
-    if (this.configService.dockerOfflineUpdate && pluginAction.version === 'latest') {
-      await this.updateSelfOffline(client)
-      return true
-    }
-
     // Convert 'latest' into a real version
     if (action === 'install' && pluginAction.version === 'latest') {
       pluginAction.version = await this.getNpmModuleLatestVersion(pluginAction.name)
@@ -1630,27 +1624,6 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       pluginAction.termCols,
       pluginAction.termRows,
     )
-  }
-
-  /**
-   * Sets a flag telling the system to update the package next time the UI is restarted
-   * Dependent on OS support - currently only supported by the homebridge/homebridge docker image
-   */
-  public async updateSelfOffline(client: EventEmitter) {
-    client.emit('stdout', yellow(`${this.configService.name} has been scheduled to update on the next container restart.\n\r\n\r`))
-    await new Promise(res => setTimeout(res, 800))
-
-    client.emit('stdout', yellow('The Docker container will now try and restart.\n\r\n\r'))
-    await new Promise(res => setTimeout(res, 800))
-
-    client.emit('stdout', yellow('If you have not started the Docker container with ')
-    + red('--restart=always') + yellow(' you may\n\rneed to manually start the container again.\n\r\n\r'))
-    await new Promise(res => setTimeout(res, 800))
-
-    client.emit('stdout', yellow('This process may take several minutes. Please be patient.\n\r'))
-    await new Promise(res => setTimeout(res, 10000))
-
-    await createFile('/homebridge/.uix-upgrade-on-restart')
   }
 
   /**
