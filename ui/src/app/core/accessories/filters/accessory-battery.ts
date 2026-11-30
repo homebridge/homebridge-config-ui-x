@@ -76,7 +76,7 @@ function merge(a: BatteryInfo | undefined, b: BatteryInfo): BatteryInfo {
  *
  * - Matter: a service's own Power Source cluster.
  * - HAP: a separate Battery service on the same accessory (same bridge username and aid)
- *   is attached to one non-battery service of that accessory. Sensors and security
+ *   is attached to one non-battery service of that accessory. Sensors, security and cameras
  *   devices are preferred, otherwise the first service is used.
  * - HAP: a service with its own BatteryLevel, StatusLowBattery or ChargingState uses those.
  */
@@ -110,7 +110,7 @@ export function buildBatteryIndex(services: ServiceTypeX[]): Map<string, Battery
     }
 
     if (accessoryBattery && parents.length) {
-      const parent = parents.find(service => ['sensors', 'security'].includes(getAccessoryCategory(service)))
+      const parent = parents.find(service => ['sensors', 'security', 'cameras'].includes(getAccessoryCategory(service)))
         ?? parents.find(service => !service.hidden)
         ?? parents[0]
       index.set(parent.uniqueId!, merge(index.get(parent.uniqueId!), accessoryBattery))

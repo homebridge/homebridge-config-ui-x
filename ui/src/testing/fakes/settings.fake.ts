@@ -22,6 +22,7 @@ export function makeEnv(overrides: Partial<EnvInterface> = {}): EnvInterface {
   return {
     platform: 'linux',
     enableAccessories: true,
+    accessoryCameras: true,
     enableTerminalAccess: true,
     restrictLogsToAdmins: false,
     featureFlags: {},
@@ -91,6 +92,7 @@ export function makeSettings(overrides: MakeSettingsOverrides = {}): FakeSetting
     serverUnreachable: signal(false),
     restartToastRef: null,
     terminalSettingsChanged: new Subject(),
+    envChanged: new Subject<string>(),
     themeList: [
       'orange',
       'red',

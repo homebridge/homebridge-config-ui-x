@@ -248,6 +248,18 @@ describe('AccessoryTileComponent', () => {
       expect(element.querySelector('.refreshing-accessory-button')).not.toBeNull()
     })
 
+    it('keeps the info button on a camera tile, ahead of the camera so a snapshot cannot cover it', () => {
+      const service = hapService({ type: 'CameraRTPStreamManagement' })
+      const element = render(service)
+
+      const button = element.querySelector<HTMLButtonElement>('.manage-accessory-button')!
+      const camera = element.querySelector('app-camera')!
+      expect(button.compareDocumentPosition(camera) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+      button.click()
+      expect(accessories.showAccessoryInformation).toHaveBeenCalledWith(service)
+    })
+
     it.each([
       ['ready', true, '.manage-accessory-button'],
       ['connecting', false, '.refreshing-accessory-button'],
