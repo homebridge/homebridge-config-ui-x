@@ -5,6 +5,7 @@ import type { MatterAccessoriesResponse, MatterAccessory, MatterAccessoryInfo, M
 import type { AccessoryControlMessage } from './accessories.interfaces.js'
 import type { AccessoryMetadata } from './accessory-metadata.dto.js'
 import type { CameraIids } from './camera/hap-stream.js'
+import type { TierCameraIids } from './camera/tier-stream.js'
 
 import { Buffer } from 'node:buffer'
 import { join } from 'node:path'
@@ -33,6 +34,8 @@ function isNotRespondingError(error: unknown): boolean {
 
 /** The HAP service type a camera's tile is built on */
 const CAMERA_STREAM_TYPE = 'CameraRTPStreamManagement'
+/** The service an iOS 27 camera's tile is built on instead: hap-client does not know its stream service */
+const CAMERA_RECORDING_TYPE = 'CameraRecordingManagement'
 
 /** How long a camera snapshot is reused before the camera is asked again */
 const SNAPSHOT_CACHE_MS = 10_000
@@ -146,6 +149,8 @@ export class AccessoriesService {
   private snapshotRequests = new Map<string, Promise<Buffer | null>>()
   private cameraCache: { loadedAt: number, list: ServiceType[], cameras: Map<string, ServiceType> } | null = null
   private cameraLoad: Promise<ServiceType[] | null> | null = null
+  /** The services relabelled as an iOS 27 camera's stream, by uniqueId: see markTierCameras() */
+  private tierCameraIds = new Set<string>()
   private snapshotWarnedAt = new Map<string, number>()
   private snapshotSlots = 0
   private snapshotQueue: Array<() => void> = []
@@ -410,7 +415,7 @@ export class AccessoriesService {
     client.removeListener('end', markDisconnected)
 
     const updateHandler = (data: ServiceType[]) => {
-      client.emit('accessories-data', data)
+      client.emit('accessories-data', this.relabelTierCameras(data))
     }
     monitor.on('service-update', updateHandler)
 
@@ -469,7 +474,7 @@ export class AccessoriesService {
    */
   private async ensureHapMonitor(): Promise<Awaited<ReturnType<HapClient['monitorCharacteristics']>>> {
     if (!this.hapMonitorPromise) {
-      const attempt = this.hapClient.monitorCharacteristics().catch((e) => {
+      const attempt = this.allServices().then(services => this.hapClient.monitorCharacteristics(services)).catch((e) => {
         if (this.hapMonitorPromise === attempt) {
           this.hapMonitorPromise = null
         }
@@ -528,6 +533,50 @@ export class AccessoriesService {
     })
   }
 
+  /** Every HAP service, with each iOS 27 camera relabelled as a camera stream */
+  private async allServices(): Promise<ServiceType[]> {
+    const services = await this.hapClient.getAllServices()
+    return Array.isArray(services)
+      ? this.markTierCameras(services)
+      : services
+  }
+
+  /**
+   * An iOS 27 camera has a Camera Multi-Tier RTP Stream Management service in place of RTP Stream Management, and
+   * hap-client, which does not know the new service, leaves it out. Such a camera is found by its Camera Recording
+   * Management service and no RTP Stream Management, and that service is relabelled as the camera's stream, so the
+   * camera gets its tile, snapshot and live view as any other. The stream reads the new service's ids itself.
+   * @param services
+   */
+  private markTierCameras(services: ServiceType[]): ServiceType[] {
+    const accessoryOf = (s: ServiceType) => `${s.instance?.username}:${s.aid}`
+    const classic = new Set(services.filter(s => s.type === CAMERA_STREAM_TYPE && !this.tierCameraIds.has(s.uniqueId)).map(accessoryOf))
+    for (const service of services) {
+      if (service.type === CAMERA_RECORDING_TYPE && !classic.has(accessoryOf(service))) {
+        this.tierCameraIds.add(service.uniqueId)
+      }
+    }
+    return this.relabelTierCameras(services)
+  }
+
+  /**
+   * Relabel the services already known to be iOS 27 cameras, as in a service update.
+   * @param services
+   */
+  private relabelTierCameras(services: ServiceType[]): ServiceType[] {
+    if (!Array.isArray(services)) {
+      return services
+    }
+    for (const service of services) {
+      if (this.tierCameraIds.has(service.uniqueId)) {
+        service.type = CAMERA_STREAM_TYPE
+        // hap-client gives the snapshot helper only to the services it built as a camera stream
+        service.getResource ??= body => this.hapClient.getResource(service, body)
+      }
+    }
+    return services
+  }
+
   /**
    * Load all the accessories from Homebridge
    */
@@ -537,7 +586,7 @@ export class AccessoriesService {
     }
 
     try {
-      return await this.hapClient.getAllServices()
+      return await this.allServices()
     } catch (e) {
       if (e.response?.status === 401) {
         this.logger.warn('Homebridge must be running in insecure mode to view and control accessories from this plugin.')
@@ -628,7 +677,7 @@ export class AccessoriesService {
       throw new BadRequestException('Homebridge must be running in insecure mode to access accessories.')
     }
     if (!this.cameraLoad) {
-      this.cameraLoad = this.hapClient.getAllServices()
+      this.cameraLoad = this.allServices()
         .then((services) => {
           if (!services?.length) {
             this.logger.debug('[camera] Homebridge returned no accessories')
@@ -713,7 +762,7 @@ export class AccessoriesService {
    * ids of the characteristics a stream is set up with.
    * @param uniqueId
    */
-  public async getCameraStreamTarget(uniqueId: string): Promise<{ host: string, port: number, pin: string, name: string, camera: CameraIids }> {
+  public async getCameraStreamTarget(uniqueId: string): Promise<{ host: string, port: number, pin: string, name: string, camera: CameraIids | TierCameraIids }> {
     const { service, reachable } = await this.resolveCamera(uniqueId)
     if (!reachable) {
       throw new BadGatewayException('Homebridge could not be reached to find the camera.')
@@ -721,14 +770,23 @@ export class AccessoriesService {
     if (!service) {
       throw new NotFoundException(`Camera with uniqueId of '${uniqueId}' not found.`)
     }
+    if (!service.instance?.ipAddress) {
+      throw new BadGatewayException(`The address of camera '${service.serviceName}' is not known.`)
+    }
+    if (this.tierCameraIds.has(service.uniqueId)) {
+      return {
+        host: service.instance.ipAddress,
+        port: service.instance.port,
+        pin: this.bridgePin(service.instance),
+        name: service.serviceName,
+        camera: { aid: service.aid, form: 'tiers' },
+      }
+    }
     const iidOf = (type: string) => service.serviceCharacteristics.find(c => c.type === type)?.iid
     const setup = iidOf('SetupEndpoints')
     const selected = iidOf('SelectedRTPStreamConfiguration')
     if (setup === undefined || selected === undefined) {
       throw new BadRequestException(`Camera '${service.serviceName}' does not offer a live stream.`)
-    }
-    if (!service.instance?.ipAddress) {
-      throw new BadGatewayException(`The address of camera '${service.serviceName}' is not known.`)
     }
     return {
       host: service.instance.ipAddress,

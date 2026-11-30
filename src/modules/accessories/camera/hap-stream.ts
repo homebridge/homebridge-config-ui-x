@@ -36,6 +36,7 @@ const HAP_STATUS: Record<string, string> = {
 const SETUP_STATUS: Record<number, string> = { 0: 'success', 1: 'busy', 2: 'error' }
 const REFUSED = 'the camera\'s Homebridge refused the request: its PIN doesn\'t match, or it isn\'t running in insecure mode (-I)'
 
+export const HAP_REFUSED = REFUSED
 export const SRTP_AES_CM_128_HMAC_SHA1_80 = 0
 export const COMMAND = { END: 0, START: 1 } as const
 const AUDIO_CODEC: Record<number, AudioCodecName> = { 2: 'aac-eld', 3: 'opus' }
@@ -106,11 +107,11 @@ export interface VideoParameters {
   audio?: { codec: AudioCodecName, sampleRate: number, payloadType?: number, bitrate?: number }
 }
 
-interface HapCharacteristicsResponse {
+export interface HapCharacteristicsResponse {
   characteristics?: Array<{ aid: number, iid: number, value?: any, status?: number }>
 }
 
-function hapStatusError(status: number, characteristic: string): Error {
+export function hapStatusError(status: number, characteristic: string): Error {
   const raw = `HAP status ${status} (${HAP_STATUS[String(status)] || 'unknown'}) on ${characteristic}`
   return Number(status) === -70401
     ? new CameraError('ENDPOINT_UNREACHABLE', REFUSED, raw)
@@ -127,7 +128,16 @@ export class HapCameraStream {
   private readonly port: number
   private readonly pin: string
   private readonly agent = new http.Agent({ keepAlive: true, maxSockets: 1 })
-  private started = false
+  protected started = false
+  /**
+   * Whether the camera sends its media under the key it answers Setup Endpoints with, and takes our RTCP under ours.
+   * A classic camera is the other way round; an iOS 27 camera does this.
+   */
+  public readonly encryptsWithOwnKey: boolean = false
+  /** The SSRC our RTCP is sent from, when the camera was told it; otherwise the bridge picks one */
+  public videoSsrcOurs?: number
+  /** The RTP payload type the camera sends its video under, when the camera chooses it */
+  public videoPayloadType?: number
 
   constructor(options: HapCameraStreamOptions) {
     this.host = options.host
@@ -137,7 +147,7 @@ export class HapCameraStream {
     this.name = options.name ?? 'Camera'
   }
 
-  private request(method: string, path: string, body?: unknown): Promise<HapCharacteristicsResponse | null> {
+  protected request<T = HapCharacteristicsResponse>(method: string, path: string, body?: unknown): Promise<T | null> {
     return new Promise((resolve, reject) => {
       const req = http.request({
         host: this.host,
@@ -180,7 +190,7 @@ export class HapCameraStream {
     })
   }
 
-  private async write(iid: number, value: string): Promise<void> {
+  protected async write(iid: number, value: string): Promise<void> {
     const response = await this.request('PUT', '/characteristics', {
       characteristics: [
         { aid: this.camera.aid, iid, value },
@@ -192,7 +202,7 @@ export class HapCameraStream {
     }
   }
 
-  private async read(iid: number): Promise<any> {
+  protected async read(iid: number): Promise<any> {
     const response = await this.request('GET', `/characteristics?id=${this.camera.aid}.${iid}`)
     const characteristic = response?.characteristics?.[0]
     if (!characteristic) {
@@ -375,6 +385,11 @@ export class HapCameraStream {
     this.started = true
   }
 
+  /** Tell the camera to end the stream */
+  protected async endStream(): Promise<void> {
+    await this.write(this.camera.selected, this.selectedConfiguration(COMMAND.END).toString('base64'))
+  }
+
   private selectedConfiguration(command: number, videoParameters?: Buffer, audioParameters?: Buffer): Buffer {
     const pairs: Array<number | Buffer> = [
       1,
@@ -396,7 +411,7 @@ export class HapCameraStream {
     try {
       if (this.started) {
         this.started = false
-        await this.write(this.camera.selected, this.selectedConfiguration(COMMAND.END).toString('base64'))
+        await this.endStream()
       }
     } finally {
       this.agent.destroy()

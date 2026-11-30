@@ -1687,6 +1687,58 @@ describe('AccessoriesController (e2e)', () => {
         hap.pinFor = saved
       }
     })
+
+    describe('an iOS 27 camera', () => {
+      // hap-client does not know the multi-tier stream service, so the camera reaches us as its recording service
+      const recording = (aid: number, uniqueId: string) => ({
+        type: 'CameraRecordingManagement',
+        serviceName: 'Driveway',
+        uniqueId,
+        aid,
+        instance: { username: 'AA:BB', ipAddress: '10.0.0.9', port: 51826 },
+        serviceCharacteristics: [
+          { type: 'Active', iid: 31 },
+        ],
+      })
+      const withPin = async <T>(work: () => Promise<T>): Promise<T> => {
+        const hap = accessoriesService.hapClient as unknown as { pinFor?: unknown }
+        const saved = hap.pinFor
+        hap.pinFor = () => '031-45-154'
+        try {
+          return await work()
+        } finally {
+          hap.pinFor = saved
+        }
+      }
+
+      it('is relabelled as a camera stream with a snapshot helper, and streams through its multi-tier service', async () => {
+        const camera = recording(24, 'tier-cam')
+        hapClientMock.mockResolvedValue([camera] as any)
+        const resource = vi.spyOn(accessoriesService.hapClient, 'getResource').mockResolvedValue(Buffer.from([0xFF, 0xD8]))
+
+        const target = await withPin(() => accessoriesService.getCameraStreamTarget('tier-cam'))
+
+        expect(target.camera).toEqual({ aid: 24, form: 'tiers' })
+        expect(camera.type).toBe('CameraRTPStreamManagement')
+        await (camera as any).getResource({ 'resource-type': 'image' })
+        expect(resource).toHaveBeenCalledWith(camera, { 'resource-type': 'image' })
+        resource.mockRestore()
+      })
+
+      it('leaves the recording service of a classic camera alone', async () => {
+        // The same accessory as the classic camera's stream
+        const camera = {
+          ...recording(7, 'classic-recording'),
+          instance: streamCamera.instance,
+        }
+        hapClientMock.mockResolvedValue([streamCamera, camera] as any)
+
+        const target = await withPin(() => accessoriesService.getCameraStreamTarget('stream-cam'))
+
+        expect(target.camera).toMatchObject({ aid: 7, setup: 11, selected: 12 })
+        expect(camera.type).toBe('CameraRecordingManagement')
+      })
+    })
   })
 
   afterAll(async () => {

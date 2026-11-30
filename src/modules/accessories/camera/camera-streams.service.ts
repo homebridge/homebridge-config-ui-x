@@ -1,4 +1,5 @@
 import type { CameraCapacity } from './capacity.js'
+import type { CameraIids } from './hap-stream.js'
 /**
  * Tracks the live camera views: each one pairs a HAP camera stream with a media bridge that serves a browser.
  *
@@ -9,6 +10,7 @@ import type { CameraCapacity } from './capacity.js'
  * through a log. Nothing logged here carries keys, salts, PINs, or SDP.
  */
 import type { CameraBridge, CameraStreamLike, ConnectionState } from './media-bridge.js'
+import type { TierCameraIids } from './tier-stream.js'
 
 import crypto from 'node:crypto'
 import os from 'node:os'
@@ -24,6 +26,7 @@ import { CameraError } from './errors.js'
 import { canConvertVideo, findFfmpeg, findVideoEncoder } from './ffmpeg.js'
 import { HapCameraStream } from './hap-stream.js'
 import { MEDIA_TIMEOUT, WebRTCBridge } from './media-bridge.js'
+import { TierCameraStream } from './tier-stream.js'
 
 export const MAX_SESSIONS = 4
 /** Starting a stream, from the offer to the answer: the HAP exchange plus the ICE gathering */
@@ -64,7 +67,8 @@ export interface CameraTarget {
   port: number
   pin: string
   name: string
-  camera: ConstructorParameters<typeof HapCameraStream>[0]['camera']
+  /** A classic camera's stream ids, or an iOS 27 camera's accessory, whose ids the stream reads itself */
+  camera: CameraIids | TierCameraIids
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
@@ -88,7 +92,10 @@ function describeError(e: unknown): string {
 @Injectable()
 export class CameraStreamsService {
   /** Replaceable, for tests */
-  public createStream = (target: CameraTarget): StreamStopper => new HapCameraStream(target)
+  public createStream = (target: CameraTarget): StreamStopper => 'form' in target.camera
+    ? new TierCameraStream({ ...target, camera: target.camera })
+    : new HapCameraStream({ ...target, camera: target.camera })
+
   public createBridge = (context: { sessionId: string, stream: StreamStopper, hevcAllowed?: boolean }): CameraBridge => {
     const tag = `[camera] ${context.stream.name} (${context.sessionId.slice(0, 8)})`
     return new WebRTCBridge({

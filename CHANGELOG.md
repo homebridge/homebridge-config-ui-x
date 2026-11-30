@@ -19,6 +19,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(settings): turn camera snapshots and live view in accessories on or off under display
 - feat(accessories): limit camera streams and snapshots on small or busy machines, with clear messages and debug logging for troubleshooting
 - fix(server): allow blob images in the content security policy, for camera snapshots
+- feat(accessories): show ios 27 cameras (multi-tier rtp stream) with snapshots and live view
 
 ### Other Changes
 
