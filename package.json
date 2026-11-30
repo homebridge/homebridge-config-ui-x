@@ -153,6 +153,8 @@
     "ajv": "^8.20.0",
     "concurrently": "^10.0.7",
     "eslint-plugin-format": "^2.0.1",
+    "eslint-plugin-jwt-security": "^4.0.13",
+    "eslint-plugin-nestjs-security": "^4.3.7",
     "form-data": "^4.0.6",
     "nodemon": "^3.1.14",
     "rimraf": "^6.1.4",

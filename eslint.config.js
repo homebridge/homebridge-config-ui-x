@@ -1,4 +1,6 @@
 import antfu from '@antfu/eslint-config'
+import jwtSecurity from 'eslint-plugin-jwt-security'
+import nestjsSecurity from 'eslint-plugin-nestjs-security'
 
 export default antfu(
   {
@@ -219,5 +221,32 @@ export default antfu(
       'test/valid-expect': 'error',
       'test/valid-expect-in-promise': 'error',
       'test/valid-title': 'error',
+    },
+  })
+  .append({
+    // Only the security rules that report nothing on the current code. Left off on purpose:
+    // jwt-security/no-timestamp-manipulation and jwt-security/no-sensitive-payload (the
+    // logout path verifies the signature and the payload is built from non-secret fields).
+    files: ['src/**/*.ts', 'test/**/*.ts'],
+    plugins: {
+      'jwt-security': jwtSecurity,
+      'nestjs-security': nestjsSecurity,
+    },
+    rules: {
+      'jwt-security/no-algorithm-none': 'error',
+      'jwt-security/no-algorithm-confusion': 'error',
+      'jwt-security/require-algorithm-whitelist': 'error',
+      'jwt-security/no-decode-without-verify': 'error',
+      'jwt-security/no-weak-secret': 'error',
+      'jwt-security/require-expiration': 'error',
+      'jwt-security/no-hardcoded-secret': 'error',
+      'jwt-security/require-issued-at': 'error',
+      'nestjs-security/require-validation-pipe-whitelist': 'error',
+      'nestjs-security/no-permissive-cors': 'error',
+      'nestjs-security/no-exposed-private-fields': 'error',
+      'nestjs-security/no-res-bypass-serialization': 'error',
+      'nestjs-security/no-hybrid-app-config-loss': 'error',
+      'nestjs-security/no-unsafe-multer-filename': 'error',
+      'nestjs-security/require-upload-size-limit': 'error',
     },
   })
