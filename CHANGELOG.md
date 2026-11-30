@@ -24,6 +24,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 - fix(build): subset the font awesome fonts from a full copy each time, so an icon added after the first local build is included
 - test: allow slow ci runners 30s per server test and hook and 20s per ui test
+- chore(lint): add eslint-plugin-jwt-security and eslint-plugin-nestjs-security, so jwt and route-hardening bugs are caught before review
 
 ### Homebridge Dependencies
 
