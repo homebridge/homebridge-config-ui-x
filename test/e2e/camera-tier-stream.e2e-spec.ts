@@ -10,6 +10,15 @@ import { HapCameraStream } from '../../src/modules/accessories/camera/hap-stream
 import { chooseTier, decodeTiers, readVideoTier, TierCameraStream } from '../../src/modules/accessories/camera/tier-stream.js'
 import * as tlv from '../../src/modules/accessories/camera/tlv.js'
 
+const IIDS = {
+  aid: 24,
+  form: 'tiers' as const,
+  setup: 41,
+  control: 42,
+  videoTiers: 43,
+  audioTiers: 44,
+  active: 45,
+}
 const LONG = (short: string) => `${short.padStart(8, '0')}-0000-1000-8000-0026BB765291`
 
 /** One video tier entry: id (1), bitrate (3), width (4), height (5), fps (6) */
@@ -187,10 +196,10 @@ describe('tierCameraStream against a fake iOS 27 bridge', () => {
     host: '127.0.0.1',
     port,
     pin: '031-45-154',
-    camera: { aid: 24, form: 'tiers' },
+    camera: IIDS,
   })
 
-  it('reads its codecs from the tiers, sets up, starts the nearest tier with our SSRCs, and ends it, on one connection', async () => {
+  it('reads its codecs from the tiers, sets up, starts the nearest tier with our SSRCs, and ends it, on one connection, without reading the accessory list', async () => {
     const s = stream()
 
     expect(await s.videoCodecs()).toEqual(['h265'])
@@ -245,14 +254,6 @@ describe('tierCameraStream against a fake iOS 27 bridge', () => {
     expect(error.raw).toContain('status 3 (busy)')
     await s.stop()
   })
-
-  it('refuses clearly when the accessory has no multi-tier stream service', async () => {
-    services = services.slice(0, 1)
-    const s = stream()
-
-    await expect(s.videoCodecs()).rejects.toThrow('This camera does not offer a live stream')
-    await s.stop()
-  })
 })
 
 describe('cameraStreamsService.createStream', () => {
@@ -269,7 +270,7 @@ describe('cameraStreamsService.createStream', () => {
 
     const tier = service.createStream({
       ...target,
-      camera: { aid: 24, form: 'tiers' },
+      camera: IIDS,
     })
     const classic = service.createStream({
       ...target,

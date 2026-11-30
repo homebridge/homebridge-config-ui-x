@@ -34,8 +34,8 @@ function isNotRespondingError(error: unknown): boolean {
 
 /** The HAP service type a camera's tile is built on */
 const CAMERA_STREAM_TYPE = 'CameraRTPStreamManagement'
-/** The service an iOS 27 camera's tile is built on instead: hap-client does not know its stream service */
-const CAMERA_RECORDING_TYPE = 'CameraRecordingManagement'
+/** An iOS 27 camera's stream service, in place of RTP Stream Management */
+const CAMERA_TIER_STREAM_TYPE = 'CameraMultiTierRTPStreamManagement'
 
 /** How long a camera snapshot is reused before the camera is asked again */
 const SNAPSHOT_CACHE_MS = 10_000
@@ -542,17 +542,18 @@ export class AccessoriesService {
   }
 
   /**
-   * An iOS 27 camera has a Camera Multi-Tier RTP Stream Management service in place of RTP Stream Management, and
-   * hap-client, which does not know the new service, leaves it out. Such a camera is found by its Camera Recording
-   * Management service and no RTP Stream Management, and that service is relabelled as the camera's stream, so the
-   * camera gets its tile, snapshot and live view as any other. The stream reads the new service's ids itself.
+   * An iOS 27 camera has a Camera Multi-Tier RTP Stream Management service, one per video sensor, in place of RTP
+   * Stream Management. The first of them on a camera with no RTP Stream Management is relabelled as the camera's
+   * stream, so the camera gets its tile, snapshot and live view as any other; the UI hides the rest.
    * @param services
    */
   private markTierCameras(services: ServiceType[]): ServiceType[] {
     const accessoryOf = (s: ServiceType) => `${s.instance?.username}:${s.aid}`
-    const classic = new Set(services.filter(s => s.type === CAMERA_STREAM_TYPE && !this.tierCameraIds.has(s.uniqueId)).map(accessoryOf))
-    for (const service of services) {
-      if (service.type === CAMERA_RECORDING_TYPE && !classic.has(accessoryOf(service))) {
+    const taken = new Set(services.filter(s => s.type === CAMERA_STREAM_TYPE && !this.tierCameraIds.has(s.uniqueId)).map(accessoryOf))
+    const tiers = services.filter(s => s.type === CAMERA_TIER_STREAM_TYPE || this.tierCameraIds.has(s.uniqueId)).sort((a, b) => a.iid - b.iid)
+    for (const service of tiers) {
+      if (!taken.has(accessoryOf(service))) {
+        taken.add(accessoryOf(service))
         this.tierCameraIds.add(service.uniqueId)
       }
     }
@@ -773,16 +774,33 @@ export class AccessoriesService {
     if (!service.instance?.ipAddress) {
       throw new BadGatewayException(`The address of camera '${service.serviceName}' is not known.`)
     }
+    const iidOf = (type: string) => service.serviceCharacteristics.find(c => c.type === type)?.iid
     if (this.tierCameraIds.has(service.uniqueId)) {
+      const [setup, control, videoTiers, audioTiers] = [
+        'SetupEndpoints',
+        'RTPStreamingControl',
+        'SupportedVideoStreamTiers',
+        'SupportedAudioStreamTiers',
+      ].map(iidOf)
+      if (setup === undefined || control === undefined || videoTiers === undefined || audioTiers === undefined) {
+        throw new BadRequestException(`Camera '${service.serviceName}' does not offer a live stream.`)
+      }
       return {
         host: service.instance.ipAddress,
         port: service.instance.port,
         pin: this.bridgePin(service.instance),
         name: service.serviceName,
-        camera: { aid: service.aid, form: 'tiers' },
+        camera: {
+          aid: service.aid,
+          form: 'tiers',
+          setup,
+          control,
+          videoTiers,
+          audioTiers,
+          active: iidOf('StreamingEnabled'),
+        },
       }
     }
-    const iidOf = (type: string) => service.serviceCharacteristics.find(c => c.type === type)?.iid
     const setup = iidOf('SetupEndpoints')
     const selected = iidOf('SelectedRTPStreamConfiguration')
     if (setup === undefined || selected === undefined) {

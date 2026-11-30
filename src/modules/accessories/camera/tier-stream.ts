@@ -6,13 +6,10 @@
  * Ported from homebridge-alexa (https://github.com/NorthernMan54/homebridge-alexa, src/lib/camera/tierStream.js),
  * by the same author, and used with the owner's permission.
  *
- * hap-client does not know the iOS 27 services, so it never lists 8031. The ids it needs are read here from the
- * bridge's own accessory list, on the same connection the stream uses.
- *
  * HAP-NodeJS 2.4 serves this service only to paired connections, unless it carries the change that also accepts a
  * connection that passed the insecure-mode PIN check. A bridge without it refuses the stream.
  */
-import type { AudioCodecName, CameraIids, HapCameraStreamOptions, VideoCodecName, VideoParameters } from './hap-stream.js'
+import type { AudioCodecName, HapCameraStreamOptions, VideoCodecName, VideoParameters } from './hap-stream.js'
 
 import { Buffer } from 'node:buffer'
 import crypto from 'node:crypto'
@@ -33,27 +30,19 @@ const CONTROL_STATUS: Record<number, string> = {
   4: 'error',
 }
 
-/** Camera Multi-Tier RTP Stream Management, and the characteristics a stream needs from it */
-const TIER_SERVICE = '8031'
-const TIER_CHARACTERISTIC: Record<string, keyof TierIids> = {
-  118: 'setup', // Setup Endpoints
-  8045: 'control', // RTP Streaming Control
-  8043: 'videoTiers', // Supported Video Stream Tiers
-  8044: 'audioTiers', // Supported Audio Stream Tiers
-  8041: 'active', // Streaming Enabled
-}
-
-/** The ids of a camera's Camera Multi-Tier RTP Stream Management service */
+/** The characteristic ids of a camera's Camera Multi-Tier RTP Stream Management service */
 export interface TierCameraIids {
   aid: number
   form: 'tiers'
-}
-
-interface TierIids {
+  /** Setup Endpoints */
   setup: number
+  /** RTP Streaming Control */
   control: number
+  /** Supported Video Stream Tiers */
   videoTiers: number
+  /** Supported Audio Stream Tiers */
   audioTiers: number
+  /** Streaming Enabled */
   active?: number
 }
 
@@ -73,18 +62,6 @@ interface AudioTier {
 interface Tiers {
   video: { codec?: number, payloadType?: number, tiers: VideoTier[] }
   audio: { codec?: number, payloadType?: number, tiers: AudioTier[] }
-}
-
-interface HapAccessories {
-  accessories?: Array<{
-    aid: number
-    services: Array<{ type: string, iid: number, characteristics: Array<{ type: string, iid: number }> }>
-  }>
-}
-
-/** A HAP type in its short form: 00008031-0000-1000-8000-0026BB765291 and 8031 both give 8031 */
-function shortType(type: string): string {
-  return type.split('-')[0].replace(/^0+/, '').toUpperCase()
 }
 
 /**
@@ -142,54 +119,35 @@ export class TierCameraStream extends HapCameraStream {
   public readonly audioSsrcOurs: number
   /** The tier the stream runs at, once started */
   public tier?: VideoTier
-  private iids?: Promise<TierIids>
+  private readonly iids: TierCameraIids
   private tiers?: Promise<Tiers>
 
   constructor(options: Omit<HapCameraStreamOptions, 'camera'> & { camera: TierCameraIids }) {
-    // Setup Endpoints is the one classic characteristic used: its id is filled in once the bridge's list is read
+    // Setup Endpoints and Active are the classic parts it shares; it has no Selected RTP Stream Configuration
     super({
       ...options,
-      camera: { aid: options.camera.aid, setup: 0, selected: 0 },
+      camera: {
+        aid: options.camera.aid,
+        setup: options.camera.setup,
+        selected: 0,
+        active: options.camera.active,
+      },
     })
+    this.iids = options.camera
     this.videoSsrcOurs = crypto.randomBytes(4).readUInt32LE()
     this.audioSsrcOurs = (this.videoSsrcOurs + 1) >>> 0
   }
 
-  /** The ids of the camera's first multi-tier stream service, from the bridge's accessory list */
-  private findIids(): Promise<TierIids> {
-    this.iids ??= this.request<HapAccessories>('GET', '/accessories').then((list) => {
-      const accessory = list?.accessories?.find(a => a.aid === this.camera.aid)
-      const service = accessory?.services
-        .filter(s => shortType(s.type) === TIER_SERVICE)
-        .sort((a, b) => a.iid - b.iid)[0]
-      const found: Partial<TierIids> = {}
-      for (const c of service?.characteristics ?? []) {
-        const key = TIER_CHARACTERISTIC[shortType(c.type)]
-        if (key) {
-          found[key] = c.iid
-        }
-      }
-      if (!found.setup || !found.control || !found.videoTiers || !found.audioTiers) {
-        throw new CameraError('ENDPOINT_UNREACHABLE', 'This camera does not offer a live stream', `no Camera Multi-Tier RTP Stream Management service on accessory ${this.camera.aid}`)
-      }
-      // The base class sets up the stream through these
-      ;(this.camera as CameraIids).setup = found.setup
-      ;(this.camera as CameraIids).active = found.active
-      return found as TierIids
-    })
-    return this.iids
-  }
-
   private readTiers(): Promise<Tiers> {
-    this.tiers ??= this.findIids().then(async (iids) => {
-      const video = decodeTiers(await this.read(iids.videoTiers), readVideoTier)
-      const audio = decodeTiers(await this.read(iids.audioTiers), readAudioTier)
+    this.tiers ??= (async () => {
+      const video = decodeTiers(await this.read(this.iids.videoTiers), readVideoTier)
+      const audio = decodeTiers(await this.read(this.iids.audioTiers), readAudioTier)
       if (!video.tiers.length) {
         throw new CameraError('ENDPOINT_UNREACHABLE', 'This camera offers no stream', 'Supported Video Stream Tiers lists no tier')
       }
       this.videoPayloadType = video.payloadType
       return { video, audio }
-    })
+    })()
     return this.tiers
   }
 
@@ -215,11 +173,6 @@ export class TierCameraStream extends HapCameraStream {
     return codec
       ? [codec]
       : []
-  }
-
-  public override async setup(target: Parameters<HapCameraStream['setup']>[0]) {
-    await this.findIids()
-    return super.setup(target)
   }
 
   /**
@@ -264,13 +217,12 @@ export class TierCameraStream extends HapCameraStream {
    * @param pairs
    */
   private async control(command: number, ...pairs: Array<number | Buffer>): Promise<number | undefined> {
-    const { control } = await this.findIids()
     const value = tlv.encode(1, this.sessionId, 2, command, ...pairs).toString('base64')
     const response = await this.request('PUT', '/characteristics', {
       characteristics: [
         {
           aid: this.camera.aid,
-          iid: control,
+          iid: this.iids.control,
           value,
           r: true,
         },

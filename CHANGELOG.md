@@ -20,6 +20,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(accessories): limit camera streams and snapshots on small or busy machines, with clear messages and debug logging for troubleshooting
 - fix(server): allow blob images in the content security policy, for camera snapshots
 - feat(accessories): show ios 27 cameras (multi-tier rtp stream) with snapshots and live view
+- feat(accessories): use hap-client 5.5.1-beta.0 for ios 27 cameras, and hide their other camera services
 
 ### Other Changes
 
@@ -28,7 +29,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 ### Homebridge Dependencies
 
-- `@homebridge/hap-client` @ `v5.5.0`
+- `@homebridge/hap-client` @ `v5.5.1-beta.0`
 - `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
 - `@homebridge/plugin-ui-utils` @ `v2.3.1`
 
