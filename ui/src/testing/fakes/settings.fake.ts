@@ -40,7 +40,6 @@ export function makeEnv(overrides: Partial<EnvInterface> = {}): EnvInterface {
     runningOnRaspberryPi: false,
     runningOnRaspbianImage: false,
     canShutdownRestartHost: false,
-    dockerOfflineUpdate: false,
     lang: 'en',
     temperatureUnits: 'c',
     port: 8581,

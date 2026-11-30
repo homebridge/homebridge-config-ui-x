@@ -34,7 +34,6 @@ export interface EnvInterface {
   runningOnRaspberryPi: boolean
   runningOnRaspbianImage: boolean
   canShutdownRestartHost: boolean
-  dockerOfflineUpdate: boolean
   lang: string | null
   temperatureUnits: 'c' | 'f'
   temp?: string

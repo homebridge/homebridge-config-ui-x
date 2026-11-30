@@ -271,21 +271,6 @@ export class HomebridgeServiceHelper {
       }
     }
 
-    // Certain commands are not supported when running in Docker
-    if (process.env.CONFIG_UI_VERSION && process.env.HOMEBRIDGE_VERSION && process.env.QEMU_ARCH) {
-      if (platform() === 'linux' && [
-        'install',
-        'uninstall',
-        'start',
-        'stop',
-        'restart',
-        'logs',
-      ].includes(this.action)) {
-        this.logger.error(`Sorry, the ${this.action} command is not supported in Docker.`)
-        process.exit(1)
-      }
-    }
-
     // Plugin management (install / uninstall) is only available when running as a package
     this.enableHbServicePluginManagement = (
       process.env.UIX_CUSTOM_PLUGIN_PATH
