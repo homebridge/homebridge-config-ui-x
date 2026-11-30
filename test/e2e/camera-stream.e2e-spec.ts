@@ -513,9 +513,11 @@ describe('cameraStreamsService', () => {
   it('is wired to the socket events by the gateway', async () => {
     const gateway = new AccessoriesGateway({} as any, service)
     const socket = owner()
-    const { sessionId } = await gateway.startCamera(socket, { uniqueId: 'cam1', offer: OFFER })
+    const { sessionId } = await gateway.startCamera(socket, { uniqueId: 'cam1', offer: OFFER }) as { sessionId: string }
     expect(sessionId).toBeTruthy()
-    await expect(gateway.startCamera(socket, { uniqueId: 'light', offer: OFFER })).rejects.toBeInstanceOf(WsException)
+    // A refusal is the answer, not a throw, so the browser hears it
+    expect(await gateway.startCamera(socket, { uniqueId: 'light', offer: OFFER })).toBeInstanceOf(WsException)
+    expect(JSON.parse(JSON.stringify(await gateway.startCameraDirect(socket, { uniqueId: 'light' })))).toHaveProperty('error')
     expect(await gateway.stopCamera(socket, { sessionId })).toEqual({ ok: true })
 
     await gateway.startCamera(socket, { uniqueId: 'cam2', offer: OFFER })

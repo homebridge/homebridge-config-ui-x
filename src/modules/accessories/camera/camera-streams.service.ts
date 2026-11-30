@@ -11,6 +11,7 @@ import type { CameraIids } from './hap-stream.js'
  */
 import type { CameraBridge, CameraStreamLike, ConnectionState } from './media-bridge.js'
 import type { TierCameraIids } from './tier-stream.js'
+import type { WebRTCCameraIids } from './webrtc-direct.js'
 
 import crypto from 'node:crypto'
 import os from 'node:os'
@@ -27,6 +28,7 @@ import { canConvertVideo, findFfmpeg, findVideoEncoder } from './ffmpeg.js'
 import { HapCameraStream } from './hap-stream.js'
 import { MEDIA_TIMEOUT, WebRTCBridge } from './media-bridge.js'
 import { TierCameraStream } from './tier-stream.js'
+import { DirectWebRTCSession } from './webrtc-direct.js'
 
 export const MAX_SESSIONS = 4
 /** Starting a stream, from the offer to the answer: the HAP exchange plus the ICE gathering */
@@ -60,6 +62,8 @@ interface CameraSession {
   bridge?: CameraBridge
   connected: boolean
   timer?: ReturnType<typeof setTimeout>
+  /** A view the browser plays straight from the camera; only its signalling runs here */
+  direct?: DirectWebRTCSession
 }
 
 export interface CameraTarget {
@@ -69,6 +73,8 @@ export interface CameraTarget {
   name: string
   /** A classic camera's stream ids, or an iOS 27 camera's accessory, whose ids the stream reads itself */
   camera: CameraIids | TierCameraIids
+  /** An iOS 27 camera's WebRTC stream service, for a view straight from the camera */
+  webrtc?: WebRTCCameraIids
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
@@ -95,6 +101,14 @@ export class CameraStreamsService {
   public createStream = (target: CameraTarget): StreamStopper => 'form' in target.camera
     ? new TierCameraStream({ ...target, camera: target.camera })
     : new HapCameraStream({ ...target, camera: target.camera })
+
+  public createDirect = (target: CameraTarget & { webrtc: WebRTCCameraIids }): DirectWebRTCSession => new DirectWebRTCSession({
+    host: target.host,
+    port: target.port,
+    pin: target.pin,
+    name: target.name,
+    webrtc: target.webrtc,
+  })
 
   public createBridge = (context: { sessionId: string, stream: StreamStopper, hevcAllowed?: boolean }): CameraBridge => {
     const tag = `[camera] ${context.stream.name} (${context.sessionId.slice(0, 8)})`
@@ -164,40 +178,23 @@ export class CameraStreamsService {
       }
       return new WsException(message)
     }
-    if (this.configService.ui.accessoryCameras === false) {
-      throw refuse('Camera live view is turned off in Settings.')
-    }
-    const uniqueId = payload?.uniqueId
+    const uniqueId = this.checkCanStart(owner, payload?.uniqueId, refuse)
     const offer = payload?.offer
-    if (typeof uniqueId !== 'string' || !uniqueId || uniqueId.length > MAX_UNIQUE_ID_LENGTH) {
-      throw refuse('A camera uniqueId is required.')
-    }
     if (typeof offer !== 'string' || !offer || offer.length > MAX_OFFER_LENGTH || !offer.startsWith('v=0') || !offer.includes('m=video')) {
       throw refuse('A WebRTC offer with a video section is required.')
-    }
-    if (!this.configService.homebridgeInsecureMode) {
-      throw refuse('Homebridge must be running in insecure mode to watch cameras.', true)
     }
     if (isOverloaded()) {
       throw refuse('This machine is busy right now, so it cannot start a live view. Try again in a minute.')
     }
     const capacity = await this.capacity()
-    if (this.sessions.size >= this.maxSessions) {
-      throw refuse(`Too many camera views are open (${this.maxSessions}). Close one and try again.`)
-    }
-    if (this.sessions.size >= capacity.maxStreams) {
+    // Again after the wait, so a start that raced this one is counted
+    this.checkCanStart(owner, uniqueId, refuse)
+    // Only relayed views cost this machine anything
+    const relayed = [
+      ...this.sessions.values(),
+    ].filter(x => !x.direct).length
+    if (relayed >= capacity.maxStreams) {
       throw refuse(`This machine is already showing the most live streams it can (${capacity.maxStreams}). Close another live view and try again.`)
-    }
-    for (const session of this.sessions.values()) {
-      if (session.uniqueId !== uniqueId) {
-        continue
-      }
-      if (session.owner === owner) {
-        throw refuse('This camera is already being watched here.')
-      }
-      // Another window is already streaming it; a second stream would fight it for the camera
-      this.logger.debug(`[camera] start refused: ${uniqueId} is already being watched in another window`)
-      throw new WsException('This camera is already being watched in another window. Close it there and try again.')
     }
 
     // Reserve the place before the first await, so a racing start counts toward the limits
@@ -258,6 +255,122 @@ export class CameraStreamsService {
       }
       throw this.toWsException(e, session.name)
     }
+  }
+
+  /**
+   * Start a view the browser plays straight from an iOS 27 camera: ask the camera for its WebRTC offer.
+   * Resolves with the id of the session and the camera's SDP offer; throws a WsException whose message can be shown.
+   * The browser answers with answerDirect(). A camera without a direct stream, or whose bridge still seals its media
+   * with SFrame, is refused, and the browser falls back to start().
+   */
+  public async startDirect(owner: CameraSessionOwner, payload: { uniqueId?: unknown }): Promise<{ sessionId: string, offer: string }> {
+    const refuse = (message: string, fault = false): WsException => {
+      const line = `[camera] direct start refused: ${message}`
+      if (fault) {
+        this.logger.warn(line)
+      } else {
+        this.logger.debug(line)
+      }
+      return new WsException(message)
+    }
+    const uniqueId = this.checkCanStart(owner, payload?.uniqueId, refuse)
+    const session: CameraSession = {
+      sessionId: crypto.randomUUID(),
+      owner,
+      uniqueId,
+      name: 'Camera',
+      ended: false,
+      startedAt: Date.now(),
+      connected: false,
+    }
+    this.sessions.set(session.sessionId, session)
+
+    try {
+      const offer = await withTimeout((async () => {
+        const target = await this.getTarget(uniqueId)
+        this.checkLive(session)
+        session.name = target.name
+        if (!target.webrtc) {
+          throw new CameraError('ENDPOINT_UNREACHABLE', 'This camera has no direct stream')
+        }
+        this.logger.debug(`${this.tag(session)} starting direct: bridge ${target.host}:${target.port}, camera aid ${target.webrtc.aid}`)
+        const direct = this.createDirect({ ...target, webrtc: target.webrtc })
+        session.direct = direct
+        session.stream = direct
+        return direct.offer()
+      })(), this.answerTimeout, 'the camera did not offer a stream in time')
+      this.checkLive(session)
+      this.logger.debug(`${this.tag(session)} direct offer sent after ${Date.now() - session.startedAt} ms`)
+      session.timer = setTimeout(() => {
+        void this.end(session.sessionId, 'the browser did not answer the camera in time', 'timeout')
+      }, this.connectTimeout)
+      session.timer.unref()
+      return { sessionId: session.sessionId, offer }
+    } catch (e) {
+      // Not a failure worth a warning: the browser falls back to the relayed view
+      this.logger.debug(`${this.tag(session)} direct start failed after ${Date.now() - session.startedAt} ms: ${describeError(e)}`)
+      await this.end(session.sessionId, undefined, 'error')
+      throw this.toWsException(e, session.name)
+    }
+  }
+
+  /**
+   * Give the camera the browser's answer to its direct offer. Only the owner can.
+   */
+  public async answerDirect(owner: CameraSessionOwner, payload: { sessionId?: unknown, answer?: unknown }): Promise<{ ok: true }> {
+    const { sessionId, answer } = payload ?? {}
+    const session = typeof sessionId === 'string'
+      ? this.sessions.get(sessionId)
+      : undefined
+    if (!session?.direct || session.owner !== owner || session.ended) {
+      throw new WsException('The camera view has ended.')
+    }
+    if (typeof answer !== 'string' || !answer.startsWith('v=0') || answer.length > MAX_OFFER_LENGTH) {
+      throw new WsException('A WebRTC answer is required.')
+    }
+    try {
+      await withTimeout(session.direct.answer(answer), this.answerTimeout, 'the camera did not take the answer in time')
+    } catch (e) {
+      this.warnLimited(session.name, `${this.tag(session)} direct answer failed: ${describeError(e)}; enable debug logging for details`)
+      await this.end(session.sessionId, undefined, 'error')
+      throw this.toWsException(e, session.name)
+    }
+    // The browser owns the connection from here; the view ends when it stops it or its socket goes
+    clearTimeout(session.timer)
+    session.connected = true
+    this.logger.debug(`${this.tag(session)} direct answer taken after ${Date.now() - session.startedAt} ms`)
+    return { ok: true }
+  }
+
+  /**
+   * The checks every start makes: the setting, the id, insecure mode, the number of views, and one view per camera.
+   * Returns the uniqueId.
+   */
+  private checkCanStart(owner: CameraSessionOwner, uniqueId: unknown, refuse: (message: string, fault?: boolean) => WsException): string {
+    if (this.configService.ui.accessoryCameras === false) {
+      throw refuse('Camera live view is turned off in Settings.')
+    }
+    if (typeof uniqueId !== 'string' || !uniqueId || uniqueId.length > MAX_UNIQUE_ID_LENGTH) {
+      throw refuse('A camera uniqueId is required.')
+    }
+    if (!this.configService.homebridgeInsecureMode) {
+      throw refuse('Homebridge must be running in insecure mode to watch cameras.', true)
+    }
+    if (this.sessions.size >= this.maxSessions) {
+      throw refuse(`Too many camera views are open (${this.maxSessions}). Close one and try again.`)
+    }
+    for (const session of this.sessions.values()) {
+      if (session.uniqueId !== uniqueId) {
+        continue
+      }
+      if (session.owner === owner) {
+        throw refuse('This camera is already being watched here.')
+      }
+      // Another window is already streaming it; a second stream would fight it for the camera
+      this.logger.debug(`[camera] start refused: ${uniqueId} is already being watched in another window`)
+      throw new WsException('This camera is already being watched in another window. Close it there and try again.')
+    }
+    return uniqueId
   }
 
   /**

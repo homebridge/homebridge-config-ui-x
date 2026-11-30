@@ -6,6 +6,7 @@ import type { AccessoryControlMessage } from './accessories.interfaces.js'
 import type { AccessoryMetadata } from './accessory-metadata.dto.js'
 import type { CameraIids } from './camera/hap-stream.js'
 import type { TierCameraIids } from './camera/tier-stream.js'
+import type { WebRTCCameraIids } from './camera/webrtc-direct.js'
 
 import { Buffer } from 'node:buffer'
 import { join } from 'node:path'
@@ -36,6 +37,12 @@ function isNotRespondingError(error: unknown): boolean {
 const CAMERA_STREAM_TYPE = 'CameraRTPStreamManagement'
 /** An iOS 27 camera's stream service, in place of RTP Stream Management */
 const CAMERA_TIER_STREAM_TYPE = 'CameraMultiTierRTPStreamManagement'
+const CAMERA_WEBRTC_TYPE = 'CameraWebRTCStreamManagement'
+
+/** One accessory on one bridge */
+function accessoryKey(service: ServiceType): string {
+  return `${service.instance?.username}|${service.aid}`
+}
 
 /** How long a camera snapshot is reused before the camera is asked again */
 const SNAPSHOT_CACHE_MS = 10_000
@@ -147,7 +154,7 @@ export class AccessoriesService {
   private matterDispatcherInstalled = false
   private snapshotCache = new Map<string, { image: Buffer, expires: number }>()
   private snapshotRequests = new Map<string, Promise<Buffer | null>>()
-  private cameraCache: { loadedAt: number, list: ServiceType[], cameras: Map<string, ServiceType> } | null = null
+  private cameraCache: { loadedAt: number, list: ServiceType[], cameras: Map<string, ServiceType>, webrtc: Map<string, ServiceType> } | null = null
   private cameraLoad: Promise<ServiceType[] | null> | null = null
   /** The services relabelled as an iOS 27 camera's stream, by uniqueId: see markTierCameras() */
   private tierCameraIds = new Set<string>()
@@ -726,10 +733,18 @@ export class AccessoriesService {
         cameras.set(camera.uniqueId, camera)
       }
     }
+    // The WebRTC stream service of each iOS 27 camera, by bridge and accessory, for a live view straight from the camera
+    const webrtc = new Map<string, ServiceType>()
+    for (const service of services) {
+      if (service.type === CAMERA_WEBRTC_TYPE && !webrtc.has(accessoryKey(service))) {
+        webrtc.set(accessoryKey(service), service)
+      }
+    }
     this.cameraCache = {
       loadedAt: Date.now(),
       list,
       cameras,
+      webrtc,
     }
 
     // Forget snapshots of cameras that no longer exist. Only done here, when a load actually happened
@@ -744,6 +759,24 @@ export class AccessoriesService {
       service: this.findService(list, uniqueId),
       reachable: true,
     }
+  }
+
+  /**
+   * The ids of an iOS 27 camera's WebRTC stream service, when its accessory has one with every characteristic a direct view needs.
+   * @param camera
+   */
+  private webrtcIids(camera: ServiceType): WebRTCCameraIids | undefined {
+    const service = this.cameraCache?.webrtc.get(accessoryKey(camera))
+    const iidOf = (type: string) => service?.serviceCharacteristics.find(c => c.type === type)?.iid
+    const [solicit, answer, control] = ['WebRTCSolicitOffer', 'WebRTCProvideAnswer', 'WebRTCStreamingControl'].map(iidOf)
+    return service && solicit !== undefined && answer !== undefined && control !== undefined
+      ? {
+          aid: service.aid,
+          solicit,
+          answer,
+          control,
+        }
+      : undefined
   }
 
   /**
@@ -763,7 +796,7 @@ export class AccessoriesService {
    * ids of the characteristics a stream is set up with.
    * @param uniqueId
    */
-  public async getCameraStreamTarget(uniqueId: string): Promise<{ host: string, port: number, pin: string, name: string, camera: CameraIids | TierCameraIids }> {
+  public async getCameraStreamTarget(uniqueId: string): Promise<{ host: string, port: number, pin: string, name: string, camera: CameraIids | TierCameraIids, webrtc?: WebRTCCameraIids }> {
     const { service, reachable } = await this.resolveCamera(uniqueId)
     if (!reachable) {
       throw new BadGatewayException('Homebridge could not be reached to find the camera.')
@@ -799,6 +832,7 @@ export class AccessoriesService {
           audioTiers,
           active: iidOf('StreamingEnabled'),
         },
+        webrtc: this.webrtcIids(service),
       }
     }
     const setup = iidOf('SetupEndpoints')
