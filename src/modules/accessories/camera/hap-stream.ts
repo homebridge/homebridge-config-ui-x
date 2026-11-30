@@ -14,29 +14,14 @@
  */
 import { Buffer } from 'node:buffer'
 import crypto from 'node:crypto'
-import http from 'node:http'
 
 import { CameraError } from './errors.js'
+import { HAP_REFUSED, HapConnection, hapStatusError } from './hap-connection.js'
 import * as tlv from './tlv.js'
 
-const REQUEST_TIMEOUT = 5000
-const HAP_STATUS: Record<string, string> = {
-  '-70401': 'insufficient privileges',
-  '-70402': 'service communication failure',
-  '-70403': 'resource busy',
-  '-70404': 'read only',
-  '-70405': 'write only',
-  '-70406': 'notification not supported',
-  '-70407': 'out of resources',
-  '-70408': 'operation timed out',
-  '-70409': 'resource does not exist',
-  '-70410': 'invalid value',
-  '-70411': 'insufficient authorization',
-}
 const SETUP_STATUS: Record<number, string> = { 0: 'success', 1: 'busy', 2: 'error' }
-const REFUSED = 'the camera\'s Homebridge refused the request: its PIN doesn\'t match, or it isn\'t running in insecure mode (-I)'
 
-export const HAP_REFUSED = REFUSED
+export { HAP_REFUSED, hapStatusError }
 export const SRTP_AES_CM_128_HMAC_SHA1_80 = 0
 export const COMMAND = { END: 0, START: 1 } as const
 const AUDIO_CODEC: Record<number, AudioCodecName> = { 2: 'aac-eld', 3: 'opus' }
@@ -107,28 +92,11 @@ export interface VideoParameters {
   audio?: { codec: AudioCodecName, sampleRate: number, payloadType?: number, bitrate?: number }
 }
 
-export interface HapCharacteristicsResponse {
-  characteristics?: Array<{ aid: number, iid: number, value?: any, status?: number }>
-}
-
-export function hapStatusError(status: number, characteristic: string): Error {
-  const raw = `HAP status ${status} (${HAP_STATUS[String(status)] || 'unknown'}) on ${characteristic}`
-  return Number(status) === -70401
-    ? new CameraError('ENDPOINT_UNREACHABLE', REFUSED, raw)
-    : new Error(raw)
-}
-
-export class HapCameraStream {
-  public readonly host: string
+export class HapCameraStream extends HapConnection {
   public readonly camera: CameraIids
-  public readonly name: string
   public readonly sessionId = crypto.randomBytes(16)
   public ssrc = 0
   public audioSsrc = 0
-  private readonly port: number
-  private readonly pin: string
-  private readonly agent = new http.Agent({ keepAlive: true, maxSockets: 1 })
-  protected started = false
   /**
    * Whether the camera sends its media under the key it answers Setup Endpoints with, and takes our RTCP under ours.
    * A classic camera is the other way round; an iOS 27 camera does this.
@@ -140,78 +108,8 @@ export class HapCameraStream {
   public videoPayloadType?: number
 
   constructor(options: HapCameraStreamOptions) {
-    this.host = options.host
-    this.port = options.port
-    this.pin = options.pin
+    super(options)
     this.camera = options.camera
-    this.name = options.name ?? 'Camera'
-  }
-
-  protected request<T = HapCharacteristicsResponse>(method: string, path: string, body?: unknown): Promise<T | null> {
-    return new Promise((resolve, reject) => {
-      const req = http.request({
-        host: this.host,
-        port: this.port,
-        method,
-        path,
-        agent: this.agent,
-        timeout: REQUEST_TIMEOUT,
-        headers: { 'Content-Type': 'application/json', 'Authorization': this.pin },
-      }, (res) => {
-        let data = ''
-        res.setEncoding('utf8')
-        res.on('data', (chunk) => {
-          data += chunk
-        })
-        res.on('end', () => {
-          const status = res.statusCode ?? 0
-          if (status === 401 || status === 470) {
-            reject(new CameraError('ENDPOINT_UNREACHABLE', REFUSED, `HAP ${method} ${path} returned HTTP ${status}`))
-          } else if (status >= 300 && status !== 207) {
-            reject(new Error(`HAP ${method} ${path} returned HTTP ${status}`))
-          } else {
-            try {
-              resolve(data
-                ? JSON.parse(data)
-                : null)
-            } catch (e) {
-              reject(e)
-            }
-          }
-        })
-        res.on('error', reject)
-      })
-      req.on('timeout', () => req.destroy(new Error(`HAP ${method} ${path} timed out`)))
-      req.on('error', reject)
-      if (body) {
-        req.write(JSON.stringify(body))
-      }
-      req.end()
-    })
-  }
-
-  protected async write(iid: number, value: string): Promise<void> {
-    const response = await this.request('PUT', '/characteristics', {
-      characteristics: [
-        { aid: this.camera.aid, iid, value },
-      ],
-    })
-    const failed = response?.characteristics?.find(c => c.status)
-    if (failed) {
-      throw hapStatusError(failed.status as number, `${this.camera.aid}.${iid}`)
-    }
-  }
-
-  protected async read(iid: number): Promise<any> {
-    const response = await this.request('GET', `/characteristics?id=${this.camera.aid}.${iid}`)
-    const characteristic = response?.characteristics?.[0]
-    if (!characteristic) {
-      throw new Error(`HAP returned no value for ${this.camera.aid}.${iid}`)
-    }
-    if (characteristic.status) {
-      throw hapStatusError(characteristic.status, `${this.camera.aid}.${iid}`)
-    }
-    return characteristic.value
   }
 
   /**
@@ -222,7 +120,7 @@ export class HapCameraStream {
     if (!this.camera.audio) {
       return []
     }
-    const config = Buffer.from(await this.read(this.camera.audio), 'base64')
+    const config = Buffer.from(await this.read(this.camera.aid, this.camera.audio), 'base64')
     const codecs: Array<{ codec: AudioCodecName, sampleRates: number[] }> = []
     for (const [type, value] of tlv.decodeList(config)) {
       if (type !== 1) {
@@ -259,7 +157,7 @@ export class HapCameraStream {
     if (!this.camera.video) {
       return []
     }
-    const config = Buffer.from(await this.read(this.camera.video), 'base64')
+    const config = Buffer.from(await this.read(this.camera.aid, this.camera.video), 'base64')
     const codecs: VideoCodecName[] = []
     for (const [type, value] of tlv.decodeList(config)) {
       if (type !== 1) {
@@ -280,7 +178,7 @@ export class HapCameraStream {
   public async setup({ address, videoPort, audioPort, srtpKey, srtpSalt }: StreamTarget): Promise<CameraEndpoint> {
     // Active can't be written without admin rights, which an insecure connection doesn't have.
     // It's off only when the user turned the camera's streaming off in the Home app.
-    if (this.camera.active && Number(await this.read(this.camera.active)) === 0) {
+    if (this.camera.active && Number(await this.read(this.camera.aid, this.camera.active)) === 0) {
       throw new CameraError('ENDPOINT_UNREACHABLE', 'streaming is turned off for this camera in the Home app', `Active = 0 on ${this.camera.aid}.${this.camera.active}`)
     }
     const srtp = tlv.encode(1, SRTP_AES_CM_128_HMAC_SHA1_80, 2, srtpKey, 3, srtpSalt)
@@ -294,8 +192,8 @@ export class HapCameraStream {
       5,
       srtp,
     )
-    await this.write(this.camera.setup, request.toString('base64'))
-    return this.parseSetupResponse(Buffer.from(await this.read(this.camera.setup), 'base64'))
+    await this.write(this.camera.aid, this.camera.setup, request.toString('base64'))
+    return this.parseSetupResponse(Buffer.from(await this.read(this.camera.aid, this.camera.setup), 'base64'))
   }
 
   /**
@@ -381,13 +279,13 @@ export class HapCameraStream {
   }
 
   public async start(parameters: VideoParameters = {}): Promise<void> {
-    await this.write(this.camera.selected, this.buildStartRequest(parameters).toString('base64'))
+    await this.write(this.camera.aid, this.camera.selected, this.buildStartRequest(parameters).toString('base64'))
     this.started = true
   }
 
   /** Tell the camera to end the stream */
   protected async endStream(): Promise<void> {
-    await this.write(this.camera.selected, this.selectedConfiguration(COMMAND.END).toString('base64'))
+    await this.write(this.camera.aid, this.camera.selected, this.selectedConfiguration(COMMAND.END).toString('base64'))
   }
 
   private selectedConfiguration(command: number, videoParameters?: Buffer, audioParameters?: Buffer): Buffer {
@@ -402,19 +300,5 @@ export class HapCameraStream {
       pairs.push(3, audioParameters)
     }
     return tlv.encode(...pairs)
-  }
-
-  /**
-   * End the stream, if started, and close the connection.
-   */
-  public async stop(): Promise<void> {
-    try {
-      if (this.started) {
-        this.started = false
-        await this.endStream()
-      }
-    } finally {
-      this.agent.destroy()
-    }
   }
 }

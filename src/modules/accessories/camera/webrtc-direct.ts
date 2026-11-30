@@ -7,12 +7,12 @@
  * HomeKit's SFrame, which a browser can not open; a camera that answers with an SFrame key is ended at once and
  * reported as not supported, so the browser falls back to the relayed view.
  */
-import type { HapCameraStreamOptions } from './hap-stream.js'
+import type { HapConnectionOptions } from './hap-connection.js'
 
 import { Buffer } from 'node:buffer'
 
 import { CameraError } from './errors.js'
-import { HapCameraStream } from './hap-stream.js'
+import { HapConnection } from './hap-connection.js'
 import * as tlv from './tlv.js'
 
 const SOLICIT_STATUS: Record<number, string> = { 0: 'success', 1: 'privacy mode', 2: 'error' }
@@ -35,16 +35,15 @@ export interface WebRTCCameraIids {
   control: number
 }
 
-export class DirectWebRTCSession extends HapCameraStream {
+export class DirectWebRTCSession extends HapConnection {
   private readonly iids: WebRTCCameraIids
   /** The camera's session identifier, once it has offered */
   public session?: Buffer
+  /** Set when the camera answered with an SFrame key: its bridge can not serve a browser */
+  public sealed = false
 
-  constructor(options: Omit<HapCameraStreamOptions, 'camera'> & { webrtc: WebRTCCameraIids }) {
-    super({
-      ...options,
-      camera: { aid: options.webrtc.aid, setup: 0, selected: 0 },
-    })
+  constructor(options: HapConnectionOptions & { webrtc: WebRTCCameraIids }) {
+    super(options)
     this.iids = options.webrtc
   }
 
@@ -66,6 +65,7 @@ export class DirectWebRTCSession extends HapCameraStream {
     }
     this.started = true
     if (fields.has(5)) {
+      this.sealed = true
       throw new CameraError('ENDPOINT_UNREACHABLE', 'This camera seals its video for Apple devices only', 'the offer came with an SFrame key: the bridge needs a HAP-NodeJS that leaves SFrame off when it is not asked for')
     }
     return sdp

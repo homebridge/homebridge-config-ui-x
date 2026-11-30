@@ -22,6 +22,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(accessories): show ios 27 cameras (multi-tier rtp stream) with snapshots and live view
 - feat(accessories): use hap-client 5.5.1-beta.0 for ios 27 cameras, and hide their other camera services
 - feat(accessories): play ios 27 cameras straight from the camera over webrtc, at its highest tier (stepping down when a tier shows no picture), falling back to the relayed view
+- feat(accessories): skip the direct live view for 10 minutes on a bridge that seals its offer with sframe, and share one hap connection class between the camera streams
 
 ### Other Changes
 

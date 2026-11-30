@@ -39,6 +39,8 @@ const CONNECT_TIMEOUT = 30_000
 const DISCONNECT_GRACE = 15_000
 const MAX_OFFER_LENGTH = 100_000
 const MAX_UNIQUE_ID_LENGTH = 512
+/** How long a bridge that sealed its offer with SFrame is not asked for a direct stream again */
+const SEALED_BRIDGE_MS = 10 * 60_000
 /** At most one failure warning per camera in this time; more are debug */
 const WARN_GAP_MS = 10_000
 
@@ -58,7 +60,7 @@ interface CameraSession {
   name: string
   ended: boolean
   startedAt: number
-  stream?: StreamStopper
+  stream?: Pick<StreamStopper, 'stop'>
   bridge?: CameraBridge
   connected: boolean
   timer?: ReturnType<typeof setTimeout>
@@ -142,6 +144,8 @@ export class CameraStreamsService {
   public disconnectGrace = DISCONNECT_GRACE
   private readonly sessions = new Map<string, CameraSession>()
   private readonly warnedAt = new Map<string, number>()
+  /** Bridges whose last direct offer came sealed with SFrame, by host:port, with the time */
+  private readonly sealedBridges = new Map<string, number>()
 
   constructor(
     @Inject(ConfigService) private readonly configService: ConfigService,
@@ -293,11 +297,22 @@ export class CameraStreamsService {
         if (!target.webrtc) {
           throw new CameraError('ENDPOINT_UNREACHABLE', 'This camera has no direct stream')
         }
+        // A bridge that sealed its last offer still would: skip the round trip, and the browser uses the relay at once
+        const bridge = `${target.host}:${target.port}`
+        const sealedAt = this.sealedBridges.get(bridge)
+        if (sealedAt !== undefined && Date.now() - sealedAt < SEALED_BRIDGE_MS) {
+          throw new CameraError('ENDPOINT_UNREACHABLE', 'This camera seals its video for Apple devices only', `bridge ${bridge} sealed its offer with SFrame ${Math.round((Date.now() - sealedAt) / 1000)} s ago`)
+        }
         this.logger.debug(`${this.tag(session)} starting direct: bridge ${target.host}:${target.port}, camera aid ${target.webrtc.aid}`)
         const direct = this.createDirect({ ...target, webrtc: target.webrtc })
         session.direct = direct
         session.stream = direct
-        return direct.offer()
+        return direct.offer().catch((e) => {
+          if (direct.sealed) {
+            this.sealedBridges.set(bridge, Date.now())
+          }
+          throw e
+        })
       })(), this.answerTimeout, 'the camera did not offer a stream in time')
       this.checkLive(session)
       this.logger.debug(`${this.tag(session)} direct offer sent after ${Date.now() - session.startedAt} ms`)

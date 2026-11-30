@@ -140,8 +140,8 @@ export class TierCameraStream extends HapCameraStream {
 
   private readTiers(): Promise<Tiers> {
     this.tiers ??= (async () => {
-      const video = decodeTiers(await this.read(this.iids.videoTiers), readVideoTier)
-      const audio = decodeTiers(await this.read(this.iids.audioTiers), readAudioTier)
+      const video = decodeTiers(await this.read(this.camera.aid, this.iids.videoTiers), readVideoTier)
+      const audio = decodeTiers(await this.read(this.camera.aid, this.iids.audioTiers), readAudioTier)
       if (!video.tiers.length) {
         throw new CameraError('ENDPOINT_UNREACHABLE', 'This camera offers no stream', 'Supported Video Stream Tiers lists no tier')
       }
