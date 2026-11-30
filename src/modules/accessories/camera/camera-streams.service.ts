@@ -1,0 +1,373 @@
+import type { CameraCapacity } from './capacity.js'
+/**
+ * Tracks the live camera views: each one pairs a HAP camera stream with a media bridge that serves a browser.
+ *
+ * Ported from homebridge-alexa (https://github.com/NorthernMan54/homebridge-alexa, src/lib/camera/sessions.js),
+ * by the same author, and used with the owner's permission.
+ *
+ * Every line about a view starts `[camera] <camera name> (<session id, 8 characters>)`, so one view can be followed
+ * through a log. Nothing logged here carries keys, salts, PINs, or SDP.
+ */
+import type { CameraBridge, CameraStreamLike, ConnectionState } from './media-bridge.js'
+
+import crypto from 'node:crypto'
+import os from 'node:os'
+
+import { Inject, Injectable } from '@nestjs/common'
+import { WsException } from '@nestjs/websockets'
+
+import { ConfigService } from '../../../core/config/config.service.js'
+import { Logger } from '../../../core/logger/logger.service.js'
+import { AccessoriesService } from '../accessories.service.js'
+import { capacityFor, isOverloaded } from './capacity.js'
+import { CameraError } from './errors.js'
+import { canConvertVideo, findFfmpeg, findVideoEncoder } from './ffmpeg.js'
+import { HapCameraStream } from './hap-stream.js'
+import { MEDIA_TIMEOUT, WebRTCBridge } from './media-bridge.js'
+
+export const MAX_SESSIONS = 4
+/** Starting a stream, from the offer to the answer: the HAP exchange plus the ICE gathering */
+const ANSWER_TIMEOUT = 15_000
+/** An answered session whose WebRTC connection never comes up is torn down */
+const CONNECT_TIMEOUT = 30_000
+/** A WebRTC connection that stays disconnected this long is gone */
+const DISCONNECT_GRACE = 15_000
+const MAX_OFFER_LENGTH = 100_000
+const MAX_UNIQUE_ID_LENGTH = 512
+/** At most one failure warning per camera in this time; more are debug */
+const WARN_GAP_MS = 10_000
+
+/** What an owner (a socket) needs to be: something the end of a stream can be reported to */
+export interface CameraSessionOwner {
+  emit: (event: string, ...args: any[]) => unknown
+}
+
+export interface StreamStopper extends CameraStreamLike {
+  stop: () => Promise<void>
+}
+
+interface CameraSession {
+  sessionId: string
+  owner: CameraSessionOwner
+  uniqueId: string
+  name: string
+  ended: boolean
+  startedAt: number
+  stream?: StreamStopper
+  bridge?: CameraBridge
+  connected: boolean
+  timer?: ReturnType<typeof setTimeout>
+}
+
+export interface CameraTarget {
+  host: string
+  port: number
+  pin: string
+  name: string
+  camera: ConstructorParameters<typeof HapCameraStream>[0]['camera']
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new CameraError('ENDPOINT_UNREACHABLE', message, `no answer within ${ms} ms`)), ms)
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
+/** The reason for a failure, as far as it can be shown: the message, and what the camera or network said */
+function describeError(e: unknown): string {
+  if (e instanceof CameraError) {
+    return e.raw
+      ? `${e.message} (${e.raw})`
+      : e.message
+  }
+  return (e as Error)?.message || String(e)
+}
+
+@Injectable()
+export class CameraStreamsService {
+  /** Replaceable, for tests */
+  public createStream = (target: CameraTarget): StreamStopper => new HapCameraStream(target)
+  public createBridge = (context: { sessionId: string, stream: StreamStopper, hevcAllowed?: boolean }): CameraBridge => {
+    const tag = `[camera] ${context.stream.name} (${context.sessionId.slice(0, 8)})`
+    return new WebRTCBridge({
+      ...context,
+      debug: message => this.logger.debug(`${tag} ${message}`),
+      warn: message => this.logger.warn(`${tag} ${message}`),
+    })
+  }
+
+  /** Reads what this machine can take. Replaceable, for tests. */
+  public readCapacity = async (): Promise<CameraCapacity> => {
+    const info = await findFfmpeg().catch(() => null)
+    const convertible = canConvertVideo(info)
+    const hardwareEncoder = convertible && info
+      ? await findVideoEncoder(info).then(encoder => encoder.hardware).catch(() => false)
+      : false
+    return capacityFor({
+      cores: os.cpus().length,
+      totalMemory: os.totalmem(),
+      hardwareEncoder,
+      convertible,
+    })
+  }
+
+  private capacityOnce?: Promise<CameraCapacity>
+
+  public maxSessions = MAX_SESSIONS
+  public answerTimeout = ANSWER_TIMEOUT
+  public connectTimeout = CONNECT_TIMEOUT
+  public disconnectGrace = DISCONNECT_GRACE
+  private readonly sessions = new Map<string, CameraSession>()
+  private readonly warnedAt = new Map<string, number>()
+
+  constructor(
+    @Inject(ConfigService) private readonly configService: ConfigService,
+    @Inject(Logger) private readonly logger: Logger,
+    @Inject(AccessoriesService) private readonly accessoriesService: AccessoriesService,
+  ) {}
+
+  /** What this machine can take, read once and logged at debug */
+  public capacity(): Promise<CameraCapacity> {
+    this.capacityOnce ??= this.readCapacity().then((c) => {
+      this.logger.debug(`[camera] capacity: ${c.cores} cores, ${c.memoryGb} GB, hw encoder: ${c.hardwareEncoder ? 'yes' : 'no'}, max live streams: ${c.maxStreams}, hevc conversion: ${c.hevcAllowed ? 'allowed' : 'not allowed'}`)
+      return c
+    })
+    return this.capacityOnce
+  }
+
+  /** The number of views running */
+  public get activeCount(): number {
+    return this.sessions.size
+  }
+
+  /**
+   * Start a view of a camera for an owner.
+   * Resolves with the id of the session, the SDP answer, and whether audio and converted (HEVC) video are on it; throws a WsException whose message can be shown.
+   */
+  public async start(owner: CameraSessionOwner, payload: { uniqueId?: unknown, offer?: unknown }): Promise<{ sessionId: string, answer: string, audio: boolean, transcoded: boolean }> {
+    // A refusal for a fault (the setup is wrong) is a warning; a setting or a normal limit is debug
+    const refuse = (message: string, fault = false): WsException => {
+      const line = `[camera] start refused: ${message}`
+      if (fault) {
+        this.logger.warn(line)
+      } else {
+        this.logger.debug(line)
+      }
+      return new WsException(message)
+    }
+    if (this.configService.ui.accessoryCameras === false) {
+      throw refuse('Camera live view is turned off in Settings.')
+    }
+    const uniqueId = payload?.uniqueId
+    const offer = payload?.offer
+    if (typeof uniqueId !== 'string' || !uniqueId || uniqueId.length > MAX_UNIQUE_ID_LENGTH) {
+      throw refuse('A camera uniqueId is required.')
+    }
+    if (typeof offer !== 'string' || !offer || offer.length > MAX_OFFER_LENGTH || !offer.startsWith('v=0') || !offer.includes('m=video')) {
+      throw refuse('A WebRTC offer with a video section is required.')
+    }
+    if (!this.configService.homebridgeInsecureMode) {
+      throw refuse('Homebridge must be running in insecure mode to watch cameras.', true)
+    }
+    if (isOverloaded()) {
+      throw refuse('This machine is busy right now, so it cannot start a live view. Try again in a minute.')
+    }
+    const capacity = await this.capacity()
+    if (this.sessions.size >= this.maxSessions) {
+      throw refuse(`Too many camera views are open (${this.maxSessions}). Close one and try again.`)
+    }
+    if (this.sessions.size >= capacity.maxStreams) {
+      throw refuse(`This machine is already showing the most live streams it can (${capacity.maxStreams}). Close another live view and try again.`)
+    }
+    for (const session of this.sessions.values()) {
+      if (session.uniqueId !== uniqueId) {
+        continue
+      }
+      if (session.owner === owner) {
+        throw refuse('This camera is already being watched here.')
+      }
+      // Another window is already streaming it; a second stream would fight it for the camera
+      this.logger.debug(`[camera] start refused: ${uniqueId} is already being watched in another window`)
+      throw new WsException('This camera is already being watched in another window. Close it there and try again.')
+    }
+
+    // Reserve the place before the first await, so a racing start counts toward the limits
+    const session: CameraSession = {
+      sessionId: crypto.randomUUID(),
+      owner,
+      uniqueId,
+      name: 'Camera',
+      ended: false,
+      startedAt: Date.now(),
+      connected: false,
+    }
+    this.sessions.set(session.sessionId, session)
+
+    try {
+      const answer = await withTimeout((async () => {
+        const target = await this.getTarget(uniqueId)
+        this.checkLive(session)
+        session.name = target.name
+        this.logger.debug(`${this.tag(session)} starting: bridge ${target.host}:${target.port}, camera aid ${target.camera.aid}`)
+        const stream = this.createStream(target)
+        session.stream = stream
+        const bridge = this.createBridge({ sessionId: session.sessionId, stream, hevcAllowed: capacity.hevcAllowed })
+        session.bridge = bridge
+        bridge.onConnectionState(state => this.onConnectionState(session, state))
+        return bridge.answer(offer)
+      })(), this.answerTimeout, 'the camera did not answer in time')
+      this.checkLive(session)
+      const bridge = session.bridge
+      this.logger.debug(`${this.tag(session)} answer sent after ${Date.now() - session.startedAt} ms (audio ${bridge?.audio === true
+        ? 'on'
+        : 'off'}, transcoded ${bridge?.transcoded === true
+        ? 'yes'
+        : 'no'})`)
+      if (!session.connected) {
+        session.timer = setTimeout(() => {
+          this.warnLimited(session.name, `${this.tag(session)} the browser did not connect to the video within ${Math.round(this.connectTimeout / 1000)} s; enable debug logging for details`)
+          void this.end(session.sessionId, 'the video connection was not made in time', 'timeout')
+        }, this.connectTimeout)
+        session.timer.unref()
+      }
+      return {
+        sessionId: session.sessionId,
+        answer,
+        audio: bridge?.audio === true,
+        transcoded: bridge?.transcoded === true,
+      }
+    } catch (e) {
+      // A view that was ended by someone else has already been reported
+      if (!session.ended) {
+        const timedOut = e instanceof CameraError && e.raw?.startsWith('no answer within') === true
+        this.warnLimited(session.name, `${this.tag(session)} failed at ${session.bridge?.step ?? 'camera lookup'} after ${Date.now() - session.startedAt} ms: ${describeError(e)}; enable debug logging for details`)
+        await this.end(session.sessionId, undefined, timedOut
+          ? 'timeout'
+          : 'error')
+      } else {
+        await this.end(session.sessionId)
+      }
+      throw this.toWsException(e, session.name)
+    }
+  }
+
+  /**
+   * Stop a view. Only the owner can; a view that is already gone is not an error.
+   */
+  public async stop(owner: CameraSessionOwner, payload: { sessionId?: unknown }): Promise<{ ok: true }> {
+    const sessionId = payload?.sessionId
+    if (typeof sessionId !== 'string' || !sessionId) {
+      throw new WsException('A sessionId is required.')
+    }
+    const session = this.sessions.get(sessionId)
+    if (session && session.owner === owner) {
+      await this.end(sessionId)
+    }
+    return { ok: true }
+  }
+
+  /**
+   * End every view an owner has, when its socket goes away.
+   */
+  public async endForOwner(owner: CameraSessionOwner): Promise<void> {
+    const mine = [
+      ...this.sessions.values(),
+    ].filter(s => s.owner === owner)
+    await Promise.all(mine.map(s => this.end(s.sessionId, undefined, 'socket disconnected')))
+  }
+
+  /**
+   * End a view: write END to the camera, close the sockets, and log why and what it carried. With a reason, the owner
+   * is told that its view ended. `cause` is one of: closed by user, socket disconnected, camera stopped, timeout, error.
+   * Safe to call twice.
+   */
+  public async end(sessionId: string, reason?: string, cause = 'closed by user'): Promise<void> {
+    const session = this.sessions.get(sessionId)
+    if (!session || session.ended) {
+      return
+    }
+    session.ended = true
+    clearTimeout(session.timer)
+    this.sessions.delete(sessionId)
+    const stats = session.bridge?.stats
+    this.logger.debug(`${this.tag(session)} ended (${cause}) after ${((Date.now() - session.startedAt) / 1000).toFixed(1)} s${
+      stats
+        ? `; video ${stats.videoPackets} packets, ${stats.videoBytes} bytes; audio ${stats.audioPackets} packets; decrypt failures ${stats.decryptFailures}; keyframe requests ${stats.keyframeRequests}`
+        : ''}`)
+    if (reason) {
+      try {
+        session.owner.emit('camera-ended', { sessionId, reason })
+      } catch { /* the socket is gone */ }
+    }
+    await session.bridge?.close().catch(e => this.logger.debug(`${this.tag(session)} closing the media failed: ${e.message}`))
+    await session.stream?.stop().catch(e => this.logger.debug(`${this.tag(session)} stopping the stream failed: ${e.message}`))
+  }
+
+  /** A warning for a view's failure, at most one per camera in WARN_GAP_MS; the rest are debug */
+  private warnLimited(key: string, message: string): void {
+    const now = Date.now()
+    const last = this.warnedAt.get(key)
+    if (last === undefined || now - last >= WARN_GAP_MS) {
+      this.warnedAt.set(key, now)
+      this.logger.warn(message)
+    } else {
+      this.logger.debug(message)
+    }
+  }
+
+  private tag(session: CameraSession): string {
+    return `[camera] ${session.name} (${session.sessionId.slice(0, 8)})`
+  }
+
+  private getTarget(uniqueId: string): Promise<CameraTarget> {
+    return this.accessoriesService.getCameraStreamTarget(uniqueId)
+  }
+
+  private checkLive(session: CameraSession): void {
+    if (session.ended) {
+      throw new CameraError('ENDPOINT_UNREACHABLE', 'The camera view ended')
+    }
+  }
+
+  private onConnectionState(session: CameraSession, state: ConnectionState): void {
+    if (session.ended) {
+      return
+    }
+    clearTimeout(session.timer)
+    if (state === 'connected') {
+      this.logger.debug(`${this.tag(session)} browser connected to the video after ${Date.now() - session.startedAt} ms`)
+      session.connected = true
+    } else if (state === 'failed') {
+      this.warnLimited(session.name, `${this.tag(session)} ICE failed: the browser ${session.connected ? 'lost' : 'could not make'} the video connection; enable debug logging for details`)
+      void this.end(session.sessionId, session.connected ? 'the video connection was lost' : 'the browser could not connect to the video', 'error')
+    } else if (state === 'closed') {
+      void this.end(session.sessionId, 'the video connection closed', 'closed by user')
+    } else if (state === 'stalled') {
+      this.warnLimited(session.name, `${this.tag(session)} no video from the camera for ${Math.round(MEDIA_TIMEOUT / 1000)} s; enable debug logging for details`)
+      void this.end(session.sessionId, 'the camera stopped sending video', 'camera stopped')
+    } else if (state === 'disconnected') {
+      // ICE may recover; if not, nothing else ends the view
+      this.logger.debug(`${this.tag(session)} ICE disconnected; the view ends if it does not recover within ${Math.round(this.disconnectGrace / 1000)} s`)
+      session.timer = setTimeout(() => {
+        void this.end(session.sessionId, 'the video connection was lost', 'timeout')
+      }, this.disconnectGrace)
+      session.timer.unref()
+    }
+  }
+
+  private toWsException(e: unknown, name: string): WsException {
+    if (e instanceof WsException) {
+      return e
+    }
+    if (e instanceof CameraError) {
+      return new WsException(`Could not start ${name}: ${e.message}.`)
+    }
+    // hap-client style exceptions (Nest HttpException) carry a message fit to show
+    const message = (e as Error)?.message
+    return new WsException(typeof (e as any)?.getStatus === 'function' && message
+      ? message
+      : `Could not start the live view of ${name}.`)
+  }
+}

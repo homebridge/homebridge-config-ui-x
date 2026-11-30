@@ -1,14 +1,16 @@
-import type { ServiceType } from '@homebridge/hap-client'
+import type { HapInstance, ServiceType } from '@homebridge/hap-client'
 import type { Socket } from 'socket.io'
 
 import type { MatterAccessoriesResponse, MatterAccessory, MatterAccessoryInfo, MatterAccessoryPart, MatterControlResponse, MatterEvent, MatterService, MatterStateUpdate } from '../../core/matter/matter.interfaces.js'
 import type { AccessoryControlMessage } from './accessories.interfaces.js'
 import type { AccessoryMetadata } from './accessory-metadata.dto.js'
+import type { CameraIids } from './camera/hap-stream.js'
 
+import { Buffer } from 'node:buffer'
 import { join } from 'node:path'
 
 import { HapClient } from '@homebridge/hap-client'
-import { BadRequestException, Inject, Injectable } from '@nestjs/common'
+import { BadGatewayException, BadRequestException, ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common'
 import { mkdirp, pathExists, readJson } from 'fs-extra/esm'
 import NodeCache from 'node-cache'
 
@@ -16,6 +18,7 @@ import { ConfigService } from '../../core/config/config.service.js'
 import { JsonFileStoreService } from '../../core/fs/json-file-store.service.js'
 import { HomebridgeIpcService } from '../../core/homebridge-ipc/homebridge-ipc.service.js'
 import { Logger } from '../../core/logger/logger.service.js'
+import { isOverloaded } from './camera/capacity.js'
 /**
  * Whether a hap-client error is a characteristic answering with a HAP error
  * status (a device that is off or not responding), rather than a failed request.
@@ -26,6 +29,79 @@ import { Logger } from '../../core/logger/logger.service.js'
  */
 function isNotRespondingError(error: unknown): boolean {
   return (error as Error | undefined)?.name === 'HapCharacteristicError'
+}
+
+/** The HAP service type a camera's tile is built on */
+const CAMERA_STREAM_TYPE = 'CameraRTPStreamManagement'
+
+/** How long a camera snapshot is reused before the camera is asked again */
+const SNAPSHOT_CACHE_MS = 10_000
+/** How long the camera lookup list is kept before Homebridge is asked again */
+const CAMERA_SERVICE_CACHE_MS = 60_000
+/** At most one warning per camera for failed snapshots in this time; repeats are logged at debug */
+const SNAPSHOT_WARN_GAP_MS = 5 * 60_000
+/** Camera snapshots asked for at once, across all cameras; the rest wait */
+const SNAPSHOT_CONCURRENCY = 2
+/** A snapshot slower than this is a failure */
+const SNAPSHOT_TIMEOUT_MS = 5000
+/** How long a client is asked to wait when the machine is busy */
+const BUSY_RETRY_AFTER_S = 60
+
+/** The machine is too busy for a camera snapshot now */
+export class CameraBusyError extends Error {
+  public readonly retryAfter = BUSY_RETRY_AFTER_S
+}
+
+/** Why a camera could not give a snapshot, as sent in the X-Snapshot-Reason header */
+export type CameraSnapshotFailure = 'unreachable' | 'hap-error' | 'timeout'
+
+/** The camera failed to give a snapshot: its bridge is unreachable, its HAP reply was an error, or it timed out */
+export class CameraSnapshotError extends Error {
+  public readonly reason: CameraSnapshotFailure
+
+  constructor(reason: CameraSnapshotFailure, message: string) {
+    super(message)
+    this.reason = reason
+  }
+}
+
+function withSnapshotTimeout<T>(promise: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`snapshot timed out after ${SNAPSHOT_TIMEOUT_MS} ms`)), SNAPSHOT_TIMEOUT_MS)
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
+/** The failure kind of a snapshot, for the X-Snapshot-Reason header */
+function snapshotFailureKind(error: any): CameraSnapshotFailure {
+  const reason = snapshotFailureReason(error)
+  if (reason === 'bridge unreachable') {
+    return 'unreachable'
+  }
+  if (reason === 'timeout') {
+    return 'timeout'
+  }
+  return 'hap-error'
+}
+
+/** Names why a snapshot failed, for the log: the camera's reply, or the network's */
+function snapshotFailureReason(error: any): string {
+  const message = String(error?.message ?? '')
+  const code = String(error?.code ?? '')
+  if (message === 'no image returned') {
+    return 'empty image'
+  }
+  if (/ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|ECONNRESET|EPIPE/.test(`${code} ${message}`)) {
+    return 'bridge unreachable'
+  }
+  if (code === 'ETIMEDOUT' || /timed? ?out/i.test(message)) {
+    return 'timeout'
+  }
+  if (error?.name === 'HapCharacteristicError' || /\bHAP\b|status/i.test(message)) {
+    return 'HAP error'
+  }
+  return 'error'
 }
 
 @Injectable()
@@ -66,6 +142,14 @@ export class AccessoriesService {
   }>()
 
   private matterDispatcherInstalled = false
+  private snapshotCache = new Map<string, { image: Buffer, expires: number }>()
+  private snapshotRequests = new Map<string, Promise<Buffer | null>>()
+  private cameraCache: { loadedAt: number, list: ServiceType[], cameras: Map<string, ServiceType> } | null = null
+  private cameraLoad: Promise<ServiceType[] | null> | null = null
+  private snapshotWarnedAt = new Map<string, number>()
+  private snapshotSlots = 0
+  private snapshotQueue: Array<() => void> = []
+  private busyWarnedAt?: number
 
   constructor(
     @Inject(ConfigService) private readonly configService: ConfigService,
@@ -480,6 +564,245 @@ export class AccessoriesService {
     return legacy.length === 1
       ? legacy[0]
       : undefined
+  }
+
+  /**
+   * Get a live JPEG snapshot from a camera, for the background of its tile.
+   * A snapshot is reused for 10 seconds, and concurrent requests for the same camera share one call to it.
+   * Failures are not cached. Resolves to null when the camera has no image to give.
+   * @param uniqueId
+   */
+  public async getCameraSnapshot(uniqueId: string): Promise<Buffer | null> {
+    if (this.configService.ui.accessoryCameras === false) {
+      throw new ForbiddenException('Camera snapshots are turned off in Settings.')
+    }
+
+    const cached = this.snapshotCache.get(uniqueId)
+    if (cached && cached.expires > Date.now()) {
+      return cached.image
+    }
+
+    const pending = this.snapshotRequests.get(uniqueId)
+    if (pending) {
+      return pending
+    }
+
+    const request = this.snapshotFor(uniqueId)
+      .finally(() => this.snapshotRequests.delete(uniqueId))
+    this.snapshotRequests.set(uniqueId, request)
+    return request
+  }
+
+  /**
+   * Find the camera, then take a snapshot from it. Runs once per camera at a time, behind getCameraSnapshot's caches.
+   * @param uniqueId
+   */
+  private async snapshotFor(uniqueId: string): Promise<Buffer | null> {
+    const { service, reachable } = await this.resolveCamera(uniqueId)
+    if (!reachable) {
+      throw new CameraSnapshotError('unreachable', 'Homebridge could not be reached to find the camera.')
+    }
+    if (!service) {
+      throw new NotFoundException(`Camera with uniqueId of '${uniqueId}' not found.`)
+    }
+
+    if (isOverloaded()) {
+      this.logger.debug(`[camera] ${service.serviceName} (snapshot) not fetched: the machine is busy`)
+      const now = Date.now()
+      if (this.busyWarnedAt === undefined || now - this.busyWarnedAt >= SNAPSHOT_WARN_GAP_MS) {
+        this.busyWarnedAt = now
+        this.logger.warn('[camera] snapshots are paused while this machine is busy (1-minute load is high)')
+      }
+      throw new CameraBusyError('the machine is busy')
+    }
+
+    return this.fetchCameraSnapshot(service, uniqueId)
+  }
+
+  /**
+   * Load every service from Homebridge for a camera lookup. Concurrent callers share one load.
+   * Resolves to null when Homebridge or its bridges cannot be reached or give nothing back. A failed load is not cached.
+   */
+  private async loadForCameras(): Promise<ServiceType[] | null> {
+    if (!this.configService.homebridgeInsecureMode) {
+      throw new BadRequestException('Homebridge must be running in insecure mode to access accessories.')
+    }
+    if (!this.cameraLoad) {
+      this.cameraLoad = this.hapClient.getAllServices()
+        .then((services) => {
+          if (!services?.length) {
+            this.logger.debug('[camera] Homebridge returned no accessories')
+            return null
+          }
+          return services
+        }, (e) => {
+          if (e.response?.status === 401) {
+            this.logger.warn('Homebridge must be running in insecure mode to view and control accessories from this plugin.')
+          } else {
+            this.logger.error(`Failed to load accessories from Homebridge as ${e.message}.`)
+          }
+          return null
+        })
+        .finally(() => {
+          this.cameraLoad = null
+        })
+    }
+    return this.cameraLoad
+  }
+
+  /**
+   * Find a camera by its uniqueId. Cameras are kept for 60 seconds, so a lookup only loads every service from
+   * Homebridge on a miss or when the list is stale. `reachable` is false when that load failed or came back empty.
+   * @param uniqueId
+   */
+  private async resolveCamera(uniqueId: string): Promise<{ service?: ServiceType, reachable: boolean }> {
+    const cached = this.cameraCache
+    if (cached && Date.now() - cached.loadedAt < CAMERA_SERVICE_CACHE_MS) {
+      const hit = cached.cameras.get(uniqueId) ?? this.findService(cached.list, uniqueId)
+      if (hit) {
+        return { service: hit, reachable: true }
+      }
+    }
+
+    const services = await this.loadForCameras()
+    if (!services) {
+      return { reachable: false }
+    }
+
+    const list = services.filter(x => x.type === CAMERA_STREAM_TYPE)
+    const cameras = new Map<string, ServiceType>()
+    for (const camera of list) {
+      if (camera.uniqueId) {
+        cameras.set(camera.uniqueId, camera)
+      }
+    }
+    this.cameraCache = {
+      loadedAt: Date.now(),
+      list,
+      cameras,
+    }
+
+    // Forget snapshots of cameras that no longer exist. Only done here, when a load actually happened
+    const keep = new Set(list.flatMap(x => [x.uniqueId, x.legacyUniqueId]))
+    for (const id of this.snapshotCache.keys()) {
+      if (!keep.has(id)) {
+        this.snapshotCache.delete(id)
+      }
+    }
+
+    return {
+      service: this.findService(list, uniqueId),
+      reachable: true,
+    }
+  }
+
+  /**
+   * The PIN of a camera's bridge. hap-client keeps it private (`pinFor`), so a version without it is refused with a clear message.
+   * @param instance
+   */
+  private bridgePin(instance: HapInstance): string {
+    const client = this.hapClient as unknown as { pinFor?: (instance: HapInstance) => string }
+    if (typeof client.pinFor !== 'function') {
+      throw new InternalServerErrorException('This version of hap-client does not expose bridge PINs; update the Homebridge UI')
+    }
+    return client.pinFor(instance)
+  }
+
+  /**
+   * Where and how to reach a camera's stream management service over HAP: its bridge's address and PIN, and the
+   * ids of the characteristics a stream is set up with.
+   * @param uniqueId
+   */
+  public async getCameraStreamTarget(uniqueId: string): Promise<{ host: string, port: number, pin: string, name: string, camera: CameraIids }> {
+    const { service, reachable } = await this.resolveCamera(uniqueId)
+    if (!reachable) {
+      throw new BadGatewayException('Homebridge could not be reached to find the camera.')
+    }
+    if (!service) {
+      throw new NotFoundException(`Camera with uniqueId of '${uniqueId}' not found.`)
+    }
+    const iidOf = (type: string) => service.serviceCharacteristics.find(c => c.type === type)?.iid
+    const setup = iidOf('SetupEndpoints')
+    const selected = iidOf('SelectedRTPStreamConfiguration')
+    if (setup === undefined || selected === undefined) {
+      throw new BadRequestException(`Camera '${service.serviceName}' does not offer a live stream.`)
+    }
+    if (!service.instance?.ipAddress) {
+      throw new BadGatewayException(`The address of camera '${service.serviceName}' is not known.`)
+    }
+    return {
+      host: service.instance.ipAddress,
+      port: service.instance.port,
+      pin: this.bridgePin(service.instance),
+      name: service.serviceName,
+      camera: {
+        aid: service.aid,
+        setup,
+        selected,
+        active: iidOf('Active'),
+        audio: iidOf('SupportedAudioStreamConfiguration'),
+        video: iidOf('SupportedVideoStreamConfiguration'),
+      },
+    }
+  }
+
+  /**
+   * Run one camera call, with at most SNAPSHOT_CONCURRENCY running at once. The slot is held until the call itself
+   * finishes, even if the caller has given up on it.
+   */
+  private async withSnapshotSlot<T>(work: () => Promise<T>): Promise<T> {
+    if (this.snapshotSlots < SNAPSHOT_CONCURRENCY) {
+      this.snapshotSlots++
+    } else {
+      await new Promise<void>(resolve => this.snapshotQueue.push(resolve))
+    }
+    try {
+      return await work()
+    } finally {
+      const next = this.snapshotQueue.shift()
+      if (next) {
+        next()
+      } else {
+        this.snapshotSlots--
+      }
+    }
+  }
+
+  /**
+   * Ask a camera for a snapshot and cache it on success
+   * @param service
+   * @param key
+   */
+  private async fetchCameraSnapshot(service: ServiceType, key: string): Promise<Buffer | null> {
+    const started = Date.now()
+    const tag = `[camera] ${service.serviceName} (snapshot)`
+    try {
+      const image = await withSnapshotTimeout(this.withSnapshotSlot(() => service.getResource?.({
+        'resource-type': 'image',
+        'image-width': 640,
+        'image-height': 360,
+      })))
+      if (!image || image.length === 0) {
+        // Not a failure: the camera has no snapshot to give. Not cached, and not logged above debug
+        this.logger.debug(`${tag} no image, after ${Date.now() - started} ms`)
+        return null
+      }
+      this.snapshotCache.set(key, { image, expires: Date.now() + SNAPSHOT_CACHE_MS })
+      this.logger.debug(`${tag} ${image.length} bytes in ${Date.now() - started} ms`)
+      return image
+    } catch (e) {
+      const now = Date.now()
+      const reason = snapshotFailureReason(e)
+      const line = `${tag} failed after ${now - started} ms (${reason}): ${e.message}`
+      const lastWarned = this.snapshotWarnedAt.get(key)
+      if (lastWarned === undefined || now - lastWarned >= SNAPSHOT_WARN_GAP_MS) {
+        this.snapshotWarnedAt.set(key, now)
+        this.logger.warn(line)
+      } else {
+        this.logger.debug(line)
+      }
+      throw new CameraSnapshotError(snapshotFailureKind(e), `Could not get a snapshot from camera '${service.serviceName}'.`)
+    }
   }
 
   /**

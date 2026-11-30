@@ -2,7 +2,7 @@ import type { ServiceTypeX } from '@/app/core/accessories/accessories.interfaces
 
 import { isMatterService } from './service-helpers'
 
-export type AccessoryCategory = 'lights' | 'switches' | 'climate' | 'covers' | 'security' | 'sensors' | 'media' | 'other'
+export type AccessoryCategory = 'lights' | 'switches' | 'climate' | 'covers' | 'security' | 'cameras' | 'sensors' | 'media' | 'other'
 
 /** Display and grouping order of the categories */
 export const ACCESSORY_CATEGORIES: readonly AccessoryCategory[] = [
@@ -11,6 +11,7 @@ export const ACCESSORY_CATEGORIES: readonly AccessoryCategory[] = [
   'climate',
   'covers',
   'security',
+  'cameras',
   'sensors',
   'media',
   'other',
@@ -65,7 +66,10 @@ const TYPE_CATEGORY = new Map<string, AccessoryCategory>([
   ['LockMechanism', 'security'],
   ['DoorLock', 'security'],
   ['AccessCode', 'security'],
-  ['Doorbell', 'security'],
+
+  // Cameras and video doorbells
+  ['CameraRTPStreamManagement', 'cameras'],
+  ['Doorbell', 'cameras'],
 
   // Sensors, including smoke, carbon monoxide and leak detectors
   ['MotionSensor', 'sensors'],
@@ -128,6 +132,9 @@ export const ACCESSORY_SUBCATEGORIES: Record<AccessoryCategory, readonly string[
   security: [
     'lock',
     'securitysystem',
+  ],
+  cameras: [
+    'camera',
     'doorbell',
   ],
   sensors: [
@@ -189,6 +196,7 @@ const TYPE_SUBCATEGORY = new Map<string, string>([
   ['DoorLock', 'lock'],
   ['AccessCode', 'lock'],
   ['Doorbell', 'doorbell'],
+  ['CameraRTPStreamManagement', 'camera'],
   ['SmokeSensor', 'smoke'],
   ['SmokeCoAlarm', 'smoke'],
   ['CarbonMonoxideSensor', 'carbonmonoxide'],

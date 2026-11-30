@@ -397,12 +397,14 @@ describe('the HAP accessory tiles', () => {
   })
 
   describe.each(MODAL_TILES.map(tile => [tile.name, tile] as const))('the %s tile', (_name, tile) => {
-    it('opens nothing until the bridge is ready for control', () => {
+    it('opens nothing until the bridge is ready for control (the camera live view does not wait)', () => {
       const component = create(tile.type, serviceWith(tile.chars), false)
 
       component.onClick()
 
-      expect(modal.opened).toEqual([])
+      expect(modal.opened).toHaveLength(tile.name === 'camera'
+        ? 1
+        : 0)
     })
 
     it('opens its manage modal on a tap once the bridge is ready', () => {
