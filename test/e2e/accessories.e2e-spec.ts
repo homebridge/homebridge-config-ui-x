@@ -77,6 +77,7 @@ describe('AccessoriesController (e2e)', () => {
   ]
 
   let hapClientMock: MockInstance
+  let idleLoad: MockInstance<typeof os.loadavg>
 
   beforeAll(async () => {
     process.env.UIX_BASE_PATH = resolve(__dirname, '../../')
@@ -122,6 +123,10 @@ describe('AccessoriesController (e2e)', () => {
 
   beforeEach(async () => {
     vi.resetAllMocks()
+
+    // The camera busy check reads the real load average, which is high on a shared CI runner. Every test
+    // starts on an idle machine; one that tests the busy path sets its own load
+    idleLoad = vi.spyOn(os, 'loadavg').mockReturnValue([0, 0, 0])
 
     // Enable insecure mode
     configService.homebridgeInsecureMode = true
@@ -1101,6 +1106,10 @@ describe('AccessoriesController (e2e)', () => {
     beforeEach(async () => {
       await remove(configService.accessoryMetadataPath)
       await remove(configService.legacyAccessoryViewsPath)
+    })
+
+    afterEach(() => {
+      idleLoad.mockRestore()
     })
 
     afterAll(async () => {
