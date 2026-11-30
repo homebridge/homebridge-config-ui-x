@@ -28,6 +28,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 - fix(build): subset the font awesome fonts from a full copy each time, so an icon added after the first local build is included
 - test: allow slow ci runners 30s per server test and hook and 20s per ui test
+- test(accessories): start every accessories test on an idle machine, so the camera busy check cannot fail them on a loaded ci runner
 - ci: show the runner in the name of each beta build and test job
 
 ### Homebridge Dependencies

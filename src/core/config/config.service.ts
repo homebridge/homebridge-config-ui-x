@@ -90,7 +90,6 @@ export class ConfigService {
 
   // Docker settings
   public startupScript = resolve(this.storagePath, 'startup.sh')
-  public dockerOfflineUpdate = this.runningInDocker && satisfies(process.env.CONFIG_UI_VERSION, '>=4.6.2 <=4.44.1', { includePrerelease: true })
 
   // package.json
   public package = readJsonSync(resolve(process.env.UIX_BASE_PATH, 'package.json'))
@@ -219,7 +218,6 @@ export class ConfigService {
       env: {
         canShutdownRestartHost: this.canShutdownRestartHost,
         customWallpaperHash: this.customWallpaperHash,
-        dockerOfflineUpdate: this.dockerOfflineUpdate,
         featureFlags: this.getFeatureFlags(),
         homebridgeVersion: this.homebridgeVersion || null,
         homebridgeInstanceName: this.homebridgeConfig.bridge.name,
