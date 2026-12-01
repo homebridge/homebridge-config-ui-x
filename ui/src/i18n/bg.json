@@ -423,6 +423,7 @@
   "menu.settings.title": "Settings",
   "menu.sidebar.aria_menu": "Menu",
   "menu.tooltip_logout": "Излез",
+  "menu.tooltip_logout_all": "Log Out All Devices",
   "menu.tooltip_restart": "Рестарт",
   "menu.tooltip_user_accounts": "Потребители",
   "menu.tooltip_view_logs": "Покажи Логовете",

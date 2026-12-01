@@ -220,6 +220,17 @@
           <div class="title">{{ 'menu.tooltip_logout' | translate }}</div>
         </button>
       </div>
+      <div class="link">
+        <button
+          type="button"
+          class="link-row"
+          [attr.aria-label]="'menu.tooltip_logout_all' | translate"
+          (click)="logoutAllDevices()"
+        >
+          <div class="icon"><i aria-hidden="true" class="fas fa-users-slash"></i></div>
+          <div class="title">{{ 'menu.tooltip_logout_all' | translate }}</div>
+        </button>
+      </div>
     }
   </div>
 </div>

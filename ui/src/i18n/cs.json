@@ -423,6 +423,7 @@
   "menu.settings.title": "Nastavení",
   "menu.sidebar.aria_menu": "Menu",
   "menu.tooltip_logout": "Odhlásit",
+  "menu.tooltip_logout_all": "Log Out All Devices",
   "menu.tooltip_restart": "Restartovat",
   "menu.tooltip_user_accounts": "Uživatelský účet",
   "menu.tooltip_view_logs": "Zobrazení logu",

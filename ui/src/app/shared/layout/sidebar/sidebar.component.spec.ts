@@ -150,6 +150,7 @@ describe('SidebarComponent', () => {
         'support.title',
         'menu.restart.title',
         'menu.tooltip_logout',
+        'menu.tooltip_logout_all',
       ])
     })
   })
@@ -165,6 +166,7 @@ describe('SidebarComponent', () => {
         'menu.linux.label_logs',
         'support.title',
         'menu.tooltip_logout',
+        'menu.tooltip_logout_all',
       ])
     })
 
@@ -250,6 +252,32 @@ describe('SidebarComponent', () => {
       const element = render({ formAuth: false })
 
       expect(items(element)).not.toContain('menu.tooltip_logout')
+      expect(items(element)).not.toContain('menu.tooltip_logout_all')
+    })
+
+    function clickItem(element: HTMLElement, label: string) {
+      const title = [
+        ...element.querySelectorAll('app-sidebar .title'),
+      ].find(node => node.textContent!.trim() === label)
+      ;(title!.closest('button') as HTMLButtonElement).click()
+    }
+
+    it('signs out only this browser from log out, so other devices stay signed in (#3169)', () => {
+      const element = render({ formAuth: true })
+
+      clickItem(element, 'menu.tooltip_logout')
+
+      expect(auth.logout).toHaveBeenCalledTimes(1)
+      expect(auth.logout).toHaveBeenCalledWith({ scope: 'local' })
+    })
+
+    it('signs out every device from log out all devices', () => {
+      const element = render({ formAuth: true })
+
+      clickItem(element, 'menu.tooltip_logout_all')
+
+      expect(auth.logout).toHaveBeenCalledTimes(1)
+      expect(auth.logout).toHaveBeenCalledWith({ scope: 'everywhere' })
     })
   })
 
