@@ -4,9 +4,9 @@ import process from 'node:process'
 /**
  * Dev-only supervisor that sits between nodemon and hb-service.
  *
- * When the UI updates itself it restarts by calling `process.exit(0)` and
- * leaving it to whatever supervises it - systemd, launchd, pm2, the Docker
- * entrypoint - to start it again. In `npm run watch` the supervisor is
+ * When the UI updates itself it restarts by sending itself SIGTERM (hb-service
+ * stops Homebridge, then exits 0) and leaving it to whatever supervises it -
+ * systemd, launchd, pm2, the Docker entrypoint - to start it again. In `npm run watch` the supervisor is
  * nodemon, and nodemon is not one: a clean exit makes it print "clean exit -
  * waiting for changes before restart" and sit there. The browser is then left
  * on the restarting page for ever, and the watch session has to be killed by
