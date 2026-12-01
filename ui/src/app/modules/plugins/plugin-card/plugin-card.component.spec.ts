@@ -691,6 +691,49 @@ describe('PluginCardComponent', () => {
   })
 
   describe('the plugin icon and name', () => {
+    /** The button around the plugin icon, or null when the icon is only a picture. */
+    function iconButton(element: HTMLElement): HTMLButtonElement | null {
+      return element.querySelector('.plugin-icon-card')!.closest('button')
+    }
+
+    it('opens the settings when an admin taps the icon of an installed plugin', () => {
+      const button = iconButton(render({ installedVersion: '1.0.0' }))!
+      expect(button.getAttribute('aria-label')).toBe('plugins.button_settings')
+
+      button.click()
+
+      expect(managePlugins.settings).toHaveBeenCalledWith(fixture.componentInstance.plugin())
+    })
+
+    it('is only a picture for a non-admin', () => {
+      auth.user.admin = false
+
+      // A non-admin cannot change the settings, so there is nothing to open.
+      expect(iconButton(render({ installedVersion: '1.0.0' }))).toBeNull()
+    })
+
+    it('is only a picture on a search result, even for a plugin already installed', () => {
+      // A search result is there to choose a plugin to install, not to manage one.
+      expect(iconButton(render({ installedVersion: '1.0.0' }, [], true))).toBeNull()
+    })
+
+    it('is only a picture for a plugin that is not installed', () => {
+      expect(iconButton(render({ installedVersion: undefined }))).toBeNull()
+    })
+
+    it.each([
+      ['a button', true],
+      ['a picture', false],
+    ])('falls back when the icon will not load while it is %s', (_case, admin) => {
+      auth.user.admin = admin
+      const element = render({ icon: 'https://example.com/gone.png' })
+
+      element.querySelector('.plugin-icon-card')!.dispatchEvent(new Event('error'))
+
+      expect(iconButton(element) !== null).toBe(admin)
+      expect(fixture.componentInstance.plugin().icon).toBe('assets/hb-icon.png')
+    })
+
     it('falls back to the homebridge icon when a plugin has none', () => {
       render({ icon: undefined })
 

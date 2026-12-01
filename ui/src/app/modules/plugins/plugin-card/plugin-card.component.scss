@@ -12,6 +12,15 @@
   font-weight: inherit;
 }
 
+// The plugin icon is a button for an admin on an installed plugin, and a plain
+// image on a search result or for anyone else. Without the .btn border and line
+// box around the image, the button is exactly the size of the image, so the
+// tile lays out the same whether or not the icon is a button.
+.plugin-icon-button {
+  border: 0;
+  line-height: 0;
+}
+
 .heart-muted {
   opacity: 0.5;
 }

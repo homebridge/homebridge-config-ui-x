@@ -22,6 +22,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(logs): the logs page, the dashboard log widget and the plugin log window show the log as selectable page text.
 - fix(logs): the log server ends a session on a disconnect or a failed read, taking off only that session's listeners.
 - fix(logs): each log view streams over a socket of its own, with its own lines, sources and filter.
+- feat(plugins): the plugin tile icon opens the plugin settings.
 
 ### Other Changes
 

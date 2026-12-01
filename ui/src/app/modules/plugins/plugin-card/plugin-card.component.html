@@ -1,7 +1,26 @@
 <div class="card card-body mb-3">
   <div class="d-flex flex-row justify-content-between">
     <div class="d-flex flex-column me-3 align-items-center justify-content-between">
-      <img alt="" aria-hidden="true" class="plugin-icon-card mb-3" [src]="plugin().icon" (error)="handleIconError()" />
+      <!-- plugin icon: a shortcut to the settings for an admin on an installed plugin, a plain picture on a search result or for anyone else -->
+      @if (isAdmin && plugin().installedVersion && !isSearchResult()) {
+        <button
+          type="button"
+          class="card-link btn btn-link p-0 text-decoration-none plugin-icon-button mb-3"
+          [attr.aria-label]="'plugins.button_settings' | translate"
+          (click)="openSettings()"
+        >
+          <img alt="" aria-hidden="true" class="plugin-icon-card" [src]="plugin().icon" (error)="handleIconError()" />
+        </button>
+      } @else {
+        <img
+          alt=""
+          aria-hidden="true"
+          class="plugin-icon-card mb-3"
+          [src]="plugin().icon"
+          (error)="handleIconError()"
+        />
+      }
+      <!-- // -->
       <!-- supported transport icons: hap + matter, when choosing a plugin to install -->
       @if (isSearchResult()) {
         <div class="transport-icons flex-grow-1 d-flex align-items-center justify-content-center">
