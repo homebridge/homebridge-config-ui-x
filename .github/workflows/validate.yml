@@ -2,147 +2,68 @@ name: Validate Package
 
 on:
   push:
-    branches: [latest, beta-*.*.*, beta, alpha-*.*.*, alpha]
+    branches: [latest]
   pull_request:
     branches: [latest, beta-*.*.*, beta]
     types: [review_requested, ready_for_review]
   workflow_dispatch:
+
+# Beta and alpha pushes are not validated here: release.yml runs the same build, test and
+# hb-service jobs before it publishes, so running them here as well only doubled the queue.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # The machines come from .github/ci-matrix.json: the small set here, the full set in release.yml for a latest release
+  matrix:
+    name: Matrix
+    runs-on: ubuntu-latest
+    outputs:
+      test: ${{ steps.matrix.outputs.test }}
+      service: ${{ steps.matrix.outputs.service }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/ci-matrix.json
+          sparse-checkout-cone-mode: false
+      - name: Read the small matrix
+        id: matrix
+        run: |
+          echo "test=$(jq -c '.small' .github/ci-matrix.json)" >> "$GITHUB_OUTPUT"
+          echo "service=$(jq -c '[.small[] | .os as $os | .node_versions[] | {os: $os, node: .}]' .github/ci-matrix.json)" >> "$GITHUB_OUTPUT"
+
   build_and_test:
-    name: Build and run npm test
+    needs: matrix
+    name: Build and run npm test (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        # windows-11-arm is not working (yet), see:
-        # https://github.com/homebridge/homebridge-config-ui-x/actions/runs/16482469131/job/46600012357
-        os:
-          - ubuntu-latest
-          - ubuntu-24.04
-          - ubuntu-22.04
-          - ubuntu-24.04-arm
-          - ubuntu-22.04-arm
-          - macos-latest
-          - macos-26
-          - macos-15
-          - macos-26-intel
-          - macos-15-intel
-          - windows-latest
-          - windows-2025
-          - windows-2022
-          - windows-11-arm
-
+        include: ${{ fromJSON(needs.matrix.outputs.test) }}
     uses: homebridge/.github/.github/workflows/nodejs-build-and-test.yml@latest
     with:
+      # Coverage can only be reported from one job (Coveralls closes the build after the first),
+      # so it is reported by the latest release in release.yml, not here
       enable_coverage: false
-      # # Code Coverage can only be used in a single run, not in a parallel run - Error: Bad response: 422 {"message":"Can't add a job to a build that is already closed. Build 6224987022 is closed. See docs.coveralls.io/parallel-builds","error":true}
-      # # Coveralls only expects to create a report once per build
       runs_on: ${{ matrix.os }}
       install_cmd: npm i && cd ui && npm i
+      node_versions: ${{ toJSON(matrix.node_versions) }}
     secrets:
       token: ${{ secrets.GITHUB_TOKEN }}
 
   # Validate that the UI can be installed and ran across all platforms
   validate_service_starts:
-    needs: build_and_test
-    name: Validate
-    timeout-minutes: 30
+    needs: matrix
+    name: Validate (${{ matrix.os }}, ${{ matrix.node }})
     strategy:
       fail-fast: false
       matrix:
-        # windows-11-arm is not working (yet), see:
-        # As https://github.com/homebridge/nssm is not available for arm64, we cannot run hb-service on Windows 11 ARM
-        os:
-          - ubuntu-latest
-          - ubuntu-24.04
-          - ubuntu-22.04
-          - ubuntu-24.04-arm
-          - ubuntu-22.04-arm
-          - macos-latest
-          - macos-26
-          - macos-15
-          - macos-26-intel
-          - macos-15-intel
-          - windows-latest
-          - windows-2025
-          - windows-2022
-          - windows-11-arm
-        node-version: [22.x, 24.x, 26.x]
-
-    runs-on: ${{ matrix.os }}
-
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node-version }}
-      - run: npm i
-      - run: npm run build:server
-      - run: npm run test:server
-
-      # Pack the built package so the service is tested using the same package
-      # boundary as an npm registry installation, rather than a source link.
-      - name: Pack Homebridge UI
-        run: npm pack --ignore-scripts
-
-      - if: runner.os == 'Linux'
-        name: Run hb-service install (Linux)
-        run: |
-          # Global installs do not inherit allowScripts from a dependency's package.json,
-          # so explicitly allow the lifecycle scripts required by Homebridge UI.
-          sudo env "PATH=$PATH" npm install -g --omit=dev --allow-scripts=homebridge-config-ui-x,@homebridge/node-pty-prebuilt-multiarch,macos-temperature-sensor,osx-temperature-sensor ./homebridge-config-ui-x-*.tgz homebridge
-
-          # Verify that the packed global install contains a loadable native node-pty
-          # binding. This catches missing prebuilds even when npm reports success.
-          global_node_modules=$(sudo env "PATH=$PATH" npm root -g)
-          cd "$global_node_modules/homebridge-config-ui-x"
-          node -e "require('@homebridge/node-pty-prebuilt-multiarch')"
-          hb-service -v
-          sudo env "PATH=$PATH" hb-service install --user homebridge --group `id -gn`
-          sleep 30
-      - if: runner.os == 'macOS'
-        name: Run hb-service install (macOS)
-        run: |
-          # Global installs do not inherit allowScripts from a dependency's package.json,
-          # so explicitly allow the lifecycle scripts required by Homebridge UI.
-          sudo env "PATH=$PATH" npm install -g --omit=dev --allow-scripts=homebridge-config-ui-x,@homebridge/node-pty-prebuilt-multiarch,macos-temperature-sensor,osx-temperature-sensor ./homebridge-config-ui-x-*.tgz homebridge
-
-          # Verify that the packed global install contains a loadable native node-pty
-          # binding. This catches missing prebuilds even when npm reports success.
-          global_node_modules=$(sudo env "PATH=$PATH" npm root -g)
-          cd "$global_node_modules/homebridge-config-ui-x"
-          node -e "require('@homebridge/node-pty-prebuilt-multiarch')"
-          hb-service -v
-          sudo env "PATH=$PATH" hb-service install
-          sleep 30
-      - if: runner.os == 'Windows'
-        name: Run hb-service install (Windows)
-        run: |
-          $package = Get-Item ./homebridge-config-ui-x-*.tgz
-
-          # Global installs do not inherit allowScripts from a dependency's package.json,
-          # so explicitly allow the lifecycle scripts required by Homebridge UI.
-          npm install -g --omit=dev --allow-scripts=homebridge-config-ui-x,@homebridge/node-pty-prebuilt-multiarch,macos-temperature-sensor,osx-temperature-sensor $package.FullName homebridge
-
-          # Verify that the packed global install contains a loadable native node-pty
-          # binding. This catches missing prebuilds even when npm reports success.
-          Push-Location (Join-Path (npm root -g) 'homebridge-config-ui-x')
-          node -e "require('@homebridge/node-pty-prebuilt-multiarch')"
-          Pop-Location
-          hb-service -v
-          hb-service install
-          Start-Sleep -s 30
-      - name: Test hb-service install
-        run: hb-service status --port 8581
-      - name: View Errors
-        if: ${{ failure() }}
-        run: |
-          hb-service view
-          exit 1
+        include: ${{ fromJSON(needs.matrix.outputs.service) }}
+    uses: ./.github/workflows/hb-service-check.yml
+    with:
+      runs_on: ${{ matrix.os }}
+      node_version: ${{ matrix.node }}
 
   # The UI unit tests run in jsdom, so a single platform is enough
   ui_test:
