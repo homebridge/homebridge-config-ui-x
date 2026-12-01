@@ -23,6 +23,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(logs): the log server ends a session on a disconnect or a failed read, taking off only that session's listeners.
 - fix(logs): each log view streams over a socket of its own, with its own lines, sources and filter.
 - feat(plugins): the plugin tile icon opens the plugin settings.
+- feat(plugins): the plugin tile author links to the author's GitHub page, or to their npm profile.
 
 ### Other Changes
 

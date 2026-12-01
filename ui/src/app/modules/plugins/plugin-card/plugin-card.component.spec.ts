@@ -783,4 +783,100 @@ describe('PluginCardComponent', () => {
       expect(fixture.componentInstance.plugin().displayName).toBe('Example Plugin')
     })
   })
+
+  describe('the author and the donate heart', () => {
+    const funding = { type: 'github', url: 'https://github.com/sponsors/test-author' }
+
+    /** The line holding the heart and the author. */
+    function authorLine(element: HTMLElement): HTMLElement {
+      return element.querySelector('.fa-heart')!.closest('p')!
+    }
+
+    /** The donate button around the heart, or null when the heart is only a picture. */
+    function donateButton(element: HTMLElement): HTMLButtonElement | null {
+      return element.querySelector('.fa-heart')!.closest('button')
+    }
+
+    it.each([
+      [
+        'verified',
+        { verifiedPlugin: true, verifiedPlusPlugin: false },
+      ],
+      [
+        'verified plus',
+        { verifiedPlugin: false, verifiedPlusPlugin: true },
+      ],
+    ])('opens the donate panel from the heart of a %s plugin with funding', (_case, verification) => {
+      const button = donateButton(render({ ...verification, funding }))!
+      expect(button.getAttribute('aria-label')).toBe('plugins.donate.tile_donate_to')
+
+      button.click()
+
+      expect(modal.lastOpened()!.content).toBe(DonateComponent)
+      expect(modal.dataFor(PLUGIN_MODAL_DATA)?.plugin.name).toBe('homebridge-test')
+    })
+
+    it.each([
+      [
+        'a verified plugin without funding',
+        { verifiedPlugin: true },
+      ],
+      [
+        'an unverified plugin, even with funding',
+        { verifiedPlugin: false, verifiedPlusPlugin: false, funding },
+      ],
+    ])('keeps the heart a muted picture for %s', (_case, plugin) => {
+      const element = render(plugin)
+
+      expect(donateButton(element)).toBeNull()
+      expect(element.querySelector('.fa-heart')!.classList.contains('heart-muted')).toBe(true)
+    })
+
+    it('opens nothing from the author name', () => {
+      // Only the heart donates, so the name is free to be a link of its own.
+      const element = render({ verifiedPlugin: true, funding })
+
+      authorLine(element).querySelector<HTMLElement>('span.grey-text')!.click()
+
+      expect(modal.opened).toHaveLength(0)
+    })
+
+    it('links the author to their page in a new tab', () => {
+      const element = render({
+        verifiedPlugin: true,
+        funding,
+        links: { author: 'https://github.com/test-author' },
+      })
+      const link = authorLine(element).querySelector('a')!
+
+      expect(link.getAttribute('href')).toBe('https://github.com/test-author')
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+      // The link sits beside the donate button, never inside it.
+      expect(link.closest('button')).toBeNull()
+    })
+
+    it('shows the author as plain text when there is no page to link to', () => {
+      const line = authorLine(render({ links: {} }))
+
+      expect(line.querySelector('a')).toBeNull()
+      expect(line.querySelector('span.grey-text')!.textContent!.trim()).toBe('@Test Author')
+    })
+
+    it.each([
+      [
+        'with a link and a donate button',
+        {
+          funding,
+          links: { author: 'https://github.com/test-author' },
+        },
+      ],
+      [
+        'without either',
+        { links: {} },
+      ],
+    ])('shows the same author text %s', (_case, plugin) => {
+      expect(authorLine(render(plugin)).textContent!.trim()).toBe('@Test Author')
+    })
+  })
 })
