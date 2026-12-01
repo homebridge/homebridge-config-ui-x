@@ -45,10 +45,11 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - ci: run the beta tests on fewer machines, with a validate result check (#3168)
 - fix(plugins): include exact npm keyword matches in single-word searches (#3162) (@llKoull)
 - chore(i18n): sync the language files and remove unused strings
+- chore(deps): dependency updates
 
 ### Homebridge Dependencies
 
-- `@homebridge/hap-client` @ `v5.5.1-beta.0`
+- `@homebridge/hap-client` @ `v5.5.1-beta.1`
 - `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
 - `@homebridge/plugin-ui-utils` @ `v2.3.1`
 
