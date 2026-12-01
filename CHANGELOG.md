@@ -28,6 +28,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(server): stop homebridge before the ui restarts itself after an update
 - ci: run the beta tests on fewer machines, with a validate result check (#3168)
 - fix(plugins): include exact npm keyword matches in single-word searches (#3162) (@llKoull)
+- chore(deps): dependency updates
 
 ### Homebridge Dependencies
 
