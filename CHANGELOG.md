@@ -31,6 +31,9 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - test(accessories): start every accessories test on an idle machine, so the camera busy check cannot fail them on a loaded ci runner
 - ci: show the runner in the name of each beta build and test job
 - fix(server): stop homebridge before the ui restarts itself after an update
+- ci: run the beta tests once on a small set of machines, and the full set for a latest release
+- ci: add a validate result check for the branch rules, and validate every push to a pull request
+- ci: refresh the upstream dependencies at 04:17 utc, as the 06:00 run started up to 12 hours late
 
 ### Homebridge Dependencies
 
