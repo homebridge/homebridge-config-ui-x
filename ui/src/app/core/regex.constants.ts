@@ -2,12 +2,8 @@
 // eslint-disable-next-line no-control-regex
 export const RE_ANSI = /\x1B\[(\d{1,3}(;\d{1,2})?)?[mGK]/g
 
-// eslint-disable-next-line no-control-regex, unicorn/escape-case
-export const RE_ANSI_SIMPLE = /\x1b\[[0-9;]*m/g
-
 // eslint-disable-next-line no-control-regex
 export const RE_ANSI_FULL = /\x1B\[[\d;]*[a-z]/gi
-export const RE_BRACKET_TAG = /36m\[.*?\]/
 
 // Character / string manipulation
 export const RE_COLON = /:/g

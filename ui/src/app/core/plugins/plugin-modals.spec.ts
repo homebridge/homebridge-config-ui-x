@@ -1,3 +1,4 @@
+import type { LogFilter } from '@/app/core/utilities/log-lines'
 import type { FakeApi, FakeCache, FakeModalService, FakeSettings } from '@/testing'
 
 import { provideHttpClient } from '@angular/common/http'
@@ -6,9 +7,7 @@ import { TestBed } from '@angular/core/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PluginsCacheService } from '@/app/core/caching/plugins-cache.service'
-import { ConfirmComponent } from '@/app/core/components/confirm/confirm.component'
 import {
-  CONFIRM_MODAL_DATA,
   MANAGE_PLUGIN_MODAL_DATA,
   MANAGE_VERSION_MODAL_DATA,
   PLUGIN_LOGS_MODAL_DATA,
@@ -45,7 +44,7 @@ describe('plugin modals', () => {
   let activeModal: ReturnType<typeof activeModalStub>
   let modal: FakeModalService
   let pluginsCache: FakeCache<any[]>
-  let log: { startTerminal: ReturnType<typeof vi.fn>, destroyTerminal: ReturnType<typeof vi.fn> }
+  let log: { startTerminal: ReturnType<typeof vi.fn>, destroyTerminal: ReturnType<typeof vi.fn>, downloadLogFile: ReturnType<typeof vi.fn> }
   let onRefreshPluginList: ReturnType<typeof vi.fn>
   let onSettingsChange: ReturnType<typeof vi.fn>
 
@@ -74,6 +73,7 @@ describe('plugin modals', () => {
     log = {
       startTerminal: vi.fn(),
       destroyTerminal: vi.fn(),
+      downloadLogFile: vi.fn(async () => undefined),
     }
 
     saveAs = fakeSaveAs()
@@ -738,24 +738,53 @@ describe('plugin modals', () => {
       )
     }
 
+    /**
+     * The filter the window starts its terminal with: its sources, and the lines Homebridge writes itself straight
+     * after them, where it reports a child bridge that cannot load the plugin.
+     * @param sources - the sources the window shows
+     */
+    function windowFilter(...sources: string[]): LogFilter {
+      return {
+        search: null,
+        sources: new Set(sources),
+        withHomebridgeAfter: true,
+      }
+    }
+
     beforeEach(() => {
       vi.mocked(saveAs).mockClear()
     })
 
-    it('filters the log by the name from the config, not the plugin name', async () => {
+    it('filters the log by the name from the config, and the plugin name', async () => {
       await openLogs()
 
       // Homebridge tags each line with the configured `name`, which is what the
-      // user typed and may be nothing like the plugin's own name
-      expect(log.startTerminal).toHaveBeenCalledWith(expect.anything(), {}, expect.anything(), 'Kitchen')
+      // user typed and may be nothing like the plugin's own name. A child
+      // bridge logs its own lines under the plugin name
+      expect(log.startTerminal).toHaveBeenCalledWith(expect.anything(), {}, expect.anything(), windowFilter('Kitchen', 'homebridge-test'))
     })
 
-    it('falls back to the plugin name when the config has none', async () => {
+    it('falls back to the platform when the config has no name', async () => {
       await openLogs({}, () => api.respond('get', '/config-editor/plugin/homebridge-test', [
         { platform: 'TestPlatform' },
       ]))
 
-      expect(vi.mocked(log.startTerminal).mock.calls[0][3]).toBe('homebridge-test')
+      // Homebridge names an unnamed platform's logger after the platform
+      expect(vi.mocked(log.startTerminal).mock.calls[0][3]).toEqual(windowFilter('TestPlatform', 'homebridge-test'))
+    })
+
+    it('takes a name from every block, and none from an accessory with no name, which Homebridge skips', async () => {
+      await openLogs({}, () => api.respond('get', '/config-editor/plugin/homebridge-test', [
+        { platform: 'TestPlatform', name: 'Kitchen' },
+        { accessory: 'TestAccessory', name: 'Hallway' },
+        { accessory: 'TestAccessory' },
+      ]))
+
+      expect(vi.mocked(log.startTerminal).mock.calls[0][3]).toEqual(windowFilter(
+        'Kitchen',
+        'Hallway',
+        'homebridge-test',
+      ))
     })
 
     it('uses the fixed tag for the ui itself', async () => {
@@ -767,7 +796,7 @@ describe('plugin modals', () => {
         ]))
 
       // The UI logs under a display name that never appears in its config
-      expect(vi.mocked(log.startTerminal).mock.calls[0][3]).toBe('Homebridge UI')
+      expect(vi.mocked(log.startTerminal).mock.calls[0][3]).toEqual(windowFilter('Homebridge UI'))
     })
 
     it('opens a read-only terminal', async () => {
@@ -786,7 +815,7 @@ describe('plugin modals', () => {
       })
 
       expect(api.callsTo('get', '/config-editor/plugin/homebridge-test')).toHaveLength(0)
-      expect(vi.mocked(log.startTerminal).mock.calls[0][3]).toBe('Hallway')
+      expect(vi.mocked(log.startTerminal).mock.calls[0][3]).toEqual(windowFilter('Hallway', 'homebridge-test'))
     })
 
     it('closes itself when the config cannot be read', async () => {
@@ -829,16 +858,38 @@ describe('plugin modals', () => {
       expect(toastr.at('error')[0].message).toBe('plugins.manage.child_bridge_restart_failed')
     })
 
-    it('reports a download the server refused', async () => {
-      const modalRef = await openLogs({}, () => api.fail('get', /\/log\/download/, new Error('log unreadable')))
-      vi.mocked(toastr.error).mockClear()
+    it('hands the download to the log service, under the plugin name', async () => {
+      const modalRef = await openLogs()
+
+      await modalRef.downloadLogFile()
+
+      // The service owns the warning about secrets, the filter this window
+      // started the terminal with, and the save
+      expect(log.downloadLogFile).toHaveBeenCalledWith('homebridge-test.log.txt')
+      expect(saveAs).not.toHaveBeenCalled()
+    })
+
+    it('disables the buttons until the download is done', async () => {
+      const modalRef = await openLogs()
+      let finish!: () => void
+      log.downloadLogFile.mockImplementation(() => new Promise<void>((resolve) => {
+        finish = resolve
+      }))
 
       const done = modalRef.downloadLogFile()
-      modal.lastOpened()!.ref.close()
-      await done
+      expect(modalRef.midAction()).toBe(true)
 
-      expect(toastr.error).toHaveBeenCalled()
-      expect(saveAs).not.toHaveBeenCalled()
+      finish()
+      await done
+      expect(modalRef.midAction()).toBe(false)
+    })
+
+    it('re-enables the buttons when the download fails', async () => {
+      const modalRef = await openLogs()
+      log.downloadLogFile.mockRejectedValue(new Error('no log file'))
+
+      await expect(modalRef.downloadLogFile()).rejects.toThrow('no log file')
+
       // ⚠️ Re-enabled, or the download button is dead for the rest of the modal
       expect(modalRef.midAction()).toBe(false)
     })
@@ -883,93 +934,6 @@ describe('plugin modals', () => {
 
         expect(() => (modalRef as any).patchXtermLiveRegion()).not.toThrow()
       })
-    })
-
-    it('asks before downloading, because a log can contain secrets', async () => {
-      const modalRef = await openLogs()
-
-      const done = modalRef.downloadLogFile()
-
-      // Logs routinely carry tokens and passwords, so this warning is the only
-      // thing standing between the user and pasting one into a public issue
-      expect(modal.lastOpened()?.content).toBe(ConfirmComponent)
-      expect(modal.dataFor(CONFIRM_MODAL_DATA)?.message).toBe('logs.download_warning')
-
-      modal.lastOpened()!.ref.dismiss('Dismiss')
-      await done
-    })
-
-    it('downloads nothing when the warning is dismissed', async () => {
-      const modalRef = await openLogs()
-
-      const done = modalRef.downloadLogFile()
-      modal.lastOpened()!.ref.dismiss('Dismiss')
-      await done
-
-      expect(saveAs).not.toHaveBeenCalled()
-      expect(modalRef.midAction()).toBe(false)
-    })
-
-    it('keeps only the lines belonging to this plugin', async () => {
-      const modalRef = await openLogs()
-      api.respond('get', /\/log\/download/, {
-        body: [
-          '\u001B[37m[16/08/2026, 10:00:00]\u001B[39m \u001B[36m[Kitchen]\u001B[39m Kitchen line one',
-          '  continuation of the kitchen line',
-          '\u001B[37m[16/08/2026, 10:00:01]\u001B[39m \u001B[36m[Other Plugin]\u001B[39m not ours',
-          '',
-        ].join('\n'),
-      })
-
-      const done = modalRef.downloadLogFile()
-      modal.lastOpened()!.ref.close()
-      await done
-
-      const written = await (vi.mocked(saveAs).mock.calls[0][0] as Blob).text()
-      // A wrapped line has no tag of its own, so it is taken along until the
-      // next tagged line appears
-      expect(written).toContain('Kitchen line one')
-      expect(written).toContain('continuation of the kitchen line')
-      expect(written).not.toContain('not ours')
-    })
-
-    it('strips the colour codes out of the saved file', async () => {
-      const modalRef = await openLogs()
-      api.respond('get', /\/log\/download/, {
-        body: '\u001B[37m[16/08/2026, 10:00:00]\u001B[39m \u001B[36m[Kitchen]\u001B[39m plain please',
-      })
-
-      const done = modalRef.downloadLogFile()
-      modal.lastOpened()!.ref.close()
-      await done
-
-      const written = await (vi.mocked(saveAs).mock.calls[0][0] as Blob).text()
-      expect(written).not.toContain('\u001B[')
-      expect(vi.mocked(saveAs).mock.calls[0][1]).toBe('homebridge-test.log.txt')
-    })
-
-    it('asks for the log in colour so the tags can be matched', async () => {
-      const modalRef = await openLogs()
-      api.respond('get', /\/log\/download/, { body: '' })
-
-      const done = modalRef.downloadLogFile()
-      modal.lastOpened()!.ref.close()
-      await done
-
-      // The plugin tag is only identifiable by its colour code, so the colour
-      // has to be requested and then stripped rather than never asked for
-      expect(api.lastCall('get', /\/log\/download/)?.url).toContain('colour=yes')
-    })
-
-    it('re-enables the buttons when the download fails', async () => {
-      const modalRef = await openLogs({}, () => api.fail('get', /\/log\/download/, new Error('no log file')))
-
-      const done = modalRef.downloadLogFile()
-      modal.lastOpened()!.ref.close()
-      await done
-
-      expect(modalRef.midAction()).toBe(false)
-      expect(toastr.at('error')[0].message).toBe('logs.download.error')
     })
 
     it('tears the terminal down on close', async () => {

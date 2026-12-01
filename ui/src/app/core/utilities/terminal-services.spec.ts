@@ -1,3 +1,4 @@
+import type { LogFilter } from '@/app/core/utilities/log-lines'
 import type { LogService } from '@/app/core/utilities/log.service'
 import type { TerminalService } from '@/app/core/utilities/terminal.service'
 import type { FakeApi, FakeIoNamespace, FakeModalService, FakeToastr, FakeWs } from '@/testing'
@@ -100,12 +101,43 @@ describe('the terminal-owning services', () => {
   describe('logService', () => {
     let service: LogService
 
-    async function start(options: { pluginName?: string, elementResize?: Subject<void> } = {}) {
+    async function start(options: { filter?: LogFilter, elementResize?: Subject<void> } = {}) {
       await configure('log')
       const { LogService } = await import('@/app/core/utilities/log.service')
       service = TestBed.inject(LogService)
-      service.startTerminal(target, { fontSize: 15 }, options.elementResize, options.pluginName)
+      service.startTerminal(target, { fontSize: 15 }, options.elementResize, options.filter)
       return service
+    }
+
+    /** A filter on the given sources' own lines, as the picker on the logs page sets one. */
+    function sourcesFilter(...sources: string[]): LogFilter {
+      return {
+        search: null,
+        sources: new Set(sources),
+        withHomebridgeAfter: false,
+      }
+    }
+
+    /** The filter the plugin log window starts with: its sources, and the lines Homebridge writes straight after them. */
+    function windowFilter(...sources: string[]): LogFilter {
+      return {
+        ...sourcesFilter(...sources),
+        withHomebridgeAfter: true,
+      }
+    }
+
+    const STAMP = '12/1/2026, 10:05:09 PM'
+
+    /**
+     * A line as Homebridge's logger writes it: a white timestamp, then the name
+     * in cyan, or no name for Homebridge itself. ⚠️ Real ESC bytes, written as
+     * \u001B, as the source is read from the colors.
+     */
+    function logged(name: string | null, message: string): string {
+      const prefix = name === null
+        ? ''
+        : `\u001B[36m[${name}]\u001B[39m `
+      return `\u001B[37m[${STAMP}] \u001B[39m${prefix}${message}`
     }
 
     /** Bring the socket up, which is what makes the service ask for the log. */
@@ -248,39 +280,270 @@ describe('the terminal-owning services', () => {
         expect(term().written).toEqual(['homekit\u001B[0m ready\n\r'])
       })
 
-      it('keeps only one plugin when scoped to it', async () => {
-        await start({ pluginName: 'homebridge-hue' })
+      it('keeps only the sources it was started with', async () => {
+        await start({
+          filter: sourcesFilter('Hue', 'homebridge-hue'),
+        })
         connect()
 
-        stdout('36m[homebridge-hue] mine\n\r36m[homebridge-nest] theirs\n\r')
-
-        expect(term().written).toEqual(['36m[homebridge-hue] mine\n\r'])
-      })
-
-      it('keeps the untagged continuation lines of a scoped plugin', async () => {
-        // A stack trace has the plugin tag only on its first line
-        await start({ pluginName: 'homebridge-hue' })
-        connect()
-
-        stdout('36m[homebridge-hue] Error\n\r    at doThing()\n\r    at doOther()\n\r')
+        stdout(`${logged('Hue', 'mine')}\n\r${logged('homebridge-hue', 'my child bridge')}\n\r${logged('Nest', 'theirs')}\n\r`)
 
         expect(term().written).toEqual([
-          '36m[homebridge-hue] Error\n\r',
+          `${logged('Hue', 'mine')}\n\r`,
+          `${logged('homebridge-hue', 'my child bridge')}\n\r`,
+        ])
+      })
+
+      it('keeps the untagged continuation lines of a preset source', async () => {
+        // A stack trace has the plugin tag only on its first line
+        await start({
+          filter: sourcesFilter('Hue'),
+        })
+        connect()
+
+        stdout(`${logged('Hue', 'Error')}\n\r    at doThing()\n\r    at doOther()\n\r`)
+
+        expect(term().written).toEqual([
+          `${logged('Hue', 'Error')}\n\r`,
           '    at doThing()\n\r',
           '    at doOther()\n\r',
         ])
       })
 
       it('stops following the continuation at the next tagged line', async () => {
-        await start({ pluginName: 'homebridge-hue' })
+        await start({
+          filter: sourcesFilter('Hue'),
+        })
         connect()
 
-        stdout('36m[homebridge-hue] Error\n\r    at doThing()\n\r36m[homebridge-nest] theirs\n\r    at theirThing()\n\r')
+        stdout(`${logged('Hue', 'Error')}\n\r    at doThing()\n\r${logged('Nest', 'theirs')}\n\r    at theirThing()\n\r`)
 
         expect(term().written).toEqual([
-          '36m[homebridge-hue] Error\n\r',
+          `${logged('Hue', 'Error')}\n\r`,
           '    at doThing()\n\r',
         ])
+      })
+
+      it('stops following the continuation at a timestamped line from Homebridge itself', async () => {
+        await start({
+          filter: sourcesFilter('Hue'),
+        })
+        connect()
+
+        stdout(`${logged('Hue', 'Error')}\n\r${logged(null, 'Homebridge is running.')}\n\r    still Homebridge\n\r`)
+
+        expect(term().written).toEqual([`${logged('Hue', 'Error')}\n\r`])
+      })
+
+      it('shows the lines Homebridge writes itself straight after a preset source, as the plugin log window does', async () => {
+        // Homebridge reports a child bridge that cannot load its plugin without naming the plugin
+        await start({
+          filter: windowFilter('homebridge-hue'),
+        })
+        connect()
+
+        stdout(`${logged('homebridge-hue', 'Launched child bridge with PID 4242.')}\n\r${logged(null, 'Child bridge failed to load plugin:')}\n\r`)
+        stdout(`    at loadPlugin (index.js:1:1)\n\r${logged('Nest', 'theirs')}\n\r${logged(null, 'Homebridge is running.')}\n\r`)
+
+        const shown = [
+          `${logged('homebridge-hue', 'Launched child bridge with PID 4242.')}\n\r`,
+          `${logged(null, 'Child bridge failed to load plugin:')}\n\r`,
+          '    at loadPlugin (index.js:1:1)\n\r',
+        ]
+        expect(term().written).toEqual(shown)
+
+        // A redraw reads the kept lines through the same filter
+        const before = term().written.length
+        service.clearSearchFilter()
+        expect(term().written.slice(before)).toEqual(shown)
+      })
+
+      it('leaves out the server\'s banner and the partial first line while sources are selected', async () => {
+        await start({
+          filter: sourcesFilter('Hue'),
+        })
+        connect()
+
+        stdout('\u001B[0;36mLoading logs using native method...\r\n\u001B[0m')
+        stdout(`ccessories.\n\r${logged('Hue', 'mine')}\n\r`)
+
+        expect(term().written).toEqual([`${logged('Hue', 'mine')}\n\r`])
+      })
+    })
+
+    describe('a partial line', () => {
+      it('reaches the terminal as it arrives while nothing is filtered', async () => {
+        await start()
+        connect()
+
+        stdout('half of a li')
+        stdout('ne\n\r')
+
+        expect(term().written).toEqual(['half of a li', 'ne\n\r'])
+      })
+
+      it('is written once, whole, when its end arrives while filtered', async () => {
+        await start({
+          filter: sourcesFilter('Hue'),
+        })
+        connect()
+
+        stdout(logged('Hue', 'half of a li'))
+        expect(term().written).toEqual([])
+
+        stdout('ne\n\r')
+        expect(term().written).toEqual([`${logged('Hue', 'half of a line')}\n\r`])
+      })
+
+      it('comes back after the whole lines when the filter is cleared', async () => {
+        await start()
+        connect()
+        stdout('one\n\rtwo, not finish')
+        service.setSearchFilter('one')
+
+        service.clearSearchFilter()
+
+        expect(term().written.at(-1)).toBe('one\n\rtwo, not finish')
+      })
+    })
+
+    describe('the sources seen', () => {
+      it('lists each source with a kept line once, sorted', async () => {
+        await start()
+        connect()
+
+        stdout(`${logged('Kitchen', 'one')}\n\r${logged('Hallway', 'two')}\n\r${logged('Kitchen', 'three')}\n\r${logged(null, 'four')}\n\r`)
+
+        expect(service.sources()).toEqual(['Hallway', 'Homebridge', 'Kitchen'])
+      })
+
+      it('lists nothing for lines that have no source', async () => {
+        await start()
+        connect()
+
+        stdout('\u001B[0;36mLoading logs using native method...\r\n\u001B[0m')
+
+        expect(service.sources()).toEqual([])
+      })
+
+      it('drops a source once its last kept line is dropped', async () => {
+        await start()
+        connect()
+        stdout(`${logged('Kitchen', 'the only one')}\n\r`)
+
+        for (let index = 0; index < 10000; index += 1) {
+          stdout(`${logged('Hallway', `line ${index}`)}\n\r`)
+        }
+
+        expect(service.sources()).toEqual(['Hallway'])
+      })
+
+      it('keeps listing a selected source after its lines are gone, so it can be cleared', async () => {
+        await start()
+        connect()
+        stdout(`${logged('Kitchen', 'the only one')}\n\r`)
+        service.toggleSourceFilter('Kitchen')
+
+        for (let index = 0; index < 10000; index += 1) {
+          stdout(`${logged('Hallway', `line ${index}`)}\n\r`)
+        }
+
+        expect(service.sources()).toEqual(['Hallway', 'Kitchen'])
+      })
+    })
+
+    describe('the source filter', () => {
+      it('redraws the kept lines of the selected sources', async () => {
+        await start()
+        connect()
+        stdout(`${logged('Kitchen', 'one')}\n\r${logged('Hallway', 'two')}\n\r`)
+        vi.mocked(term().clear).mockClear()
+        const before = term().written.length
+
+        service.toggleSourceFilter('Kitchen')
+
+        expect(term().clear).toHaveBeenCalled()
+        expect(term().written.slice(before)).toEqual([`${logged('Kitchen', 'one')}\n\r`])
+        expect(service.selectedSources()).toEqual(new Set(['Kitchen']))
+      })
+
+      it('clears a source that is already selected', async () => {
+        await start()
+        connect()
+        service.toggleSourceFilter('Kitchen')
+
+        service.toggleSourceFilter('Kitchen')
+
+        expect(service.selectedSources()).toEqual(new Set())
+      })
+
+      it('needs the search to match as well', async () => {
+        await start()
+        connect()
+        stdout(`${logged('Kitchen', 'on')}\n\r${logged('Kitchen', 'off')}\n\r${logged('Hallway', 'off')}\n\r`)
+        service.toggleSourceFilter('Kitchen')
+        const before = term().written.length
+
+        service.setSearchFilter('off')
+
+        expect(term().written.slice(before)).toEqual([`${logged('Kitchen', 'off')}\n\r`])
+      })
+
+      it('puts every line back when the selection is cleared', async () => {
+        await start()
+        connect()
+        stdout(`banner\r\n${logged('Kitchen', 'one')}\n\r${logged('Hallway', 'two')}\n\r`)
+        service.toggleSourceFilter('Kitchen')
+
+        service.clearSourceFilter()
+
+        expect(service.selectedSources()).toEqual(new Set())
+        expect(term().written.at(-1)).toBe(`banner\n\r${logged('Kitchen', 'one')}\n\r${logged('Hallway', 'two')}\n\r`)
+      })
+
+      it('starts with only the sources it was opened for, and no search', async () => {
+        // A second holder of the shared service replaces the filter rather than
+        // merging into whatever the first one left
+        await start()
+        service.setSearchFilter('homekit')
+        service.toggleSourceFilter('Hallway')
+
+        service.startTerminal(target, {}, undefined, sourcesFilter('Kitchen'))
+
+        expect(service.getSearchFilter()).toBeNull()
+        expect(service.selectedSources()).toEqual(new Set(['Kitchen']))
+      })
+    })
+
+    describe('reconnecting', () => {
+      it('forgets the lines and sources of the last connection, and keeps the filter', async () => {
+        await start()
+        connect()
+        stdout(`${logged('Kitchen', 'one')}\n\r${logged('Hallway', 'two')}\n\r`)
+        service.toggleSourceFilter('Kitchen')
+
+        io.connected.next()
+
+        // The server sends the tail again, so only the selection is still listed
+        expect(service.selectedSources()).toEqual(new Set(['Kitchen']))
+        expect(service.sources()).toEqual(['Kitchen'])
+
+        // And nothing from before comes back with the next redraw
+        const before = term().written.length
+        service.clearSourceFilter()
+        expect(term().written.slice(before)).toEqual([])
+      })
+
+      it('drops a partial line from the last connection', async () => {
+        await start()
+        connect()
+        stdout('half of a li')
+
+        io.connected.next()
+        stdout('fresh line\n\r')
+        service.setSearchFilter('line')
+
+        expect(term().written.at(-1)).toBe('fresh line\n\r')
       })
     })
 
@@ -317,10 +580,10 @@ describe('the terminal-owning services', () => {
       })
 
       it('does not keep an unbounded buffer', async () => {
-        // 1000 chunks is the cap; the oldest is dropped
+        // 10,000 lines is the cap; the oldest is dropped
         await start()
         connect()
-        for (let index = 0; index < 1100; index += 1) {
+        for (let index = 0; index < 10100; index += 1) {
           stdout(`line ${index}\n\r`)
         }
         vi.mocked(term().clear).mockClear()
@@ -329,8 +592,8 @@ describe('the terminal-owning services', () => {
         service.setSearchFilter('line')
 
         const redrawn = term().written.length - before
-        expect(redrawn).toBe(1000)
-        expect(term().written.at(-1)).toBe('line 1099\n\r')
+        expect(redrawn).toBe(10000)
+        expect(term().written.at(-1)).toBe('line 10099\n\r')
       })
     })
 
@@ -410,6 +673,78 @@ describe('the terminal-owning services', () => {
         expect(await saved.text()).toBe('setting up homekit\nhomekit ready')
       })
 
+      it('saves the whole file through the source filter, without colors, under the name given', async () => {
+        // The picker's filter saves only the selected sources' own lines and their continuations
+        await start({
+          filter: sourcesFilter('Kitchen'),
+        })
+        api.respond('get', '/platform-tools/hb-service/log/download', blobResponse([
+          logged('Kitchen', 'one'),
+          '    at doThing()',
+          logged(null, 'Homebridge is running.'),
+          logged('Hallway', 'not ours'),
+          logged('Kitchen', 'two'),
+          '',
+        ].join('\n')))
+
+        void service.downloadLogFile('homebridge-kitchen.log.txt')
+        await settle()
+        modal.lastOpened()!.ref.close()
+        await settle()
+
+        // The sources are only told apart by their colors, so the colored file is asked for
+        expect(api.lastCall('get', '/platform-tools/hb-service/log/download')?.options)
+          .toEqual({
+            observe: 'response',
+            params: { color: 'yes' },
+            responseType: 'blob',
+          })
+        const [saved, name] = saveAs.mock.calls.at(-1)! as [Blob, string]
+        expect(await saved.text()).toBe(`[${STAMP}] [Kitchen] one\n    at doThing()\n[${STAMP}] [Kitchen] two`)
+        expect(name).toBe('homebridge-kitchen.log.txt')
+      })
+
+      it('saves the lines Homebridge writes itself straight after the plugin log window\'s sources', async () => {
+        await start({
+          filter: windowFilter('homebridge-hue'),
+        })
+        api.respond('get', '/platform-tools/hb-service/log/download', blobResponse([
+          logged('homebridge-hue', 'Launched child bridge with PID 4242.'),
+          logged(null, 'Child bridge failed to load plugin:'),
+          '    at loadPlugin (index.js:1:1)',
+          logged('Nest', 'theirs'),
+          logged(null, 'Homebridge is running.'),
+          '',
+        ].join('\n')))
+
+        void service.downloadLogFile('homebridge-hue.log.txt')
+        await settle()
+        modal.lastOpened()!.ref.close()
+        await settle()
+
+        const saved = saveAs.mock.calls.at(-1)![0] as Blob
+        expect(await saved.text()).toBe([
+          `[${STAMP}] [homebridge-hue] Launched child bridge with PID 4242.`,
+          `[${STAMP}] Child bridge failed to load plugin:`,
+          '    at loadPlugin (index.js:1:1)',
+        ].join('\n'))
+      })
+
+      it('keeps the last line of a file that does not end with a line ending', async () => {
+        await start({
+          filter: sourcesFilter('Kitchen'),
+        })
+        api.respond('get', '/platform-tools/hb-service/log/download', blobResponse(`${logged('Kitchen', 'one')}\n${logged('Kitchen', 'two')}`))
+
+        void service.downloadLogFile()
+        await settle()
+        modal.lastOpened()!.ref.close()
+        await settle()
+
+        const saved = saveAs.mock.calls.at(-1)![0] as Blob
+        expect(await saved.text()).toBe(`[${STAMP}] [Kitchen] one\n[${STAMP}] [Kitchen] two`)
+      })
+
       it('surfaces the message the server put in the error blob', async () => {
         await start()
         api.fail('get', '/platform-tools/hb-service/log/download', {
@@ -483,6 +818,23 @@ describe('the terminal-owning services', () => {
         expect(term().clear).toHaveBeenCalled()
       })
 
+      it('forgets the truncated lines and their sources, so no redraw brings them back', async () => {
+        await start()
+        connect()
+        stdout(`${logged('Kitchen', 'one')}\n\r`)
+        api.respond('put', '/platform-tools/hb-service/log/truncate', {})
+
+        void service.truncateLogFile()
+        await settle()
+        modal.lastOpened()!.ref.close()
+        await settle()
+        const before = term().written.length
+        service.setSearchFilter('one')
+
+        expect(term().written.slice(before)).toEqual([])
+        expect(service.sources()).toEqual([])
+      })
+
       it('surfaces the server message on failure', async () => {
         await start()
         api.fail('put', '/platform-tools/hb-service/log/truncate', {
@@ -524,6 +876,19 @@ describe('the terminal-owning services', () => {
         expect(service.getSearchFilter()).toBeNull()
       })
 
+      it('forgets the sources seen and selected', async () => {
+        await start({
+          filter: sourcesFilter('Kitchen'),
+        })
+        connect()
+        stdout(`${logged('Hallway', 'one')}\n\r`)
+
+        service.destroyTerminal()
+
+        expect(service.selectedSources()).toEqual(new Set())
+        expect(service.sources()).toEqual([])
+      })
+
       it('can be started again afterwards', async () => {
         // `destroy$` has to be replaced rather than just completed
         await start()
@@ -562,7 +927,8 @@ describe('the terminal-owning services', () => {
 
       expect(textarea.getAttribute('aria-hidden')).toBe('true')
       expect(textarea.getAttribute('tabindex')).toBe('-1')
-      expect(textarea.getAttribute('readonly')).toBe('true')
+      // Read-only is xterm's own doing, from `disableStdin`
+      expect(textarea.getAttribute('readonly')).toBeNull()
       dispose()
       element.remove()
     })
@@ -582,9 +948,9 @@ describe('the terminal-owning services', () => {
       element.remove()
     })
 
-    it('re-applies the patch when xterm rebuilds its subtree', async () => {
-      // xterm regenerates parts of its DOM as it renders, so a one-shot patch
-      // after open() is not enough
+    it('re-applies the patch to an input added under the host', async () => {
+      // The helper patches an input that appears after it first runs, as well
+      // as the one already there
       const element = document.createElement('div')
       document.body.appendChild(element)
       const dispose = hideXtermInputFromScreenReader(element)
