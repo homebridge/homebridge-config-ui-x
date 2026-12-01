@@ -10,6 +10,13 @@ import { AccessoriesService } from './accessories.service.js'
 import { parseSaveAccessoryMetadata } from './accessory-metadata.dto.js'
 import { CameraStreamsService } from './camera/camera-streams.service.js'
 
+/** A camera request's refusal, as an answer the browser reads as an error */
+function cameraRefusal(e: unknown): WsException {
+  return e instanceof WsException
+    ? e
+    : new WsException((e as Error)?.message || 'The camera request failed.')
+}
+
 @UseGuards(WsGuard)
 @WebSocketGateway({
   namespace: 'accessories',
@@ -30,12 +37,28 @@ export class AccessoriesGateway implements OnGatewayDisconnect {
   // Answers { sessionId, answer } for a WebRTC offer of the camera's live video, or throws a WsException
   @SubscribeMessage('camera-start')
   async startCamera(client: any, payload: { uniqueId: string, offer: string }) {
-    return await this.cameraStreamsService.start(client, payload)
+    // A refusal is returned, not thrown: a thrown one never answers the request, so the browser would wait for good
+    return await this.cameraStreamsService.start(client, payload).catch(cameraRefusal)
+  }
+
+  // Answers { sessionId, offer } with an iOS 27 camera's own WebRTC offer, for a view straight from the camera, or throws a WsException
+  @SubscribeMessage('camera-direct-offer')
+  async startCameraDirect(client: any, payload: { uniqueId: string }) {
+    // A refusal is returned, not thrown: a thrown one never answers the request, so the browser would wait for good
+    return await this.cameraStreamsService.startDirect(client, payload).catch(cameraRefusal)
+  }
+
+  // Gives the camera the browser's answer to its direct offer
+  @SubscribeMessage('camera-direct-answer')
+  async answerCameraDirect(client: any, payload: { sessionId: string, answer: string }) {
+    // A refusal is returned, not thrown: a thrown one never answers the request, so the browser would wait for good
+    return await this.cameraStreamsService.answerDirect(client, payload).catch(cameraRefusal)
   }
 
   @SubscribeMessage('camera-stop')
   async stopCamera(client: any, payload: { sessionId: string }) {
-    return await this.cameraStreamsService.stop(client, payload)
+    // A refusal is returned, not thrown: a thrown one never answers the request, so the browser would wait for good
+    return await this.cameraStreamsService.stop(client, payload).catch(cameraRefusal)
   }
 
   @SubscribeMessage('get-accessories')
