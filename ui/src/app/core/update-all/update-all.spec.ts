@@ -858,6 +858,24 @@ describe('update all', () => {
       expect(xterm.terminals[0].open).toHaveBeenCalled()
     })
 
+    /**
+     * The npm output is read-only, so xterm's input would be a tab stop and a
+     * form field for a screen reader with nothing to type into.
+     */
+    it('keeps the terminal input out of the tab order and away from screen readers', async () => {
+      await open({ active: true })
+      const textarea = document.createElement('textarea')
+      textarea.className = 'xterm-helper-textarea'
+      document.getElementById('update-all-log-output')!.append(textarea)
+
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(textarea.getAttribute('aria-hidden')).toBe('true')
+      expect(textarea.getAttribute('tabindex')).toBe('-1')
+      // It stays enabled, as copying the output goes through it.
+      expect(textarea.disabled).toBe(false)
+    })
+
     it('goes straight to the summary when the run has already finished', async () => {
       // The subscribe snapshot can say the run is over (it raced to completion
       // before the ws attach) - the modal must settle as the summary, not spin
@@ -1198,6 +1216,30 @@ describe('update all', () => {
 
         expect(xterm.terminals[0].dispose).toHaveBeenCalled()
         expect(io.end).toHaveBeenCalled()
+      })
+
+      it('stops watching the terminal for a rebuilt input', async () => {
+        // Any input that appears under the terminal is patched until the modal closes.
+        const { fixture } = await open({ active: true })
+        const target = document.getElementById('update-all-log-output')!
+        function rebuildInput(): HTMLTextAreaElement {
+          target.querySelector('.xterm-helper-textarea')?.remove()
+          const textarea = document.createElement('textarea')
+          textarea.className = 'xterm-helper-textarea'
+          target.append(textarea)
+          return textarea
+        }
+        await vi.advanceTimersByTimeAsync(300)
+
+        const whileOpen = rebuildInput()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(whileOpen.getAttribute('aria-hidden')).toBe('true')
+
+        fixture.destroy()
+        const afterClose = rebuildInput()
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(afterClose.getAttribute('aria-hidden')).toBeNull()
       })
 
       it('stops listening for reconnects', async () => {

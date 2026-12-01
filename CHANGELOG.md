@@ -15,6 +15,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(accessories): ios 27 cameras, and a live view straight from the camera over webrtc (#3167)
 - fix(auth): log out only this browser, and add a log out of all devices option (#3169)
 - fix(terminal): emoji and other wide characters take their full width in every terminal.
+- fix(terminal): a selection in any terminal copies in Safari and from the right-click menu, and read-only terminals copy on Ctrl+C.
 
 ### Other Changes
 

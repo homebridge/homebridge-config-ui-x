@@ -945,6 +945,7 @@ describe('managePluginComponent', () => {
       const root = document.createElement('div')
       root.className = 'xterm'
       const textarea = document.createElement('textarea')
+      textarea.className = 'xterm-helper-textarea'
       const live = document.createElement('div')
       live.setAttribute('aria-live', 'assertive')
       live.setAttribute('aria-atomic', 'true')
@@ -965,10 +966,10 @@ describe('managePluginComponent', () => {
       await open({ action: 'Install' })
       await settlePatches()
 
-      expect(textarea.disabled).toBe(true)
+      // It stays enabled, as copying the output goes through it.
+      expect(textarea.disabled).toBe(false)
       expect(textarea.getAttribute('aria-hidden')).toBe('true')
       expect(textarea.getAttribute('tabindex')).toBe('-1')
-      expect(textarea.getAttribute('readonly')).toBe('true')
     })
 
     it('silences xterm own line-by-line announcements', async () => {
@@ -984,15 +985,29 @@ describe('managePluginComponent', () => {
       expect(live.getAttribute('aria-atomic')).toBe('false')
     })
 
-    it('moves focus out of the input if it had already landed there', async () => {
+    it('stops watching for a rebuilt input once closed', async () => {
+      // The page patches any input that appears under the terminal, until the modal closes.
+      function rebuildInput(): HTMLTextAreaElement {
+        termTarget.querySelector('.xterm-helper-textarea')?.remove()
+        const textarea = document.createElement('textarea')
+        textarea.className = 'xterm-helper-textarea'
+        termTarget.append(textarea)
+        return textarea
+      }
       vi.useFakeTimers()
-      const { textarea } = withXtermSubtree()
-      textarea.focus()
-
-      await open({ action: 'Install' })
+      withXtermSubtree()
+      const modalRef = await open({ action: 'Install' })
       await settlePatches()
 
-      expect(document.activeElement).not.toBe(textarea)
+      const whileOpen = rebuildInput()
+      await settlePatches()
+      expect(whileOpen.getAttribute('aria-hidden')).toBe('true')
+
+      modalRef.ngOnDestroy()
+      const afterClose = rebuildInput()
+      await settlePatches()
+
+      expect(afterClose.getAttribute('aria-hidden')).toBeNull()
     })
 
     it('copes with xterm not having rendered yet', async () => {

@@ -6,6 +6,7 @@ import { UnicodeGraphemesAddon } from '@xterm/addon-unicode-graphemes'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { Terminal } from '@xterm/xterm'
 
+import { SelectionCopyAddon } from '@/app/core/utilities/selection-copy.addon'
 import { TouchMomentumAddon } from '@/app/core/utilities/touch-momentum.addon'
 
 /**
@@ -34,6 +35,8 @@ export const TERMINAL_FACTORY = new InjectionToken<TerminalFactory>('TERMINAL_FA
       terminal.loadAddon(new UnicodeGraphemesAddon())
       // Every terminal gets the long glide after a flick on a touch screen (#3125)
       terminal.loadAddon(new TouchMomentumAddon())
+      // A selection copies with Cmd+C in Safari and from the right-click menu, and a read-only terminal copies on Ctrl+C.
+      terminal.loadAddon(new SelectionCopyAddon())
       return terminal
     },
     createFitAddon: () => new FitAddon(),
