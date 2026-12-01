@@ -49,15 +49,18 @@ describe('PluginController (e2e)', () => {
   let authorization: string
 
   // ⚠️ Two tests below POST /plugins/update/homebridge-config-ui-x, which is
-  // the path that schedules the UI's own restart - a real process.exit(0) five
-  // seconds later. The test that arms it passes and moves on, so the exit lands
-  // mid-suite and kills the whole vitest worker, blamed on whichever unrelated
-  // test happened to be running. Held for the lifetime of this file rather than
-  // per-test, because the fuse outlives the test that lit it.
+  // the path that schedules the UI's own restart - a real SIGTERM to this
+  // process five seconds later. The test that arms it passes and moves on, so
+  // the signal lands mid-suite and kills the whole vitest worker, blamed on
+  // whichever unrelated test happened to be running. Held for the lifetime of
+  // this file rather than per-test, because the fuse outlives the test that lit
+  // it.
   let exitSpy: ReturnType<typeof vi.spyOn>
+  let killSpy: ReturnType<typeof vi.spyOn>
 
   beforeAll(async () => {
     exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
+    killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true)
     process.env.UIX_BASE_PATH = resolve(__dirname, '../../')
     process.env.UIX_STORAGE_PATH = resolve(__dirname, '../', '.homebridge')
     process.env.UIX_CONFIG_PATH = resolve(process.env.UIX_STORAGE_PATH, 'config.json')
@@ -1187,6 +1190,7 @@ describe('PluginController (e2e)', () => {
   it('POST /plugins/update/:pluginName (homebridge-config-ui-x)', async () => {
     const managePluginSpy = vi.spyOn(pluginsService as any, 'managePlugin').mockResolvedValue(true)
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never)
+    const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true)
 
     const res = await app.inject({
       method: 'POST',
@@ -1205,11 +1209,12 @@ describe('PluginController (e2e)', () => {
     await new Promise(resolve => setTimeout(resolve, 200))
 
     // ⚠️ Kill the fuse before releasing the stub - see the note on the other
-    // update test. 5000ms timer, 200ms wait: restoring process.exit here left a
+    // update test. 5000ms timer, 200ms wait: restoring the stub here left a
     // live timer that fired during a later test and killed the worker.
     pluginsService.onModuleDestroy()
     managePluginSpy.mockRestore()
     exitSpy.mockRestore()
+    killSpy.mockRestore()
   })
 
   it('POST /plugins/update/:pluginName (not installed)', async () => {
@@ -1637,6 +1642,7 @@ describe('PluginController (e2e)', () => {
     it('should schedule full restart when updating homebridge-config-ui-x', async () => {
       const managePluginSpy = vi.spyOn(pluginsService as any, 'managePlugin').mockResolvedValue(true)
       const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never)
+      const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true)
       const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
 
       const res = await app.inject({
@@ -1655,12 +1661,13 @@ describe('PluginController (e2e)', () => {
       expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), expectedDelayMs)
 
       // ⚠️ Kill the fuse before releasing the stub. The restart is armed on a
-      // 5000ms timer but this test only waits 200ms, so restoring process.exit
+      // 5000ms timer but this test only waits 200ms, so restoring the stub
       // here used to leave a live timer that fired 4.8s later - during whatever
       // test was running by then - and took the whole worker down with it.
       pluginsService.onModuleDestroy()
       managePluginSpy.mockRestore()
       exitSpy.mockRestore()
+      killSpy.mockRestore()
       setTimeoutSpy.mockRestore()
     })
   })
@@ -2763,5 +2770,6 @@ describe('PluginController (e2e)', () => {
     // pending, so nothing can fire once the spy is gone.
     await app.close()
     exitSpy.mockRestore()
+    killSpy.mockRestore()
   })
 })
