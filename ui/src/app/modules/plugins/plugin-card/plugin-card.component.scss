@@ -20,6 +20,10 @@
   outline: none;
 }
 
+.dropdown-menu:popover-open {
+  display: block;
+}
+
 // The transport icons (hap + matter) sit side by side, centred in the empty
 // space below the plugin icon. Each icon is either enabled (coloured, via the
 // theme files) or disabled (faded grey, below). The fa-hap/fa-matter glyphs
