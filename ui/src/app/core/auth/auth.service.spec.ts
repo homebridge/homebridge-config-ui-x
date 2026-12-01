@@ -396,7 +396,7 @@ describe('AuthService', () => {
       expect(api.lastCall('post', '/auth/logout')?.body).toMatchObject({ scope: 'local' })
     })
 
-    it('keeps a logout the user chose account-wide', async () => {
+    it('signs out this browser only by default, so other devices stay signed in (#3169)', async () => {
       api.respond('post', '/auth/session', {
         access_token: makeJwt(),
       })
@@ -404,7 +404,18 @@ describe('AuthService', () => {
 
       service.logout()
 
-      expect(api.lastCall('post', '/auth/logout')?.body ?? {}).not.toHaveProperty('scope')
+      expect(api.lastCall('post', '/auth/logout')?.body).toEqual({ scope: 'local' })
+    })
+
+    it('signs out every device when asked to', async () => {
+      api.respond('post', '/auth/session', {
+        access_token: makeJwt(),
+      })
+      const service = await create({ formAuth: true })
+
+      service.logout({ scope: 'everywhere' })
+
+      expect(api.lastCall('post', '/auth/logout')?.body).toEqual({ scope: 'everywhere' })
     })
 
     it('quietly signs back in when the ui has no login', async () => {

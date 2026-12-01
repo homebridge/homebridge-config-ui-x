@@ -1,7 +1,7 @@
-import type { FakeApi, FakeModalService, FakeSettings, FakeToastr } from '@/testing'
+import type { FakeApi, FakeAuth, FakeModalService, FakeSettings, FakeToastr } from '@/testing'
 import type { ComponentFixture } from '@angular/core/testing'
 
-import { LOCALE_ID } from '@angular/core'
+import { ChangeDetectorRef, LOCALE_ID } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { provideRouter, Router } from '@angular/router'
 import { TranslateService } from '@ngx-translate/core'
@@ -20,7 +20,7 @@ import { ResetAllBridgesComponent } from '@/app/modules/settings/reset-all-bridg
 import { ResetIndividualBridgesComponent } from '@/app/modules/settings/reset-individual-bridges/reset-individual-bridges.component'
 import { SettingsComponent } from '@/app/modules/settings/settings.component'
 import { WallpaperComponent } from '@/app/modules/settings/wallpaper/wallpaper.component'
-import { fakeApi, locationReload, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
+import { fakeApi, locationReload, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -34,6 +34,7 @@ import { provideFakes, provideTestTranslate } from '@/testing/providers'
  */
 describe('SettingsComponent', () => {
   let api: FakeApi
+  let auth: FakeAuth
   let settings: FakeSettings
   let modal: FakeModalService
   let toastr: FakeToastr
@@ -80,6 +81,7 @@ describe('SettingsComponent', () => {
 
     breakApi?.(api)
 
+    auth = makeAuth()
     settings = makeSettings({ env })
     toastr = toastrStub()
     modal = modalServiceSpy()
@@ -93,7 +95,7 @@ describe('SettingsComponent', () => {
       providers: [
         provideRouter([]),
         provideTestTranslate(),
-        provideFakes({ api, settings, toastr, modal }),
+        provideFakes({ api, auth, settings, toastr, modal }),
         // Stubbed rather than faked at the socket level: the page only asks
         // whether a terminal session is open, and the real one would pull the
         // whole websocket and auth chain into every case here
@@ -1576,6 +1578,7 @@ describe('SettingsComponent', () => {
 
         expect(unavailable()).toContain('setting-session-inactivity')
         expect(unavailable()).toContain('setting-security-session')
+        expect(unavailable()).toContain('setting-logout-all')
       })
 
       it('hides them from a search that would otherwise match them', () => {
@@ -1584,6 +1587,39 @@ describe('SettingsComponent', () => {
 
         expect(component.isItemHidden('setting-linux-restart')).toBe(true)
       })
+    })
+  })
+
+  describe('log out all devices', () => {
+    const button = () => fixture.nativeElement.querySelector('button[aria-label="menu.tooltip_logout_all"]') as HTMLButtonElement | null
+
+    /** The rows only render once the page's startup reads have finished. */
+    async function loaded(): Promise<void> {
+      await vi.waitFor(() => expect(component.loading()).toBe(false))
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+    }
+
+    it('sits under user accounts and signs out every device (#3169)', async () => {
+      create()
+      await loaded()
+
+      button()!.click()
+
+      expect(auth.logout).toHaveBeenCalledTimes(1)
+      expect(auth.logout).toHaveBeenCalledWith({ scope: 'everywhere' })
+    })
+
+    it('is not offered when the ui has no login', async () => {
+      // There is no session to end
+      create()
+      await loaded()
+      // After loading: the page fills the switch from the saved setting while it loads
+      component.uiAuthFormControl.patchValue(false, { emitEvent: false })
+      await loaded()
+
+      expect(button()).toBeNull()
+      expect(fixture.nativeElement.querySelector('a[aria-label="menu.tooltip_user_accounts"]')).not.toBeNull()
     })
   })
 

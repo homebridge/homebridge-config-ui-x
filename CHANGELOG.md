@@ -13,6 +13,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(accessories): search, filters, grouping, room picker, labels and floors (#3158) (@NorthernMan54)
 - feat(accessories): camera snapshots on tiles, and a live view over webrtc (#3159) (@NorthernMan54)
 - feat(accessories): ios 27 cameras, and a direct live view over webrtc (#3167) (@NorthernMan54)
+- fix(auth): log out only this browser, and add a log out of all devices option (#3169)
 
 ### Other Changes
 

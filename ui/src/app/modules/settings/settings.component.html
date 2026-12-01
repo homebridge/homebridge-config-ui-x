@@ -143,6 +143,25 @@
                 </a>
               </div>
             </li>
+            @if (uiAuthFormControl.value) {
+              <li
+                class="setting-row list-group-item"
+                [class.setting-hidden]="isItemHidden('setting-logout-all')"
+                [attr.inert]="isItemHidden('setting-logout-all') || null"
+              >
+                <div class="setting-row-inner d-flex justify-content-between align-items-center">
+                  <span class="pe-2" aria-hidden="true">{{ 'menu.tooltip_logout_all' | translate }}</span>
+                  <button
+                    type="button"
+                    class="btn btn-primary waves-effect m-0 ms-3 py-1 min-w-50"
+                    [attr.aria-label]="'menu.tooltip_logout_all' | translate"
+                    (click)="logoutAllDevices()"
+                  >
+                    <i aria-hidden="true" class="fas fa-arrow-right"></i>
+                  </button>
+                </div>
+              </li>
+            }
           </ul>
         }
       </div>
