@@ -11,11 +11,17 @@ import { PluginsModule } from '../../src/modules/plugins/plugins.module.js'
 import { PluginsService } from '../../src/modules/plugins/plugins.service.js'
 
 /**
- * Updating the UI to a new version arms a delayed `process.exit(0)` so the
- * service manager restarts it on the new code.
+ * Updating the UI to a new version arms a delayed restart: the UI sends itself
+ * SIGTERM so the service manager starts it again on the new code.
  *
- * That fuse must not outlive the module that lit it. As a bare `setTimeout` it
- * did: an e2e test hitting `POST /plugins/update/homebridge-config-ui-x`
+ * It must be SIGTERM, not `process.exit`. Under hb-service the UI runs inside
+ * the hb-service process, and only its SIGTERM handler stops Homebridge and its
+ * child bridges first. A plain exit left them running: on the apt package
+ * (KillMode=process) systemd started a second Homebridge next to the old one,
+ * and every child bridge of the new one failed with EADDRINUSE.
+ *
+ * The fuse must also not outlive the module that lit it. As a bare `setTimeout`
+ * it did: an e2e test hitting `POST /plugins/update/homebridge-config-ui-x`
  * finished, and five seconds later the timer killed the whole vitest worker
  * with "process.exit unexpectedly called with 0" - long after the test that
  * caused it had passed. It only bit when the worker happened to still be
@@ -26,6 +32,7 @@ describe('PluginsService UI self-restart timer', () => {
   let app: TestingModule
   let pluginsService: PluginsService
   let exitSpy: ReturnType<typeof vi.spyOn>
+  let killSpy: ReturnType<typeof vi.spyOn>
 
   beforeAll(async () => {
     process.env.UIX_BASE_PATH = resolve(__dirname, '../../')
@@ -42,41 +49,84 @@ describe('PluginsService UI self-restart timer', () => {
 
   beforeEach(() => {
     vi.useFakeTimers()
-    // Never let a real exit through, even if the guard under test regresses.
+    // Never let a real exit or SIGTERM to the test runner through, even if the
+    // guard under test regresses.
     exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
+    killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true)
   })
 
   afterEach(() => {
+    pluginsService.onModuleDestroy()
     vi.useRealTimers()
     exitSpy.mockRestore()
+    killSpy.mockRestore()
   })
 
   afterAll(async () => {
     await app.close()
   })
 
-  it('exits once the delay elapses while the module is still alive', () => {
-    (pluginsService as any).scheduleUiRestart()
+  it('sends itself SIGTERM once the delay elapses, so hb-service stops homebridge first', async () => {
+    pluginsService.scheduleUiRestart()
 
-    vi.advanceTimersByTime(5000)
-    expect(exitSpy).toHaveBeenCalledWith(0)
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(killSpy).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(killSpy).toHaveBeenCalledExactlyOnceWith(process.pid, 'SIGTERM')
+    // A plain exit skips hb-service's SIGTERM handler and orphans homebridge
+    expect(exitSpy).not.toHaveBeenCalled()
   })
 
-  it('does not exit if the module is destroyed before the delay elapses', () => {
-    (pluginsService as any).scheduleUiRestart()
+  it('waits for a running package operation before sending SIGTERM', async () => {
+    let finishNpm!: () => void
+    const npm = new Promise<void>((resolve) => {
+      finishNpm = resolve
+    })
+    const operation = (pluginsService as any).queuePackageOperation(() => npm)
+
+    pluginsService.scheduleUiRestart()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(killSpy).not.toHaveBeenCalled()
+
+    finishNpm()
+    await operation
+    await vi.advanceTimersByTimeAsync(0)
+    expect(killSpy).toHaveBeenCalledExactlyOnceWith(process.pid, 'SIGTERM')
+  })
+
+  it('does not restart if the module is destroyed before the delay elapses', async () => {
+    pluginsService.scheduleUiRestart()
 
     pluginsService.onModuleDestroy()
-    vi.advanceTimersByTime(60_000)
+    await vi.advanceTimersByTimeAsync(60_000)
 
+    expect(killSpy).not.toHaveBeenCalled()
+    expect(exitSpy).not.toHaveBeenCalled()
+  })
+
+  it('does not restart if the module is destroyed while waiting for npm', async () => {
+    let finishNpm!: () => void
+    const operation = (pluginsService as any).queuePackageOperation(() => new Promise<void>((resolve) => {
+      finishNpm = resolve
+    }))
+
+    pluginsService.scheduleUiRestart()
+    await vi.advanceTimersByTimeAsync(5000)
+    pluginsService.onModuleDestroy()
+
+    finishNpm()
+    await operation
+    await vi.advanceTimersByTimeAsync(0)
+    expect(killSpy).not.toHaveBeenCalled()
     expect(exitSpy).not.toHaveBeenCalled()
   })
 
   it('does not hold the process open on its own', () => {
-    (pluginsService as any).scheduleUiRestart()
+    pluginsService.scheduleUiRestart()
 
     const timer = (pluginsService as any).uiRestartTimer
 
     expect(timer.hasRef()).toBe(false)
-    pluginsService.onModuleDestroy()
   })
 })
