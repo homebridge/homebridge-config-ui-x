@@ -19,6 +19,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - test(accessories): start each accessories test on an idle machine (@NorthernMan54)
 - chore: remove the CONFIG_UI_VERSION docker checks (@NorthernMan54)
 - fix(server): stop homebridge before the ui restarts itself after an update
+- ci: run the beta tests on fewer machines, with a validate result check (#3168)
 
 ### Homebridge Dependencies
 
