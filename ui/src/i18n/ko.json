@@ -423,6 +423,7 @@
   "menu.settings.title": "설정",
   "menu.sidebar.aria_menu": "Menu",
   "menu.tooltip_logout": "로그아웃",
+  "menu.tooltip_logout_all": "Log Out All Devices",
   "menu.tooltip_restart": "재시작",
   "menu.tooltip_user_accounts": "사용자 계정",
   "menu.tooltip_view_logs": "로그 보기",

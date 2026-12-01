@@ -251,7 +251,11 @@ export class SidebarComponent implements OnInit, OnDestroy {
   }
 
   public logout() {
-    this.$auth.logout()
+    this.$auth.logout({ scope: 'local' })
+  }
+
+  public logoutAllDevices() {
+    this.$auth.logout({ scope: 'everywhere' })
   }
 
   private openSidebar() {

@@ -55,13 +55,15 @@ export class AuthService {
 
   /**
    * @param options - how far the logout reaches
-   * @param options.scope - `'local'` signs out this browser only. The inactivity
-   * timer uses it because it fires while the token is still valid, and a full
-   * logout revokes the account's sessions everywhere - so without it, one idle
-   * tab forgotten on another machine ends the user's active session here.
-   * A logout the user actually asked for stays account-wide.
+   * @param options.scope - `'local'` (the default) signs out this browser only,
+   * so logging out on one device leaves the user's other devices signed in
+   * (#3169). The inactivity timer and refused refreshes use it too: they fire
+   * while the token may still be valid, and an account-wide logout from them
+   * would end the user's active sessions everywhere. `'everywhere'` revokes
+   * every session for the account - the "Log Out All Devices" option, and a
+   * change of the signed-in user's own username.
    */
-  public logout(options?: { scope?: 'local' }) {
+  public logout(options?: { scope?: 'local' | 'everywhere' }) {
     clearTimeout(this.logoutTimer)
     // Clear the HttpOnly cookies server-side before reloading. Without this the
     // browser would still hold a valid hb-refresh cookie and the reload would
@@ -69,9 +71,9 @@ export class AuthService {
     // Start the request while the bearer token is still available to the HTTP
     // interceptor, then clear local authentication immediately. The server
     // cleanup is best-effort and must not leave the UI signed in if it stalls.
-    const logoutRequest = this.$api.post('/auth/logout', options?.scope
-      ? { scope: options.scope }
-      : {}, { withCredentials: true })
+    const logoutRequest = this.$api.post('/auth/logout', {
+      scope: options?.scope ?? 'local',
+    }, { withCredentials: true })
     this.user = {} as UserInterface
     this.token = null
     setStoredToken(null)
