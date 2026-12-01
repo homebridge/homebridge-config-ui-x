@@ -32,6 +32,8 @@ jobs:
       release_type: ${{ steps.release-type.outputs.type }}
       npm_tag: ${{ steps.release-type.outputs.tag }}
       version: ${{ steps.get_version.outputs.version }}
+      test_matrix: ${{ steps.matrix.outputs.test }}
+      service_matrix: ${{ steps.matrix.outputs.service }}
     steps:
       - name: Determine release type
         id: release-type
@@ -54,6 +56,21 @@ jobs:
             echo "tag=none" >> $GITHUB_OUTPUT
             echo "No valid release type detected - skipping publish"
           fi
+
+      # The machines come from .github/ci-matrix.json: the full set for a latest release,
+      # the small set for beta and alpha (one Node.js version on most machines)
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/ci-matrix.json
+          sparse-checkout-cone-mode: false
+
+      - name: Read the matrix
+        id: matrix
+        env:
+          SET: ${{ steps.release-type.outputs.type == 'latest' && 'full' || 'small' }}
+        run: |
+          echo "test=$(jq -c --arg set "$SET" '.[$set]' .github/ci-matrix.json)" >> "$GITHUB_OUTPUT"
+          echo "service=$(jq -c --arg set "$SET" '[.[$set][] | .os as $os | .node_versions[] | {os: $os, node: .}]' .github/ci-matrix.json)" >> "$GITHUB_OUTPUT"
 
       - name: Get Release Tag (Latest Only)
         if: steps.release-type.outputs.type == 'latest'
@@ -80,21 +97,10 @@ jobs:
           echo Latest Tag does not matches Release tag
           exit 1
 
-  build_and_test_latest:
-    needs: determine-release-type
-    name: Build and Test ${{ needs.determine-release-type.outputs.version }}
-    if: needs.determine-release-type.outputs.release_type == 'latest'
-    uses: homebridge/.github/.github/workflows/nodejs-build-and-test.yml@latest
-    with:
-      enable_coverage: true
-      install_cmd: npm i && cd ui && npm i
-    secrets:
-      token: ${{ secrets.GITHUB_TOKEN }}
-
-  build_and_test_beta:
+  build_and_test:
     needs: determine-release-type
     name: Build and Test (${{ needs.determine-release-type.outputs.release_type }} - ${{ matrix.os }})
-    if: needs.determine-release-type.outputs.release_type == 'beta' || needs.determine-release-type.outputs.release_type == 'alpha'
+    if: needs.determine-release-type.outputs.release_type != 'none'
     # One group per branch and OS: a newer run's leg cancels the same leg of an older run on this branch.
     # A cancelled leg makes this job's result 'cancelled', so the older run's publish is skipped.
     concurrency:
@@ -103,39 +109,40 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-latest
-          - ubuntu-24.04
-          - ubuntu-22.04
-          - ubuntu-24.04-arm
-          - ubuntu-22.04-arm
-          - macos-latest
-          - macos-26
-          - macos-15
-          - macos-26-intel
-          - macos-15-intel
-          - windows-latest
-          - windows-2025
-          - windows-2022
-          - windows-11-arm
+        include: ${{ fromJSON(needs.determine-release-type.outputs.test_matrix) }}
     uses: homebridge/.github/.github/workflows/nodejs-build-and-test.yml@latest
     with:
-      enable_coverage: false
+      # Coverage can only be reported from one job, so only one machine of the full set has it on
+      enable_coverage: ${{ matrix.coverage == true }}
       runs_on: ${{ matrix.os }}
       install_cmd: npm i && cd ui && npm i
-      node_versions: '["22","24","26"]'
+      node_versions: ${{ toJSON(matrix.node_versions) }}
     secrets:
       token: ${{ secrets.GITHUB_TOKEN }}
 
+  # Check the packed UI installs and runs as a service on each machine, before anything is published
+  validate_service_starts:
+    needs: determine-release-type
+    name: Validate (${{ needs.determine-release-type.outputs.release_type }} - ${{ matrix.os }}, ${{ matrix.node }})
+    if: needs.determine-release-type.outputs.release_type != 'none'
+    concurrency:
+      group: ${{ github.workflow }}-validate-${{ github.ref }}-${{ matrix.os }}-${{ matrix.node }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.determine-release-type.outputs.service_matrix) }}
+    uses: ./.github/workflows/hb-service-check.yml
+    with:
+      runs_on: ${{ matrix.os }}
+      node_version: ${{ matrix.node }}
+
   publish:
-    needs: [determine-release-type, build_and_test_latest, build_and_test_beta]
-    if: |
-      always() &&
-      needs.determine-release-type.outputs.release_type != 'none' &&
-      (needs.build_and_test_latest.result == 'success' ||
-       needs.build_and_test_latest.result == 'skipped') &&
-      (needs.build_and_test_beta.result == 'success' ||
-       needs.build_and_test_beta.result == 'skipped')
+    needs: [determine-release-type, build_and_test, validate_service_starts]
+    # Runs only when every build, test and hb-service job passed
+    if: needs.determine-release-type.outputs.release_type != 'none'
     name: Publish to npm (${{ needs.determine-release-type.outputs.npm_tag }})
     # Never cancelled once started; a second run's publish on this branch waits for it.
     concurrency:
