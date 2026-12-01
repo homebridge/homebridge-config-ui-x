@@ -10,31 +10,18 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 ### UI Changes
 
-- feat(accessories): search, filter, group and sort accessories, with counts that follow the other filters, a reset, and a low battery filter
-- feat(accessories): choose an accessory's room from its info dialog, and manage the room layout while filtered without moving hidden accessories
-- feat(accessories): labels and floors for accessories, with group by floor
-- fix(accessories): name bridges by a child bridge's name, then the advertised mdns name from hap-client, then the model
-- feat(accessories): show camera snapshots on tiles and a live view over webrtc, with audio (opus, or aac-eld via ffmpeg) and hevc cameras (via ffmpeg)
-- feat(accessories): filter cameras and doorbells under a cameras category
-- feat(settings): turn camera snapshots and live view in accessories on or off under display
-- feat(accessories): limit camera streams and snapshots on small or busy machines, with clear messages and debug logging for troubleshooting
-- fix(server): allow blob images in the content security policy, for camera snapshots
-- feat(accessories): show ios 27 cameras (multi-tier rtp stream) with snapshots and live view
-- feat(accessories): use hap-client 5.5.1-beta.0 for ios 27 cameras, and hide their other camera services
-- feat(accessories): play ios 27 cameras straight from the camera over webrtc, at its highest tier (stepping down when a tier shows no picture), falling back to the relayed view
-- feat(accessories): skip the direct live view for 10 minutes on a bridge that seals its offer with sframe, and share one hap connection class between the camera streams
+- feat(accessories): renovate the accessories tab: search, filters, grouping, room picker, labels and floors (#3158)
+- feat(accessories): show camera snapshots on tiles and a live view over webrtc, with audio and hevc cameras (#3159)
+- feat(accessories): ios 27 cameras, and a live view straight from the camera over webrtc (#3167)
 - fix(auth): log out only this browser, and add a log out of all devices option (#3169)
 
 ### Other Changes
 
-- fix(build): subset the font awesome fonts from a full copy each time, so an icon added after the first local build is included
-- test: allow slow ci runners 30s per server test and hook and 20s per ui test
 - test(accessories): start every accessories test on an idle machine, so the camera busy check cannot fail them on a loaded ci runner
-- ci: show the runner in the name of each beta build and test job
+- chore: remove the CONFIG_UI_VERSION docker checks
 - fix(server): stop homebridge before the ui restarts itself after an update
-- ci: run the beta tests once on a small set of machines, and the full set for a latest release
-- ci: add a validate result check for the branch rules, and validate every push to a pull request
-- ci: refresh the upstream dependencies at 04:17 utc, as the 06:00 run started up to 12 hours late
+- ci: run the beta tests once on a smaller set of machines, with a validate result check (#3168)
+- chore(deps): dependency updates
 
 ### Homebridge Dependencies
 
