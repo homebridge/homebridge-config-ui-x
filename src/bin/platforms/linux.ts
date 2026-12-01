@@ -737,9 +737,10 @@ export class LinuxInstaller extends BasePlatform {
     }
 
     try {
-      // Try and add the user to commonly required groups if on Raspbian
+      // Try and add the user to commonly required groups if on Raspberry Pi OS. The 32-bit
+      // image calls itself Raspbian; systeminformation names the 64-bit one (Debian underneath)
       const os = await osInfo()
-      if (os.distro === 'Raspbian GNU/Linux') {
+      if (os.distro === 'Raspbian GNU/Linux' || os.distro === 'Raspberry Pi OS') {
         execSync(`usermod -a -G audio,bluetooth,dialout,gpio,video ${this.hbService.asUser} 2> /dev/null`)
         execSync(`usermod -a -G input,i2c,spi ${this.hbService.asUser} 2> /dev/null`)
       }

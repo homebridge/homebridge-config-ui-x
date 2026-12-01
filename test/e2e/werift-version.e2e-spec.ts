@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 // (payload type and timestamp rewriting, sending before the connection is up). Moving to another version needs
 // a full live-view test on real cameras (direct and relayed, H.264 and HEVC, Chrome and Safari); then update both here.
 // Keep it in step with the werift version HAP-NodeJS pins, since its own WebRTC (the direct live view) uses that one.
-const TESTED_WERIFT_VERSION = '0.29.2'
+const TESTED_WERIFT_VERSION = '0.29.4'
 
 function readJson(path: string): any {
   return JSON.parse(readFileSync(resolve(process.cwd(), path), 'utf8'))
