@@ -93,7 +93,7 @@ jobs:
 
   build_and_test_beta:
     needs: determine-release-type
-    name: Build and Test (${{ needs.determine-release-type.outputs.release_type }})
+    name: Build and Test (${{ needs.determine-release-type.outputs.release_type }} - ${{ matrix.os }})
     if: needs.determine-release-type.outputs.release_type == 'beta' || needs.determine-release-type.outputs.release_type == 'alpha'
     # One group per branch and OS: a newer run's leg cancels the same leg of an older run on this branch.
     # A cancelled leg makes this job's result 'cancelled', so the older run's publish is skipped.

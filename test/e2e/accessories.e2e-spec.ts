@@ -1696,6 +1696,72 @@ describe('AccessoriesController (e2e)', () => {
         hap.pinFor = saved
       }
     })
+
+    describe('an iOS 27 camera', () => {
+      const tierStream = (aid: number, uniqueId: string, iid = 40) => ({
+        type: 'CameraMultiTierRTPStreamManagement',
+        serviceName: 'Driveway',
+        uniqueId,
+        aid,
+        iid,
+        instance: { username: 'AA:BB', ipAddress: '10.0.0.9', port: 51826 },
+        serviceCharacteristics: [
+          { type: 'SetupEndpoints', iid: iid + 1 },
+          { type: 'RTPStreamingControl', iid: iid + 2 },
+          { type: 'SupportedVideoStreamTiers', iid: iid + 3 },
+          { type: 'SupportedAudioStreamTiers', iid: iid + 4 },
+          { type: 'StreamingEnabled', iid: iid + 5 },
+        ],
+      })
+      const withPin = async <T>(work: () => Promise<T>): Promise<T> => {
+        const hap = accessoriesService.hapClient as unknown as { pinFor?: unknown }
+        const saved = hap.pinFor
+        hap.pinFor = () => '031-45-154'
+        try {
+          return await work()
+        } finally {
+          hap.pinFor = saved
+        }
+      }
+
+      it('shows its first multi-tier stream service as the camera stream, with a snapshot helper and its stream ids', async () => {
+        const camera = tierStream(24, 'tier-cam')
+        const second = tierStream(24, 'tier-cam-2', 60)
+        hapClientMock.mockResolvedValue([second, camera] as any)
+        const resource = vi.spyOn(accessoriesService.hapClient, 'getResource').mockResolvedValue(Buffer.from([0xFF, 0xD8]))
+
+        const target = await withPin(() => accessoriesService.getCameraStreamTarget('tier-cam'))
+
+        expect(target.camera).toEqual({
+          aid: 24,
+          form: 'tiers',
+          setup: 41,
+          control: 42,
+          videoTiers: 43,
+          audioTiers: 44,
+          active: 45,
+        })
+        expect(camera.type).toBe('CameraRTPStreamManagement')
+        // A second video sensor's service stays as it is, for the UI to hide
+        expect(second.type).toBe('CameraMultiTierRTPStreamManagement')
+        await (camera as any).getResource({ 'resource-type': 'image' })
+        expect(resource).toHaveBeenCalledWith(camera, { 'resource-type': 'image' })
+        resource.mockRestore()
+      })
+
+      it('leaves a multi-tier service alone on a camera that has a classic stream', async () => {
+        const camera = {
+          ...tierStream(7, 'classic-tiers'),
+          instance: streamCamera.instance,
+        }
+        hapClientMock.mockResolvedValue([streamCamera, camera] as any)
+
+        const target = await withPin(() => accessoriesService.getCameraStreamTarget('stream-cam'))
+
+        expect(target.camera).toMatchObject({ aid: 7, setup: 11, selected: 12 })
+        expect(camera.type).toBe('CameraMultiTierRTPStreamManagement')
+      })
+    })
   })
 
   afterAll(async () => {

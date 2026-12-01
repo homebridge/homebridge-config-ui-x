@@ -51,6 +51,12 @@ export interface CameraStreamLike {
   start: (parameters?: VideoParameters) => Promise<void>
   /** The video codecs the camera offers; absent or empty is taken as H.264 */
   videoCodecs?: () => Promise<VideoCodecName[]>
+  /** True when the camera sends under the key it answered and takes our RTCP under ours (an iOS 27 camera) */
+  encryptsWithOwnKey?: boolean
+  /** The SSRC to send our RTCP from, when the camera was told one */
+  videoSsrcOurs?: number
+  /** The payload type the camera sends its video under, when the camera chooses it; read after videoCodecs() */
+  videoPayloadType?: number
 }
 
 export type ConnectionState = 'new' | 'connecting' | 'connected' | 'disconnected' | 'failed' | 'closed' | 'stalled'
@@ -275,6 +281,9 @@ export class WebRTCBridge implements CameraBridge {
     this.checkOpen()
     const videoCodecs: VideoCodecName[] = await (stream.videoCodecs?.() ?? Promise.resolve([])).catch(() => [])
     this.checkOpen()
+    if (stream.videoPayloadType !== undefined) {
+      this.video.payloadType = stream.videoPayloadType
+    }
     // A camera that offers H.264 streams that; HEVC is only for a camera that has nothing else
     const hevc = videoCodecs.includes('h265') && !videoCodecs.includes('h264')
     if (hevc && this.options.hevcAllowed === false) {
@@ -428,27 +437,30 @@ export class WebRTCBridge implements CameraBridge {
     this.camera = camera
     await this.startConverters()
 
-    // A classic camera encrypts with the key it answered, and takes our RTCP under the key we sent.
-    // (An iOS 27 camera is the other way round: that goes here when HEVC does.)
-    const keys = {
-      localMasterKey: camera.srtpKey,
-      localMasterSalt: camera.srtpSalt,
-      remoteMasterKey: key,
-      remoteMasterSalt: salt,
-    }
-    const audioKeys = {
-      localMasterKey: camera.audioSrtpKey,
-      localMasterSalt: camera.audioSrtpSalt,
-      remoteMasterKey: key,
-      remoteMasterSalt: salt,
-    }
+    // A classic camera encrypts with the key we sent, and takes our RTCP under the key it answered.
+    // An iOS 27 camera is the other way round.
+    const keysFor = (theirKey: Buffer, theirSalt: Buffer) => stream.encryptsWithOwnKey
+      ? {
+          localMasterKey: key,
+          localMasterSalt: salt,
+          remoteMasterKey: theirKey,
+          remoteMasterSalt: theirSalt,
+        }
+      : {
+          localMasterKey: theirKey,
+          localMasterSalt: theirSalt,
+          remoteMasterKey: key,
+          remoteMasterSalt: salt,
+        }
+    const keys = keysFor(camera.srtpKey, camera.srtpSalt)
+    const audioKeys = keysFor(camera.audioSrtpKey, camera.audioSrtpSalt)
     this.srtp = new SrtpSession({ keys, profile: 1 })
     this.srtcp = new SrtcpSession({ keys, profile: 1 })
     this.audioSrtp = new SrtpSession({ keys: audioKeys, profile: 1 })
     socket.on('message', msg => this.onCameraPacket(msg))
     socket.on('error', err => this.options.debug?.(`camera socket error ${err.message}`))
 
-    this.rtcpSsrc = crypto.randomBytes(4).readUInt32BE()
+    this.rtcpSsrc = stream.videoSsrcOurs ?? crypto.randomBytes(4).readUInt32BE()
     this.step = 'camera start'
     await stream.start({ ...this.video, audio: this.audioConfig })
     this.checkOpen()

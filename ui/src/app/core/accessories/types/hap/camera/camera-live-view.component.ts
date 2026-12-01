@@ -15,6 +15,7 @@ import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslatePipe } from '@ngx-translate/core'
 
 import { CameraStreamService } from '@/app/core/accessories/camera-stream.service'
+import { SettingsService } from '@/app/core/ui/settings.service'
 
 export interface CameraLiveViewData {
   uniqueId: string
@@ -41,6 +42,7 @@ export class CameraLiveViewComponent implements AfterViewInit {
   private data = inject(CAMERA_LIVE_VIEW_DATA)
   private activeModal = inject(NgbActiveModal)
   private stream = inject(CameraStreamService)
+  private $settings = inject(SettingsService)
 
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video')
 
@@ -48,6 +50,8 @@ export class CameraLiveViewComponent implements AfterViewInit {
   public readonly state = this.stream.state
   public readonly audio = this.stream.audio
   public readonly transcoded = this.stream.transcoded
+  public readonly direct = this.stream.direct
+  public readonly details = this.stream.details
 
   /** Video starts muted so that it can autoplay; the user turns the sound on */
   public readonly unmuted = signal(false)
@@ -60,6 +64,9 @@ export class CameraLiveViewComponent implements AfterViewInit {
   public ngAfterViewInit(): void {
     const video = this.video()
     if (video) {
+      // The template's muted attribute does not set the property, so the sound would play until the user turned it off
+      video.nativeElement.muted = true
+      this.stream.debug = !!this.$settings.env.accessoryControl?.debug
       void this.stream.start(this.data.uniqueId, video.nativeElement)
     }
   }
@@ -71,6 +78,27 @@ export class CameraLiveViewComponent implements AfterViewInit {
     const video = this.video()
     if (video) {
       video.nativeElement.muted = !unmuted
+    }
+  }
+
+  /** Whether the browser can show the video full screen (the standard API, or iOS's own player) */
+  public canFullscreen(): boolean {
+    const proto = (typeof HTMLVideoElement === 'undefined'
+      ? undefined
+      : HTMLVideoElement.prototype) as any
+    return !!proto && (typeof proto.requestFullscreen === 'function' || typeof proto.webkitEnterFullscreen === 'function')
+  }
+
+  /** Show the video full screen */
+  public fullscreen(): void {
+    const video = this.video()?.nativeElement as any
+    if (!video) {
+      return
+    }
+    if (typeof video.requestFullscreen === 'function') {
+      void video.requestFullscreen()
+    } else if (typeof video.webkitEnterFullscreen === 'function') {
+      video.webkitEnterFullscreen()
     }
   }
 

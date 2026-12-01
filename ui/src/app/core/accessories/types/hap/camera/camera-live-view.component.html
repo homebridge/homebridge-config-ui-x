@@ -27,6 +27,14 @@
     @if (supported() && transcoded()) {
       <p class="grey-text small mt-1 mb-0">{{ 'accessories.live_view.transcoded' | translate }}</p>
     }
+    @if (supported() && direct(); as tier) {
+      <p class="grey-text small mt-1 mb-0">
+        {{ 'accessories.live_view.direct' | translate: { size: `${tier.width}×${tier.height}` } }}
+      </p>
+    }
+    @if (supported() && details(); as info) {
+      <p class="grey-text small mt-1 mb-0 font-monospace">{{ info }}</p>
+    }
   </div>
   <div class="modal-footer">
     @if (supported() && audio()) {
@@ -43,6 +51,12 @@
           [class.fa-volume-xmark]="!unmuted()"
         ></i>
         {{ 'accessories.live_view.sound' | translate }}
+      </button>
+    }
+    @if (supported() && canFullscreen()) {
+      <button type="button" class="btn btn-outline-secondary" (click)="fullscreen()">
+        <i class="fas fa-expand me-1" aria-hidden="true"></i>
+        {{ 'accessories.live_view.fullscreen' | translate }}
       </button>
     }
     <button type="button" class="btn btn-secondary" (click)="dismiss()">

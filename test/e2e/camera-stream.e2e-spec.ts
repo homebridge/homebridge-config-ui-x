@@ -513,15 +513,71 @@ describe('cameraStreamsService', () => {
   it('is wired to the socket events by the gateway', async () => {
     const gateway = new AccessoriesGateway({} as any, service)
     const socket = owner()
-    const { sessionId } = await gateway.startCamera(socket, { uniqueId: 'cam1', offer: OFFER })
+    const { sessionId } = await gateway.startCamera(socket, { uniqueId: 'cam1', offer: OFFER }) as { sessionId: string }
     expect(sessionId).toBeTruthy()
-    await expect(gateway.startCamera(socket, { uniqueId: 'light', offer: OFFER })).rejects.toBeInstanceOf(WsException)
+    // A refusal is the answer, not a throw, so the browser hears it
+    expect(await gateway.startCamera(socket, { uniqueId: 'light', offer: OFFER })).toBeInstanceOf(WsException)
+    expect(JSON.parse(JSON.stringify(await gateway.startCameraDirect(socket, { uniqueId: 'light' })))).toHaveProperty('error')
     expect(await gateway.stopCamera(socket, { sessionId })).toEqual({ ok: true })
 
     await gateway.startCamera(socket, { uniqueId: 'cam2', offer: OFFER })
     gateway.handleDisconnect(socket)
     await vi.waitFor(() => expect(streams[1].stop).toHaveBeenCalled())
     expect(service.activeCount).toBe(0)
+  })
+
+  describe('a bridge that seals its direct offer', () => {
+    const WEBRTC = {
+      aid: 9,
+      solicit: 1,
+      answer: 2,
+      control: 3,
+    }
+    let createDirect: ReturnType<typeof vi.fn>
+
+    beforeEach(() => {
+      vi.useFakeTimers({
+        toFake: ['Date'],
+      })
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+      const base = accessories.getCameraStreamTarget.getMockImplementation() as (id: string) => Promise<any>
+      accessories.getCameraStreamTarget = vi.fn(async (id: string) => ({
+        ...await base(id),
+        webrtc: WEBRTC,
+      }))
+      createDirect = vi.fn(() => {
+        const direct = {
+          sealed: false,
+          stop: vi.fn(async () => {}),
+          offer: vi.fn(async () => {
+            direct.sealed = true
+            throw new Error('sealed')
+          }),
+        }
+        return direct as any
+      })
+      service.createDirect = createDirect as any
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('is not asked again for ten minutes, then is', async () => {
+      await expect(service.startDirect(owner(), { uniqueId: 'cam1' })).rejects.toBeDefined()
+      expect(createDirect).toHaveBeenCalledTimes(1)
+
+      await expect(service.startDirect(owner(), { uniqueId: 'cam1' })).rejects.toBeDefined()
+      expect(createDirect).toHaveBeenCalledTimes(1)
+
+      vi.setSystemTime(new Date('2026-01-01T00:09:59Z'))
+      await expect(service.startDirect(owner(), { uniqueId: 'cam1' })).rejects.toBeDefined()
+      expect(createDirect).toHaveBeenCalledTimes(1)
+
+      vi.setSystemTime(new Date('2026-01-01T00:10:01Z'))
+      await expect(service.startDirect(owner(), { uniqueId: 'cam1' })).rejects.toBeDefined()
+      expect(createDirect).toHaveBeenCalledTimes(2)
+    })
   })
 })
 

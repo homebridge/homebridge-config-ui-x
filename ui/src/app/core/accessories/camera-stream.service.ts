@@ -1,10 +1,22 @@
+import type { DirectTier } from '@/app/core/accessories/camera-direct'
+
 import { inject, Injectable, OnDestroy, signal } from '@angular/core'
 import { firstValueFrom } from 'rxjs'
 
+import { browserOffer, canPlayDirect, offerTiers, readTierLimit, rememberFailedTier, TIER_LIMIT_MS, tierKey, underLimit } from '@/app/core/accessories/camera-direct'
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 
 /** How long to wait for ICE gathering before sending the offer anyway */
 const ICE_GATHERING_TIMEOUT_MS = 3000
+
+/** How long a view straight from the camera has to show its first picture before a smaller tier, then the relay, is tried */
+const DIRECT_FIRST_PICTURE_MS = 6000
+
+/** How often the debug details are read from the connection */
+const DEBUG_INTERVAL_MS = 2000
+
+/** How often, while debug is on, the connection's numbers are written to the console */
+const DEBUG_LOG_EVERY = 5
 
 export type CameraStreamState
   = | { status: 'connecting' }
@@ -32,6 +44,22 @@ export class CameraStreamService implements OnDestroy {
   /** Whether the server converts the camera's HEVC video, so it is not passed through */
   public readonly transcoded = signal(false)
 
+  /** The size of the tier playing, when the view comes straight from the camera */
+  public readonly direct = signal<DirectTier | undefined>(undefined)
+
+  /** One line of stream details (codec, frame rate, bitrate, loss, tiers), kept only while debug is on */
+  public readonly details = signal<string | undefined>(undefined)
+
+  /** Log each step of the view to the console and keep its details; set before start() */
+  public debug = false
+
+  /** The tiers the camera offered, and those that showed no picture here, which are not tried again */
+  private offeredTiers: DirectTier[] = []
+  private readonly failedTiers = new Set<string>()
+  private debugTimer?: ReturnType<typeof setInterval>
+  private lastBytes?: { bytes: number, at: number }
+  private debugTicks = 0
+
   private io?: IoNamespace
   private pc?: RTCPeerConnection
   private sessionId?: string
@@ -52,6 +80,263 @@ export class CameraStreamService implements OnDestroy {
       return
     }
 
+    window.addEventListener('pagehide', this.onPageHide)
+    const io = this.$ws.connectToNamespace('accessories')
+    this.io = io
+    this.onEnded = (payload) => {
+      if (payload?.sessionId && payload.sessionId === this.sessionId) {
+        this.end({ status: 'ended', reason: payload.reason ?? '' })
+      }
+    }
+    io.socket.on('camera-ended', this.onEnded)
+
+    // An iOS 27 camera can stream to this browser itself; any other camera, or a failure, uses the relay
+    if (canPlayDirect() && await this.startDirect(uniqueId, video)) {
+      return
+    }
+    if (!this.stopped) {
+      await this.startRelayed(uniqueId, video)
+    }
+  }
+
+  /**
+   * Play the camera straight from its own WebRTC offer: the highest tier first, then each smaller one
+   * while no picture comes (a slow link, such as a VPN, can not carry the largest).
+   * Resolves false when the relay should be used instead.
+   */
+  private async startDirect(uniqueId: string, video: HTMLVideoElement): Promise<boolean> {
+    for (let attempt = 0; attempt < 3 && !this.stopped; attempt++) {
+      let pc: RTCPeerConnection | undefined
+      const started = performance.now()
+      const ms = () => Math.round(performance.now() - started)
+      try {
+        const offer = await firstValueFrom(this.io!.request('camera-direct-offer', { uniqueId }))
+        this.sessionId = offer.sessionId
+        if (this.stopped) {
+          this.sendStop()
+          return true
+        }
+        this.offeredTiers = offerTiers(offer.offer)
+        const limit = readTierLimit()
+        const untried = this.offeredTiers.filter(t => !this.failedTiers.has(tierKey(t)))
+        const tiers = underLimit(untried, limit)
+        // The highest tier that has not failed here: the camera's lower tiers carry far less data, and look blocky at any size
+        const tier = tiers[0]
+        if (!tier) {
+          this.log('no tier left to try')
+          this.sendStop()
+          return false
+        }
+        this.log(`offer ${offer.sessionId.slice(0, 8)} after ${ms()} ms; trying ${tierKey(tier)}`, {
+          tiers: this.offeredTiers.map(t => ({
+            mid: t.mid,
+            size: tierKey(t),
+            maxMbps: t.bitrate && t.bitrate / 1e6,
+            maxFps: t.fps,
+          })),
+          audio: offer.offer.match(/^a=rtpmap:\d+ opus\S*/m)?.[0],
+          candidates: (offer.offer.match(/^a=candidate:.*$/gm) ?? []).map((c: string) => c.split(' ').slice(2, 8).join(' ')),
+          limit: limit && untried.length !== tiers.length
+            ? `tiers at or above ${tierKey(limit)} failed on this connection ${Math.round((Date.now() - limit.at) / 1000)} s ago`
+            : undefined,
+        })
+
+        pc = new RTCPeerConnection({ iceServers: [] })
+        this.pc = pc
+        const stream = new MediaStream()
+        pc.ontrack = (event) => {
+          // Safari announces the tracks of the tiers turned down too, so only the chosen tier's video is shown
+          if (event.track.kind === 'audio' || event.transceiver?.mid === tier.mid) {
+            stream.addTrack(event.track)
+            video.srcObject = stream
+            // iOS leaves a player paused when its stream is replaced
+            video.play().catch(() => {})
+          }
+        }
+        await pc.setRemoteDescription({
+          type: 'offer',
+          sdp: browserOffer(offer.offer),
+        })
+        for (const transceiver of pc.getTransceivers()) {
+          if (transceiver.receiver.track.kind === 'video' && transceiver.mid !== tier.mid) {
+            transceiver.stop()
+          }
+        }
+        await pc.setLocalDescription(await pc.createAnswer())
+        await this.waitForIceGathering(pc)
+        await firstValueFrom(this.io!.request('camera-direct-answer', { sessionId: offer.sessionId, answer: pc.localDescription?.sdp ?? '' }))
+        this.log(`answer taken after ${ms()} ms`, {
+          candidates: (pc.localDescription?.sdp.match(/^a=candidate:.*$/gm) ?? []).map(c => c.split(' ').slice(2, 8).join(' ')),
+        })
+
+        if (await this.firstPicture(video, pc)) {
+          if (this.stopped) {
+            return true
+          }
+          pc.onconnectionstatechange = () => {
+            if (pc?.connectionState === 'failed' && this.pc === pc) {
+              this.sendStop()
+              this.end({ status: 'ended', reason: 'the video connection was lost' })
+            }
+          }
+          this.audio.set(/^m=audio /m.test(offer.offer))
+          this.transcoded.set(false)
+          this.direct.set(tier)
+          this.state.set({ status: 'live' })
+          this.log(`playing ${tierKey(tier)} straight from the camera, first picture after ${ms()} ms`, await this.snapshot(pc))
+          // A new connection counts its bytes from zero
+          this.lastBytes = undefined
+          this.watchDetails()
+          return true
+        }
+        // No picture: try the next smaller tier, if there is one
+        this.log(`no picture at ${tierKey(tier)} after ${ms()} ms; not trying it again for ${TIER_LIMIT_MS / 60_000} minutes`, await this.snapshot(pc))
+        this.failedTiers.add(tierKey(tier))
+        rememberFailedTier(tier)
+        if (tiers.length < 2) {
+          attempt = 3
+        }
+      } catch (error) {
+        // The camera has no direct stream, or its bridge can not leave SFrame off: use the relay
+        this.log(`no direct stream (${this.errorMessage(error)}), using the relay`)
+        attempt = 3
+      }
+      this.sendStop()
+      pc?.close()
+      if (this.pc === pc) {
+        this.pc = undefined
+      }
+      video.srcObject = null
+    }
+    return false
+  }
+
+  /** While debug is on, read the connection's numbers into one line of details */
+  private watchDetails(): void {
+    if (!this.debug || this.debugTimer) {
+      return
+    }
+    this.debugTimer = setInterval(() => void this.readDetails(), DEBUG_INTERVAL_MS)
+  }
+
+  private async readDetails(): Promise<void> {
+    const stats = await this.pc?.getStats().catch(() => undefined)
+    const tier = this.direct()
+    if (!stats) {
+      return
+    }
+    // A direct view names its tier; a relayed one says what the server does with the camera's video
+    const path = tier
+      ? 'webrtc direct'
+      : this.transcoded()
+        ? 'webrtc via ui (camera srtp, hevc → h264)'
+        : 'webrtc via ui (camera srtp)'
+    let line = path
+    stats.forEach((report: any) => {
+      if (report.type === 'inbound-rtp' && report.kind === 'video') {
+        const codec = (stats.get(report.codecId) as any)?.mimeType?.replace('video/', '') ?? '?'
+        const now = Date.now()
+        const rate = this.lastBytes && report.bytesReceived >= this.lastBytes.bytes
+          ? `${((report.bytesReceived - this.lastBytes.bytes) * 8 / (now - this.lastBytes.at) / 1000).toFixed(1)} Mbps`
+          : '… Mbps'
+        this.lastBytes = { bytes: report.bytesReceived, at: now }
+        line = `${path} · ${report.frameWidth ?? '?'}×${report.frameHeight ?? '?'} · ${codec} · ${Math.round(report.framesPerSecond ?? 0)} fps · ${rate} · ${report.packetsLost ?? 0} lost`
+      }
+    })
+    if (tier) {
+      line += ` · tiers ${this.offeredTiers.map(tierKey).join(', ')}`
+    }
+    this.details.set(line)
+    if (++this.debugTicks % DEBUG_LOG_EVERY === 0 && this.pc) {
+      this.log('stats', await this.snapshot(this.pc))
+    }
+  }
+
+  /** A step of the view, with its numbers, in the console, while debug is on */
+  private log(message: string, data?: unknown): void {
+    if (this.debug) {
+      // eslint-disable-next-line no-console
+      console.debug(`[camera] ${message}`, ...(data === undefined
+        ? []
+        : [data]))
+    }
+  }
+
+  /** The connection's numbers: the candidate pair it uses, round trip, the video's codec and counters, and the audio's */
+  private async snapshot(pc: RTCPeerConnection): Promise<Record<string, unknown>> {
+    // Only read when it will be shown, and never let it break a view
+    if (!this.debug) {
+      return {}
+    }
+    const stats = await Promise.resolve().then(() => pc.getStats()).catch(() => undefined)
+    const out: Record<string, unknown> = { ice: pc.iceConnectionState, connection: pc.connectionState }
+    stats?.forEach((r: any) => {
+      if (r.type === 'candidate-pair' && (r.nominated || r.selected) && r.state === 'succeeded') {
+        const local = stats.get(r.localCandidateId) as any
+        const remote = stats.get(r.remoteCandidateId) as any
+        out.pair = `${local?.address ?? '?'}:${local?.port} (${local?.candidateType}, ${local?.protocol}) -> ${remote?.address ?? '?'}:${remote?.port} (${remote?.candidateType})`
+        out.rttMs = r.currentRoundTripTime === undefined
+          ? undefined
+          : Math.round(r.currentRoundTripTime * 1000)
+        out.availableIncomingMbps = r.availableIncomingBitrate && +(r.availableIncomingBitrate / 1e6).toFixed(1)
+      } else if (r.type === 'inbound-rtp') {
+        const codec = stats.get(r.codecId) as any
+        out[r.kind] = {
+          codec: codec && `${codec.mimeType}/${codec.payloadType}${codec.sdpFmtpLine
+            ? ` ${codec.sdpFmtpLine}`
+            : ''}`,
+          ssrc: r.ssrc,
+          packets: r.packetsReceived,
+          lost: r.packetsLost,
+          jitterMs: r.jitter === undefined
+            ? undefined
+            : Math.round(r.jitter * 1000),
+          bytes: r.bytesReceived,
+          ...(r.kind === 'video'
+            ? {
+                size: r.frameWidth && `${r.frameWidth}×${r.frameHeight}`,
+                fps: r.framesPerSecond,
+                decoded: r.framesDecoded,
+                dropped: r.framesDropped,
+                keyframes: r.keyFramesDecoded,
+                freezes: r.freezeCount,
+                nacks: r.nackCount,
+                plis: r.pliCount,
+                decoder: r.decoderImplementation,
+              }
+            : {}),
+        }
+      }
+    })
+    return out
+  }
+
+  /** Resolve true once the player shows a picture, false when none comes in time or the connection fails */
+  private firstPicture(video: HTMLVideoElement, pc: RTCPeerConnection): Promise<boolean> {
+    return new Promise((resolve) => {
+      const started = Date.now()
+      const poll = setInterval(() => {
+        if (Date.now() - started >= DIRECT_FIRST_PICTURE_MS) {
+          done(false)
+          return
+        }
+        if (this.stopped) {
+          done(true)
+        } else if (video.videoWidth > 0) {
+          done(true)
+        } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+          done(false)
+        }
+      }, 100)
+      function done(shown: boolean): void {
+        clearInterval(poll)
+        resolve(shown)
+      }
+    })
+  }
+
+  /** Play the camera through the server, which answers this browser's offer from its own stream of the camera */
+  private async startRelayed(uniqueId: string, video: HTMLVideoElement): Promise<void> {
     const pc = new RTCPeerConnection({ iceServers: [] })
     this.pc = pc
     pc.addTransceiver('video', { direction: 'recvonly' })
@@ -60,8 +345,6 @@ export class CameraStreamService implements OnDestroy {
       video.srcObject = event.streams[0] ?? null
     }
 
-    window.addEventListener('pagehide', this.onPageHide)
-
     try {
       await pc.setLocalDescription(await pc.createOffer())
       await this.waitForIceGathering(pc)
@@ -69,16 +352,8 @@ export class CameraStreamService implements OnDestroy {
         return
       }
 
-      const io = this.$ws.connectToNamespace('accessories')
-      this.io = io
-      this.onEnded = (payload) => {
-        if (payload?.sessionId && payload.sessionId === this.sessionId) {
-          this.end({ status: 'ended', reason: payload.reason ?? '' })
-        }
-      }
-      io.socket.on('camera-ended', this.onEnded)
-
-      const response = await firstValueFrom(io.request('camera-start', {
+      const started = performance.now()
+      const response = await firstValueFrom(this.io!.request('camera-start', {
         uniqueId,
         offer: pc.localDescription?.sdp ?? '',
       }))
@@ -94,6 +369,13 @@ export class CameraStreamService implements OnDestroy {
       // The server sends the answer as plain SDP
       await pc.setRemoteDescription({ type: 'answer', sdp: response.answer })
       this.state.set({ status: 'live' })
+      this.log(`playing through the relay, answer after ${Math.round(performance.now() - started)} ms`, {
+        audio: !!response.audio,
+        transcoded: !!response.transcoded,
+        ...await this.snapshot(pc),
+      })
+      this.lastBytes = undefined
+      this.watchDetails()
     } catch (error) {
       if (!this.stopped) {
         this.end({
@@ -110,6 +392,7 @@ export class CameraStreamService implements OnDestroy {
       return
     }
     this.stopped = true
+    this.unwatch()
     window.removeEventListener('pagehide', this.onPageHide)
     if (this.onEnded) {
       this.io?.socket.off('camera-ended', this.onEnded)
@@ -126,6 +409,7 @@ export class CameraStreamService implements OnDestroy {
 
   /** The server ended the stream, or the connection failed: keep the reason and release the connection */
   private end(state: CameraStreamState): void {
+    this.unwatch()
     this.state.set(state)
     this.pc?.close()
     this.pc = undefined
@@ -136,6 +420,11 @@ export class CameraStreamService implements OnDestroy {
     }
     this.stopped = true
     this.sessionId = undefined
+  }
+
+  private unwatch(): void {
+    clearInterval(this.debugTimer)
+    this.debugTimer = undefined
   }
 
   private sendStop(): void {
