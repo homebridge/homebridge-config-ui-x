@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core'
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms'
+import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap/dropdown'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { Observable, Subject } from 'rxjs'
@@ -16,7 +17,15 @@ export interface CanComponentDeactivate {
 
 @Component({
   selector: 'app-logs',
-  imports: [NgbTooltip, TranslatePipe, ReactiveFormsModule],
+  imports: [
+    NgbDropdown,
+    NgbDropdownItem,
+    NgbDropdownMenu,
+    NgbDropdownToggle,
+    NgbTooltip,
+    TranslatePipe,
+    ReactiveFormsModule,
+  ],
   standalone: true,
   templateUrl: './logs.component.html',
   styleUrl: './logs.component.scss',
@@ -38,6 +47,12 @@ export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate 
   private resizeEvent = new Subject<void>()
 
   public isAdmin = this.$auth.user.admin
+
+  // The picker lists the sources the log service has read from the log, and checks the ones its filter selects.
+  public readonly sources = this.$log.sources
+  public readonly selectedSources = this.$log.selectedSources
+  public readonly selectedCount = computed(() => this.selectedSources().size)
+
   public readonly showSearchBar = signal(false)
   public readonly showExitButton = signal(false)
   public terminalTheme: 'light' | 'dark' = 'dark'
@@ -174,6 +189,16 @@ export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate 
     this.form.setValue({ query: '' })
     this.showExitButton.set(false)
     this.$log.clearSearchFilter()
+    this.$log.scrollToBottom()
+  }
+
+  public toggleSource(source: string): void {
+    this.$log.toggleSourceFilter(source)
+    this.$log.scrollToBottom()
+  }
+
+  public showAllSources(): void {
+    this.$log.clearSourceFilter()
     this.$log.scrollToBottom()
   }
 

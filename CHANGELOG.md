@@ -17,6 +17,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(terminal): emoji and other wide characters take their full width in every terminal.
 - fix(terminal): a selection in any terminal copies in Safari and from the right-click menu, and read-only terminals copy on Ctrl+C.
 - feat(logs): the log view, the plugin log window and the log download share one filter, which reads each line's source from its Homebridge prefix.
+- feat(logs): a plugin picker on the logs page filters the log by source, alongside search.
 
 ### Other Changes
 

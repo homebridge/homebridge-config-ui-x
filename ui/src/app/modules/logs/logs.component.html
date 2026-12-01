@@ -19,6 +19,68 @@
       >
         <i aria-hidden="true" [class]="`fas fa-search${showSearchBar() ? ' primary-text' : ''}`"></i>
       </button>
+      <div ngbDropdown autoClose="outside" placement="bottom-end" class="d-inline-block me-2">
+        <button
+          id="logs-sources-toggle"
+          type="button"
+          class="btn btn-elegant my-0 position-relative"
+          ngbDropdownToggle
+          container="body"
+          placement="bottom"
+          triggers="hover"
+          [openDelay]="150"
+          [ngbTooltip]="
+            (selectedCount() > 0 ? 'logs.filter_plugins_active' : 'logs.filter_plugins')
+              | translate: { count: selectedCount() }
+          "
+          [attr.aria-label]="
+            (selectedCount() > 0 ? 'logs.filter_plugins_active' : 'logs.filter_plugins')
+              | translate: { count: selectedCount() }
+          "
+        >
+          <i aria-hidden="true" class="fas fa-filter" [class.primary-text]="selectedCount() > 0"></i>
+          @if (selectedCount() > 0) {
+            <span class="badge rounded-pill bg-primary logs-sources-badge" aria-hidden="true">{{
+              selectedCount()
+            }}</span>
+          }
+        </button>
+        <div ngbDropdownMenu role="menu" class="logs-sources-menu" aria-labelledby="logs-sources-toggle">
+          <button
+            type="button"
+            ngbDropdownItem
+            role="menuitemcheckbox"
+            [attr.aria-checked]="selectedCount() === 0"
+            (click)="showAllSources()"
+          >
+            <span class="logs-sources-check">
+              @if (selectedCount() === 0) {
+                <i aria-hidden="true" class="fas fa-check primary-text"></i>
+              }
+            </span>
+            {{ 'logs.all_plugins' | translate }}
+          </button>
+          @if (sources().length > 0) {
+            <div class="dropdown-divider" role="separator"></div>
+          }
+          @for (source of sources(); track source) {
+            <button
+              type="button"
+              ngbDropdownItem
+              role="menuitemcheckbox"
+              [attr.aria-checked]="selectedSources().has(source)"
+              (click)="toggleSource(source)"
+            >
+              <span class="logs-sources-check">
+                @if (selectedSources().has(source)) {
+                  <i aria-hidden="true" class="fas fa-check primary-text"></i>
+                }
+              </span>
+              {{ source }}
+            </button>
+          }
+        </div>
+      </div>
       <button
         type="button"
         class="btn btn-elegant my-0 me-2"

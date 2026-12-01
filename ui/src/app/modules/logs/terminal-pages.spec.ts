@@ -1,5 +1,6 @@
 import type { FakeSettings } from '@/testing'
 
+import { signal } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { provideRouter } from '@angular/router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +12,34 @@ import { LogsComponent } from '@/app/modules/logs/logs.component'
 import { TerminalComponent } from '@/app/modules/platform-tools/terminal/terminal.component'
 import { makeAuth, makeSettings, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
+
+/**
+ * A stand-in for the log service. The source filter's signals behave as the
+ * service keeps them, so the picker can be driven through the fake and checked
+ * on screen.
+ */
+function fakeLogService() {
+  const selectedSources = signal<ReadonlySet<string>>(new Set())
+  return {
+    startTerminal: vi.fn(),
+    destroyTerminal: vi.fn(),
+    setSearchFilter: vi.fn(),
+    clearSearchFilter: vi.fn(),
+    scrollToBottom: vi.fn(),
+    downloadLogFile: vi.fn(async () => undefined),
+    truncateLogFile: vi.fn(async () => undefined),
+    sources: signal<readonly string[]>([]),
+    selectedSources,
+    toggleSourceFilter: vi.fn((source: string) => {
+      const sources = new Set(selectedSources())
+      if (!sources.delete(source)) {
+        sources.add(source)
+      }
+      selectedSources.set(sources)
+    }),
+    clearSourceFilter: vi.fn(() => selectedSources.set(new Set())),
+  }
+}
 
 /**
  * The two full-screen terminal pages: the Homebridge log, and the shell.
@@ -26,7 +55,7 @@ import { provideFakes, provideTestTranslate } from '@/testing/providers'
  */
 describe('the terminal pages', () => {
   let settings: FakeSettings
-  let log: Record<string, ReturnType<typeof vi.fn>>
+  let log: ReturnType<typeof fakeLogService>
   let terminal: Record<string, ReturnType<typeof vi.fn>>
   let navigationGuard: { canDeactivate: ReturnType<typeof vi.fn>, handleBeforeUnload: ReturnType<typeof vi.fn> }
 
@@ -43,15 +72,7 @@ describe('the terminal pages', () => {
   } = {}) {
     TestBed.resetTestingModule()
     settings = makeSettings(options.settings)
-    log = {
-      startTerminal: vi.fn(),
-      destroyTerminal: vi.fn(),
-      setSearchFilter: vi.fn(),
-      clearSearchFilter: vi.fn(),
-      scrollToBottom: vi.fn(),
-      downloadLogFile: vi.fn(async () => undefined),
-      truncateLogFile: vi.fn(async () => undefined),
-    }
+    log = fakeLogService()
     terminal = {
       startTerminal: vi.fn(),
       reconnectTerminal: vi.fn(),
@@ -329,6 +350,93 @@ describe('the terminal pages', () => {
       // reimplement either
       expect(log.downloadLogFile).toHaveBeenCalled()
       expect(log.truncateLogFile).toHaveBeenCalled()
+    })
+  })
+
+  describe('filtering the log by plugin', () => {
+    /** The picker's items, in order, as a screen reader would list them. */
+    function items(fixture: { nativeElement: HTMLElement }): HTMLButtonElement[] {
+      return [
+        ...fixture.nativeElement.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]'),
+      ]
+    }
+
+    function toggle(fixture: { nativeElement: HTMLElement }): HTMLButtonElement {
+      return fixture.nativeElement.querySelector<HTMLButtonElement>('#logs-sources-toggle')!
+    }
+
+    it('lists every source the log service has read, after the reset', async () => {
+      const { fixture } = await open(LogsComponent, {
+        arrange: () => log.sources.set(['Homebridge', 'Kitchen']),
+      })
+
+      expect(items(fixture).map(item => item.textContent!.trim())).toEqual(['logs.all_plugins', 'Homebridge', 'Kitchen'])
+      // Nothing is selected, so every source shows
+      expect(items(fixture).map(item => item.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
+    })
+
+    it('toggles a source from its item', async () => {
+      const { fixture } = await open(LogsComponent, {
+        arrange: () => log.sources.set(['Homebridge', 'Kitchen']),
+      })
+
+      items(fixture)[2].click()
+      fixture.detectChanges()
+
+      expect(log.toggleSourceFilter).toHaveBeenCalledWith('Kitchen')
+      expect(log.scrollToBottom).toHaveBeenCalled()
+      expect(items(fixture).map(item => item.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true'])
+    })
+
+    it('shows how many sources are selected on the button, not by color alone', async () => {
+      const { fixture } = await open(LogsComponent, {
+        arrange: () => log.sources.set(['Hallway', 'Homebridge', 'Kitchen']),
+      })
+      expect(toggle(fixture).querySelector('.badge')).toBeNull()
+      expect(toggle(fixture).getAttribute('aria-label')).toBe('logs.filter_plugins')
+
+      log.toggleSourceFilter('Kitchen')
+      log.toggleSourceFilter('Hallway')
+      fixture.detectChanges()
+
+      expect(toggle(fixture).querySelector('.badge')!.textContent!.trim()).toBe('2')
+      expect(toggle(fixture).getAttribute('aria-label')).toBe('logs.filter_plugins_active')
+    })
+
+    it('shows every source again from the reset', async () => {
+      const { fixture } = await open(LogsComponent, {
+        arrange: () => log.sources.set(['Homebridge', 'Kitchen']),
+      })
+      log.toggleSourceFilter('Kitchen')
+      fixture.detectChanges()
+
+      items(fixture)[0].click()
+      fixture.detectChanges()
+
+      expect(log.clearSourceFilter).toHaveBeenCalled()
+      expect(toggle(fixture).querySelector('.badge')).toBeNull()
+      expect(items(fixture)[0].getAttribute('aria-checked')).toBe('true')
+    })
+
+    it('keeps the menu open while sources are picked', async () => {
+      // Picking several sources one after another would otherwise mean opening
+      // the menu again for each one
+      const { fixture } = await open(LogsComponent, {
+        arrange: () => log.sources.set(['Homebridge', 'Kitchen']),
+      })
+      const menu = fixture.nativeElement.querySelector('.logs-sources-menu') as HTMLElement
+      toggle(fixture).click()
+      fixture.detectChanges()
+      expect(menu.classList).toContain('show')
+
+      const item = items(fixture)[2]
+      item.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      item.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+      item.click()
+      await new Promise(resolve => setTimeout(resolve, 0))
+      fixture.detectChanges()
+
+      expect(menu.classList).toContain('show')
     })
   })
 
