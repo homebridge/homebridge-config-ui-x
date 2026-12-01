@@ -1,6 +1,6 @@
 /* global NodeJS */
 import type { Subscription } from 'rxjs'
-import type { Systeminformation } from 'systeminformation'
+import type { MemData, NetworkInterfaceData, NetworkStatsData, OsData } from 'systeminformation/common/types'
 
 import type { HomebridgeStatusMatterUpdate } from '../../core/matter/matter.interfaces.js'
 import type { } from '../../core/regex.constants.js'
@@ -21,8 +21,8 @@ import NodeCache from 'node-cache'
 import { firstValueFrom, Subject } from 'rxjs'
 import { gt } from 'semver'
 import {
+  cpuCurrentLoad,
   cpuTemperature,
-  currentLoad,
   mem,
   networkInterfaceDefault,
   networkInterfaces,
@@ -55,7 +55,7 @@ export class StatusService {
   private cpuLoadHistory: number[] = []
   private memoryUsageHistory: number[] = []
 
-  private memoryInfo: Systeminformation.MemData
+  private memoryInfo: MemData
 
   private rpiGetThrottledMapping = {
     0: 'Under-voltage detected',
@@ -117,7 +117,7 @@ export class StatusService {
    * Looks up the cpu current load % and stores the last 60 points
    */
   private async getCpuLoadPoint() {
-    const load = (await currentLoad()).currentLoad
+    const load = (await cpuCurrentLoad()).currentLoad
     this.cpuLoadHistory = this.cpuLoadHistory.slice(-60)
     this.cpuLoadHistory.push(load)
   }
@@ -135,7 +135,7 @@ export class StatusService {
   }
 
   /**
-   * Alternative method to get the CPU load on systems that do not support systeminformation.currentLoad
+   * Alternative method to get the CPU load on systems that do not support systeminformation.cpuCurrentLoad
    * This is currently only used on FreeBSD
    */
   private async getCpuLoadPointAlt() {
@@ -204,7 +204,7 @@ export class StatusService {
   /**
    * Returns the current network usage
    */
-  public async getCurrentNetworkUsage(netInterfaces?: string[]): Promise<{ net: Systeminformation.NetworkStatsData, point: number }> {
+  public async getCurrentNetworkUsage(netInterfaces?: string[]): Promise<{ net: NetworkStatsData, point: number }> {
     if (!netInterfaces || !netInterfaces.length) {
       netInterfaces = [await networkInterfaceDefault()]
     }
@@ -323,7 +323,7 @@ export class StatusService {
    */
   public async getServerUptimeInfo() {
     return {
-      time: time(),
+      time: await time(),
       processUptime: process.uptime(),
     }
   }
@@ -443,8 +443,8 @@ export class StatusService {
   /**
    * Get / Cache the default interface
    */
-  private async getDefaultInterface(): Promise<Systeminformation.NetworkInterfacesData> {
-    const cachedResult = this.statusCache.get('defaultInterface') as Systeminformation.NetworkInterfacesData
+  private async getDefaultInterface(): Promise<NetworkInterfaceData> {
+    const cachedResult = this.statusCache.get('defaultInterface') as NetworkInterfaceData
 
     if (cachedResult) {
       return cachedResult
@@ -465,8 +465,8 @@ export class StatusService {
   /**
    * Get / Cache the OS Information
    */
-  private async getOsInfo(): Promise<Systeminformation.OsData> {
-    const cachedResult = this.statusCache.get('osInfo') as Systeminformation.OsData
+  private async getOsInfo(): Promise<OsData> {
+    const cachedResult = this.statusCache.get('osInfo') as OsData
 
     if (cachedResult) {
       return cachedResult
@@ -517,7 +517,7 @@ export class StatusService {
       homebridgeRunningInPackageMode: this.configService.runningInPackageMode,
       nodeVersion: process.version,
       os: await this.getOsInfo(),
-      time: time(),
+      time: await time(),
       network: await this.getDefaultInterface() || {},
     }
   }

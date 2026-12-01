@@ -11,9 +11,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CameraStreamsService } from '../../src/modules/accessories/camera/camera-streams.service.js'
 
-// A variable, so the compiler does not read werift's declarations (see werift-types.ts)
-const WERIFT = 'werift'
-
 const ENCODERS = `Encoders:
  V..... = Video
  ------
@@ -170,7 +167,7 @@ describe('webRTCBridge with ffmpeg and keyframes', () => {
   })
 
   async function offer(audio: boolean): Promise<{ sdp: string, browser: any }> {
-    const { RTCPeerConnection, RTCRtpCodecParameters } = await import(WERIFT) as any
+    const { RTCPeerConnection, RTCRtpCodecParameters } = await import('werift')
     const browser = new RTCPeerConnection({
       iceServers: [],
       codecs: {
@@ -236,7 +233,7 @@ describe('webRTCBridge with ffmpeg and keyframes', () => {
 
   /** The PLI and FIR (as [fmt]) among what the fake camera received, decrypted as the camera would */
   async function feedback(setupKeys: { key?: Buffer, salt?: Buffer }): Promise<number[]> {
-    const { SrtcpSession, RtcpPacketConverter } = await import(WERIFT) as any
+    const { SrtcpSession, RtcpPacketConverter } = await import('werift')
     const session = new SrtcpSession({
       keys: {
         localMasterKey: setupKeys.key,
