@@ -12,8 +12,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccessoriesGateway } from '../../src/modules/accessories/accessories.gateway.js'
 import { CameraStreamsService } from '../../src/modules/accessories/camera/camera-streams.service.js'
 
-// A variable, so the compiler does not read werift's declarations (see werift-types.ts)
-const WERIFT = 'werift'
 const OFFER = 'v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=video 9 UDP/TLS/RTP/SAVPF 102\r\n'
 const IIDS = {
   aid: 9,
@@ -580,7 +578,7 @@ describe('cameraStreamsService', () => {
 
 describe('webRTCBridge with werift', () => {
   it('answers a browser-style offer with an H.264 video section', async () => {
-    const { RTCPeerConnection, RTCRtpCodecParameters } = await import(WERIFT) as any
+    const { RTCPeerConnection, RTCRtpCodecParameters } = await import('werift')
     const browser = new RTCPeerConnection({
       iceServers: [],
       codecs: {

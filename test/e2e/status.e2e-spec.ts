@@ -138,6 +138,8 @@ describe('StatusController (e2e)', () => {
 
     expect(res.statusCode).toBe(200)
     expect(res.json()).toHaveProperty('time')
+    // time() is async from systeminformation 6: without the await this was an empty object
+    expect(typeof res.json().time.uptime).toBe('number')
     expect(res.json()).toHaveProperty('processUptime')
   })
 
