@@ -2,6 +2,7 @@ import type { ITerminalOptions, Terminal as TerminalType } from '@xterm/xterm'
 
 import { InjectionToken } from '@angular/core'
 import { FitAddon } from '@xterm/addon-fit'
+import { UnicodeGraphemesAddon } from '@xterm/addon-unicode-graphemes'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { Terminal } from '@xterm/xterm'
 
@@ -27,7 +28,10 @@ export const TERMINAL_FACTORY = new InjectionToken<TerminalFactory>('TERMINAL_FA
   providedIn: 'root',
   factory: () => ({
     createTerminal: (options) => {
-      const terminal = new Terminal(options)
+      // The emoji width addon uses a proposed xterm API, so every terminal opts in here rather than through each caller's options.
+      const terminal = new Terminal({ ...options, allowProposedApi: true })
+      // Emoji and other wide characters take two cells, by current Unicode widths and whole grapheme clusters.
+      terminal.loadAddon(new UnicodeGraphemesAddon())
       // Every terminal gets the long glide after a flick on a touch screen (#3125)
       terminal.loadAddon(new TouchMomentumAddon())
       return terminal

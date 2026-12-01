@@ -471,7 +471,6 @@ export class SettingsService implements OnDestroy {
       fontSize: this.env.terminal?.fontSize || this.TERMINAL_DEFAULTS.FONT_SIZE,
       fontWeight: this.env.terminal?.fontWeight || this.TERMINAL_DEFAULTS.FONT_WEIGHT,
       lineHeight: this.TERMINAL_DEFAULTS.LINE_HEIGHT,
-      allowProposedApi: true,
       theme: themeOptions.theme,
       allowTransparency: themeOptions.allowTransparency,
       screenReaderMode: true,
