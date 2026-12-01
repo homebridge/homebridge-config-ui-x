@@ -32,6 +32,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - ci: show the runner in the name of each beta build and test job
 - fix(server): stop homebridge before the ui restarts itself after an update
 - ci: run the beta tests once on a small set of machines, and the full set for a latest release
+- ci: add a validate result check for the branch rules, and validate every push to a pull request
 
 ### Homebridge Dependencies
 

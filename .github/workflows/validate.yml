@@ -5,7 +5,9 @@ on:
     branches: [latest]
   pull_request:
     branches: [latest, beta-*.*.*, beta]
-    types: [review_requested, ready_for_review]
+    # Every push to a pull request, so the required Validate result check is there for each commit
+    # (a branch must be up to date to merge). Draft pull requests skip the jobs until marked ready.
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 # Beta and alpha pushes are not validated here: release.yml runs the same build, test and
@@ -19,6 +21,7 @@ jobs:
   # The machines come from .github/ci-matrix.json: the small set here, the full set in release.yml for a latest release
   matrix:
     name: Matrix
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     outputs:
       test: ${{ steps.matrix.outputs.test }}
@@ -68,6 +71,7 @@ jobs:
   # The UI unit tests run in jsdom, so a single platform is enough
   ui_test:
     name: Test UI
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -86,6 +90,7 @@ jobs:
   # tsc checks the server code and tests, and the UI tests; the builds only check the code they ship
   typecheck:
     name: Typecheck
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -102,3 +107,26 @@ jobs:
     uses: homebridge/.github/.github/workflows/eslint.yml@latest
     with:
       install_cmd: npm i && cd ui && npm i
+
+  # The one check for the branch rules to require. The jobs above are named per machine, so a rule
+  # cannot name them, and a rule naming a skipped job counts it as passed.
+  result:
+    name: Validate result
+    needs: [matrix, build_and_test, validate_service_starts, ui_test, typecheck, lint]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check every validate job passed
+        env:
+          DRAFT: ${{ github.event.pull_request.draft == true }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            # Skipped is only fine on a draft pull request, where every job is skipped on purpose
+            if [[ "$result" == "success" || ( "$result" == "skipped" && "$DRAFT" == "true" ) ]]; then
+              continue
+            fi
+            echo "::error::A validate job ended as $result"
+            exit 1
+          done
