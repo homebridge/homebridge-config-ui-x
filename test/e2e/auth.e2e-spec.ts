@@ -618,10 +618,10 @@ describe('AuthController (e2e)', () => {
     }
   })
 
-  // The inactivity timer logs out with a VALID token, and a normal logout now
-  // revokes the account everywhere - so an idle tab forgotten on one machine
-  // would end the user's active sessions on every other device. A local-scope
-  // logout clears this browser's cookies and touches nothing else.
+  // The UI's Log Out button, the inactivity timer and refused refreshes all log
+  // out with scope 'local' (#3169): it clears this browser's cookies and touches
+  // nothing else, so the user's other devices stay signed in. A logout with no
+  // scope (older UIs) or 'everywhere' (Log Out All Devices) is account-wide.
   it('keeps other sessions alive when the logout is scoped to this browser', async () => {
     const login = await app.inject({
       method: 'POST',
@@ -658,7 +658,7 @@ describe('AuthController (e2e)', () => {
     })
     expect(otherDevice.statusCode).toBe(201)
 
-    // a logout the user chose is the account-wide one
+    // a logout with no scope, as older UIs send, is the account-wide one
     const full = await app.inject({
       method: 'POST',
       path: '/auth/logout',
@@ -671,6 +671,45 @@ describe('AuthController (e2e)', () => {
       headers: { cookie: cookieValue },
     })
     expect(replayed.statusCode).toBe(401)
+  })
+
+  // Log Out All Devices (#3169): one device asks, and every other device's
+  // session ends with it
+  it('ends every device\'s session when the logout is scoped everywhere', async () => {
+    async function signIn() {
+      const login = await app.inject({
+        method: 'POST',
+        path: '/auth/login',
+        payload: { username: 'admin', password: 'admin' },
+      })
+      const header = login.headers['set-cookie']
+      const setCookies = (Array.isArray(header)
+        ? header
+        : [header]) as string[]
+      return {
+        token: login.json().access_token as string,
+        cookie: setCookies.find(c => c.startsWith('hb-refresh='))!.split(';')[0],
+      }
+    }
+    const laptop = await signIn()
+    const phone = await signIn()
+
+    const loggedOut = await app.inject({
+      method: 'POST',
+      path: '/auth/logout',
+      payload: { scope: 'everywhere' },
+      headers: { authorization: `Bearer ${laptop.token}` },
+    })
+    expect(loggedOut.statusCode).toBe(201)
+
+    for (const device of [laptop, phone]) {
+      const restored = await app.inject({
+        method: 'POST',
+        path: '/auth/session',
+        headers: { cookie: device.cookie },
+      })
+      expect(restored.statusCode).toBe(401)
+    }
   })
 
   it('clears session cookies when logout receives an invalid bearer token', async () => {

@@ -423,6 +423,7 @@
   "menu.settings.title": "Inställningar",
   "menu.sidebar.aria_menu": "Menu",
   "menu.tooltip_logout": "Logga ut",
+  "menu.tooltip_logout_all": "Log Out All Devices",
   "menu.tooltip_restart": "Omstart",
   "menu.tooltip_user_accounts": "Användarkonton",
   "menu.tooltip_view_logs": "Visa loggar",

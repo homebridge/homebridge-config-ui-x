@@ -251,6 +251,22 @@ describe('SidebarComponent', () => {
 
       expect(items(element)).not.toContain('menu.tooltip_logout')
     })
+
+    function clickItem(element: HTMLElement, label: string) {
+      const title = [
+        ...element.querySelectorAll('app-sidebar .title'),
+      ].find(node => node.textContent!.trim() === label)
+      ;(title!.closest('button') as HTMLButtonElement).click()
+    }
+
+    it('signs out only this browser from log out, so other devices stay signed in (#3169)', () => {
+      const element = render({ formAuth: true })
+
+      clickItem(element, 'menu.tooltip_logout')
+
+      expect(auth.logout).toHaveBeenCalledTimes(1)
+      expect(auth.logout).toHaveBeenCalledWith({ scope: 'local' })
+    })
   })
 
   describe('the reload button', () => {

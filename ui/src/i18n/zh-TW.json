@@ -423,6 +423,7 @@
   "menu.settings.title": "設定",
   "menu.sidebar.aria_menu": "選單",
   "menu.tooltip_logout": "登出",
+  "menu.tooltip_logout_all": "Log Out All Devices",
   "menu.tooltip_restart": "重新啟動",
   "menu.tooltip_user_accounts": "使用者帳號",
   "menu.tooltip_view_logs": "查看日誌",

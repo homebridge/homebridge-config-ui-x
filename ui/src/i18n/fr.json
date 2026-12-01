@@ -423,6 +423,7 @@
   "menu.settings.title": "Paramètres",
   "menu.sidebar.aria_menu": "Menu",
   "menu.tooltip_logout": "Déconnexion",
+  "menu.tooltip_logout_all": "Log Out All Devices",
   "menu.tooltip_restart": "Redémarrer",
   "menu.tooltip_user_accounts": "Comptes utilisateurs",
   "menu.tooltip_view_logs": "Voir les Journaux",

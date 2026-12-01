@@ -423,6 +423,7 @@
   "menu.settings.title": "การตั้งค่า",
   "menu.sidebar.aria_menu": "Menu",
   "menu.tooltip_logout": "ออกจากระบบ",
+  "menu.tooltip_logout_all": "Log Out All Devices",
   "menu.tooltip_restart": "รีสตาร์ท",
   "menu.tooltip_user_accounts": "บัญชีผู้ใช้",
   "menu.tooltip_view_logs": "ดูบันทึก",

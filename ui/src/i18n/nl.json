@@ -423,6 +423,7 @@
   "menu.settings.title": "Instellingen",
   "menu.sidebar.aria_menu": "Menu",
   "menu.tooltip_logout": "Uitloggen",
+  "menu.tooltip_logout_all": "Log Out All Devices",
   "menu.tooltip_restart": "Herstart",
   "menu.tooltip_user_accounts": "Gebruikers Profielen",
   "menu.tooltip_view_logs": "Bekijk Log bestanden",

@@ -12,6 +12,7 @@ import { isStandalonePWA } from 'is-standalone-pwa'
 import { ToastrService } from 'ngx-toastr'
 import { debounceTime } from 'rxjs/operators'
 
+import { AuthService } from '@/app/core/auth/auth.service'
 import { ApiService } from '@/app/core/communication/api.service'
 import { NotificationService } from '@/app/core/communication/notification.service'
 import { ConfirmComponent } from '@/app/core/components/confirm/confirm.component'
@@ -56,6 +57,7 @@ export class SettingsComponent implements OnInit {
   private injector = inject(EnvironmentInjector)
   private cdr = inject(ChangeDetectorRef)
   private $api = inject(ApiService)
+  private $auth = inject(AuthService)
   private $errors = inject(HttpErrorService)
   private $modal = inject(NgbModal)
   private $notification = inject(NotificationService)
@@ -96,6 +98,7 @@ export class SettingsComponent implements OnInit {
       'setting-backup',
       'setting-restore',
       'setting-users',
+      'setting-logout-all',
     ],
     display: [
       'setting-lang',
@@ -525,7 +528,7 @@ export class SettingsComponent implements OnInit {
     }
 
     if (!this.uiAuthFormControl.value) {
-      unavailable.push('setting-session-inactivity', 'setting-security-session')
+      unavailable.push('setting-session-inactivity', 'setting-security-session', 'setting-logout-all')
     }
 
     return unavailable
@@ -574,6 +577,7 @@ export class SettingsComponent implements OnInit {
       'setting-backup': this.$translate.instant('backup.title_backup'),
       'setting-restore': this.$translate.instant('config.restore.title'),
       'setting-users': this.$translate.instant('menu.tooltip_user_accounts'),
+      'setting-logout-all': this.$translate.instant('menu.tooltip_logout_all'),
 
       // Display section
       'setting-lang': this.$translate.instant('settings.display.lang'),
@@ -900,6 +904,11 @@ export class SettingsComponent implements OnInit {
     void this.$router.navigate(['/config'], {
       queryParams: { action: 'restore' },
     })
+  }
+
+  public logoutAllDevices(): void {
+    // Revokes every session for the signed-in account, this browser included (#3169)
+    this.$auth.logout({ scope: 'everywhere' })
   }
 
   public openWallpaperModal(): void {

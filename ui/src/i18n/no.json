@@ -423,6 +423,7 @@
   "menu.settings.title": "Settings",
   "menu.sidebar.aria_menu": "Menu",
   "menu.tooltip_logout": "Logg ut",
+  "menu.tooltip_logout_all": "Log Out All Devices",
   "menu.tooltip_restart": "Omstart",
   "menu.tooltip_user_accounts": "Brukerkontoer",
   "menu.tooltip_view_logs": "Vis logger",

@@ -423,6 +423,7 @@
   "menu.settings.title": "Pengaturan",
   "menu.sidebar.aria_menu": "Menu",
   "menu.tooltip_logout": "Keluar",
+  "menu.tooltip_logout_all": "Log Out All Devices",
   "menu.tooltip_restart": "Memulai Kembali",
   "menu.tooltip_user_accounts": "Akun Pengguna",
   "menu.tooltip_view_logs": "Lihat catatan",
