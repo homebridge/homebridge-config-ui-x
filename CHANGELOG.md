@@ -23,6 +23,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(server): stop homebridge before the ui restarts itself after an update
 - ci: run the beta tests once on a smaller set of machines, with a validate result check (#3168)
 - chore(deps): dependency updates
+- test: check that werift is still the version the camera live view was tested with
 
 ### Homebridge Dependencies
 
