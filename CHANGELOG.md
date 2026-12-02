@@ -14,6 +14,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(accessories): show camera snapshots on tiles and a live view over webrtc, with audio and hevc cameras (#3159)
 - feat(accessories): ios 27 cameras, and a live view straight from the camera over webrtc (#3167)
 - fix(auth): log out only this browser, and add a log out of all devices option (#3169)
+- fix(accessories): hold camera video from the last keyframe until the browser connects, and send h.264 sps/pps with each keyframe, so relayed cameras no longer stay black
 
 ### Other Changes
 
