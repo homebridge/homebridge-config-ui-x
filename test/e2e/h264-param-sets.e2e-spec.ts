@@ -19,7 +19,7 @@ function rtp(seq: number, ts: number, payload: Buffer, marker = false): Buffer {
 }
 
 function stapA(...nals: Buffer[]): Buffer {
-  const parts = [
+  const parts: Buffer[] = [
     Buffer.from([(nals[0][0] & 0x60) | 24]),
   ]
   for (const nal of nals) {
