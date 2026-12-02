@@ -538,6 +538,47 @@ describe('SettingsService', () => {
     })
   })
 
+  describe('log view colors', () => {
+    it('draws a dark log in the text and selection colors a dark terminal shows', () => {
+      service.actualLightingMode = 'dark'
+      service.env = {} as any
+
+      // A dark terminal sets only its background, so these are xterm's own defaults.
+      expect(service.getLogViewColors()).toEqual({
+        background: '#000000',
+        foreground: '#ffffff',
+        selection: 'rgba(255, 255, 255, 0.3)',
+      })
+    })
+
+    it('draws a light log in the light terminal colors, on the white page', () => {
+      service.actualLightingMode = 'light'
+      service.env = {
+        terminal: { lightingMode: 'light' },
+      } as any
+
+      const colors = service.getLogViewColors()
+      const theme = service.getTerminalOptions().theme!
+
+      expect(colors).toEqual({
+        background: '#ffffff',
+        foreground: theme.foreground,
+        selection: theme.selectionBackground,
+      })
+      expect(colors.foreground).toBe('#2b2b2b')
+      expect(colors.selection).toBe('#d2d2d2')
+    })
+
+    it('draws a dark log whenever the ui is dark, as the terminals do', () => {
+      service.actualLightingMode = 'dark'
+      service.env = {
+        terminal: { lightingMode: 'light' },
+      } as any
+
+      expect(service.getLogViewColors().foreground).toBe('#ffffff')
+    })
+  })
+
   describe('language', () => {
     it('remembers the chosen language', () => {
       service.setLang('de')

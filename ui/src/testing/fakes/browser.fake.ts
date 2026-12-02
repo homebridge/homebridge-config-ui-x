@@ -43,6 +43,8 @@ export const scrollIntoView = sharedSpy('scrollIntoView')
 
 type MediaListener = (event: MediaQueryListEvent) => void
 
+type ResizeCallback = (entries: ResizeObserverEntry[], observer: ResizeObserver) => void
+
 /**
  * The mutable state, kept on `globalThis` for the same reason as the spies
  * above: the setup file installs the stubs from one copy of this module while
@@ -53,7 +55,13 @@ const state = ((globalThis as any).__uiTestBrowserState ??= {
   matchMediaMatches: false,
   mediaListeners: new Set<MediaListener>(),
   locationFields: {} as Record<string, string>,
-}) as { matchMediaMatches: boolean, mediaListeners: Set<MediaListener>, locationFields: Record<string, string> }
+  resizeObservers: new Set<FakeResizeObserver>(),
+}) as {
+  matchMediaMatches: boolean
+  mediaListeners: Set<MediaListener>
+  locationFields: Record<string, string>
+  resizeObservers: Set<FakeResizeObserver>
+}
 
 /**
  * Set what the next `window.matchMedia(...).matches` read returns.
@@ -103,6 +111,50 @@ function createMediaQueryList(query: string): MediaQueryList {
     removeListener: vi.fn(removeListener),
     dispatchEvent: vi.fn(() => true),
   } as unknown as MediaQueryList
+}
+
+/**
+ * A stand-in for ResizeObserver, which jsdom does not have. Nothing in jsdom
+ * has a size to change, so a spec reports a change itself through
+ * `resizeObserved`, which runs every observer watching that element.
+ */
+class FakeResizeObserver {
+  private readonly elements = new Set<Element>()
+
+  constructor(private readonly callback: ResizeCallback) {}
+
+  public observe(element: Element): void {
+    this.elements.add(element)
+    state.resizeObservers.add(this)
+  }
+
+  public unobserve(element: Element): void {
+    this.elements.delete(element)
+  }
+
+  public disconnect(): void {
+    this.elements.clear()
+    state.resizeObservers.delete(this)
+  }
+
+  public notify(element: Element): void {
+    if (this.elements.has(element)) {
+      this.callback([
+        { target: element } as ResizeObserverEntry,
+      ], this as unknown as ResizeObserver)
+    }
+  }
+}
+
+/**
+ * Report that an element changed size, the way a browser does after layout:
+ * every ResizeObserver watching it runs its callback.
+ * @param element - the element whose size changed
+ */
+export function resizeObserved(element: Element): void {
+  for (const observer of state.resizeObservers) {
+    observer.notify(element)
+  }
 }
 
 function define(target: object, property: string, value: unknown): void {
@@ -195,6 +247,7 @@ export function installBrowserStubs(): void {
   define(window, 'scrollTo', windowScrollTo)
   define(Element.prototype, 'scrollIntoView', scrollIntoView)
   define(HTMLCanvasElement.prototype, 'getContext', vi.fn(() => fakeCanvasContext()))
+  define(window, 'ResizeObserver', FakeResizeObserver)
 
   installLocation()
 
@@ -211,6 +264,7 @@ export function installBrowserStubs(): void {
 export function resetBrowserStubs(): void {
   state.matchMediaMatches = false
   state.mediaListeners.clear()
+  state.resizeObservers.clear()
   // A spec may have written to href or hash; put the url back
   Object.assign(window.location, state.locationFields)
   locationReload.mockClear()

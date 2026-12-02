@@ -1,0 +1,5 @@
+// The window is as many rows of the log tall as a terminal made it, measured in the log's own line height, so it
+// follows the user's font size.
+.plugin-log-view {
+  height: 24lh;
+}

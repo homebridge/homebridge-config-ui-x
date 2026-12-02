@@ -858,6 +858,21 @@ describe('update all', () => {
       expect(xterm.terminals[0].open).toHaveBeenCalled()
     })
 
+    /**
+     * The npm output is read-only, so xterm's input would be a tab stop and a
+     * form field for a screen reader with nothing to type into.
+     */
+    it('keeps the terminal input out of the tab order and away from screen readers', async () => {
+      await open({ active: true })
+      const textarea = xterm.terminals[0].textarea!
+
+      expect(document.getElementById('update-all-log-output')!.contains(textarea)).toBe(true)
+      expect(textarea.getAttribute('aria-hidden')).toBe('true')
+      expect(textarea.getAttribute('tabindex')).toBe('-1')
+      // It stays enabled, as copying the output goes through it.
+      expect(textarea.disabled).toBe(false)
+    })
+
     it('goes straight to the summary when the run has already finished', async () => {
       // The subscribe snapshot can say the run is over (it raced to completion
       // before the ws attach) - the modal must settle as the summary, not spin

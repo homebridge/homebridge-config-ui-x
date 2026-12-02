@@ -100,6 +100,8 @@
     [style.height.px]="terminalHeight()"
     [attr.aria-hidden]="srExpanded() ? null : 'true'"
   >
-    <div #logoutput class="terminal gridster-item-content w-100 h-100 terminal-max-height"></div>
+    <div class="gridster-item-content w-100 h-100 terminal-max-height">
+      <app-log-view [exposed]="srExpanded()" />
+    </div>
   </div>
 </div>
