@@ -28,12 +28,10 @@ import { provideFakes, provideTestTranslate } from '@/testing/providers'
  */
 
 /**
- * TerminalService, which owns the interactive shell's xterm instance, and the
- * helper that keeps xterm's input away from screen readers on the read-only
- * terminals.
+ * TerminalService, which owns the interactive shell's xterm instance.
  *
- * TerminalService must strip its old socket listeners before re-registering,
- * or output doubles on every remount.
+ * It must strip its old socket listeners before re-registering, or output
+ * doubles on every remount.
  */
 describe('the terminal-owning services', () => {
   let ws: FakeWs
@@ -86,86 +84,6 @@ describe('the terminal-owning services', () => {
   afterEach(() => {
     vi.useRealTimers()
     host?.remove()
-  })
-
-  describe('hiding the xterm input from screen readers', () => {
-    let hideXtermInputFromScreenReader: typeof import('@/app/core/utilities/log.service').hideXtermInputFromScreenReader
-
-    beforeEach(async () => {
-      ({ hideXtermInputFromScreenReader } = await import('@/app/core/utilities/log.service'))
-    })
-
-    function withHelperTextarea() {
-      const element = document.createElement('div')
-      const textarea = document.createElement('textarea')
-      textarea.className = 'xterm-helper-textarea'
-      element.appendChild(textarea)
-      document.body.appendChild(element)
-      return { element, textarea }
-    }
-
-    it('takes the textarea out of the tab order and the accessibility tree', async () => {
-      const { element, textarea } = withHelperTextarea()
-
-      const dispose = hideXtermInputFromScreenReader(element)
-
-      expect(textarea.getAttribute('aria-hidden')).toBe('true')
-      expect(textarea.getAttribute('tabindex')).toBe('-1')
-      // Read-only is xterm's own doing, from `disableStdin`
-      expect(textarea.getAttribute('readonly')).toBeNull()
-      dispose()
-      element.remove()
-    })
-
-    it('leaves the textarea focusable, or copy stops working', async () => {
-      // xterm copies a selection by focusing this textarea so the browser's
-      // `copy` event reaches its handler - disabling or blurring it silently
-      // breaks Ctrl+C on every read-only view
-      const { element, textarea } = withHelperTextarea()
-
-      const dispose = hideXtermInputFromScreenReader(element)
-
-      expect(textarea.disabled).toBe(false)
-      textarea.focus()
-      expect(document.activeElement).toBe(textarea)
-      dispose()
-      element.remove()
-    })
-
-    it('re-applies the patch to an input added under the host', async () => {
-      // The helper patches an input that appears after it first runs, as well
-      // as the one already there
-      const element = document.createElement('div')
-      document.body.appendChild(element)
-      const dispose = hideXtermInputFromScreenReader(element)
-
-      const textarea = document.createElement('textarea')
-      textarea.className = 'xterm-helper-textarea'
-      element.appendChild(textarea)
-      await new Promise(resolve => setTimeout(resolve, 0))
-
-      expect(textarea.getAttribute('aria-hidden')).toBe('true')
-      dispose()
-      element.remove()
-    })
-
-    it('stops watching once disposed', async () => {
-      const element = document.createElement('div')
-      document.body.appendChild(element)
-      const dispose = hideXtermInputFromScreenReader(element)
-      // Past the three catch-up timers it schedules, so only the observer is
-      // left to prove anything
-      await new Promise(resolve => setTimeout(resolve, 300))
-      dispose()
-
-      const textarea = document.createElement('textarea')
-      textarea.className = 'xterm-helper-textarea'
-      element.appendChild(textarea)
-      await new Promise(resolve => setTimeout(resolve, 0))
-
-      expect(textarea.getAttribute('aria-hidden')).toBeNull()
-      element.remove()
-    })
   })
 
   describe('terminalService', () => {

@@ -28,6 +28,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(server): stop homebridge before the ui restarts itself after an update
 - ci: run the beta tests once on a smaller set of machines, with a validate result check (#3168)
 - chore(deps): dependency updates
+- refactor(terminal): the screen-reader helper lives beside the terminal factory and patches each terminal once, and SettingsService drops the unused terminal settings Subject.
 
 ### Homebridge Dependencies
 

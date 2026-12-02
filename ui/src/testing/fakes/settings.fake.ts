@@ -90,7 +90,6 @@ export function makeSettings(overrides: MakeSettingsOverrides = {}): FakeSetting
     // The shell reads this every render - a plain `false` would not be callable
     serverUnreachable: signal(false),
     restartToastRef: null,
-    terminalSettingsChanged: new Subject(),
     envChanged: new Subject<string>(),
     themeList: [
       'orange',

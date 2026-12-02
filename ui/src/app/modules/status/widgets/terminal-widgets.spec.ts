@@ -69,12 +69,6 @@ describe('the terminal widgets', () => {
       truncateLogFile: vi.fn(async () => undefined),
     }
     terminal = {
-      // The shell widget reads options off the live terminal to apply font and
-      // theme changes
-      term: {
-        options: { fontSize: 14, fontWeight: 400 },
-        scrollToBottom: vi.fn(),
-      } as any,
       startTerminal: vi.fn(),
       onTouchStart: vi.fn(),
       onTouchEnd: vi.fn(),
@@ -449,86 +443,6 @@ describe('the terminal widgets', () => {
       await vi.advanceTimersByTimeAsync(0)
 
       expect(widget.srExpanded()).toBe(false)
-    })
-
-    /**
-     * The shell widget follows the same global terminal settings as the log one.
-     *
-     * ⚠️ **The two widgets carry their own copy of these rules**, against different
-     * services — so a change made to one and not the other leaves half the app
-     * ignoring the user's font size. These cases are the drift alarm.
-     */
-    describe('following the global terminal settings', () => {
-      beforeEach(() => {
-        vi.useFakeTimers()
-      })
-
-      it('applies a new font size to the live shell', async () => {
-        await open(TerminalWidgetComponent)
-        await flushFrames()
-
-        settings.terminalSettingsChanged.next({ fontSize: 20 } as any)
-
-        expect((terminal.term as any).options.fontSize).toBe(20)
-      })
-
-      it('applies a new font weight', async () => {
-        await open(TerminalWidgetComponent)
-        await flushFrames()
-
-        settings.terminalSettingsChanged.next({ fontWeight: 600 } as any)
-
-        expect((terminal.term as any).options.fontWeight).toBe(600)
-      })
-
-      it('applies a new lighting mode as a whole theme', async () => {
-        // Not just a colour: transparency goes with it, and half-applying leaves
-        // unreadable text on the widget background
-        await open(TerminalWidgetComponent)
-        await flushFrames()
-
-        vi.mocked(settings.getTerminalThemeOptions).mockReturnValue({
-          theme: { background: '#ffffff' },
-          allowTransparency: true,
-        } as any)
-
-        settings.terminalSettingsChanged.next({ lightingMode: 'light' } as any)
-
-        expect(settings.getTerminalThemeOptions).toHaveBeenCalledWith(true)
-        expect((terminal.term as any).options.theme).toEqual({ background: '#ffffff' })
-        // ⚠️ Both, not just the colours: a solid theme applied without its
-        // transparency setting leaves the old background showing through
-        expect((terminal.term as any).options.allowTransparency).toBe(true)
-      })
-
-      it('re-measures and scrolls after a change', async () => {
-        await open(TerminalWidgetComponent)
-        await flushFrames()
-
-        settings.terminalSettingsChanged.next({ fontSize: 20 } as any)
-        await vi.advanceTimersByTimeAsync(100)
-
-        expect((terminal.term as any).scrollToBottom).toHaveBeenCalled()
-      })
-
-      it('does nothing when the settings have not actually changed', async () => {
-        await open(TerminalWidgetComponent)
-        await flushFrames()
-
-        settings.terminalSettingsChanged.next({ fontSize: 14 } as any)
-        await vi.advanceTimersByTimeAsync(100)
-
-        expect((terminal.term as any).scrollToBottom).not.toHaveBeenCalled()
-      })
-
-      it('ignores settings changes before the shell exists', async () => {
-        await open(TerminalWidgetComponent)
-        terminal.term = null as any
-
-        settings.terminalSettingsChanged.next({ fontSize: 20 } as any)
-
-        expect(settings.getTerminalThemeOptions).not.toHaveBeenCalled()
-      })
     })
 
     /**

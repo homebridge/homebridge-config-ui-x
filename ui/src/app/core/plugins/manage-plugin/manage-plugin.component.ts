@@ -27,7 +27,7 @@ import { ChildBridgesService } from '@/app/core/utilities/child-bridges.service'
 import { SAVE_AS } from '@/app/core/utilities/file-saver.factory'
 import { HttpErrorService } from '@/app/core/utilities/http-error.service'
 import { toPlainLogText } from '@/app/core/utilities/log-render'
-import { hideXtermInputFromScreenReader } from '@/app/core/utilities/log.service'
+import { hideXtermInputFromScreenReader } from '@/app/core/utilities/terminal-a11y'
 import { TERMINAL_FACTORY } from '@/app/core/utilities/terminal.factory'
 import { BackupService } from '@/app/modules/settings/backup/backup.service'
 import { HbV2ModalComponent } from '@/app/modules/status/widgets/update-info-widget/hb-v2-modal/hb-v2-modal.component'
@@ -129,7 +129,6 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
   private fitAddon = this.$terminals.createFitAddon()
   private webLinksAddon = this.$terminals.createWebLinksAddon()
   private errorLog = ''
-  private xtermA11yDisposer: (() => void) | null = null
 
   public get isLightTerminalTheme(): boolean {
     return this.$settings.getEffectiveTerminalLightingMode() === 'light'
@@ -206,7 +205,7 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
     this.io = this.$ws.connectToNamespace('plugins')
     this.termTarget = document.getElementById('plugin-log-output')!
     this.term.open(this.termTarget)
-    this.xtermA11yDisposer = hideXtermInputFromScreenReader(this.termTarget)
+    hideXtermInputFromScreenReader(this.termTarget)
     this.fitAddon.fit()
 
     this.io.socket.on('stdout', this.onStdout)
@@ -302,7 +301,6 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
     }
     this.io?.socket.off('stdout', this.onStdout)
     this.io?.end?.()
-    this.xtermA11yDisposer?.()
     this.term.dispose()
   }
 

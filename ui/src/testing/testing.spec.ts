@@ -8,6 +8,7 @@ import { CONFIRM_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import {
   fakeApi,
   fakeIoNamespace,
+  fakeTerminals,
   fakeWs,
   locationReload,
   makeAuth,
@@ -128,6 +129,22 @@ describe('testing toolkit', () => {
       io.socket.respondTo('do-thing', null)
 
       await expect(firstValueFrom(io.request('do-thing'))).resolves.toBeNull()
+    })
+  })
+
+  describe('fakeTerminals', () => {
+    it('opens a terminal as xterm does, with its hidden input inside it, and only once', () => {
+      const xterm = fakeTerminals()
+      xterm.factory.createTerminal({})
+      const terminal = xterm.term()
+      const first = document.createElement('div')
+      const second = document.createElement('div')
+
+      terminal.open(first)
+      terminal.open(second)
+
+      expect(first.querySelector('.xterm .xterm-helper-textarea')).toBe(terminal.textarea)
+      expect(second.childElementCount).toBe(0)
     })
   })
 

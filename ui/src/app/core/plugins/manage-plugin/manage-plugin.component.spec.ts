@@ -936,22 +936,19 @@ describe('managePluginComponent', () => {
    */
   describe('the install log for a screen reader', () => {
     /**
-     * Put xterm's own subtree inside the log element.
+     * Put the live region xterm builds for a screen reader inside the terminal
+     * the page opened.
      *
-     * The real one is not needed: what the page does is find `.xterm` and rewrite
-     * the two nodes inside it.
+     * xterm builds it after the terminal itself, which is why the page patches
+     * it on a few timers. The real one is not needed: what the page does is find
+     * it under `.xterm` and turn it down.
      */
-    function withXtermSubtree() {
-      const root = document.createElement('div')
-      root.className = 'xterm'
-      const textarea = document.createElement('textarea')
-      textarea.className = 'xterm-helper-textarea'
+    function withLiveRegion(): HTMLElement {
       const live = document.createElement('div')
       live.setAttribute('aria-live', 'assertive')
       live.setAttribute('aria-atomic', 'true')
-      root.append(textarea, live)
-      termTarget.append(root)
-      return { textarea, live }
+      xterm.terminals[0].element!.append(live)
+      return live
     }
 
     /** Let the deferred patch passes run. */
@@ -960,13 +957,11 @@ describe('managePluginComponent', () => {
     }
 
     it('takes the unusable input out of the tab order', async () => {
-      vi.useFakeTimers()
-      const { textarea } = withXtermSubtree()
-
       await open({ action: 'Install' })
-      await settlePatches()
+      const textarea = xterm.terminals[0].textarea!
 
       // It stays enabled, as copying the output goes through it.
+      expect(termTarget.contains(textarea)).toBe(true)
       expect(textarea.disabled).toBe(false)
       expect(textarea.getAttribute('aria-hidden')).toBe('true')
       expect(textarea.getAttribute('tabindex')).toBe('-1')
@@ -976,41 +971,16 @@ describe('managePluginComponent', () => {
       // ⚠️ The page announces progress in whole sentences instead. Both at once is
       // unusable
       vi.useFakeTimers()
-      const { live } = withXtermSubtree()
-
       await open({ action: 'Install' })
+      const live = withLiveRegion()
+
       await settlePatches()
 
       expect(live.getAttribute('aria-live')).toBe('off')
       expect(live.getAttribute('aria-atomic')).toBe('false')
     })
 
-    it('stops watching for a rebuilt input once closed', async () => {
-      // The page patches any input that appears under the terminal, until the modal closes.
-      function rebuildInput(): HTMLTextAreaElement {
-        termTarget.querySelector('.xterm-helper-textarea')?.remove()
-        const textarea = document.createElement('textarea')
-        textarea.className = 'xterm-helper-textarea'
-        termTarget.append(textarea)
-        return textarea
-      }
-      vi.useFakeTimers()
-      withXtermSubtree()
-      const modalRef = await open({ action: 'Install' })
-      await settlePatches()
-
-      const whileOpen = rebuildInput()
-      await settlePatches()
-      expect(whileOpen.getAttribute('aria-hidden')).toBe('true')
-
-      modalRef.ngOnDestroy()
-      const afterClose = rebuildInput()
-      await settlePatches()
-
-      expect(afterClose.getAttribute('aria-hidden')).toBeNull()
-    })
-
-    it('copes with xterm not having rendered yet', async () => {
+    it('copes with xterm not having built its live region yet', async () => {
       // The patches run on a repeating timer precisely because they can be early
       vi.useFakeTimers()
 

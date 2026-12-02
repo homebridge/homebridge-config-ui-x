@@ -13,7 +13,7 @@ import { SettingsService } from '@/app/core/ui/settings.service'
 import { UpdateAllItemRowComponent } from '@/app/core/update-all/update-all-item-row.component'
 import { UpdateAllExclusionReason, UpdateAllItemStatus, UpdateAllJournal, UpdateAllJournalItem, UpdateAllPlan, UpdateAllSnapshot } from '@/app/core/update-all/update-all.interfaces'
 import { HttpErrorService } from '@/app/core/utilities/http-error.service'
-import { hideXtermInputFromScreenReader } from '@/app/core/utilities/log.service'
+import { hideXtermInputFromScreenReader } from '@/app/core/utilities/terminal-a11y'
 import { TERMINAL_FACTORY } from '@/app/core/utilities/terminal.factory'
 
 /** A row on screen: a journal item, or a plan item that is not part of the run */
@@ -70,7 +70,6 @@ export class UpdateAllModalComponent implements OnInit, OnDestroy {
   private io: IoNamespace | null = null
   private term: Terminal | null = null
   private fitAddon = this.$terminals.createFitAddon()
-  private xtermA11yDisposer: (() => void) | null = null
   private connectedSub: Subscription | null = null
   private listenersAttached = false
   // Kept so ngOnDestroy can detach exactly our listeners - the namespace
@@ -375,7 +374,6 @@ export class UpdateAllModalComponent implements OnInit, OnDestroy {
     for (const [event, handler] of this.socketListeners) {
       this.io?.socket.off(event, handler)
     }
-    this.xtermA11yDisposer?.()
     this.term?.dispose()
     this.io?.end?.()
     if (this.childRestartTimer) {
@@ -615,7 +613,7 @@ export class UpdateAllModalComponent implements OnInit, OnDestroy {
     this.term = this.$terminals.createTerminal(this.$settings.getTerminalOptions({ disableStdin: true }))
     this.term.loadAddon(this.fitAddon)
     this.term.open(target)
-    this.xtermA11yDisposer = hideXtermInputFromScreenReader(target)
+    hideXtermInputFromScreenReader(target)
     this.fitAddon.fit()
   }
 

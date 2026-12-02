@@ -48,7 +48,6 @@ export class SettingsService implements OnDestroy {
   public restartToastRef: ActiveToast<any> | null = null
   /** Emits the key of each env setting changed at runtime, such as accessoryCameras */
   public envChanged = new Subject<string>()
-  public terminalSettingsChanged = new Subject<{ fontSize?: number, fontWeight?: string, lightingMode?: 'light' | 'dark' }>()
 
   public env: EnvInterface = {} as EnvInterface
   public host!: string

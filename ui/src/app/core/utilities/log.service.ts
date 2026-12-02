@@ -18,49 +18,6 @@ import { isLogFiltered, LogLineReader, matchesLogFilter, NO_LOG_FILTER } from '@
 import { toPlainLogText } from '@/app/core/utilities/log-render'
 
 /**
- * xterm.js always renders a hidden <textarea class="xterm-helper-textarea"> to
- * capture keyboard input. With `disableStdin: true` xterm marks it read-only
- * itself, but it stays in the DOM and the tab order, and screen readers find
- * it as a "Terminal input" form field, although on read-only views (logs,
- * install progress, restore output) there's nothing to type into it.
- *
- * The patch runs at once, again on a few short timers, and whenever the host's
- * subtree changes, until the caller's disposer releases the observer.
- *
- * Returns a disposer the caller must invoke when the terminal goes away, to
- * release the observer.
- */
-export function hideXtermInputFromScreenReader(host: HTMLElement): () => void {
-  const apply = () => {
-    const ta = host.querySelector('.xterm-helper-textarea') as HTMLTextAreaElement | null
-    if (!ta) {
-      return
-    }
-    // Hide from the AX tree and the tab order, but DO NOT set `disabled` and
-    // DO NOT blur it. xterm focuses this textarea on every mouse down, so the
-    // `copy` event the browser fires for Ctrl+C/Cmd+C starts at the textarea
-    // and bubbles up to xterm's copy handler on the terminal element. A
-    // disabled textarea can't take focus and a blurred one no longer holds it,
-    // either of which silently breaks copy on every read-only view that uses
-    // this helper.
-    // `aria-hidden` + `tabindex="-1"` keep it off the screen reader and out of
-    // the tab order, while leaving click/programmatic focus intact.
-    ta.setAttribute('aria-hidden', 'true')
-    ta.setAttribute('tabindex', '-1')
-  }
-
-  apply()
-  setTimeout(apply, 0)
-  setTimeout(apply, 50)
-  setTimeout(apply, 250)
-
-  const observer = new MutationObserver(apply)
-  observer.observe(host, { childList: true, subtree: true })
-
-  return () => observer.disconnect()
-}
-
-/**
  * A change to what the log view shows: every line it shows, drawn again, the lines that follow the ones it shows, or a
  * notice about the connection, shown until the next redraw. `tail` is the partial line the server has sent so far, or
  * null while a filter is set, since a filter reads only whole lines. An append is `live` once the server has sent the
