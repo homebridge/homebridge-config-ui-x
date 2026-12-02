@@ -422,6 +422,184 @@ describe('PluginController (e2e)', () => {
 
       expect(await search('newplug')).toEqual(['homebridge-newplug'])
     })
+
+    it('links each author to their github page, else to their npm profile', async () => {
+      const linkedHit = (name: string, links: Record<string, string>) => ({
+        package: {
+          ...searchHit(name, 'A plugin with an author to link to').package,
+          links,
+          maintainers: [
+            { username: 'npm-user' },
+          ],
+        },
+      }) as ReturnType<typeof searchHit>
+      const pluginAuthors = (pluginsService as any).pluginAuthors
+      ;(pluginsService as any).pluginAuthors = { 'homebridge-author-curated': 'curated-handle' }
+      try {
+        mockNpm([
+          linkedHit('homebridge-author-curated', { repository: 'https://github.com/repo-owner/homebridge-author-curated' }),
+          linkedHit('homebridge-author-repository', {
+            repository: 'https://github.com/repo-owner/homebridge-author-repository',
+            homepage: 'https://github.com/homepage-owner/homebridge-author-repository#readme',
+            bugs: 'https://github.com/bugs-owner/homebridge-author-repository/issues',
+          }),
+          linkedHit('homebridge-author-homepage', {
+            homepage: 'https://github.com/homepage-owner/homebridge-author-homepage#readme',
+            bugs: 'https://github.com/bugs-owner/homebridge-author-homepage/issues',
+          }),
+          linkedHit('homebridge-author-bugs', {
+            homepage: 'https://example.com/homebridge-author-bugs',
+            bugs: 'https://github.com/bugs-owner/homebridge-author-bugs/issues',
+          }),
+          linkedHit('homebridge-author-npm', { homepage: 'https://example.com/homebridge-author-npm' }),
+          searchHit('homebridge-author-none', 'A plugin with nobody to link to'),
+        ])
+
+        const res = await app.inject({
+          method: 'GET',
+          path: '/plugins/search/author',
+          headers: {
+            authorization,
+          },
+        })
+
+        expect(res.statusCode).toBe(200)
+        const plugins = Object.fromEntries(res.json().map((x: HomebridgePlugin) => [x.name, x]))
+        // The curated author is a GitHub handle, so it comes before every URL.
+        expect(plugins['homebridge-author-curated'].links.author).toBe('https://github.com/curated-handle')
+        expect(plugins['homebridge-author-curated'].author).toBe('curated-handle')
+        expect(plugins['homebridge-author-repository'].links.author).toBe('https://github.com/repo-owner')
+        expect(plugins['homebridge-author-homepage'].links.author).toBe('https://github.com/homepage-owner')
+        expect(plugins['homebridge-author-bugs'].links.author).toBe('https://github.com/bugs-owner')
+        expect(plugins['homebridge-author-npm'].links.author).toBe('https://www.npmjs.com/~npm-user')
+        expect(plugins['homebridge-author-npm'].author).toBe('npm-user')
+        expect(plugins['homebridge-author-none'].links).not.toHaveProperty('author')
+        // The links npm sends pass through beside the author link.
+        expect(plugins['homebridge-author-repository'].links.repository).toBe('https://github.com/repo-owner/homebridge-author-repository')
+      } finally {
+        ;(pluginsService as any).pluginAuthors = pluginAuthors
+      }
+    })
+
+    it('links the author of a package found by its name to the owner of its repository', async () => {
+      mockNpm([], {
+        'homebridge-author-lookup': {
+          'name': 'homebridge-author-lookup',
+          'description': 'A plugin looked up by its name',
+          'keywords': ['homebridge-plugin'],
+          'dist-tags': { latest: '1.0.0' },
+          'time': { modified: '2026-01-02T00:00:00.000Z' },
+          'maintainers': [
+            { name: 'npm-user' },
+          ],
+          'repository': { type: 'git', url: 'git+https://github.com/repo-owner/homebridge-author-lookup.git' },
+        },
+      })
+
+      const res = await app.inject({
+        method: 'GET',
+        path: '/plugins/search/homebridge-author-lookup',
+        headers: {
+          authorization,
+        },
+      })
+
+      expect(res.statusCode).toBe(200)
+      expect(res.json()[0].links.author).toBe('https://github.com/repo-owner')
+      expect(res.json()[0].author).toBe('npm-user')
+    })
+
+    it('names and links the curated author of a package found by its name', async () => {
+      const pluginAuthors = (pluginsService as any).pluginAuthors
+      ;(pluginsService as any).pluginAuthors = { 'homebridge-author-lookup-curated': 'curated-handle' }
+      try {
+        mockNpm([], {
+          'homebridge-author-lookup-curated': {
+            'name': 'homebridge-author-lookup-curated',
+            'description': 'A curated plugin looked up by its name',
+            'keywords': ['homebridge-plugin'],
+            'dist-tags': { latest: '1.0.0' },
+            'time': { modified: '2026-01-02T00:00:00.000Z' },
+            'maintainers': [
+              { name: 'npm-user' },
+            ],
+            'repository': { type: 'git', url: 'git+https://github.com/repo-owner/homebridge-author-lookup-curated.git' },
+          },
+        })
+
+        const res = await app.inject({
+          method: 'GET',
+          path: '/plugins/search/homebridge-author-lookup-curated',
+          headers: {
+            authorization,
+          },
+        })
+
+        expect(res.statusCode).toBe(200)
+        expect(res.json()[0].links.author).toBe('https://github.com/curated-handle')
+        expect(res.json()[0].author).toBe('curated-handle')
+      } finally {
+        ;(pluginsService as any).pluginAuthors = pluginAuthors
+      }
+    })
+  })
+
+  it('links the author of an installed plugin to the owner of its repository', async () => {
+    const getSpy = vi.spyOn(httpService, 'get').mockImplementation(((url: string) => url === 'https://registry.npmjs.org/homebridge-author-installed/latest'
+      ? of({
+          data: {
+            name: 'homebridge-author-installed',
+            version: '1.0.0',
+            maintainers: [
+              { name: 'npm-user' },
+            ],
+            repository: { type: 'git', url: 'git+https://github.com/repo-owner/homebridge-author-installed.git' },
+          },
+        })
+      : throwError(() => new Error('not found'))) as any)
+    try {
+      const plugin: HomebridgePlugin = await (pluginsService as any).getPluginFromNpm({
+        name: 'homebridge-author-installed',
+        installedVersion: '1.0.0',
+      }, true)
+
+      expect(plugin.links.author).toBe('https://github.com/repo-owner')
+      expect(plugin.author).toBe('npm-user')
+    } finally {
+      getSpy.mockRestore()
+    }
+  })
+
+  it('names the curated author of an installed plugin, and encodes every author link', async () => {
+    const pluginAuthors = (pluginsService as any).pluginAuthors
+    ;(pluginsService as any).pluginAuthors = { 'homebridge-author-installed-curated': 'curated handle' }
+    const getSpy = vi.spyOn(httpService, 'get').mockImplementation(((url: string) => of({
+      data: {
+        name: url.replace('https://registry.npmjs.org/', '').replace('/latest', ''),
+        version: '1.0.0',
+        maintainers: [
+          { name: 'npm user' },
+        ],
+      },
+    })) as any)
+    try {
+      const curated: HomebridgePlugin = await (pluginsService as any).getPluginFromNpm({
+        name: 'homebridge-author-installed-curated',
+        installedVersion: '1.0.0',
+      }, true)
+      const npmOnly: HomebridgePlugin = await (pluginsService as any).getPluginFromNpm({
+        name: 'homebridge-author-installed-npm',
+        installedVersion: '1.0.0',
+      }, true)
+
+      expect(curated.author).toBe('curated handle')
+      expect(curated.links.author).toBe('https://github.com/curated%20handle')
+      expect(npmOnly.author).toBe('npm user')
+      expect(npmOnly.links.author).toBe('https://www.npmjs.com/~npm%20user')
+    } finally {
+      getSpy.mockRestore()
+      ;(pluginsService as any).pluginAuthors = pluginAuthors
+    }
   })
 
   it('GET /plugins/lookup/:pluginName (non-scoped)', async () => {
@@ -790,6 +968,61 @@ describe('PluginController (e2e)', () => {
     })
 
     it('reads the root changelog when repository.directory is not set', async () => {
+      mockHttp({
+        'https://registry.npmjs.org/@scope%2Fhomebridge-foo': registryEntry({
+          type: 'git',
+          url: 'git+https://github.com/owner/repo.git',
+        }),
+        'https://raw.githubusercontent.com/owner/repo/HEAD/CHANGELOG.md': '## root',
+      })
+
+      const res = await getRelease()
+
+      expect(res.json().changelog).toBe('## root')
+    })
+
+    it('reads the repository from the homepage before the bugs link when both are on github', async () => {
+      vi.mocked(pluginsService.getInstalledPlugins).mockImplementation(async () => {
+        const plugins = [
+          {
+            name: pluginName,
+            links: {
+              homepage: 'https://github.com/owner/repo#readme',
+              bugs: 'https://github.com/elsewhere/other/issues',
+            },
+          },
+        ] as HomebridgePlugin[]
+        ;(pluginsService as any).installedPlugins = plugins
+        return plugins
+      })
+      mockHttp({
+        'https://registry.npmjs.org/@scope%2Fhomebridge-foo': registryEntry({
+          type: 'git',
+          url: 'git+https://github.com/owner/repo.git',
+        }),
+        'https://raw.githubusercontent.com/owner/repo/HEAD/CHANGELOG.md': '## root',
+        'https://raw.githubusercontent.com/elsewhere/other/HEAD/CHANGELOG.md': '## elsewhere',
+      })
+
+      const res = await getRelease()
+
+      expect(res.json().changelog).toBe('## root')
+    })
+
+    it('finds the repository from the bugs link when the homepage is not on github', async () => {
+      vi.mocked(pluginsService.getInstalledPlugins).mockImplementation(async () => {
+        const plugins = [
+          {
+            name: pluginName,
+            links: {
+              homepage: 'https://example.com/homebridge-foo',
+              bugs: 'https://github.com/owner/repo/issues',
+            },
+          },
+        ] as HomebridgePlugin[]
+        ;(pluginsService as any).installedPlugins = plugins
+        return plugins
+      })
       mockHttp({
         'https://registry.npmjs.org/@scope%2Fhomebridge-foo': registryEntry({
           type: 'git',

@@ -630,6 +630,13 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           }
         }
 
+        // The first maintainer, as for an installed plugin. With npm trusted publishing the publisher is
+        // 'GitHub Actions', not a person (#3146)
+        const npmUsername = pkg.package.maintainers?.[0]?.username
+          || pkg.package.publisher?.username
+          || null
+        const { links } = pkg.package
+
         // It's not installed; finish building the response
         return {
           name: pkg.package.name,
@@ -641,13 +648,17 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           lastUpdated: pkg.package.date,
           description: (pkg.package.description || pkg.package.name).replace(RE_URL_WITH_OPTIONAL_PAREN, '').trim(),
           keywords: pkg.package.keywords || [],
-          links: pkg.package.links,
-          // The first maintainer, as for an installed plugin. With npm trusted publishing the publisher is
-          // 'GitHub Actions', not a person (#3146)
-          author: this.pluginAuthors[pkg.package.name]
-            || pkg.package.maintainers?.[0]?.username
-            || pkg.package.publisher?.username
-            || null,
+          links: {
+            ...links,
+            author: this.getAuthorLink({
+              bugs: links.bugs,
+              homepage: links.homepage,
+              name: pkg.package.name,
+              npmUsername,
+              repository: links.repository,
+            }),
+          },
+          author: this.pluginAuthors[pkg.package.name] || npmUsername,
           verifiedPlugin: this.verifiedPlugins.includes(pkg.package.name),
           verifiedPlusPlugin: this.verifiedPlusPlugins.includes(pkg.package.name),
           supportsMatter: this.supportsMatter(pkg.package.keywords),
@@ -804,10 +815,17 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           ? pkg.bugs.url
           : null,
       }
-      plugin.author = this.pluginAuthors[pkg.name]
-        || ((pkg.maintainers && pkg.maintainers.length)
-          ? pkg.maintainers[0].name
-          : null)
+      const npmUsername = (pkg.maintainers && pkg.maintainers.length)
+        ? pkg.maintainers[0].name
+        : null
+      plugin.links.author = this.getAuthorLink({
+        bugs: plugin.links.bugs,
+        homepage: plugin.links.homepage,
+        name: pkg.name,
+        npmUsername,
+        repository: pkg.repository,
+      })
+      plugin.author = this.pluginAuthors[pkg.name] || npmUsername
       plugin.verifiedPlugin = this.verifiedPlugins.includes(pkg.name)
       plugin.verifiedPlusPlugin = this.verifiedPlusPlugins.includes(pkg.name)
       plugin.supportsMatter = this.supportsMatter(pkg.keywords)
@@ -1922,21 +1940,11 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           throw new NotFoundException()
         }
 
-        // Plugin must have a homepage to work out Git Repo
-        // Some plugins have a custom homepage, so often we can also use the bugs link too
-        if (!plugin.links.homepage && !plugin.links.bugs) {
+        // The release and changelog are read from the plugin's GitHub repository, worked out from its homepage,
+        // or from its bugs link for a plugin with a custom homepage.
+        const github = this.findGitHubRepo([plugin.links.homepage, plugin.links.bugs])
+        if (!github) {
           throw new NotFoundException()
-        }
-
-        // Make sure the repo is GitHub
-        const repoMatch = plugin.links.homepage?.match(RE_GITHUB_REPO)
-        const bugsMatch = plugin.links.bugs?.match(RE_GITHUB_REPO)
-        let match: RegExpMatchArray | null = repoMatch
-        if (!repoMatch) {
-          if (!bugsMatch) {
-            throw new NotFoundException()
-          }
-          match = bugsMatch
         }
 
         // The plugin may have a custom changelog path from this.pluginChangelogs[pkg.package.name]
@@ -1955,7 +1963,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           for (const changelogPath of changelogPaths) {
             for (const filename of ['CHANGELOG.md', 'changelog.md']) {
               try {
-                const changelog = await firstValueFrom(this.httpService.get(`https://raw.githubusercontent.com/${match[1]}/${match[2]}/${ref}/${changelogPath}${filename}`))
+                const changelog = await firstValueFrom(this.httpService.get(`https://raw.githubusercontent.com/${github.owner}/${github.repo}/${ref}/${changelogPath}${filename}`))
                 return changelog.data
               } catch { }
             }
@@ -1965,7 +1973,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
 
         try {
           const release = resolvedVersion
-            ? await fetchReleaseByVersion(match[1], match[2], resolvedVersion)
+            ? await fetchReleaseByVersion(github.owner, github.repo, resolvedVersion)
             : null
 
           const releaseTag = release?.tag_name
@@ -1973,7 +1981,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           // For prerelease versions, try the matching branch first for the changelog
           let changelogData: string | null = null
           if (prereleaseType) {
-            const branch = await findPrereleaseBranch(match[1], match[2], prereleaseType)
+            const branch = await findPrereleaseBranch(github.owner, github.repo, prereleaseType)
             if (branch) {
               changelogData = await fetchChangelog(`refs/heads/${branch}`)
             }
@@ -1995,7 +2003,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           // No releases found — try prerelease branch, then fall back to default branch
           let changelogData: string | null = null
           if (prereleaseType) {
-            const branch = await findPrereleaseBranch(match[1], match[2], prereleaseType)
+            const branch = await findPrereleaseBranch(github.owner, github.repo, prereleaseType)
             if (branch) {
               changelogData = await fetchChangelog(`refs/heads/${branch}`)
             }
@@ -2652,10 +2660,17 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           ? pkg.bugs.url
           : null,
       }
-      plugin.author = this.pluginAuthors[pkg.name]
-        || ((pkg.maintainers && pkg.maintainers.length)
-          ? pkg.maintainers[0].name
-          : null)
+      const npmUsername = (pkg.maintainers && pkg.maintainers.length)
+        ? pkg.maintainers[0].name
+        : null
+      plugin.links.author = this.getAuthorLink({
+        bugs: plugin.links.bugs,
+        homepage: plugin.links.homepage,
+        name: pkg.name,
+        npmUsername,
+        repository: pkg.repository,
+      })
+      plugin.author = this.pluginAuthors[pkg.name] || npmUsername
     } catch (e) {
       if (e.response?.status !== 404) {
         this.logger.log(`[${plugin.name}] failed to check registry.npmjs.org for updates (see https://homebridge.io/w/JJSz6 for help) as ${e.message}.`)
@@ -2667,6 +2682,47 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       plugin.links = {}
     }
     return plugin
+  }
+
+  /**
+   * The page a plugin's author links to on its tile. The plugin list's curated
+   * author is a GitHub handle, so it links to that GitHub profile; otherwise the
+   * owner of the first GitHub repository among the repository, homepage and bugs
+   * links stands in for the author, and failing that, the npm user the tile names
+   * links to their npm profile. An npm username is not reliably a GitHub handle,
+   * so it never becomes a GitHub link.
+   */
+  private getAuthorLink({ bugs, homepage, name, npmUsername, repository }: {
+    bugs?: string
+    homepage?: string
+    name: string
+    npmUsername?: string
+    repository?: string | { url?: string }
+  }): string | undefined {
+    const repositoryUrl = typeof repository === 'object'
+      ? repository?.url
+      : repository
+    const githubUser = this.pluginAuthors[name] || this.findGitHubRepo([repositoryUrl, homepage, bugs])?.owner
+    if (githubUser) {
+      return `https://github.com/${encodeURIComponent(githubUser)}`
+    }
+    return npmUsername
+      ? `https://www.npmjs.com/~${encodeURIComponent(npmUsername)}`
+      : undefined
+  }
+
+  /**
+   * The GitHub repository of the first GitHub URL among the candidates, read in
+   * the order given, or null when none of them points to GitHub.
+   */
+  private findGitHubRepo(urls: Array<string | undefined>): { owner: string, repo: string } | null {
+    for (const url of urls) {
+      const match = url?.match(RE_GITHUB_REPO)
+      if (match) {
+        return { owner: match[1], repo: match[2] }
+      }
+    }
+    return null
   }
 
   /**
