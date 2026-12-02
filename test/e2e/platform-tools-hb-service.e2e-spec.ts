@@ -248,16 +248,25 @@ describe('PlatformToolsHbService (e2e)', () => {
     expect(res.body).toContain('red text')
   })
 
-  it('GET /platform-tools/hb-service/log/download (plain download strips color codes split across chunks)', async () => {
+  it.each([
+    ['a 16-color code', '\u001B[0;37m'],
+    ['a 256-color code', '\u001B[38;5;208m'],
+    ['a truecolor code', '\u001B[38;2;255;128;0m'],
+    ['a truecolor code written with colons', '\u001B[38:2::255:128:0m'],
+    ['a private CSI', '\u001B[?25l'],
+    ['an OSC ended by BEL', '\u001B]0;window title\u0007'],
+    ['an OSC hyperlink ended by ST', '\u001B]8;;https://example.com\u001B\\'],
+    ['a character set escape', '\u001B(B'],
+    ['a one-character escape', '\u001B7'],
+  ])('GET /platform-tools/hb-service/log/download (plain download strips %s split across chunks)', async (_name, code) => {
     // The log streams in 64 KiB chunks. Each code here starts a different
     // number of characters before a chunk boundary, so between them they cover
     // every point at which a boundary can cut a code short.
-    const colorCode = '\u001B[0;37m'
     const chunkSize = 64 * 1024
     let sampleLogData = ''
 
-    for (let split = 1; split < colorCode.length; split++) {
-      sampleLogData += `${'a'.repeat(chunkSize * split - sampleLogData.length - split)}${colorCode}`
+    for (let split = 1; split < code.length; split++) {
+      sampleLogData += `${'a'.repeat(chunkSize * split - sampleLogData.length - split)}${code}`
     }
 
     await writeFile(logFilePath, sampleLogData)
@@ -272,7 +281,7 @@ describe('PlatformToolsHbService (e2e)', () => {
 
     expect(res.statusCode).toBe(200)
     expect(res.body).not.toContain('\u001B')
-    expect(res.body).toBe(sampleLogData.replaceAll(colorCode, ''))
+    expect(res.body).toBe(sampleLogData.replaceAll(code, ''))
   })
 
   it('GET /platform-tools/hb-service/log/download (colour=yes preserves ANSI codes)', async () => {

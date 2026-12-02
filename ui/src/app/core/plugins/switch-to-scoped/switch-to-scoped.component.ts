@@ -11,10 +11,10 @@ import { ApiService } from '@/app/core/communication/api.service'
 import { listenUntilDestroyed } from '@/app/core/communication/socket-listener'
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 import { SWITCH_TO_SCOPED_MODAL_DATA } from '@/app/core/modal-data-tokens'
-import { RE_ANSI } from '@/app/core/regex.constants'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { SAVE_AS } from '@/app/core/utilities/file-saver.factory'
-import { hideXtermInputFromScreenReader } from '@/app/core/utilities/log.service'
+import { toPlainLogText } from '@/app/core/utilities/log-render'
+import { hideXtermInputFromScreenReader } from '@/app/core/utilities/terminal-a11y'
 import { TERMINAL_FACTORY } from '@/app/core/utilities/terminal.factory'
 
 @Component({
@@ -60,7 +60,6 @@ export class SwitchToScopedComponent implements OnInit, OnDestroy {
   private fitAddon = this.$terminals.createFitAddon()
   private webLinksAddon = this.$terminals.createWebLinksAddon()
   private errorLog = ''
-  private xtermA11yDisposer: (() => void) | null = null
 
   public readonly moreInfo = '<a href="https://github.com/homebridge/plugins/wiki/Scoped-Plugins" target="_blank"><i class="fas fa-up-right-from-square primary-text"></i></a>'
   public readonly prefix = '<span class="font-monospace">@homebridge-plugins/</span>'
@@ -80,7 +79,7 @@ export class SwitchToScopedComponent implements OnInit, OnDestroy {
     this.io = this.$ws.connectToNamespace('plugins')
     this.termTarget = document.getElementById('plugin-output')!
     this.term.open(this.termTarget)
-    this.xtermA11yDisposer = hideXtermInputFromScreenReader(this.termTarget)
+    hideXtermInputFromScreenReader(this.termTarget)
     // Defer fit() to the next tick. The modal's host element can have
     // zero size on the first tick after open, so calling fit() inline
     // would size the terminal to 0×0 and the user sees a blank pane
@@ -89,10 +88,7 @@ export class SwitchToScopedComponent implements OnInit, OnDestroy {
 
     listenUntilDestroyed(this.destroyRef, this.io.socket).on('stdout', (data: string | Uint8Array) => {
       this.term.write(data)
-      const dataCleaned = data
-        .toString()
-        .replace(RE_ANSI, '')
-        .trimEnd()
+      const dataCleaned = toPlainLogText(data.toString()).trimEnd()
       if (dataCleaned) {
         this.errorLog += `${dataCleaned}\r\n`
       }
@@ -170,7 +166,6 @@ export class SwitchToScopedComponent implements OnInit, OnDestroy {
 
   public ngOnDestroy(): void {
     this.io.end?.()
-    this.xtermA11yDisposer?.()
     this.term.dispose()
   }
 

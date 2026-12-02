@@ -14,7 +14,14 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(accessories): show camera snapshots on tiles and a live view over webrtc, with audio and hevc cameras (#3159)
 - feat(accessories): ios 27 cameras, and a live view straight from the camera over webrtc (#3167)
 - fix(auth): log out only this browser, and add a log out of all devices option (#3169)
-- fix(accessories): hold camera video from the last keyframe until the browser connects, and send h.264 sps/pps with each keyframe, so relayed cameras no longer stay black
+- fix(terminal): emoji and other wide characters take their full width in every terminal.
+- fix(terminal): a selection in any terminal copies in Safari and from the right-click menu, and read-only terminals copy on Ctrl+C.
+- feat(logs): the log view, the plugin log window and the log download share one filter, which reads each line's source from its Homebridge prefix.
+- feat(logs): a plugin picker on the logs page filters the log by source, alongside search.
+- fix(logs): every log reader strips terminal codes through one renderer, and the plain log download strips them across chunk boundaries.
+- feat(logs): the logs page, the dashboard log widget and the plugin log window show the log as selectable page text.
+- fix(logs): the log server ends a session on a disconnect or a failed read, taking off only that session's listeners.
+- fix(logs): each log view streams over a socket of its own, with its own lines, sources and filter.
 
 ### Other Changes
 
@@ -23,6 +30,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(server): stop homebridge before the ui restarts itself after an update
 - ci: run the beta tests once on a smaller set of machines, with a validate result check (#3168)
 - chore(deps): dependency updates
+- refactor(terminal): the screen-reader helper lives beside the terminal factory and patches each terminal once, and SettingsService drops the unused terminal settings Subject.
 - test: check that werift is still the version the camera live view was tested with
 
 ### Homebridge Dependencies

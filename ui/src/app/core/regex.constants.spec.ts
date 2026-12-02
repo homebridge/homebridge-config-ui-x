@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  RE_ANSI,
   RE_CRON_FIELD,
   RE_HAP_NAME_PATTERN,
   RE_HOSTNAME_PLACEHOLDER,
@@ -65,12 +64,6 @@ describe('regex constants', () => {
       ['', false],
     ])('accepts cron field %s: %s', (value, expected) => {
       expect(RE_CRON_FIELD.test(value)).toBe(expected)
-    })
-  })
-
-  describe('RE_ANSI', () => {
-    it('strips the colour codes a log line arrives with', () => {
-      expect('[36m[homebridge][39m started'.replace(RE_ANSI, '')).toBe('[homebridge] started')
     })
   })
 

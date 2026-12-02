@@ -8,6 +8,7 @@ import { CONFIRM_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import {
   fakeApi,
   fakeIoNamespace,
+  fakeTerminals,
   fakeWs,
   locationReload,
   makeAuth,
@@ -89,6 +90,26 @@ describe('testing toolkit', () => {
       expect(fakeWs().getExistingNamespace('status')).toBeUndefined()
     })
 
+    it('opens a new owned namespace on every call, unconnected, and never caches it', () => {
+      const ws = fakeWs()
+
+      const first = ws.connectToOwnedNamespace('log')
+      const second = ws.connectToOwnedNamespace('log')
+
+      expect(second).not.toBe(first)
+      expect(ws.owned).toEqual([first, second])
+      expect(first.socket.connected).toBe(false)
+      expect(ws.getExistingNamespace('log')).toBeUndefined()
+    })
+
+    it('disconnects an owned namespace\'s socket when it ends', () => {
+      const io = fakeWs().connectToOwnedNamespace('log')
+
+      io.end()
+
+      expect(io.socket.disconnect).toHaveBeenCalledOnce()
+    })
+
     it('replays the connected event to a late subscriber', async () => {
       const io = fakeIoNamespace({ connected: false })
       io.markConnected()
@@ -128,6 +149,22 @@ describe('testing toolkit', () => {
       io.socket.respondTo('do-thing', null)
 
       await expect(firstValueFrom(io.request('do-thing'))).resolves.toBeNull()
+    })
+  })
+
+  describe('fakeTerminals', () => {
+    it('opens a terminal as xterm does, with its hidden input inside it, and only once', () => {
+      const xterm = fakeTerminals()
+      xterm.factory.createTerminal({})
+      const terminal = xterm.term()
+      const first = document.createElement('div')
+      const second = document.createElement('div')
+
+      terminal.open(first)
+      terminal.open(second)
+
+      expect(first.querySelector('.xterm .xterm-helper-textarea')).toBe(terminal.textarea)
+      expect(second.childElementCount).toBe(0)
     })
   })
 

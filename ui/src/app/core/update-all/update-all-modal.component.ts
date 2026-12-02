@@ -13,6 +13,7 @@ import { SettingsService } from '@/app/core/ui/settings.service'
 import { UpdateAllItemRowComponent } from '@/app/core/update-all/update-all-item-row.component'
 import { UpdateAllExclusionReason, UpdateAllItemStatus, UpdateAllJournal, UpdateAllJournalItem, UpdateAllPlan, UpdateAllSnapshot } from '@/app/core/update-all/update-all.interfaces'
 import { HttpErrorService } from '@/app/core/utilities/http-error.service'
+import { hideXtermInputFromScreenReader } from '@/app/core/utilities/terminal-a11y'
 import { TERMINAL_FACTORY } from '@/app/core/utilities/terminal.factory'
 
 /** A row on screen: a journal item, or a plan item that is not part of the run */
@@ -612,6 +613,7 @@ export class UpdateAllModalComponent implements OnInit, OnDestroy {
     this.term = this.$terminals.createTerminal(this.$settings.getTerminalOptions({ disableStdin: true }))
     this.term.loadAddon(this.fitAddon)
     this.term.open(target)
+    hideXtermInputFromScreenReader(target)
     this.fitAddon.fit()
   }
 

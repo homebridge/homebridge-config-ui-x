@@ -180,15 +180,59 @@ describe('WsService', () => {
   })
 
   describe('end', () => {
-    it('tells the server to end the session but leaves the listeners alone', () => {
+    it('tells the server to end the session but leaves the listeners and the socket alone', () => {
       const namespace = service.connectToNamespace('status')
 
       namespace.end!()
 
       expect(sockets[0].emitted.at(-1)?.event).toBe('end')
       // The namespace is shared - status feeds the dashboard and every widget -
-      // so wiping listeners when one consumer closes would silence the rest
+      // so wiping listeners or closing the socket when one consumer closes
+      // would silence the rest.
       expect(sockets[0].removeAllListeners).not.toHaveBeenCalled()
+      expect(sockets[0].disconnect).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('a connection of the caller\'s own', () => {
+    it('opens a socket of its own on every call, with the same settings, and never caches it', () => {
+      const first = service.connectToOwnedNamespace('log')
+      const second = service.connectToOwnedNamespace('log')
+
+      expect(second).not.toBe(first)
+      expect(io).toHaveBeenCalledTimes(2)
+      expect(vi.mocked(io).mock.calls.map(([url]) => url)).toEqual([
+        `${environment.api.socket}/log`,
+        `${environment.api.socket}/log`,
+      ])
+      expect(vi.mocked(io).mock.calls[1][1]).toMatchObject({ reconnectionAttempts: 10, reconnectionDelayMax: 30000 })
+      expect(service.getExistingNamespace('log')).toBeUndefined()
+    })
+
+    it('leaves a shared connection to the same namespace alone', () => {
+      const shared = service.connectToNamespace('log')
+
+      const own = service.connectToOwnedNamespace('log')
+
+      expect(own.socket).not.toBe(shared.socket)
+      expect(service.connectToNamespace('log')).toBe(shared)
+    })
+
+    it('replays the connection to a subscriber that arrives late', async () => {
+      const namespace = service.connectToOwnedNamespace('log')
+
+      sockets[0].fire('connect')
+
+      await expect(firstValueFrom(namespace.connected)).resolves.toBeUndefined()
+    })
+
+    it('ends by disconnecting its socket, which the server reads as the end, and sends no end of its own', () => {
+      const namespace = service.connectToOwnedNamespace('log')
+
+      namespace.end()
+
+      expect(sockets[0].disconnect).toHaveBeenCalledOnce()
+      expect(sockets[0].payloadsFor('end')).toEqual([])
     })
   })
 })
