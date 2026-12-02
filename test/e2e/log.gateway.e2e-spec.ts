@@ -278,6 +278,60 @@ describe('LogGateway (e2e)', () => {
     expect(client.listenerCount('end')).toBe(0)
   })
 
+  it('ON /log/tail-log (native) takes off only its own listeners when the session ends', async () => {
+    // The auth guard tracks the socket until its disconnect, which can come after the session ends with `end`.
+    configService.ui.log = { method: 'native', path: logFilePath }
+    logService.setLogMethod()
+    const tracker = vi.fn()
+    client.once('disconnect', tracker)
+
+    logGateway.connect(client, size)
+    await vi.waitFor(() => {
+      expect(client.emit).toHaveBeenCalledWith('live')
+    }, { timeout: 15000, interval: 50 })
+
+    client.emit('end')
+    expect(client.listenerCount('end')).toBe(0)
+    expect(client.listenerCount('disconnect')).toBe(1)
+    expect((logService as any).activeClients.has(client)).toBe(false)
+
+    client.emit('disconnect')
+    expect(tracker).toHaveBeenCalledOnce()
+  })
+
+  it('ON /log/tail-log (tail) takes off only its own listeners when the session ends', async () => {
+    if (platform() === 'win32') {
+      // The PTY path is non-Windows only.
+      return
+    }
+
+    configService.ui.log = { method: 'file', path: logFilePath }
+    logService.setLogMethod()
+    const pty = {
+      onData: vi.fn(() => ({
+        dispose: vi.fn(),
+      })),
+      onExit: vi.fn(() => ({
+        dispose: vi.fn(),
+      })),
+      resize: vi.fn(),
+      kill: vi.fn(),
+    } as any
+    vi.spyOn(nodePtyService, 'spawn').mockReturnValueOnce(pty)
+    const tracker = vi.fn()
+    const otherResize = vi.fn()
+    client.once('disconnect', tracker)
+    client.on('resize', otherResize)
+
+    logGateway.connect(client, size)
+    client.emit('end')
+
+    expect(pty.kill).toHaveBeenCalled()
+    expect(client.listenerCount('resize')).toBe(1)
+    client.emit('disconnect')
+    expect(tracker).toHaveBeenCalledOnce()
+  })
+
   it('ON /log/tail-log (native) cleans up a socket that leaves while the log file is checked', async () => {
     // Regression: the clean-up handler was added only after an `await stat`, so a socket that left in that
     // moment kept its line listener on the shared tail, and stayed in activeClients, for good
@@ -293,6 +347,26 @@ describe('LogGateway (e2e)', () => {
     expect((logService as any).nativeTail?.listenerCount('line') ?? 0).toBe(linesBefore)
     expect((logService as any).activeClients.has(client)).toBe(false)
     expect(client.listenerCount('disconnect')).toBe(0)
+  })
+
+  it('ON /log/tail-log (native) ends the session when the log file cannot be read', async () => {
+    // A directory passes the existence check and the stat, and fails only once it is read.
+    configService.ui.log = { method: 'native', path: process.env.UIX_STORAGE_PATH }
+    logService.setLogMethod()
+    const linesBefore = (logService as any).nativeTail?.listenerCount('line') ?? 0
+    const errorsBefore = (logService as any).nativeTail?.listenerCount('error') ?? 0
+
+    logGateway.connect(client, size)
+    await vi.waitFor(() => {
+      expect(client.emit).toHaveBeenCalledWith('stdout', expect.stringContaining('Failed to read log file: '))
+    }, { timeout: 15000, interval: 50 })
+
+    expect((logService as any).activeClients.has(client)).toBe(false)
+    expect((logService as any).nativeTail.listenerCount('line')).toBe(linesBefore)
+    expect((logService as any).nativeTail.listenerCount('error')).toBe(errorsBefore)
+    expect(client.listenerCount('end')).toBe(0)
+    expect(client.listenerCount('disconnect')).toBe(0)
+    expect(client.emit).not.toHaveBeenCalledWith('live')
   })
 
   it('ON /log/tail-log (not configured)', async () => {

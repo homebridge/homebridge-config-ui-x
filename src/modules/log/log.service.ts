@@ -154,14 +154,14 @@ export class LogService {
         }
       })
 
-      // Cleanup on disconnect
+      // Cleanup on disconnect, taking off only its own listeners.
       const onEnd = () => {
         ending = true
         this.activeClients.delete(client)
         this.discardMessageBuffer(client)
 
-        client.removeAllListeners('end')
-        client.removeAllListeners('disconnect')
+        client.off('end', onEnd)
+        client.off('disconnect', onEnd)
 
         try {
           proc.kill()
@@ -201,21 +201,22 @@ export class LogService {
       })
 
       // Handle resize events
-      client.on('resize', (resize: { rows: number, cols: number }) => {
+      const onResize = (resize: { rows: number, cols: number }) => {
         try {
           term.resize(resize.cols, resize.rows)
         } catch (e) { }
-      })
+      }
+      client.on('resize', onResize)
 
-      // Cleanup on disconnect
+      // Cleanup on disconnect, taking off only its own listeners.
       const onEnd = () => {
         ending = true
         this.activeClients.delete(client)
         this.discardMessageBuffer(client)
 
-        client.removeAllListeners('resize')
-        client.removeAllListeners('end')
-        client.removeAllListeners('disconnect')
+        client.off('resize', onResize)
+        client.off('end', onEnd)
+        client.off('disconnect', onEnd)
 
         try {
           term.kill()
@@ -298,7 +299,9 @@ export class LogService {
     client.once('end', markDisconnected)
     client.once('disconnect', markDisconnected)
 
-    // Read the first 50000 bytes of the log and emit to the client
+    // The read below sends the last 50000 bytes of the log, so it starts that
+    // far from the end, or at the start of a shorter file.
+    let logStartPosition: number
     try {
       const logStats = await stat(this.configService.ui.log.path)
       client.removeListener('end', markDisconnected)
@@ -307,26 +310,9 @@ export class LogService {
         this.activeClients.delete(client)
         return
       }
-      const logStartPosition = logStats.size <= 50000
+      logStartPosition = logStats.size <= 50000
         ? 0
         : logStats.size - 50000
-      const logStream = createReadStream(this.configService.ui.log.path, { start: logStartPosition })
-
-      logStream.on('data', (buffer) => {
-        this.emitMessage(client, buffer.toString('utf8').split('\n').join('\n\r'))
-      })
-
-      logStream.on('end', () => {
-        // The initial dump is done — flush any held partial line right away
-        // (e.g. when the log file does not end with a newline)
-        this.flushMessage(client)
-        logStream.close()
-
-        // The tail of the file is sent, so the client can tell it apart from
-        // the lines that follow, which a screen reader hears. A socket keeps
-        // its emits in order, so every line of the read reaches it first.
-        client.emit('live')
-      })
     } catch (e) {
       client.removeListener('end', markDisconnected)
       client.removeListener('disconnect', markDisconnected)
@@ -366,7 +352,9 @@ export class LogService {
     this.nativeTail.on('line', onLine)
     this.nativeTail.on('error', onError)
 
-    // Cleanup on disconnect
+    // Ends the session when the socket goes or the read fails, taking off only
+    // its own listeners, as others on this socket (the auth guard's tracking
+    // among them) still need the disconnect.
     const onEnd = () => {
       this.activeClients.delete(client)
       this.discardMessageBuffer(client)
@@ -383,12 +371,42 @@ export class LogService {
         this.nativeTail.unwatch()
       }
 
-      client.removeAllListeners('end')
-      client.removeAllListeners('disconnect')
+      client.off('end', onEnd)
+      client.off('disconnect', onEnd)
     }
 
     client.on('end', onEnd)
     client.on('disconnect', onEnd)
+
+    // The read starts once the session can end, so a read that fails has
+    // `onEnd` to call.
+    const logStream = createReadStream(this.configService.ui.log.path, { start: logStartPosition })
+
+    logStream.on('data', (buffer) => {
+      this.emitMessage(client, buffer.toString('utf8').split('\n').join('\n\r'))
+    })
+
+    logStream.on('end', () => {
+      // The initial dump is done, so flush any held partial line right away
+      // (e.g. when the log file does not end with a newline)
+      this.flushMessage(client)
+      logStream.close()
+
+      // The tail of the file is sent, so the client can tell it apart from
+      // the lines that follow, which a screen reader hears. A socket keeps
+      // its emits in order, so every line of the read reaches it first.
+      client.emit('live')
+    })
+
+    // A file that passed the checks above can still fail to read, as a
+    // directory or a file this process may not read does. The session ends
+    // as a disconnect ends it, after saying why, and the log is never marked
+    // live, since no line follows.
+    logStream.on('error', (error) => {
+      this.flushMessage(client)
+      client.emit('stdout', red(`Failed to read log file: ${error.message}\n\r`))
+      onEnd()
+    })
   }
 
   /**
