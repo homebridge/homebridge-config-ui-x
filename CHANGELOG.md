@@ -33,6 +33,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - ci: run the beta tests once on a smaller set of machines, with a validate result check (#3168)
 - chore(deps): dependency updates
 - refactor(terminal): the screen-reader helper lives beside the terminal factory and patches each terminal once, and SettingsService drops the unused terminal settings Subject.
+- test: check that werift is still the version the camera live view was tested with
 
 ### Homebridge Dependencies
 
