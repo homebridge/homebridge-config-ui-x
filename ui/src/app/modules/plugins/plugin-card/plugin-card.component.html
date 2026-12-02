@@ -1,7 +1,26 @@
 <div class="card card-body mb-3">
   <div class="d-flex flex-row justify-content-between">
     <div class="d-flex flex-column me-3 align-items-center justify-content-between">
-      <img alt="" aria-hidden="true" class="plugin-icon-card mb-3" [src]="plugin().icon" (error)="handleIconError()" />
+      <!-- plugin icon: a shortcut to the settings for an admin on an installed plugin, a plain picture on a search result or for anyone else -->
+      @if (isAdmin && plugin().installedVersion && !isSearchResult()) {
+        <button
+          type="button"
+          class="card-link btn btn-link p-0 text-decoration-none plugin-icon-button mb-3"
+          [attr.aria-label]="'plugins.button_settings' | translate"
+          (click)="openSettings()"
+        >
+          <img alt="" aria-hidden="true" class="plugin-icon-card" [src]="plugin().icon" (error)="handleIconError()" />
+        </button>
+      } @else {
+        <img
+          alt=""
+          aria-hidden="true"
+          class="plugin-icon-card mb-3"
+          [src]="plugin().icon"
+          (error)="handleIconError()"
+        />
+      }
+      <!-- // -->
       <!-- supported transport icons: hap + matter, when choosing a plugin to install -->
       @if (isSearchResult()) {
         <div class="transport-icons flex-grow-1 d-flex align-items-center justify-content-center">
@@ -191,7 +210,7 @@
             </button>
           </p>
           <!-- // -->
-          <!-- plugin author and donate modal -->
+          <!-- plugin author, linked to their page, and the donate modal on the heart -->
           <p class="card-text mb-2">
             @if ((plugin().verifiedPlugin || plugin().verifiedPlusPlugin) && plugin().funding) {
               <button
@@ -201,13 +220,16 @@
                 (click)="openFundingModal(plugin())"
               >
                 <i class="fas fa-heart fa-lg me-1 pink-text" aria-hidden="true"></i>
-                <span class="grey-text">&#64;{{ plugin().author }}</span>
               </button>
+            } @else {
+              <i class="fas fa-heart fa-lg me-1 grey-text heart-muted" aria-hidden="true"></i>
             }
-            @if (!((plugin().verifiedPlugin || plugin().verifiedPlusPlugin) && plugin().funding)) {
-              <span class="grey-text">
-                <i class="fas fa-heart fa-lg me-1 heart-muted" aria-hidden="true"></i>&#64;{{ plugin().author }}
-              </span>
+            @if (plugin().links.author) {
+              <a class="grey-text" rel="noopener noreferrer" target="_blank" [href]="plugin().links.author"
+                >&#64;{{ plugin().author }}</a
+              >
+            } @else {
+              <span class="grey-text">&#64;{{ plugin().author }}</span>
             }
           </p>
           <!-- // -->

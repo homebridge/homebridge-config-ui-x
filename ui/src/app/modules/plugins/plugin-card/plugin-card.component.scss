@@ -2,14 +2,22 @@
   min-width: calc(100% - 80px);
 }
 
-// The plugin name and @author lines were plain <a class="card-link"> text that
-// inherited the surrounding .card-text weight (300). The a11y pass turned them
-// into <button class="btn btn-link">, and Bootstrap's .btn forces font-weight:
-// 400, so those lines rendered heavier than the plain version line beneath them.
-// Inherit the weight again so every small-text line in the card matches at 300.
-// (Icons are unaffected — Font Awesome sets its own font-weight on the <i>.)
+// Bootstrap's .btn forces font-weight: 400, so the plugin name, a
+// <button class="btn btn-link">, would render heavier than the plain text
+// lines around it. Inherit the .card-text weight (300) so every small-text
+// line in the card matches. Icons are unaffected, because Font Awesome sets
+// its own font-weight on the <i>.
 .card-link {
   font-weight: inherit;
+}
+
+// The plugin icon is a button for an admin on an installed plugin, and a plain
+// image on a search result or for anyone else. Without the .btn border and line
+// box around the image, the button is exactly the size of the image, so the
+// tile lays out the same whether or not the icon is a button.
+.plugin-icon-button {
+  border: 0;
+  line-height: 0;
 }
 
 .heart-muted {

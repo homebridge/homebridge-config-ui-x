@@ -16,6 +16,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(auth): log out only this browser, and add a log out of all devices option (#3169)
 - fix(accessories): stop relayed camera video staying black (#3175) (@NorthernMan54)
 - feat(logs): selectable log text with a plugin filter, and terminal copy fixes (#3173) (@hjdhjd)
+- feat(plugins): tile icon opens settings, and the author links to their page (#3174) (@hjdhjd)
 
 ### Other Changes
 
