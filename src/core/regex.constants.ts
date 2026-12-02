@@ -91,14 +91,22 @@ export const RE_TRAILING_DATE = /\d{4}-\d{2}-\d{2}$/
 export const RE_STABLE_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 // Terminal output
+// The escape sequences that open with ESC, read by their ECMA-48 class: a CSI
+// to its final byte, a control string (OSC, DCS, SOS, PM or APC) to BEL, ST,
+// the next ESC or the end of its line, an nF escape through its intermediate
+// bytes to its final character, and a one-character Fp, Fe or Fs escape. The
+// UI's log view drops each of these too. Control characters stay, since line
+// endings and tabs are text here.
 // eslint-disable-next-line no-control-regex
-export const RE_ANSI_COLOUR = /\x1B\[(\d{1,3}(;\d{1,2})?)?[mGK]/g
+export const RE_ANSI_COLOUR = /\x1B(?:\[[\x30-\x3F]*[\x20-\x2F]*[\x40-\x7E]|[\]PX^_][^\x07\x1B\x9C\n]*(?:\x07|\x9C|\x1B\\)?|[\x20-\x2F]+[\x30-\x7E]|[\x30-\x7E])/g
 
-// A color code cut short before its final letter, matched from its escape
-// character to the end of the text. A stream that strips color codes chunk by
-// chunk holds this back and finishes it with the next chunk.
+// An escape sequence cut short, matched from its escape character to the end of
+// the text: an ESC alone, a CSI before its final byte, a control string before
+// its end, or an nF escape before its final character. A stream that strips
+// escape sequences chunk by chunk holds this back and finishes it with the next
+// chunk.
 // eslint-disable-next-line no-control-regex
-export const RE_ANSI_COLOUR_UNFINISHED = /^\x1B(?:\[(?:\d{1,3}(?:;\d{0,2})?)?)?$/
+export const RE_ANSI_COLOUR_UNFINISHED = /^\x1B(?:\[[\x30-\x3F]*[\x20-\x2F]*|[\]PX^_][^\x07\x1B\x9C\n]*|[\x20-\x2F]*)$/
 
 // Log lines written by the hb-service supervisor, which carry level tags in
 // the form `[HB Supervisor]<ansi reset> [LEVEL] message`. Scoped to the

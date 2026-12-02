@@ -1,7 +1,9 @@
 import type { FakeSettings } from '@/testing'
 
+import { signal } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { provideRouter } from '@angular/router'
+import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LogService } from '@/app/core/utilities/log.service'
@@ -13,20 +15,49 @@ import { makeAuth, makeSettings, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
- * The two full-screen terminal pages: the Homebridge log, and the shell.
+ * A stand-in for the log service. The source filter's signals behave as the
+ * service keeps them, so the picker can be driven through the fake and checked
+ * on screen, and the log view on the page draws whatever `updates` sends.
+ */
+function fakeLogService() {
+  const selectedSources = signal<ReadonlySet<string>>(new Set())
+  return {
+    startLog: vi.fn(),
+    updates: new Subject(),
+    setSearchFilter: vi.fn(),
+    clearSearchFilter: vi.fn(),
+    downloadLogFile: vi.fn(async () => undefined),
+    truncateLogFile: vi.fn(async () => undefined),
+    sources: signal<readonly string[]>([]),
+    selectedSources,
+    toggleSourceFilter: vi.fn((source: string) => {
+      const sources = new Set(selectedSources())
+      if (!sources.delete(source)) {
+        sources.add(source)
+      }
+      selectedSources.set(sources)
+    }),
+    clearSourceFilter: vi.fn(() => selectedSources.set(new Set())),
+  }
+}
+
+/**
+ * The full-screen pages that show a terminal's output: the Homebridge log, and
+ * the shell.
  *
- * Neither draws anything itself - both hand a target element to a service that
- * owns the xterm instance - so what is actually under test is the surrounding
- * behaviour: which body classes are set so the page is not briefly white on a
- * black terminal, the fade timings that `canDeactivate` waits for, and (on the
- * log page) the three-character minimum on the search box.
+ * Neither draws the output itself - the log page holds the log view, which
+ * draws what the log service sends, and the shell page hands a target element
+ * to a service that owns the xterm instance - so what is actually under test is
+ * the surrounding behavior: which body classes are set so the page is not
+ * briefly white on a black log, the fade timings that `canDeactivate` waits
+ * for, and (on the log page) the three-character minimum on the search box.
  *
- * The services are faked rather than mocked at the xterm level: everything these
- * pages do goes through a handful of their methods.
+ * The services are faked: everything these pages do goes through a handful of
+ * their methods.
  */
 describe('the terminal pages', () => {
   let settings: FakeSettings
-  let log: Record<string, ReturnType<typeof vi.fn>>
+  let log: ReturnType<typeof fakeLogService>
   let terminal: Record<string, ReturnType<typeof vi.fn>>
   let navigationGuard: { canDeactivate: ReturnType<typeof vi.fn>, handleBeforeUnload: ReturnType<typeof vi.fn> }
 
@@ -43,15 +74,7 @@ describe('the terminal pages', () => {
   } = {}) {
     TestBed.resetTestingModule()
     settings = makeSettings(options.settings)
-    log = {
-      startTerminal: vi.fn(),
-      destroyTerminal: vi.fn(),
-      setSearchFilter: vi.fn(),
-      clearSearchFilter: vi.fn(),
-      scrollToBottom: vi.fn(),
-      downloadLogFile: vi.fn(async () => undefined),
-      truncateLogFile: vi.fn(async () => undefined),
-    }
+    log = fakeLogService()
     terminal = {
       startTerminal: vi.fn(),
       reconnectTerminal: vi.fn(),
@@ -70,6 +93,7 @@ describe('the terminal pages', () => {
     }
 
     TestBed.configureTestingModule({
+      imports: [type],
       providers: [
         provideRouter([]),
         provideTestTranslate(),
@@ -78,11 +102,13 @@ describe('the terminal pages', () => {
           auth: makeAuth(),
           toastr: toastrStub(),
         }),
-        { provide: LogService, useValue: log },
         { provide: TerminalService, useValue: terminal },
         { provide: TerminalNavigationGuardService, useValue: navigationGuard },
       ],
     })
+    // The log page provides its own log service, and TestBed replaces a component's own provider only in a component
+    // the testing module imports, so the page is imported above and the fake replaces its provider.
+    TestBed.overrideProvider(LogService, { useValue: log })
 
     options.arrange?.()
 
@@ -120,13 +146,17 @@ describe('the terminal pages', () => {
       expect(settings.setPageTitle).toHaveBeenCalledWith('menu.linux.label_logs')
     })
 
-    it('hands the log service a target and read-only options', async () => {
+    it('starts the log with nothing filtered', async () => {
       await open(LogsComponent)
 
-      // Logs cannot be typed into, and an enabled stdin would make the hidden
-      // xterm textarea a tab stop on a page with nothing to type into
-      expect(settings.getTerminalOptions).toHaveBeenCalledWith({ disableStdin: true })
-      expect(log.startTerminal).toHaveBeenCalled()
+      expect(log.startLog).toHaveBeenCalledWith()
+    })
+
+    it('shows the log in the log view, inside the element that fades', async () => {
+      const { fixture } = await open(LogsComponent)
+
+      // `canDeactivate` fades `#log-output`, so the log has to be inside it.
+      expect(fixture.nativeElement.querySelector('#log-output app-log-view')).not.toBeNull()
     })
 
     it('paints the page black behind a dark terminal', async () => {
@@ -166,15 +196,6 @@ describe('the terminal pages', () => {
       })
 
       expect(bodyClasses()).not.toContain('theme-transition')
-    })
-
-    it('tears the terminal down when the page closes', async () => {
-      await open(LogsComponent)
-
-      TestBed.resetTestingModule()
-
-      // The terminal holds a socket to the server tailing a file
-      expect(log.destroyTerminal).toHaveBeenCalled()
     })
   })
 
@@ -248,7 +269,7 @@ describe('the terminal pages', () => {
       page.form.setValue({ query: 'ho' })
       await vi.advanceTimersByTimeAsync(500)
 
-      // Nothing was filtered, so there is nothing to clear or scroll
+      // Nothing was filtered, so there is nothing to clear
       expect(log.clearSearchFilter).not.toHaveBeenCalled()
     })
 
@@ -289,7 +310,7 @@ describe('the terminal pages', () => {
       await vi.advanceTimersByTimeAsync(10)
 
       expect(page.showSearchBar()).toBe(true)
-      expect(log.scrollToBottom).toHaveBeenCalled()
+      expect(document.activeElement).toBe(page.searchInput()?.nativeElement)
     })
 
     it('clears the filter when the search bar is closed again', async () => {
@@ -329,6 +350,92 @@ describe('the terminal pages', () => {
       // reimplement either
       expect(log.downloadLogFile).toHaveBeenCalled()
       expect(log.truncateLogFile).toHaveBeenCalled()
+    })
+  })
+
+  describe('filtering the log by plugin', () => {
+    /** The picker's items, in order, as a screen reader would list them. */
+    function items(fixture: { nativeElement: HTMLElement }): HTMLButtonElement[] {
+      return [
+        ...fixture.nativeElement.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]'),
+      ]
+    }
+
+    function toggle(fixture: { nativeElement: HTMLElement }): HTMLButtonElement {
+      return fixture.nativeElement.querySelector<HTMLButtonElement>('#logs-sources-toggle')!
+    }
+
+    it('lists every source the log service has read, after the reset', async () => {
+      const { fixture } = await open(LogsComponent, {
+        arrange: () => log.sources.set(['Homebridge', 'Kitchen']),
+      })
+
+      expect(items(fixture).map(item => item.textContent!.trim())).toEqual(['logs.all_plugins', 'Homebridge', 'Kitchen'])
+      // Nothing is selected, so every source shows
+      expect(items(fixture).map(item => item.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
+    })
+
+    it('toggles a source from its item', async () => {
+      const { fixture } = await open(LogsComponent, {
+        arrange: () => log.sources.set(['Homebridge', 'Kitchen']),
+      })
+
+      items(fixture)[2].click()
+      fixture.detectChanges()
+
+      expect(log.toggleSourceFilter).toHaveBeenCalledWith('Kitchen')
+      expect(items(fixture).map(item => item.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true'])
+    })
+
+    it('shows how many sources are selected on the button, not by color alone', async () => {
+      const { fixture } = await open(LogsComponent, {
+        arrange: () => log.sources.set(['Hallway', 'Homebridge', 'Kitchen']),
+      })
+      expect(toggle(fixture).querySelector('.badge')).toBeNull()
+      expect(toggle(fixture).getAttribute('aria-label')).toBe('logs.filter_plugins')
+
+      log.toggleSourceFilter('Kitchen')
+      log.toggleSourceFilter('Hallway')
+      fixture.detectChanges()
+
+      expect(toggle(fixture).querySelector('.badge')!.textContent!.trim()).toBe('2')
+      expect(toggle(fixture).getAttribute('aria-label')).toBe('logs.filter_plugins_active')
+    })
+
+    it('shows every source again from the reset', async () => {
+      const { fixture } = await open(LogsComponent, {
+        arrange: () => log.sources.set(['Homebridge', 'Kitchen']),
+      })
+      log.toggleSourceFilter('Kitchen')
+      fixture.detectChanges()
+
+      items(fixture)[0].click()
+      fixture.detectChanges()
+
+      expect(log.clearSourceFilter).toHaveBeenCalled()
+      expect(toggle(fixture).querySelector('.badge')).toBeNull()
+      expect(items(fixture)[0].getAttribute('aria-checked')).toBe('true')
+    })
+
+    it('keeps the menu open while sources are picked', async () => {
+      // Picking several sources one after another would otherwise mean opening
+      // the menu again for each one
+      const { fixture } = await open(LogsComponent, {
+        arrange: () => log.sources.set(['Homebridge', 'Kitchen']),
+      })
+      const menu = fixture.nativeElement.querySelector('.logs-sources-menu') as HTMLElement
+      toggle(fixture).click()
+      fixture.detectChanges()
+      expect(menu.classList).toContain('show')
+
+      const item = items(fixture)[2]
+      item.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      item.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+      item.click()
+      await new Promise(resolve => setTimeout(resolve, 0))
+      fixture.detectChanges()
+
+      expect(menu.classList).toContain('show')
     })
   })
 

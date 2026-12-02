@@ -13,6 +13,15 @@ export interface IoNamespace {
   end?: () => void
 }
 
+/**
+ * A connection to a namespace that one caller opens for itself, never shared or cached. Its `end` disconnects the
+ * socket, which the server reads as the end of the session.
+ */
+export interface OwnedIoNamespace extends IoNamespace {
+  connected: ReplaySubject<void>
+  end: () => void
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -48,22 +57,17 @@ export class WsService {
     }
 
     /* first time connecting to namespace */
-    const io = this.establishConnectionToNamespace(namespace)
-    io.connected = new ReplaySubject<void>(1)
+    const io: IoNamespace = this.establishConnectionToNamespace(namespace)
 
-    // Wait for the connection and broadcast when ready
-    io.socket.on('connect', () => {
-      io.connected!.next()
-    })
-
-    // Define end function. We deliberately do NOT call removeAllListeners()
-    // or complete() the shared `connected` ReplaySubject here — the
+    // Define end function. It only tells the server the session is over. We
+    // deliberately do NOT disconnect the socket, call removeAllListeners()
+    // or complete() the shared `connected` ReplaySubject here, as the
     // namespace is cached and shared across multiple components (e.g. the
     // `status` socket feeds StatusComponent and every status widget;
-    // `child-bridges` feeds accessories, plugins, plugin-card). Wiping
-    // listeners or completing the subject when one consumer closes would
-    // silence every other consumer. Each consumer must therefore manage
-    // its own listener teardown.
+    // `child-bridges` feeds accessories, plugins, plugin-card). Closing the
+    // socket, wiping listeners or completing the subject when one consumer
+    // closes would silence every other consumer. Each consumer must
+    // therefore manage its own listener teardown.
     io.end = () => {
       io.socket.emit('end')
     }
@@ -71,6 +75,24 @@ export class WsService {
     // Cache the connection
     this.namespaceConnectionCache[namespace] = io
     return io
+  }
+
+  /**
+   * Open a connection to a namespace of the caller's own, on a socket no
+   * other caller shares. It is never cached, so each call opens another, and
+   * its `end` disconnects the socket, which is how the server learns the
+   * caller is gone.
+   *
+   * @param namespace
+   */
+  public connectToOwnedNamespace(namespace: string): OwnedIoNamespace {
+    const io = this.establishConnectionToNamespace(namespace)
+    return {
+      ...io,
+      end: () => {
+        io.socket.disconnect()
+      },
+    }
   }
 
   // There is deliberately no "push the rotated token onto cached sockets" step.
@@ -85,10 +107,13 @@ export class WsService {
   }
 
   /**
-   * Establish a connection to the namespace
+   * Establish a connection to the namespace: its socket, its `request`, and
+   * its `connected`, which replays the latest connect to a late subscriber.
+   * How the connection ends is the caller's, as a shared one and an owned one
+   * end differently.
    * @param namespace
    */
-  private establishConnectionToNamespace(namespace: string): IoNamespace {
+  private establishConnectionToNamespace(namespace: string): Omit<OwnedIoNamespace, 'end'> {
     const socket: Socket = this.$socketFactory(`${environment.api.socket}/${namespace}`, {
       // Sent in the handshake payload rather than the URL. A token in the query
       // string is recorded by reverse proxies, access logs and monitoring, and
@@ -121,7 +146,14 @@ export class WsService {
       })
     })
 
+    // Wait for the connection and broadcast when ready.
+    const connected = new ReplaySubject<void>(1)
+    socket.on('connect', () => {
+      connected.next()
+    })
+
     return {
+      connected,
       socket,
       request,
     }
