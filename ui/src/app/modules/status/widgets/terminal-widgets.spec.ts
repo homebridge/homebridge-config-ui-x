@@ -61,7 +61,6 @@ describe('the terminal widgets', () => {
 
     log = {
       startLog: vi.fn(),
-      stopLog: vi.fn(),
       updates: new Subject(),
       setSearchFilter: vi.fn(),
       clearSearchFilter: vi.fn(),
@@ -86,6 +85,7 @@ describe('the terminal widgets', () => {
     }
 
     TestBed.configureTestingModule({
+      imports: [type],
       providers: [
         provideTestTranslate(),
         provideFakes({
@@ -93,11 +93,13 @@ describe('the terminal widgets', () => {
           auth: makeAuth(),
           toastr: toastrStub(),
         }),
-        { provide: LogService, useValue: log },
         { provide: TerminalService, useValue: terminal },
         { provide: TerminalNavigationGuardService, useValue: navigationGuard },
       ],
     })
+    // The log widget provides its own log service, and TestBed replaces a component's own provider only in a component
+    // the testing module imports, so the widget is imported above and the fake replaces its provider.
+    TestBed.overrideProvider(LogService, { useValue: log })
 
     TestBed.overrideComponent(type as any, {
       set: {
@@ -206,30 +208,6 @@ describe('the terminal widgets', () => {
 
       expect(log.downloadLogFile).toHaveBeenCalled()
       expect(log.truncateLogFile).toHaveBeenCalled()
-    })
-
-    it('clears a search filter it set on the way out', async () => {
-      const { widget } = await open(HomebridgeLogsWidgetComponent)
-      widget.onSubmit({ query: 'homebridge' })
-      expect(widget.showExitButton()).toBe(true)
-      log.clearSearchFilter.mockClear()
-
-      TestBed.resetTestingModule()
-
-      // The filter lives on a service the full Logs page shares, so leaving it
-      // set opens that page already filtered with nothing to explain why
-      expect(log.clearSearchFilter).toHaveBeenCalled()
-      expect(log.stopLog).toHaveBeenCalled()
-    })
-
-    it('does not clear a filter it never set', async () => {
-      await open(HomebridgeLogsWidgetComponent)
-      log.clearSearchFilter.mockClear()
-
-      TestBed.resetTestingModule()
-
-      // The user may have a filter running on the Logs page itself
-      expect(log.clearSearchFilter).not.toHaveBeenCalled()
     })
 
     it('keeps the log inside the box gridster leaves alone, so selecting text never drags the widget', async () => {

@@ -90,6 +90,26 @@ describe('testing toolkit', () => {
       expect(fakeWs().getExistingNamespace('status')).toBeUndefined()
     })
 
+    it('opens a new owned namespace on every call, unconnected, and never caches it', () => {
+      const ws = fakeWs()
+
+      const first = ws.connectToOwnedNamespace('log')
+      const second = ws.connectToOwnedNamespace('log')
+
+      expect(second).not.toBe(first)
+      expect(ws.owned).toEqual([first, second])
+      expect(first.socket.connected).toBe(false)
+      expect(ws.getExistingNamespace('log')).toBeUndefined()
+    })
+
+    it('disconnects an owned namespace\'s socket when it ends', () => {
+      const io = fakeWs().connectToOwnedNamespace('log')
+
+      io.end()
+
+      expect(io.socket.disconnect).toHaveBeenCalledOnce()
+    })
+
     it('replays the connected event to a late subscriber', async () => {
       const io = fakeIoNamespace({ connected: false })
       io.markConnected()

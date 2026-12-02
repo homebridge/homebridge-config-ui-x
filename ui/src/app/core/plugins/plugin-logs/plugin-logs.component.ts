@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit, signal } from '@angular/core'
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
@@ -23,9 +23,11 @@ interface LoggedConfigBlock {
   standalone: true,
   templateUrl: './plugin-logs.component.html',
   styleUrl: './plugin-logs.component.scss',
+  // The window's own log, filtered to the plugin, which closes with it.
+  providers: [LogService],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PluginLogsComponent implements OnInit, OnDestroy {
+export class PluginLogsComponent implements OnInit {
   // Injected dependencies
   private $activeModal = inject(NgbActiveModal)
   private $api = inject(ApiService)
@@ -50,10 +52,6 @@ export class PluginLogsComponent implements OnInit, OnDestroy {
   // Lifecycle
   public ngOnInit(): void {
     void this.getPluginLog()
-  }
-
-  public ngOnDestroy(): void {
-    this.$log.stopLog()
   }
 
   // Public methods

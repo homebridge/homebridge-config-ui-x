@@ -1,20 +1,27 @@
 import type { LogFilter } from '@/app/core/utilities/log-lines'
-import type { LogService, LogUpdate } from '@/app/core/utilities/log.service'
+import type { LogUpdate } from '@/app/core/utilities/log.service'
 import type { FakeApi, FakeIoNamespace, FakeModalService, FakeToastr, FakeWs } from '@/testing'
+import type { ComponentFixture } from '@angular/core/testing'
 import type { Subscription } from 'rxjs'
 
 import { TestBed } from '@angular/core/testing'
+import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ConfirmComponent } from '@/app/core/components/confirm/confirm.component'
-import { CONFIRM_MODAL_DATA } from '@/app/core/modal-data-tokens'
+import { CONFIRM_MODAL_DATA, PLUGIN_LOGS_MODAL_DATA } from '@/app/core/modal-data-tokens'
+import { PluginLogsComponent } from '@/app/core/plugins/plugin-logs/plugin-logs.component'
 import { SAVE_AS } from '@/app/core/utilities/file-saver.factory'
-import { fakeApi, fakeSaveAs, fakeWs, modalServiceSpy, toastrStub } from '@/testing'
+import { LogService } from '@/app/core/utilities/log.service'
+import { LogsComponent } from '@/app/modules/logs/logs.component'
+import { HomebridgeLogsWidgetComponent } from '@/app/modules/status/widgets/homebridge-logs-widget/homebridge-logs-widget.component'
+import { activeModalStub, fakeApi, fakeSaveAs, fakeWs, makeAuth, makePlugin, makeSettings, makeWidget, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
- * LogService: the one place the log is streamed, filtered, downloaded and truncated. The log view, the dashboard
- * widget and the plugin log window each draw what its `updates` stream sends, so these specs read that stream.
+ * LogService: the one place the log is streamed, filtered, downloaded and truncated. The logs page, the dashboard
+ * widget and the plugin log window each hold one of their own, and each draws what its `updates` stream sends, so these
+ * specs read that stream.
  *
  * It must emit `tail-log` exactly once per connection, or every line arrives twice.
  */
@@ -42,7 +49,6 @@ describe('logService', () => {
     TestBed.resetTestingModule()
     saveAs = fakeSaveAs()
     ws = fakeWs()
-    io = ws.namespace('log', { connected: false })
     api = fakeApi()
     toastr = toastrStub()
     modal = modalServiceSpy()
@@ -52,13 +58,14 @@ describe('logService', () => {
         provideTestTranslate(),
         provideFakes({ api, ws, toastr, modal }),
         { provide: SAVE_AS, useValue: saveAs },
+        LogService,
       ],
     })
 
-    const { LogService } = await import('@/app/core/utilities/log.service')
     service = TestBed.inject(LogService)
     watch()
     service.startLog(options.filter)
+    io = ws.owned.at(-1)!
     return service
   }
 
@@ -150,10 +157,11 @@ describe('logService', () => {
     vi.useRealTimers()
   })
 
-  it('connects to the log namespace', async () => {
+  it('connects to the log namespace on a socket of its own', async () => {
     await start()
 
-    expect(ws.connectToNamespace).toHaveBeenCalledWith('log')
+    expect(ws.connectToOwnedNamespace).toHaveBeenCalledWith('log')
+    expect(ws.connectToNamespace).not.toHaveBeenCalled()
   })
 
   it('asks for the log exactly once per connection', async () => {
@@ -582,19 +590,6 @@ describe('logService', () => {
         logged('Hallway', 'two'),
       ])
     })
-
-    it('starts with only the sources it was opened for, and no search', async () => {
-      // A second holder of the shared service replaces the filter rather than
-      // merging into whatever the first one left
-      await start()
-      service.setSearchFilter('homekit')
-      service.toggleSourceFilter('Hallway')
-
-      service.startLog(sourcesFilter('Kitchen'))
-
-      expect(service.getSearchFilter()).toBeNull()
-      expect(service.selectedSources()).toEqual(new Set(['Kitchen']))
-    })
   })
 
   describe('reconnecting', () => {
@@ -938,60 +933,223 @@ describe('logService', () => {
     })
   })
 
-  describe('stopping', () => {
-    it('detaches its listeners before ending the socket', async () => {
-      // The socket is cached and outlives this log, so a listener left
-      // behind keeps feeding a view that is gone.
+  describe('closing with its view', () => {
+    it('takes every listener off its socket, then disconnects it', async () => {
+      // The socket is this log's alone, and disconnecting it is what tells the server to stop streaming.
       await start()
       connect()
 
-      service.stopLog()
+      service.ngOnDestroy()
 
       expect(io.socket.handlers('stdout')).toEqual([])
       expect(io.socket.handlers('disconnect')).toEqual([])
       expect(io.socket.handlers('live')).toEqual([])
-      expect(io.end).toHaveBeenCalled()
+      expect(io.end).toHaveBeenCalledOnce()
+      expect(io.socket.disconnect).toHaveBeenCalledOnce()
+      expect(vi.mocked(io.socket.removeAllListeners).mock.invocationCallOrder[0])
+        .toBeLessThan(vi.mocked(io.socket.disconnect).mock.invocationCallOrder[0])
     })
 
-    it('forgets the buffer and the filter', async () => {
+    it('stops asking for the log on a reconnect', async () => {
       await start()
       connect()
-      stdout('a line\n\r')
-      service.setSearchFilter('line')
 
-      service.stopLog()
+      service.ngOnDestroy()
+      io.connected.next()
 
-      expect(service.getSearchFilter()).toBeNull()
-      watch()
-      expect(updates).toEqual([
-        { kind: 'redraw', lines: [], tail: '' },
-      ])
+      expect(io.socket.payloadsFor('tail-log')).toHaveLength(1)
     })
 
-    it('forgets the sources seen and selected', async () => {
-      await start({
-        filter: sourcesFilter('Kitchen'),
-      })
-      connect()
-      stdout(`${logged('Hallway', 'one')}\n\r`)
-
-      service.stopLog()
-
-      expect(service.selectedSources()).toEqual(new Set())
-      expect(service.sources()).toEqual([])
-    })
-
-    it('can be started again afterwards', async () => {
-      // `destroy$` has to be replaced rather than just completed
+    it('opens no connection when started once its view is gone', async () => {
+      // A host can start its log after a request or a timer, and a connection opened then would never close.
       await start()
-      connect()
-      service.stopLog()
+      service.ngOnDestroy()
 
       service.startLog()
 
-      // The replayed `connected` value reaches the new subscription, which it
-      // could not if `destroy$` had merely been completed rather than replaced
-      expect(io.socket.payloadsFor('tail-log')).toHaveLength(2)
+      expect(ws.connectToOwnedNamespace).toHaveBeenCalledOnce()
     })
+
+    it('closes without a fuss when it never started', async () => {
+      TestBed.resetTestingModule()
+      ws = fakeWs()
+      TestBed.configureTestingModule({
+        providers: [
+          provideTestTranslate(),
+          provideFakes({
+            api: fakeApi(),
+            ws,
+            toastr: toastrStub(),
+            modal: modalServiceSpy(),
+          }),
+          LogService,
+        ],
+      })
+
+      expect(() => TestBed.inject(LogService).ngOnDestroy()).not.toThrow()
+      expect(ws.connectToOwnedNamespace).not.toHaveBeenCalled()
+    })
+  })
+})
+
+/**
+ * Each host of the log view provides a log of its own, over a socket of its own. These build the real hosts with the
+ * real log service and nothing standing in for it, so a host that loses its provider fails here, as it would in the
+ * app, where nothing else provides one.
+ */
+describe('each view\'s own log', () => {
+  let ws: FakeWs
+  let api: FakeApi
+
+  /** A host, and the log it provides itself. */
+  interface Host {
+    destroy: () => void
+    log: LogService
+    /** The text of each line the host's view shows, as its log's updates draw it. */
+    shown: () => string[]
+  }
+
+  function host<T>(fixture: ComponentFixture<T>): Host {
+    const log = fixture.componentRef.injector.get(LogService)
+    let shown: string[] = []
+    log.updates.subscribe((update) => {
+      switch (update.kind) {
+        case 'redraw':
+          shown = update.lines.map(line => line.text)
+          return
+        case 'append':
+          shown.push(...update.lines.map(line => line.text))
+      }
+    })
+    return {
+      destroy: () => fixture.destroy(),
+      log,
+      shown: () => shown,
+    }
+  }
+
+  function openPage(): Host {
+    const fixture = TestBed.createComponent(LogsComponent)
+    fixture.detectChanges()
+    return host(fixture)
+  }
+
+  /** Opens the dashboard widget, which starts its log on a timer once the dashboard has laid it out. */
+  function openWidget(): ComponentFixture<HomebridgeLogsWidgetComponent> {
+    const fixture = TestBed.createComponent(HomebridgeLogsWidgetComponent)
+    fixture.componentRef.setInput('widget', makeWidget({ component: 'HomebridgeLogsWidgetComponent' }))
+    fixture.componentInstance.resizeEvent = new Subject()
+    fixture.componentInstance.configureEvent = new Subject()
+    fixture.detectChanges()
+    return fixture
+  }
+
+  /** Opens the plugin log window, which starts its log once it has the plugin's config. */
+  function openPluginWindow(): ComponentFixture<PluginLogsComponent> {
+    const fixture = TestBed.createComponent(PluginLogsComponent)
+    fixture.detectChanges()
+    return fixture
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    TestBed.resetTestingModule()
+    ws = fakeWs()
+    api = fakeApi()
+    api.respond('get', '/config-editor/plugin/homebridge-test', [
+      { platform: 'TestPlatform', name: 'Kitchen' },
+    ])
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideTestTranslate(),
+        provideFakes({
+          activeModal: activeModalStub(),
+          api,
+          auth: makeAuth(),
+          modal: modalServiceSpy(),
+          settings: makeSettings(),
+          toastr: toastrStub(),
+          ws,
+        }),
+        {
+          provide: PLUGIN_LOGS_MODAL_DATA,
+          useValue: {
+            plugin: makePlugin({ name: 'homebridge-test' }),
+          },
+        },
+      ],
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('gives each view a log and a socket of its own, and closing one leaves the others streaming', async () => {
+    const page = openPage()
+    const pluginWindow = host(openPluginWindow())
+    await vi.advanceTimersByTimeAsync(0)
+    const widget = host(openWidget())
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(ws.connectToOwnedNamespace.mock.calls).toEqual([
+      ['log'],
+      ['log'],
+      ['log'],
+    ])
+    expect(ws.connectToNamespace).not.toHaveBeenCalled()
+    expect(new Set([page.log, pluginWindow.log, widget.log]).size).toBe(3)
+    const [pageSocket, windowSocket, widgetSocket] = ws.owned.map(io => io.socket)
+    for (const io of ws.owned) {
+      io.markConnected()
+    }
+
+    // Each reads its own socket, through its own filter.
+    widgetSocket.fire('stdout', 'on the widget\n\r')
+    pageSocket.fire('stdout', 'on the page\n\rmore of the page\n\r')
+    page.log.setSearchFilter('more')
+    expect(widget.shown()).toEqual(['on the widget'])
+    expect(page.shown()).toEqual(['more of the page'])
+    expect(widget.log.getSearchFilter()).toBeNull()
+    expect(pluginWindow.log.selectedSources()).toEqual(new Set(['Kitchen', 'homebridge-test']))
+    expect(page.log.selectedSources()).toEqual(new Set())
+
+    widget.destroy()
+
+    expect(widgetSocket.disconnect).toHaveBeenCalledOnce()
+    expect(pageSocket.disconnect).not.toHaveBeenCalled()
+    expect(windowSocket.disconnect).not.toHaveBeenCalled()
+    pageSocket.fire('stdout', 'more still on the page\n\r')
+    expect(page.shown()).toEqual(['more of the page', 'more still on the page'])
+
+    page.destroy()
+    pluginWindow.destroy()
+    expect(ws.owned.every(io => io.socket.disconnect.mock.calls.length === 1)).toBe(true)
+  })
+
+  it('opens no connection for a plugin window closed before the plugin\'s config arrives', async () => {
+    let answer!: (blocks: unknown[]) => void
+    api.respond('get', '/config-editor/plugin/homebridge-test', () => new Promise((resolve) => {
+      answer = resolve
+    }))
+    const pluginWindow = openPluginWindow()
+
+    pluginWindow.destroy()
+    answer([
+      { platform: 'TestPlatform' },
+    ])
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(ws.connectToOwnedNamespace).not.toHaveBeenCalled()
+  })
+
+  it('opens no connection for a widget removed before it starts its log', async () => {
+    const widget = openWidget()
+
+    widget.destroy()
+    await vi.advanceTimersByTimeAsync(200)
+
+    expect(ws.connectToOwnedNamespace).not.toHaveBeenCalled()
   })
 })

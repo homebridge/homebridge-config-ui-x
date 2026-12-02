@@ -2,7 +2,7 @@ import type { LogFilter, LogLine } from '@/app/core/utilities/log-lines'
 import type { Observable } from 'rxjs'
 
 import { HttpResponse } from '@angular/common/http'
-import { computed, createEnvironmentInjector, EnvironmentInjector, inject, Injectable, signal } from '@angular/core'
+import { computed, createEnvironmentInjector, EnvironmentInjector, inject, Injectable, OnDestroy, signal } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslateService } from '@ngx-translate/core'
 import { ToastrService } from 'ngx-toastr'
@@ -10,7 +10,7 @@ import { defer, Subject } from 'rxjs'
 import { startWith, takeUntil } from 'rxjs/operators'
 
 import { ApiService } from '@/app/core/communication/api.service'
-import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
+import { OwnedIoNamespace, WsService } from '@/app/core/communication/ws.service'
 import { ConfirmComponent } from '@/app/core/components/confirm/confirm.component'
 import { CONFIRM_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { SAVE_AS } from '@/app/core/utilities/file-saver.factory'
@@ -38,10 +38,14 @@ export const MAX_LINES = 10000
 // the pty they run the command in, and production always runs the native method, which reads none.
 const TAIL_LOG_SIZE = { cols: 80, rows: 24 }
 
-@Injectable({
-  providedIn: 'root',
-})
-export class LogService {
+/**
+ * The log one view shows: its stream, its lines, its sources and its filter. Each host of the log view provides its
+ * own, which streams over a connection of its own and closes it when the host goes, so views open at once share none
+ * of it, and closing one leaves the others streaming. That is also why it names no injector to be provided in.
+ */
+// eslint-disable-next-line angular/use-injectable-provided-in
+@Injectable()
+export class LogService implements OnDestroy {
   private $saveAs = inject(SAVE_AS)
   private injector = inject(EnvironmentInjector)
   private $api = inject(ApiService)
@@ -49,8 +53,9 @@ export class LogService {
   private $toastr = inject(ToastrService)
   private $translate = inject(TranslateService)
   private $ws = inject(WsService)
-  private io!: IoNamespace
-  private destroy$ = new Subject<void>()
+  private io: OwnedIoNamespace | null = null
+  private destroyed = false
+  private readonly destroy$ = new Subject<void>()
   private readonly changes = new Subject<LogUpdate>()
 
   // The lines received, oldest first, and how many of them each source has, so a source leaves the list once its
@@ -64,7 +69,7 @@ export class LogService {
   // on are new.
   private live = false
 
-  // The one filter that the view, the plugin log window and the download all apply.
+  // The one filter that this log's view and its download apply.
   private readonly filter = signal<LogFilter>(NO_LOG_FILTER)
 
   /** The sources selected in the filter, where none selected means every source. */
@@ -93,18 +98,24 @@ export class LogService {
    * @param filter - the filter to start with, where the default passes every line
    */
   public startLog(filter: LogFilter = NO_LOG_FILTER): void {
-    // Each start sets the whole filter, so a view never starts with a search or a selection that an earlier one left.
+    // A host can start its log after a request or a timer, by when it may be gone, and a connection opened then would
+    // have nothing left to close it.
+    if (this.destroyed) {
+      return
+    }
+
     this.filter.set(filter)
 
-    // Connect to the websocket endpoint
-    this.io = this.$ws.connectToNamespace('log')
+    // Connect to the websocket endpoint, on a socket of this log's own.
+    const io = this.$ws.connectToOwnedNamespace('log')
+    this.io = io
 
     // Start the log session when the socket is connected.
-    // `IoNamespace.connected` is a ReplaySubject(1), so this subscription
-    // reliably fires for both fresh and cache-hit paths — do NOT also emit
+    // `connected` is a ReplaySubject(1), so this subscription reliably fires
+    // for a socket that connects before it attaches. Do NOT also emit
     // `tail-log` synchronously here, or the server will attach two log streams
     // to this socket and every line is delivered twice (see #2806).
-    this.io.connected!
+    io.connected
       .pipe(takeUntil(this.destroy$))
       .subscribe(() => {
         // The server sends the tail of the log again, so the lines and sources kept from the last connection go, the
@@ -112,23 +123,23 @@ export class LogService {
         this.forgetLines()
         this.live = false
         this.changes.next(this.redrawUpdate())
-        this.io.socket.emit('tail-log', TAIL_LOG_SIZE)
+        io.socket.emit('tail-log', TAIL_LOG_SIZE)
       })
 
     // The notice stays in the view until the reconnection redraws it.
-    this.io.socket.on('disconnect', () => {
+    io.socket.on('disconnect', () => {
       this.changes.next({
         kind: 'notice',
         text: this.$translate.instant('logs.disconnected'),
       })
     })
 
-    this.io.socket.on('live', () => {
+    io.socket.on('live', () => {
       this.live = true
     })
 
     // Subscribe to incoming data events from server to client
-    this.io.socket.on('stdout', (data: string) => {
+    io.socket.on('stdout', (data: string) => {
       const lines = this.reader.read(data)
       this.keepLines(lines)
 
@@ -369,26 +380,15 @@ export class LogService {
     }
   }
 
-  /** Stop streaming the log, and forget its lines and its filter. */
-  public stopLog(): void {
-    // Complete all subscriptions
+  /** Stop streaming the log when its host goes, and close the connection that is this log's own. */
+  public ngOnDestroy(): void {
+    this.destroyed = true
     this.destroy$.next()
     this.destroy$.complete()
 
-    // Remove socket event listeners before ending connection
-    if (this.io && this.io.socket) {
-      this.io.socket.removeAllListeners('stdout')
-      this.io.socket.removeAllListeners('disconnect')
-      this.io.socket.removeAllListeners('live')
-    }
-
-    if (this.io) {
-      this.io.end!()
-    }
-
-    // Reset for next session
-    this.destroy$ = new Subject<void>()
-    this.forgetLines()
-    this.filter.set(NO_LOG_FILTER)
+    // No one else listens on this socket, so every listener comes off before it closes, and its own disconnect reaches
+    // nothing here. Disconnecting it is what tells the server to stop streaming.
+    this.io?.socket.removeAllListeners()
+    this.io?.end()
   }
 }

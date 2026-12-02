@@ -45,7 +45,7 @@ describe('plugin modals', () => {
   let activeModal: ReturnType<typeof activeModalStub>
   let modal: FakeModalService
   let pluginsCache: FakeCache<any[]>
-  let log: { startLog: ReturnType<typeof vi.fn>, stopLog: ReturnType<typeof vi.fn>, downloadLogFile: ReturnType<typeof vi.fn>, updates: Subject<unknown> }
+  let log: { startLog: ReturnType<typeof vi.fn>, downloadLogFile: ReturnType<typeof vi.fn>, updates: Subject<unknown> }
   let onRefreshPluginList: ReturnType<typeof vi.fn>
   let onSettingsChange: ReturnType<typeof vi.fn>
 
@@ -73,7 +73,6 @@ describe('plugin modals', () => {
     pluginsCache = cacheStub<any[]>([])
     log = {
       startLog: vi.fn(),
-      stopLog: vi.fn(),
       downloadLogFile: vi.fn(async () => undefined),
       updates: new Subject(),
     }
@@ -81,6 +80,7 @@ describe('plugin modals', () => {
     saveAs = fakeSaveAs()
 
     TestBed.configureTestingModule({
+      imports: [type],
       providers: [
         { provide: SAVE_AS, useValue: saveAs },
         provideHttpClient(),
@@ -94,10 +94,12 @@ describe('plugin modals', () => {
           modal,
         }),
         { provide: PluginsCacheService, useValue: pluginsCache },
-        { provide: LogService, useValue: log },
         ...providers,
       ],
     })
+    // The plugin log window provides its own log service, and TestBed replaces a component's own provider only in a
+    // component the testing module imports, so the modal is imported above and the fake replaces its provider.
+    TestBed.overrideProvider(LogService, { useValue: log })
 
     arrange?.()
 
@@ -895,16 +897,6 @@ describe('plugin modals', () => {
 
       // ⚠️ Re-enabled, or the download button is dead for the rest of the modal
       expect(modalRef.midAction()).toBe(false)
-    })
-
-    it('stops the log on close', async () => {
-      await openLogs()
-
-      TestBed.resetTestingModule()
-
-      // The log holds a socket and a buffer; the log modal is opened and
-      // closed repeatedly from the plugin cards
-      expect(log.stopLog).toHaveBeenCalled()
     })
   })
 })

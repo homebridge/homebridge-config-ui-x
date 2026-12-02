@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, OnDestroy, OnInit, signal, viewChild } from '@angular/core'
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, OnInit, signal, viewChild } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
@@ -23,9 +23,11 @@ import { Widget } from '@/app/modules/status/widgets/widgets.interfaces'
   standalone: true,
   templateUrl: './homebridge-logs-widget.component.html',
   styleUrl: './homebridge-logs-widget.component.scss',
+  // The widget's own log, with a search of its own, which closes with it.
+  providers: [LogService],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class HomebridgeLogsWidgetComponent implements OnInit, OnDestroy {
+export class HomebridgeLogsWidgetComponent implements OnInit {
   // Injected dependencies
   private destroyRef = inject(DestroyRef)
   private $auth = inject(AuthService)
@@ -113,14 +115,6 @@ export class HomebridgeLogsWidgetComponent implements OnInit, OnDestroy {
         this.$log.clearSearchFilter()
       }
     })
-  }
-
-  public ngOnDestroy(): void {
-    // Clear any active search filter so it doesn't bleed into the Logs page
-    if (this.showExitButton()) {
-      this.$log.clearSearchFilter()
-    }
-    this.$log.stopLog()
   }
 
   public toggleSrExpanded(event: Event): void {

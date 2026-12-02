@@ -31,6 +31,8 @@ export interface CanComponentDeactivate {
   standalone: true,
   templateUrl: './logs.component.html',
   styleUrl: './logs.component.scss',
+  // The page's own log, which closes with it.
+  providers: [LogService],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate {
@@ -230,9 +232,6 @@ export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate 
   public ngOnDestroy() {
     // Clean up light-mode class
     window.document.querySelector('body')!.classList.remove('light-mode')
-
-    // Stop streaming the log.
-    this.$log.stopLog()
   }
 
   public downloadLogFile(): Promise<void> {

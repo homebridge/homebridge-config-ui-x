@@ -23,7 +23,6 @@ function fakeLogService() {
   const selectedSources = signal<ReadonlySet<string>>(new Set())
   return {
     startLog: vi.fn(),
-    stopLog: vi.fn(),
     updates: new Subject(),
     setSearchFilter: vi.fn(),
     clearSearchFilter: vi.fn(),
@@ -94,6 +93,7 @@ describe('the terminal pages', () => {
     }
 
     TestBed.configureTestingModule({
+      imports: [type],
       providers: [
         provideRouter([]),
         provideTestTranslate(),
@@ -102,11 +102,13 @@ describe('the terminal pages', () => {
           auth: makeAuth(),
           toastr: toastrStub(),
         }),
-        { provide: LogService, useValue: log },
         { provide: TerminalService, useValue: terminal },
         { provide: TerminalNavigationGuardService, useValue: navigationGuard },
       ],
     })
+    // The log page provides its own log service, and TestBed replaces a component's own provider only in a component
+    // the testing module imports, so the page is imported above and the fake replaces its provider.
+    TestBed.overrideProvider(LogService, { useValue: log })
 
     options.arrange?.()
 
@@ -194,15 +196,6 @@ describe('the terminal pages', () => {
       })
 
       expect(bodyClasses()).not.toContain('theme-transition')
-    })
-
-    it('stops the log when the page closes', async () => {
-      await open(LogsComponent)
-
-      TestBed.resetTestingModule()
-
-      // The log holds a socket to the server tailing a file
-      expect(log.stopLog).toHaveBeenCalled()
     })
   })
 
