@@ -423,6 +423,7 @@
   "menu.settings.title": "Ajustos",
   "menu.sidebar.aria_menu": "Menu",
   "menu.tooltip_logout": "Tancar Sessió",
+  "menu.tooltip_logout_all": "Log Out All Devices",
   "menu.tooltip_restart": "Reiniciar",
   "menu.tooltip_user_accounts": "Comptes d'usuari",
   "menu.tooltip_view_logs": "Veure els logs",

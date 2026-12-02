@@ -10,25 +10,22 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 ### UI Changes
 
-- feat(accessories): search, filter, group and sort accessories, with counts that follow the other filters, a reset, and a low battery filter
-- feat(accessories): choose an accessory's room from its info dialog, and manage the room layout while filtered without moving hidden accessories
-- feat(accessories): labels and floors for accessories, with group by floor
-- fix(accessories): name bridges by a child bridge's name, then the advertised mdns name from hap-client, then the model
-- feat(accessories): show camera snapshots on tiles and a live view over webrtc, with audio (opus, or aac-eld via ffmpeg) and hevc cameras (via ffmpeg)
-- feat(accessories): filter cameras and doorbells under a cameras category
-- feat(settings): turn camera snapshots and live view in accessories on or off under display
-- feat(accessories): limit camera streams and snapshots on small or busy machines, with clear messages and debug logging for troubleshooting
-- fix(server): allow blob images in the content security policy, for camera snapshots
+- feat(accessories): renovate the accessories tab: search, filters, grouping, room picker, labels and floors (#3158)
+- feat(accessories): show camera snapshots on tiles and a live view over webrtc, with audio and hevc cameras (#3159)
+- feat(accessories): ios 27 cameras, and a live view straight from the camera over webrtc (#3167)
+- fix(auth): log out only this browser, and add a log out of all devices option (#3169)
 
 ### Other Changes
 
-- fix(build): subset the font awesome fonts from a full copy each time, so an icon added after the first local build is included
-- test: allow slow ci runners 30s per server test and hook and 20s per ui test
 - test(accessories): start every accessories test on an idle machine, so the camera busy check cannot fail them on a loaded ci runner
+- chore: remove the CONFIG_UI_VERSION docker checks
+- fix(server): stop homebridge before the ui restarts itself after an update
+- ci: run the beta tests once on a smaller set of machines, with a validate result check (#3168)
+- chore(deps): dependency updates
 
 ### Homebridge Dependencies
 
-- `@homebridge/hap-client` @ `v5.5.0`
+- `@homebridge/hap-client` @ `v5.5.1-beta.0`
 - `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
 - `@homebridge/plugin-ui-utils` @ `v2.3.1`
 

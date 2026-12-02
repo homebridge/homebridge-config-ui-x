@@ -126,7 +126,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   /**
    * Arm the delayed self-restart after the UI has updated itself.
    *
-   * ⚠️ This calls `process.exit`, so it must not outlive the module that armed
+   * ⚠️ This ends the process, so it must not outlive the module that armed
    * it. It previously ran as a bare `setTimeout`, which meant an e2e test that
    * exercised `POST /plugins/update/homebridge-config-ui-x` left a five second
    * fuse burning: the test passed, then the timer killed the test runner
@@ -164,8 +164,8 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   }
 
   /**
-   * Exit for the self-restart only once no package operation is running or
-   * queued. Exiting kills this process's npm children, and an npm install
+   * End the process for the self-restart only once no package operation is
+   * running or queued. Exiting kills this process's npm children, and an npm install
    * killed mid-extraction leaves the package half-unpacked on disk - a
    * homebridge caught like that cannot start again (updater#278: an
    * auto-updater posted homebridge + ui + plugin updates in one pass, the
@@ -180,7 +180,15 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     if (!this.uiRestartTimer) {
       return
     }
-    process.exit(0)
+    // SIGTERM, the same as the Restart button (server.service), never a plain
+    // process.exit. Under hb-service the UI runs inside the hb-service process,
+    // and its SIGTERM handler stops Homebridge (which stops its child bridges)
+    // before it exits 0. process.exit skipped that handler and left them all
+    // running: on the apt package (KillMode=process) systemd then started a new
+    // Homebridge next to the old one, its child bridges failed with EADDRINUSE,
+    // and the old one kept running the old plugin versions. Standalone, main.ts
+    // has its own SIGTERM handler that closes the app and exits 0.
+    process.kill(process.pid, 'SIGTERM')
   }
 
   /**
