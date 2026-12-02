@@ -291,11 +291,21 @@ describe('PluginController (e2e)', () => {
       },
     })
 
-    const mockNpm = (hits: ReturnType<typeof searchHit>[], published: Record<string, object> = {}) => {
+    type SearchHits = ReturnType<typeof searchHit>[]
+
+    const mockNpm = (hits: SearchHits, published: Record<string, object> = {}, exactKeywords: Record<string, SearchHits | Error> = {}) => {
       vi.spyOn(httpService, 'get').mockImplementation(((url: string) => {
         if (url.startsWith('https://registry.npmjs.org/-/v1/search')) {
+          const text = new URL(url).searchParams.get('text') ?? ''
+          const keyword = /^keywords:homebridge-plugin,([\w-]+) not:deprecated$/.exec(text)?.[1]
+          const objects = keyword
+            ? exactKeywords[keyword] ?? []
+            : hits
+          if (objects instanceof Error) {
+            return throwError(() => objects)
+          }
           return of({
-            data: { objects: hits },
+            data: { objects },
           })
         }
         const name = decodeURIComponent(url.replace('https://registry.npmjs.org/', ''))
@@ -369,6 +379,41 @@ describe('PluginController (e2e)', () => {
       ])
 
       expect(await search('philips hue')).toEqual(['homebridge-hue', 'homebridge-hue-sync'])
+    })
+
+    it.each(['BQ16', 'BE9400'])('finds an exact npm keyword missing from the text results (%s)', async (model) => {
+      mockNpm([], {}, {
+        [model.toLowerCase()]: [
+          searchHit('homebridge-asus-status', 'ASUS router status', ['homebridge-plugin', 'bq16', 'be9400']),
+        ],
+      })
+
+      expect(await search(model)).toEqual(['homebridge-asus-status'])
+    })
+
+    it('merges exact keywords with text results without duplicates', async () => {
+      const shared = searchHit('homebridge-router-status', 'Router status', ['homebridge-plugin', 'asus'])
+      mockNpm([
+        shared,
+        searchHit('homebridge-router-helper', 'ASUS configuration helper'),
+      ], {}, {
+        asus: [
+          shared,
+          searchHit('homebridge-asus-status', 'ASUS router status', ['homebridge-plugin', 'asus']),
+        ],
+      })
+
+      expect((await search('asus')).sort()).toEqual(['homebridge-asus-status', 'homebridge-router-helper', 'homebridge-router-status'])
+    })
+
+    it('keeps the text results if the exact keyword lookup fails', async () => {
+      mockNpm([
+        searchHit('homebridge-router-helper', 'ASUS configuration helper'),
+      ], {}, {
+        asus: new Error('Keyword search unavailable'),
+      })
+
+      expect(await search('asus')).toEqual(['homebridge-router-helper'])
     })
 
     it('shows the first maintainer as the author, not github actions for a trusted publish (#3146)', async () => {

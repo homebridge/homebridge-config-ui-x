@@ -604,16 +604,36 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
 
     // There seems to be a new 64-character limit on the text query (which allows for 15 characters of a query)
     // Get the top 99 plugins now, later we filter down to the top 30
+    const searchUrl = 'https://registry.npmjs.org/-/v1/search'
     const q = `${normalizedQuery.substring(0, 15)}+keywords:homebridge-plugin+not:deprecated&size=99`
     let searchResults: INpmSearchResults
+    let keywordHits: INpmSearchResults['objects']
     try {
-      searchResults = (await firstValueFrom(this.httpService.get(`https://registry.npmjs.org/-/v1/search?text=${q}`))).data
+      // An exact keyword filter can find a model or brand omitted from the broad result page.
+      const keywordQuery = new URLSearchParams({ text: `keywords:homebridge-plugin,${normalizedQuery} not:deprecated`, size: '99' })
+      const keywordSearch = searchTerms.length === 1 && /^[a-z0-9][a-z0-9-]{0,14}$/.test(normalizedQuery)
+        ? firstValueFrom(this.httpService.get<INpmSearchResults>(`${searchUrl}?${keywordQuery}`, { timeout: 5000 }))
+            .then(response => response.data.objects, () => [])
+        : []
+      ;[searchResults, keywordHits] = await Promise.all([
+        firstValueFrom(this.httpService.get<INpmSearchResults>(`${searchUrl}?text=${q}`)).then(response => response.data),
+        keywordSearch,
+      ])
     } catch (e) {
       this.logger.error(`Failed to search the npm registry (see https://homebridge.io/w/JJSz6 for help) as ${e.message}.`)
       throw new InternalServerErrorException(`Failed to search the npm registry as ${e.message}, see logs.`)
     }
 
-    const plugins: HomebridgePlugin[] = searchResults.objects
+    const candidates = new Map(searchResults.objects.map(hit => [hit.package.name, hit]))
+    for (const hit of keywordHits) {
+      if (!candidates.has(hit.package.name)) {
+        candidates.set(hit.package.name, hit)
+      }
+    }
+
+    const plugins: HomebridgePlugin[] = [
+      ...candidates.values(),
+    ]
       .filter(x =>
         (x.package.name.startsWith('homebridge-') || this.isScopedPlugin(x.package.name))
         && !this.isHiddenPlugin(x.package.name),
