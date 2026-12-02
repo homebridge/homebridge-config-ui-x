@@ -120,6 +120,12 @@ export function makeSettings(overrides: MakeSettingsOverrides = {}): FakeSetting
     showRestartToast: vi.fn(),
     getTerminalThemeOptions: vi.fn(() => ({ theme: {}, allowTransparency: false })),
     getTerminalOptions: vi.fn(() => ({})),
+    getTerminalFont: vi.fn(() => ({
+      family: 'monospace',
+      lineHeight: 1.2,
+      size: 13,
+      weight: '400',
+    })),
   } as unknown as FakeSettings
 
   // Kept real because components read the value straight back after writing it
@@ -140,6 +146,17 @@ export function makeSettings(overrides: MakeSettingsOverrides = {}): FakeSetting
       ? 'dark'
       : settings.env.terminal?.lightingMode || 'dark'
   ))
+
+  // Named for what they are rather than real colors, so a spec reads where each one landed. The real values are the
+  // settings service's own, and its spec checks them.
+  settings.getLogViewColors = vi.fn(() => {
+    const lighting = settings.getEffectiveTerminalLightingMode()
+    return {
+      background: `var(--test-${lighting}-background)`,
+      foreground: `var(--test-${lighting}-foreground)`,
+      selection: `var(--test-${lighting}-selection)`,
+    }
+  })
 
   return Object.assign(settings, rest)
 }

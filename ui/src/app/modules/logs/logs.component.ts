@@ -4,10 +4,11 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms'
 import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap/dropdown'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
-import { Observable, Subject } from 'rxjs'
+import { Observable } from 'rxjs'
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators'
 
 import { AuthService } from '@/app/core/auth/auth.service'
+import { LogViewComponent } from '@/app/core/components/log-view/log-view.component'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { LogService } from '@/app/core/utilities/log.service'
 
@@ -18,6 +19,7 @@ export interface CanComponentDeactivate {
 @Component({
   selector: 'app-logs',
   imports: [
+    LogViewComponent,
     NgbDropdown,
     NgbDropdownItem,
     NgbDropdownMenu,
@@ -30,9 +32,6 @@ export interface CanComponentDeactivate {
   templateUrl: './logs.component.html',
   styleUrl: './logs.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    '(window:resize)': 'onWindowResize()',
-  },
 })
 export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate {
   private destroyRef = inject(DestroyRef)
@@ -43,8 +42,6 @@ export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate 
 
   private readonly termTarget = viewChild<ElementRef>('logoutput')
   readonly searchInput = viewChild<ElementRef>('searchInput')
-
-  private resizeEvent = new Subject<void>()
 
   public isAdmin = this.$auth.user.admin
 
@@ -64,26 +61,6 @@ export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate 
   public get searchInputInvalid(): boolean {
     const query = (this.form.get('query')?.value || '').trim()
     return query.length > 0 && query.length < 3
-  }
-
-  onWindowResize() {
-    this.resizeEvent.next(undefined)
-  }
-
-  private patchXtermLiveRegion(): void {
-    const host = this.termTarget()?.nativeElement as HTMLElement | undefined
-    if (!host) {
-      return
-    }
-
-    const live = host.querySelector('[aria-live]') as HTMLElement | null
-    if (!live) {
-      return
-    }
-
-    live.setAttribute('role', 'status')
-    live.setAttribute('aria-live', 'polite')
-    live.setAttribute('aria-atomic', 'true')
   }
 
   public ngOnInit() {
@@ -116,11 +93,8 @@ export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate 
       }
     }
 
-    // Start the terminal (logs are read-only, no stdin)
-    this.$log.startTerminal(this.termTarget()!, this.$settings.getTerminalOptions({ disableStdin: true }), this.resizeEvent)
-
-    // Configure xterm's screen-reader live region for log announcements
-    requestAnimationFrame(() => this.patchXtermLiveRegion())
+    // Stream the log into the view.
+    this.$log.startLog()
 
     // Watch for changes in the search query
     this.form.get('query')?.valueChanges.pipe(
@@ -141,12 +115,10 @@ export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate 
       if (trimmed.length >= 3) {
         this.showExitButton.set(true)
         this.$log.setSearchFilter(trimmed)
-        this.$log.scrollToBottom()
       } else if (trimmed.length < 3 && this.showExitButton()) {
         // Clear the search only if it was previously active
         this.showExitButton.set(false)
         this.$log.clearSearchFilter()
-        this.$log.scrollToBottom()
       }
     })
   }
@@ -161,8 +133,6 @@ export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate 
       this.showSearchBar.set(true)
       setTimeout(() => this.searchInput()?.nativeElement.focus(), 10)
     }
-    setTimeout(() => this.resizeEvent.next(undefined), 10)
-    this.$log.scrollToBottom()
   }
 
   public onSubmit(formValue: Partial<{ query: string | null }>): void {
@@ -182,24 +152,20 @@ export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate 
       this.showExitButton.set(true)
       this.$log.setSearchFilter(trimmedQuery)
     }
-    this.$log.scrollToBottom()
   }
 
   public onClearSearch(): void {
     this.form.setValue({ query: '' })
     this.showExitButton.set(false)
     this.$log.clearSearchFilter()
-    this.$log.scrollToBottom()
   }
 
   public toggleSource(source: string): void {
     this.$log.toggleSourceFilter(source)
-    this.$log.scrollToBottom()
   }
 
   public showAllSources(): void {
     this.$log.clearSourceFilter()
-    this.$log.scrollToBottom()
   }
 
   public canDeactivate(nextUrl?: string): Promise<boolean> {
@@ -265,11 +231,8 @@ export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate 
     // Clean up light-mode class
     window.document.querySelector('body')!.classList.remove('light-mode')
 
-    // Complete resize subject
-    this.resizeEvent.complete()
-
-    // Destroy the terminal
-    this.$log.destroyTerminal()
+    // Stop streaming the log.
+    this.$log.stopLog()
   }
 
   public downloadLogFile(): Promise<void> {

@@ -1,0 +1,12 @@
+<div
+  #scroller
+  class="log-view-scroller"
+  role="region"
+  [attr.aria-label]="exposed() ? ('menu.linux.label_logs' | translate) : null"
+  [attr.tabindex]="exposed() ? 0 : null"
+>
+  <div #rows class="log-view-rows"></div>
+  <div #partial class="log-view-row" hidden></div>
+  <div #notice class="log-view-row" hidden></div>
+</div>
+<div #announcer class="visually-hidden" aria-live="polite"></div>

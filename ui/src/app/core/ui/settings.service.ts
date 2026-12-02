@@ -12,6 +12,21 @@ import { ApiService } from '@/app/core/communication/api.service'
 import { RestartToastComponent } from '@/app/core/components/restart-toast/restart-toast.component'
 import { AppSettingsInterface, EnvInterface } from '@/app/core/settings.interfaces'
 
+/** The font the terminals and the log view show their text in. */
+export interface TerminalFont {
+  readonly family: string
+  readonly lineHeight: number
+  readonly size: number
+  readonly weight: string
+}
+
+/** The colors the log view draws its text in, as CSS colors. */
+export interface LogViewColors {
+  readonly background: string
+  readonly foreground: string
+  readonly selection: string
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -394,16 +409,21 @@ export class SettingsService implements OnDestroy {
     TOUCH_SCROLLBAR_WIDTH: 12,
   } as const
 
+  // A dark terminal sets only its background, so it draws xterm's own default text and selection, which the dark
+  // foreground and selection here match for the log view. A light terminal is transparent over the white page.
   private readonly TERMINAL_COLORS = {
     DARK: {
       FULL_PAGE: '#000000',
       WIDGET: '#2b2b2b',
+      FOREGROUND: '#ffffff',
+      SELECTION: 'rgba(255, 255, 255, 0.3)',
     },
     LIGHT: {
       BACKGROUND: '#00000000',
       FOREGROUND: '#2b2b2b',
       CURSOR: '#d2d2d2',
       SELECTION: '#d2d2d2',
+      PAGE: '#ffffff',
     },
   } as const
 
@@ -453,9 +473,43 @@ export class SettingsService implements OnDestroy {
     }
   }
 
+  /**
+   * The colors the log view draws its text in, for the effective terminal lighting, from the same table as the
+   * terminals' own: the default text, the selection, and the background behind the text, which an inverse run draws its
+   * text in.
+   * @returns the background, foreground and selection as CSS colors
+   */
+  public getLogViewColors(): LogViewColors {
+    if (this.getEffectiveTerminalLightingMode() === 'light') {
+      return {
+        background: this.TERMINAL_COLORS.LIGHT.PAGE,
+        foreground: this.TERMINAL_COLORS.LIGHT.FOREGROUND,
+        selection: this.TERMINAL_COLORS.LIGHT.SELECTION,
+      }
+    }
+    return {
+      background: this.TERMINAL_COLORS.DARK.FULL_PAGE,
+      foreground: this.TERMINAL_COLORS.DARK.FOREGROUND,
+      selection: this.TERMINAL_COLORS.DARK.SELECTION,
+    }
+  }
+
   /** Whether the main way of pointing is a finger, as on a phone or a tablet. */
   private isTouchScreen(): boolean {
     return window.matchMedia?.('(pointer: coarse)').matches ?? false
+  }
+
+  /**
+   * The font the terminals and the log view show their text in, with the size and weight from the terminal settings.
+   * @returns the font family, line height, size in pixels and weight
+   */
+  public getTerminalFont(): TerminalFont {
+    return {
+      family: this.TERMINAL_DEFAULTS.FONT_FAMILY,
+      lineHeight: this.TERMINAL_DEFAULTS.LINE_HEIGHT,
+      size: this.env.terminal?.fontSize || this.TERMINAL_DEFAULTS.FONT_SIZE,
+      weight: this.env.terminal?.fontWeight || this.TERMINAL_DEFAULTS.FONT_WEIGHT,
+    }
   }
 
   /**
@@ -466,11 +520,12 @@ export class SettingsService implements OnDestroy {
    */
   public getTerminalOptions(overrides?: Partial<ITerminalOptions>, isWidget = false): ITerminalOptions {
     const themeOptions = this.getTerminalThemeOptions(isWidget)
+    const font = this.getTerminalFont()
     return {
-      fontFamily: this.TERMINAL_DEFAULTS.FONT_FAMILY,
-      fontSize: this.env.terminal?.fontSize || this.TERMINAL_DEFAULTS.FONT_SIZE,
-      fontWeight: this.env.terminal?.fontWeight || this.TERMINAL_DEFAULTS.FONT_WEIGHT,
-      lineHeight: this.TERMINAL_DEFAULTS.LINE_HEIGHT,
+      fontFamily: font.family,
+      fontSize: font.size,
+      fontWeight: font.weight,
+      lineHeight: font.lineHeight,
       theme: themeOptions.theme,
       allowTransparency: themeOptions.allowTransparency,
       screenReaderMode: true,

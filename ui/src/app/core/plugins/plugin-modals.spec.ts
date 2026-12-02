@@ -4,6 +4,7 @@ import type { FakeApi, FakeCache, FakeModalService, FakeSettings } from '@/testi
 import { provideHttpClient } from '@angular/common/http'
 import { provideHttpClientTesting } from '@angular/common/http/testing'
 import { TestBed } from '@angular/core/testing'
+import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PluginsCacheService } from '@/app/core/caching/plugins-cache.service'
@@ -44,7 +45,7 @@ describe('plugin modals', () => {
   let activeModal: ReturnType<typeof activeModalStub>
   let modal: FakeModalService
   let pluginsCache: FakeCache<any[]>
-  let log: { startTerminal: ReturnType<typeof vi.fn>, destroyTerminal: ReturnType<typeof vi.fn>, downloadLogFile: ReturnType<typeof vi.fn> }
+  let log: { startLog: ReturnType<typeof vi.fn>, stopLog: ReturnType<typeof vi.fn>, downloadLogFile: ReturnType<typeof vi.fn>, updates: Subject<unknown> }
   let onRefreshPluginList: ReturnType<typeof vi.fn>
   let onSettingsChange: ReturnType<typeof vi.fn>
 
@@ -71,9 +72,10 @@ describe('plugin modals', () => {
     modal = modalServiceSpy()
     pluginsCache = cacheStub<any[]>([])
     log = {
-      startTerminal: vi.fn(),
-      destroyTerminal: vi.fn(),
+      startLog: vi.fn(),
+      stopLog: vi.fn(),
       downloadLogFile: vi.fn(async () => undefined),
+      updates: new Subject(),
     }
 
     saveAs = fakeSaveAs()
@@ -739,7 +741,7 @@ describe('plugin modals', () => {
     }
 
     /**
-     * The filter the window starts its terminal with: its sources, and the lines Homebridge writes itself straight
+     * The filter the window starts its log with: its sources, and the lines Homebridge writes itself straight
      * after them, where it reports a child bridge that cannot load the plugin.
      * @param sources - the sources the window shows
      */
@@ -761,7 +763,7 @@ describe('plugin modals', () => {
       // Homebridge tags each line with the configured `name`, which is what the
       // user typed and may be nothing like the plugin's own name. A child
       // bridge logs its own lines under the plugin name
-      expect(log.startTerminal).toHaveBeenCalledWith(expect.anything(), {}, expect.anything(), windowFilter('Kitchen', 'homebridge-test'))
+      expect(log.startLog).toHaveBeenCalledWith(windowFilter('Kitchen', 'homebridge-test'))
     })
 
     it('falls back to the platform when the config has no name', async () => {
@@ -770,7 +772,7 @@ describe('plugin modals', () => {
       ]))
 
       // Homebridge names an unnamed platform's logger after the platform
-      expect(vi.mocked(log.startTerminal).mock.calls[0][3]).toEqual(windowFilter('TestPlatform', 'homebridge-test'))
+      expect(vi.mocked(log.startLog).mock.calls[0][0]).toEqual(windowFilter('TestPlatform', 'homebridge-test'))
     })
 
     it('takes a name from every block, and none from an accessory with no name, which Homebridge skips', async () => {
@@ -780,7 +782,7 @@ describe('plugin modals', () => {
         { accessory: 'TestAccessory' },
       ]))
 
-      expect(vi.mocked(log.startTerminal).mock.calls[0][3]).toEqual(windowFilter(
+      expect(vi.mocked(log.startLog).mock.calls[0][0]).toEqual(windowFilter(
         'Kitchen',
         'Hallway',
         'homebridge-test',
@@ -796,13 +798,14 @@ describe('plugin modals', () => {
         ]))
 
       // The UI logs under a display name that never appears in its config
-      expect(vi.mocked(log.startTerminal).mock.calls[0][3]).toEqual(windowFilter('Homebridge UI'))
+      expect(vi.mocked(log.startLog).mock.calls[0][0]).toEqual(windowFilter('Homebridge UI'))
     })
 
-    it('opens a read-only terminal', async () => {
+    it('shows the log in the log view, 24 rows of the user\'s font tall', async () => {
       await openLogs()
 
-      expect(settings.getTerminalOptions).toHaveBeenCalledWith({ disableStdin: true })
+      // The height is `24lh` on the view, which jsdom cannot measure, so the class that carries it is what is checked.
+      expect(document.querySelector('app-log-view.plugin-log-view')).not.toBeNull()
     })
 
     it('reuses the config the editor already loaded', async () => {
@@ -815,14 +818,14 @@ describe('plugin modals', () => {
       })
 
       expect(api.callsTo('get', '/config-editor/plugin/homebridge-test')).toHaveLength(0)
-      expect(vi.mocked(log.startTerminal).mock.calls[0][3]).toEqual(windowFilter('Hallway', 'homebridge-test'))
+      expect(vi.mocked(log.startLog).mock.calls[0][0]).toEqual(windowFilter('Hallway', 'homebridge-test'))
     })
 
     it('closes itself when the config cannot be read', async () => {
       await openLogs({}, () => api.fail('get', '/config-editor/plugin/homebridge-test', new Error('offline')))
 
       expect(activeModal.dismiss).toHaveBeenCalled()
-      expect(log.startTerminal).not.toHaveBeenCalled()
+      expect(log.startLog).not.toHaveBeenCalled()
     })
 
     it('restarts each child bridge in turn', async () => {
@@ -864,7 +867,7 @@ describe('plugin modals', () => {
       await modalRef.downloadLogFile()
 
       // The service owns the warning about secrets, the filter this window
-      // started the terminal with, and the save
+      // started the log with, and the save
       expect(log.downloadLogFile).toHaveBeenCalledWith('homebridge-test.log.txt')
       expect(saveAs).not.toHaveBeenCalled()
     })
@@ -894,56 +897,14 @@ describe('plugin modals', () => {
       expect(modalRef.midAction()).toBe(false)
     })
 
-    it('tells the terminal to re-measure when the window is resized', async () => {
-      // The modal is sized off the window, so a resize leaves the terminal drawn
-      // at the old width with the text wrapping in the wrong place
-      const modalRef = await openLogs()
-      const resized = vi.fn()
-      ;(modalRef as any).resizeEvent.subscribe(resized)
-
-      modalRef.onWindowResize()
-
-      expect(resized).toHaveBeenCalled()
-    })
-
-    /**
-     * What a screen reader hears.
-     *
-     * ⚠️ **xterm writes its own live region and asks for it to be assertive**,
-     * which interrupts the reader on every line a busy plugin logs. The page turns
-     * it down to polite so the log can be read at the user's own pace.
-     */
-    describe('the log for a screen reader', () => {
-      it('quietens the live region xterm sets up', async () => {
-        const modalRef = await openLogs()
-        const host = modalRef.termTarget()!.nativeElement as HTMLElement
-        const live = document.createElement('div')
-        live.setAttribute('aria-live', 'assertive')
-        host.append(live)
-
-        ;(modalRef as any).patchXtermLiveRegion()
-
-        expect(live.getAttribute('aria-live')).toBe('polite')
-        expect(live.getAttribute('role')).toBe('status')
-        expect(live.getAttribute('aria-atomic')).toBe('true')
-      })
-
-      it('copes with xterm not having built its live region yet', async () => {
-        // The patch is queued on a frame callback that can beat xterm to it
-        const modalRef = await openLogs()
-
-        expect(() => (modalRef as any).patchXtermLiveRegion()).not.toThrow()
-      })
-    })
-
-    it('tears the terminal down on close', async () => {
+    it('stops the log on close', async () => {
       await openLogs()
 
       TestBed.resetTestingModule()
 
-      // The terminal holds a socket and a buffer; the log modal is opened and
+      // The log holds a socket and a buffer; the log modal is opened and
       // closed repeatedly from the plugin cards
-      expect(log.destroyTerminal).toHaveBeenCalled()
+      expect(log.stopLog).toHaveBeenCalled()
     })
   })
 })

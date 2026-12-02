@@ -1,13 +1,13 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, inject, input, OnDestroy, OnInit, signal, viewChild } from '@angular/core'
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, OnDestroy, OnInit, signal, viewChild } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe } from '@ngx-translate/core'
-import { ITerminalOptions } from '@xterm/xterm'
 import { Subject } from 'rxjs'
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators'
 
 import { AuthService } from '@/app/core/auth/auth.service'
+import { LogViewComponent } from '@/app/core/components/log-view/log-view.component'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { LogService } from '@/app/core/utilities/log.service'
 import { Widget } from '@/app/modules/status/widgets/widgets.interfaces'
@@ -15,6 +15,7 @@ import { Widget } from '@/app/modules/status/widgets/widgets.interfaces'
 @Component({
   selector: 'app-homebridge-logs-widget',
   imports: [
+    LogViewComponent,
     NgbTooltip,
     ReactiveFormsModule,
     TranslatePipe,
@@ -30,7 +31,6 @@ export class HomebridgeLogsWidgetComponent implements OnInit, OnDestroy {
   private $auth = inject(AuthService)
   private $log = inject(LogService)
   private $settings = inject(SettingsService)
-  private $cdr = inject(ChangeDetectorRef)
 
   // Signals
   readonly widget = input.required<Widget>()
@@ -38,13 +38,12 @@ export class HomebridgeLogsWidgetComponent implements OnInit, OnDestroy {
   readonly titleElement = viewChild<ElementRef>('terminaltitle')
   readonly searchContainerElement = viewChild<ElementRef>('searchcontainer')
   readonly searchInput = viewChild<ElementRef>('searchInput')
-  readonly termTarget = viewChild<ElementRef>('logoutput')
   public readonly terminalHeight = signal<number>(200)
   public readonly theme = signal<'dark' | 'light'>('dark')
   public readonly showSearchBar = signal(false)
   public readonly showExitButton = signal(false)
 
-  // Screen-reader-only collapse: keeps the xterm live region quiet until SR users
+  // Screen-reader-only collapse: keeps the log quiet and out of the tab order until SR users
   // explicitly expand the widget. Visual presentation is unchanged for sighted users.
   public readonly srExpanded = signal(false)
   public readonly contentId = `homebridge-logs-content-${globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)}`
@@ -64,39 +63,17 @@ export class HomebridgeLogsWidgetComponent implements OnInit, OnDestroy {
     return query.length > 0 && query.length < 3
   }
 
-  private patchXtermLiveRegion(): void {
-    const host = this.termTarget()?.nativeElement as HTMLElement | undefined
-    if (!host) {
-      return
-    }
-
-    const live = host.querySelector('[aria-live]') as HTMLElement | null
-    if (!live) {
-      return
-    }
-
-    live.setAttribute('role', 'status')
-    live.setAttribute('aria-live', 'polite')
-    live.setAttribute('aria-atomic', 'true')
-  }
-
   public ngOnInit(): void {
     // Use effective theme to enforce dark mode override when needed
     this.theme.set(this.$settings.getEffectiveTerminalLightingMode())
     setTimeout(() => {
-      // Logs are read-only, so disable stdin to keep the xterm textarea out of the tab order
-      this.$log.startTerminal(this.termTarget()!, this.$settings.getTerminalOptions({
-        cursorBlink: false,
-        disableStdin: true,
-      }, true), this.resizeEvent)
+      // Stream the log into the view.
+      this.$log.startLog()
 
-      // Configure xterm's screen-reader live region for log announcements
-      requestAnimationFrame(() => this.patchXtermLiveRegion())
-
-      // Mark as initialized after terminal setup completes
+      // Mark as initialized once the log has started
       this.initialized = true
 
-      // Trigger initial resize to calculate height and fit terminal
+      // Trigger initial resize to calculate height
       setTimeout(() => {
         this.resizeEvent.next()
       }, 100)
@@ -111,7 +88,7 @@ export class HomebridgeLogsWidgetComponent implements OnInit, OnDestroy {
     })
 
     // Note: Widget-specific configuration (fontSize, fontWeight, theme) is not implemented
-    // Only global terminal settings via terminalSettingsSubscription are functional
+    // The log follows the global terminal settings, read when the widget is created.
     this.configureEvent.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       // Reserved for future widget-specific configuration if needed
     })
@@ -131,45 +108,10 @@ export class HomebridgeLogsWidgetComponent implements OnInit, OnDestroy {
       if (trimmed.length >= 3) {
         this.showExitButton.set(true)
         this.$log.setSearchFilter(trimmed)
-        this.$log.scrollToBottom()
       } else if (trimmed.length < 3 && this.showExitButton()) {
         this.showExitButton.set(false)
         this.$log.clearSearchFilter()
-        this.$log.scrollToBottom()
       }
-    })
-
-    // Subscribe to global terminal settings changes
-    this.$settings.terminalSettingsChanged.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (settings) => {
-        if (!this.$log.term) {
-          return
-        }
-        let changed = false
-        if (settings.fontSize && this.$log.term.options.fontSize !== settings.fontSize) {
-          this.$log.term.options.fontSize = settings.fontSize
-          changed = true
-        }
-        if (settings.fontWeight && this.$log.term.options.fontWeight !== settings.fontWeight) {
-          this.$log.term.options.fontWeight = settings.fontWeight as ITerminalOptions['fontWeight']
-          changed = true
-        }
-        if (settings.lightingMode !== undefined) {
-          const themeOptions = this.$settings.getTerminalThemeOptions(true)
-          this.$log.term.options.theme = themeOptions.theme
-          this.$log.term.options.allowTransparency = themeOptions.allowTransparency
-          changed = true
-
-          // Trigger change detection for template bindings (background color, etc.)
-          this.$cdr.markForCheck()
-        }
-        if (changed) {
-          this.resizeEvent.next(undefined)
-          setTimeout(() => {
-            this.$log.term.scrollToBottom()
-          }, 100)
-        }
-      },
     })
   }
 
@@ -178,7 +120,7 @@ export class HomebridgeLogsWidgetComponent implements OnInit, OnDestroy {
     if (this.showExitButton()) {
       this.$log.clearSearchFilter()
     }
-    this.$log.destroyTerminal()
+    this.$log.stopLog()
   }
 
   public toggleSrExpanded(event: Event): void {
@@ -197,7 +139,6 @@ export class HomebridgeLogsWidgetComponent implements OnInit, OnDestroy {
       setTimeout(() => this.searchInput()?.nativeElement.focus(), 10)
     }
     setTimeout(() => this.resizeEvent.next(undefined), 10)
-    this.$log.scrollToBottom()
   }
 
   public onSubmit(formValue: Partial<{ query: string | null }>): void {
@@ -214,14 +155,12 @@ export class HomebridgeLogsWidgetComponent implements OnInit, OnDestroy {
       this.showExitButton.set(true)
       this.$log.setSearchFilter(trimmedQuery)
     }
-    this.$log.scrollToBottom()
   }
 
   public onClearSearch(): void {
     this.form.setValue({ query: '' })
     this.showExitButton.set(false)
     this.$log.clearSearchFilter()
-    this.$log.scrollToBottom()
   }
 
   public downloadLogFile(): Promise<void> {

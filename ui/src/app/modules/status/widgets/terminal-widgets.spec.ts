@@ -6,6 +6,7 @@ import { TranslatePipe } from '@ngx-translate/core'
 import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { LogViewComponent } from '@/app/core/components/log-view/log-view.component'
 import { LogService } from '@/app/core/utilities/log.service'
 import { TerminalNavigationGuardService } from '@/app/core/utilities/terminal-navigation-guard.service'
 import { TerminalService } from '@/app/core/utilities/terminal.service'
@@ -24,9 +25,9 @@ import { provideFakes, provideTestTranslate } from '@/testing/providers'
  *
  * The first is focus. A terminal that grabs focus on load scrolls the page down
  * to itself, which on a dashboard means the user lands somewhere other than the
- * top; and a collapsed terminal must not be a tab stop at all. So both widgets
- * have an explicit expand control that owns whether the hidden xterm textarea is
- * reachable.
+ * top; and a collapsed widget must not be a tab stop at all. So each widget has
+ * an explicit expand control that owns whether it is reachable: the shell's
+ * hidden xterm textarea, and the log view.
  *
  * The second is that a search filter set here lives on a service shared with the
  * full Logs page, so the log widget clears it on the way out - otherwise the page
@@ -46,10 +47,12 @@ describe('the terminal widgets', () => {
    * @param options - how to set it up
    * @param options.settings - settings service overrides
    * @param options.arrange - runs on the freshly built fakes before creation
+   * @param options.withLogView - builds the real log view inside the widget, which the other cases leave out
    */
   async function open<T>(type: new (...args: any[]) => T, options: {
     settings?: Parameters<typeof makeSettings>[0]
     arrange?: () => void
+    withLogView?: boolean
   } = {}) {
     TestBed.resetTestingModule()
     settings = makeSettings(options.settings)
@@ -57,22 +60,17 @@ describe('the terminal widgets', () => {
     configureEvent = new Subject()
 
     log = {
-      // The log widget reads options off the live terminal to apply font changes
-      term: {
-        options: { fontSize: 14, fontWeight: 400 },
-        scrollToBottom: vi.fn(),
-      },
-      startTerminal: vi.fn(),
-      destroyTerminal: vi.fn(),
+      startLog: vi.fn(),
+      stopLog: vi.fn(),
+      updates: new Subject(),
       setSearchFilter: vi.fn(),
       clearSearchFilter: vi.fn(),
-      scrollToBottom: vi.fn(),
       downloadLogFile: vi.fn(async () => undefined),
       truncateLogFile: vi.fn(async () => undefined),
     }
     terminal = {
       // The shell widget reads options off the live terminal to apply font and
-      // theme changes, exactly as the log widget does off its own
+      // theme changes
       term: {
         options: { fontSize: 14, fontWeight: 400 },
         scrollToBottom: vi.fn(),
@@ -109,7 +107,9 @@ describe('the terminal widgets', () => {
 
     TestBed.overrideComponent(type as any, {
       set: {
-        imports: [TranslatePipe],
+        imports: options.withLogView
+          ? [LogViewComponent, TranslatePipe]
+          : [TranslatePipe],
         schemas: [NO_ERRORS_SCHEMA],
       },
     })
@@ -184,23 +184,22 @@ describe('the terminal widgets', () => {
       expect(light.widget.theme()).toBe('light')
     })
 
-    it('opens a read-only terminal with no blinking cursor', async () => {
+    it('starts the log once the dashboard has laid it out', async () => {
       await open(HomebridgeLogsWidgetComponent)
+      expect(log.startLog).not.toHaveBeenCalled()
+
       await flushFrames()
 
-      // A blinking cursor on a log nobody types into just draws the eye, and an
-      // enabled stdin makes the hidden textarea a tab stop
-      expect(settings.getTerminalOptions).toHaveBeenCalledWith({ cursorBlink: false, disableStdin: true }, true)
-      expect(log.startTerminal).toHaveBeenCalled()
+      expect(log.startLog).toHaveBeenCalledWith()
     })
 
-    it('ignores resize events until the terminal exists', async () => {
+    it('ignores resize events until the log has started', async () => {
       const { widget } = await open(HomebridgeLogsWidgetComponent)
       const before = widget.terminalHeight()
 
       resizeEvent.next()
 
-      // Measuring the box before the terminal is in it would set a nonsense
+      // Measuring the box before the log is in it would set a nonsense
       // height that the first real resize has to undo
       expect(widget.terminalHeight()).toBe(before)
     })
@@ -226,7 +225,7 @@ describe('the terminal widgets', () => {
       // The filter lives on a service the full Logs page shares, so leaving it
       // set opens that page already filtered with nothing to explain why
       expect(log.clearSearchFilter).toHaveBeenCalled()
-      expect(log.destroyTerminal).toHaveBeenCalled()
+      expect(log.stopLog).toHaveBeenCalled()
     })
 
     it('does not clear a filter it never set', async () => {
@@ -237,6 +236,41 @@ describe('the terminal widgets', () => {
 
       // The user may have a filter running on the Logs page itself
       expect(log.clearSearchFilter).not.toHaveBeenCalled()
+    })
+
+    it('keeps the log inside the box gridster leaves alone, so selecting text never drags the widget', async () => {
+      const { fixture } = await open(HomebridgeLogsWidgetComponent, { withLogView: true })
+
+      // A mouse drag that starts inside `gridster-item-content` is not a widget drag, and selecting text is a drag.
+      expect(fixture.nativeElement.querySelector('.gridster-item-content app-log-view')).not.toBeNull()
+    })
+
+    it('has no tab stop while collapsed for a screen reader', async () => {
+      const { fixture, widget } = await open(HomebridgeLogsWidgetComponent, { withLogView: true })
+      log.updates.next({
+        kind: 'redraw',
+        lines: [
+          { after: null, source: null, text: 'See https://homebridge.io for help.' },
+        ],
+        tail: null,
+      })
+      const content = fixture.nativeElement.querySelector(`#${widget.contentId}`) as HTMLElement
+
+      // The collapsed box is hidden from a screen reader, so nothing in it may take focus either.
+      expect(content.getAttribute('aria-hidden')).toBe('true')
+      expect(content.querySelector('app-log-view a[href]')).not.toBeNull()
+      expect(content.querySelectorAll('[tabindex]:not([tabindex="-1"]), a[href]:not([tabindex="-1"]), button, input')).toHaveLength(0)
+    })
+
+    it('makes the log a named tab stop once expanded', async () => {
+      const { fixture, widget } = await open(HomebridgeLogsWidgetComponent, { withLogView: true })
+
+      widget.toggleSrExpanded(clickEvent())
+      fixture.detectChanges()
+
+      const scroller = fixture.nativeElement.querySelector('.log-view-scroller') as HTMLElement
+      expect(scroller.getAttribute('tabindex')).toBe('0')
+      expect(scroller.getAttribute('aria-label')).toBe('menu.linux.label_logs')
     })
   })
 
@@ -330,77 +364,9 @@ describe('the terminal widgets', () => {
       widget.showSearch()
       await vi.advanceTimersByTimeAsync(10)
 
-      // The terminal has to shrink to make room, or its last lines fall off the
+      // The log has to shrink to make room, or its last lines fall off the
       // bottom of the widget
       expect(resized).toHaveBeenCalled()
-    })
-  })
-
-  describe('following the global terminal settings', () => {
-    beforeEach(() => {
-      vi.useFakeTimers()
-    })
-
-    it('applies a new font size to the live terminal', async () => {
-      await open(HomebridgeLogsWidgetComponent)
-      await flushFrames()
-
-      settings.terminalSettingsChanged.next({ fontSize: 20 } as any)
-
-      expect(log.term.options.fontSize).toBe(20)
-    })
-
-    it('applies a new font weight', async () => {
-      await open(HomebridgeLogsWidgetComponent)
-      await flushFrames()
-
-      settings.terminalSettingsChanged.next({ fontWeight: 700 } as any)
-
-      expect(log.term.options.fontWeight).toBe(700)
-    })
-
-    it('applies a new lighting mode as a whole theme', async () => {
-      await open(HomebridgeLogsWidgetComponent)
-      await flushFrames()
-
-      settings.terminalSettingsChanged.next({ lightingMode: 'light' } as any)
-
-      // The theme is a block of colours from the settings service, not one value
-      expect(settings.getTerminalThemeOptions).toHaveBeenCalledWith(true)
-      expect(log.term.options.theme).toBeDefined()
-    })
-
-    it('re-measures and scrolls after a change', async () => {
-      await open(HomebridgeLogsWidgetComponent)
-      await flushFrames()
-
-      settings.terminalSettingsChanged.next({ fontSize: 20 } as any)
-      await vi.advanceTimersByTimeAsync(100)
-
-      // A bigger font means fewer lines fit, so the view has to come back to the
-      // newest output
-      expect(log.term.scrollToBottom).toHaveBeenCalled()
-    })
-
-    it('does nothing when the settings have not actually changed', async () => {
-      await open(HomebridgeLogsWidgetComponent)
-      await flushFrames()
-
-      settings.terminalSettingsChanged.next({ fontSize: 14 } as any)
-      await vi.advanceTimersByTimeAsync(100)
-
-      // Same size as it already is: re-fitting the terminal for nothing makes the
-      // whole dashboard jump
-      expect(log.term.scrollToBottom).not.toHaveBeenCalled()
-    })
-
-    it('ignores settings changes before the terminal exists', async () => {
-      await open(HomebridgeLogsWidgetComponent)
-      log.term = null
-
-      settings.terminalSettingsChanged.next({ fontSize: 20 } as any)
-
-      expect(settings.getTerminalThemeOptions).not.toHaveBeenCalled()
     })
   })
 

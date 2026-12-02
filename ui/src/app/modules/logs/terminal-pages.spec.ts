@@ -3,6 +3,7 @@ import type { FakeSettings } from '@/testing'
 import { signal } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { provideRouter } from '@angular/router'
+import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LogService } from '@/app/core/utilities/log.service'
@@ -16,16 +17,16 @@ import { provideFakes, provideTestTranslate } from '@/testing/providers'
 /**
  * A stand-in for the log service. The source filter's signals behave as the
  * service keeps them, so the picker can be driven through the fake and checked
- * on screen.
+ * on screen, and the log view on the page draws whatever `updates` sends.
  */
 function fakeLogService() {
   const selectedSources = signal<ReadonlySet<string>>(new Set())
   return {
-    startTerminal: vi.fn(),
-    destroyTerminal: vi.fn(),
+    startLog: vi.fn(),
+    stopLog: vi.fn(),
+    updates: new Subject(),
     setSearchFilter: vi.fn(),
     clearSearchFilter: vi.fn(),
-    scrollToBottom: vi.fn(),
     downloadLogFile: vi.fn(async () => undefined),
     truncateLogFile: vi.fn(async () => undefined),
     sources: signal<readonly string[]>([]),
@@ -42,16 +43,18 @@ function fakeLogService() {
 }
 
 /**
- * The two full-screen terminal pages: the Homebridge log, and the shell.
+ * The full-screen pages that show a terminal's output: the Homebridge log, and
+ * the shell.
  *
- * Neither draws anything itself - both hand a target element to a service that
- * owns the xterm instance - so what is actually under test is the surrounding
- * behaviour: which body classes are set so the page is not briefly white on a
- * black terminal, the fade timings that `canDeactivate` waits for, and (on the
- * log page) the three-character minimum on the search box.
+ * Neither draws the output itself - the log page holds the log view, which
+ * draws what the log service sends, and the shell page hands a target element
+ * to a service that owns the xterm instance - so what is actually under test is
+ * the surrounding behavior: which body classes are set so the page is not
+ * briefly white on a black log, the fade timings that `canDeactivate` waits
+ * for, and (on the log page) the three-character minimum on the search box.
  *
- * The services are faked rather than mocked at the xterm level: everything these
- * pages do goes through a handful of their methods.
+ * The services are faked: everything these pages do goes through a handful of
+ * their methods.
  */
 describe('the terminal pages', () => {
   let settings: FakeSettings
@@ -141,13 +144,17 @@ describe('the terminal pages', () => {
       expect(settings.setPageTitle).toHaveBeenCalledWith('menu.linux.label_logs')
     })
 
-    it('hands the log service a target and read-only options', async () => {
+    it('starts the log with nothing filtered', async () => {
       await open(LogsComponent)
 
-      // Logs cannot be typed into, and an enabled stdin would make the hidden
-      // xterm textarea a tab stop on a page with nothing to type into
-      expect(settings.getTerminalOptions).toHaveBeenCalledWith({ disableStdin: true })
-      expect(log.startTerminal).toHaveBeenCalled()
+      expect(log.startLog).toHaveBeenCalledWith()
+    })
+
+    it('shows the log in the log view, inside the element that fades', async () => {
+      const { fixture } = await open(LogsComponent)
+
+      // `canDeactivate` fades `#log-output`, so the log has to be inside it.
+      expect(fixture.nativeElement.querySelector('#log-output app-log-view')).not.toBeNull()
     })
 
     it('paints the page black behind a dark terminal', async () => {
@@ -189,13 +196,13 @@ describe('the terminal pages', () => {
       expect(bodyClasses()).not.toContain('theme-transition')
     })
 
-    it('tears the terminal down when the page closes', async () => {
+    it('stops the log when the page closes', async () => {
       await open(LogsComponent)
 
       TestBed.resetTestingModule()
 
-      // The terminal holds a socket to the server tailing a file
-      expect(log.destroyTerminal).toHaveBeenCalled()
+      // The log holds a socket to the server tailing a file
+      expect(log.stopLog).toHaveBeenCalled()
     })
   })
 
@@ -269,7 +276,7 @@ describe('the terminal pages', () => {
       page.form.setValue({ query: 'ho' })
       await vi.advanceTimersByTimeAsync(500)
 
-      // Nothing was filtered, so there is nothing to clear or scroll
+      // Nothing was filtered, so there is nothing to clear
       expect(log.clearSearchFilter).not.toHaveBeenCalled()
     })
 
@@ -310,7 +317,7 @@ describe('the terminal pages', () => {
       await vi.advanceTimersByTimeAsync(10)
 
       expect(page.showSearchBar()).toBe(true)
-      expect(log.scrollToBottom).toHaveBeenCalled()
+      expect(document.activeElement).toBe(page.searchInput()?.nativeElement)
     })
 
     it('clears the filter when the search bar is closed again', async () => {
@@ -384,7 +391,6 @@ describe('the terminal pages', () => {
       fixture.detectChanges()
 
       expect(log.toggleSourceFilter).toHaveBeenCalledWith('Kitchen')
-      expect(log.scrollToBottom).toHaveBeenCalled()
       expect(items(fixture).map(item => item.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true'])
     })
 

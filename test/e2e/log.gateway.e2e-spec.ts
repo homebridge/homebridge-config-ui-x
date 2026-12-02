@@ -117,6 +117,26 @@ describe('LogGateway (e2e)', () => {
     await expectTailedLines()
   })
 
+  it('ON /log/tail-log (native) marks the log live once the whole file read is sent', async () => {
+    configService.ui.log = { method: 'native', path: logFilePath }
+    logService.setLogMethod()
+
+    logGateway.connect(client, size)
+
+    await vi.waitFor(() => {
+      expect(client.emit).toHaveBeenCalledWith('live')
+    }, { timeout: 15000, interval: 50 })
+
+    // The file has no final line ending, so `line 3` is the partial line the end of the read flushes, and the marker
+    // has to come after it.
+    const { calls, invocationCallOrder } = vi.mocked(client.emit).mock
+    const lastLine = calls.findIndex(([event, data]) => event === 'stdout' && String(data).includes('line 3'))
+    const live = calls.findIndex(([event]) => event === 'live')
+    expect(lastLine).toBeGreaterThan(-1)
+    expect(invocationCallOrder[live]).toBeGreaterThan(invocationCallOrder[lastLine])
+    expect(calls.filter(([event]) => event === 'live')).toHaveLength(1)
+  })
+
   it('ON /log/tail-log (tail)', async () => {
     // This test will not run on windows
     if (platform() === 'win32') {

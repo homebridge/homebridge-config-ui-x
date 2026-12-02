@@ -19,6 +19,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(logs): the log view, the plugin log window and the log download share one filter, which reads each line's source from its Homebridge prefix.
 - feat(logs): a plugin picker on the logs page filters the log by source, alongside search.
 - fix(logs): every log reader strips terminal codes through one renderer, and the plain log download strips them across chunk boundaries.
+- feat(logs): the logs page, the dashboard log widget and the plugin log window show the log as selectable page text.
 
 ### Other Changes
 

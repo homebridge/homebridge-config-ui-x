@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core'
+import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit, signal } from '@angular/core'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { ToastrService } from 'ngx-toastr'
-import { Subject } from 'rxjs'
 
 import { ApiService } from '@/app/core/communication/api.service'
+import { LogViewComponent } from '@/app/core/components/log-view/log-view.component'
 import { PLUGIN_LOGS_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { ChildBridge } from '@/app/core/plugins/manage-plugins.interfaces'
 import { SettingsService } from '@/app/core/ui/settings.service'
@@ -19,13 +19,11 @@ interface LoggedConfigBlock {
 
 @Component({
   selector: 'app-plugin-logs',
-  imports: [TranslatePipe, NgbTooltip],
+  imports: [LogViewComponent, NgbTooltip, TranslatePipe],
   standalone: true,
   templateUrl: './plugin-logs.component.html',
+  styleUrl: './plugin-logs.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    '(window:resize)': 'onWindowResize()',
-  },
 })
 export class PluginLogsComponent implements OnInit, OnDestroy {
   // Injected dependencies
@@ -37,9 +35,6 @@ export class PluginLogsComponent implements OnInit, OnDestroy {
   private $settings = inject(SettingsService)
   private modalData = inject(PLUGIN_LOGS_MODAL_DATA)
 
-  // ViewChild queries
-  readonly termTarget = viewChild<ElementRef>('pluginlogoutput')
-
   // Public properties (from injected data)
   public plugin = this.modalData.plugin
   public childBridges: ChildBridge[] = this.modalData.childBridges ?? []
@@ -47,9 +42,6 @@ export class PluginLogsComponent implements OnInit, OnDestroy {
 
   // Signals
   public readonly midAction = signal(false)
-
-  // Other properties
-  private resizeEvent = new Subject<void>()
 
   public get isLightTerminalTheme(): boolean {
     return this.$settings.getEffectiveTerminalLightingMode() === 'light'
@@ -61,27 +53,7 @@ export class PluginLogsComponent implements OnInit, OnDestroy {
   }
 
   public ngOnDestroy(): void {
-    this.$log.destroyTerminal()
-  }
-
-  onWindowResize(): void {
-    this.resizeEvent.next(undefined)
-  }
-
-  private patchXtermLiveRegion(): void {
-    const host = this.termTarget()?.nativeElement as HTMLElement | undefined
-    if (!host) {
-      return
-    }
-
-    const live = host.querySelector('[aria-live]') as HTMLElement | null
-    if (!live) {
-      return
-    }
-
-    live.setAttribute('role', 'status')
-    live.setAttribute('aria-live', 'polite')
-    live.setAttribute('aria-atomic', 'true')
+    this.$log.stopLog()
   }
 
   // Public methods
@@ -138,16 +110,13 @@ export class PluginLogsComponent implements OnInit, OnDestroy {
             ...blocks.flatMap(block => block.name || block.platform || []),
             this.plugin.name,
           ]
-      // Plugin logs are read-only - disable stdin so the xterm textarea is not a tab stop. The window also shows the lines
-      // Homebridge writes itself straight after the plugin's, where it reports a child bridge that cannot load the
-      // plugin, and the download reads through the same filter.
-      this.$log.startTerminal(this.termTarget()!, this.$settings.getTerminalOptions({ disableStdin: true }), this.resizeEvent, {
+      // The window also shows the lines Homebridge writes itself straight after the plugin's, where it reports a child
+      // bridge that cannot load the plugin, and the download reads through the same filter.
+      this.$log.startLog({
         search: null,
         sources: new Set(sources),
         withHomebridgeAfter: true,
       })
-      // Configure xterm's screen-reader live region for log announcements
-      requestAnimationFrame(() => this.patchXtermLiveRegion())
     } catch (error) {
       console.error(error)
       const message = error instanceof Error

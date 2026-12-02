@@ -321,6 +321,11 @@ export class LogService {
         // (e.g. when the log file does not end with a newline)
         this.flushMessage(client)
         logStream.close()
+
+        // The tail of the file is sent, so the client can tell it apart from
+        // the lines that follow, which a screen reader hears. A socket keeps
+        // its emits in order, so every line of the read reaches it first.
+        client.emit('live')
       })
     } catch (e) {
       client.removeListener('end', markDisconnected)
