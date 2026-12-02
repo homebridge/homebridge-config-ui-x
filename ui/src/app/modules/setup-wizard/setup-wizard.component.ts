@@ -12,9 +12,10 @@ import { setStoredToken } from '@/app/core/auth/token-store'
 import { ApiService } from '@/app/core/communication/api.service'
 import { listenUntilDestroyed } from '@/app/core/communication/socket-listener'
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
-import { RE_ANSI_FULL, RE_NEWLINE, RE_SPINNER } from '@/app/core/regex.constants'
+import { RE_NEWLINE, RE_SPINNER } from '@/app/core/regex.constants'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { HttpErrorService } from '@/app/core/utilities/http-error.service'
+import { toPlainLogText } from '@/app/core/utilities/log-render'
 import { environment } from '@/environments/environment'
 
 @Component({
@@ -179,7 +180,7 @@ export class SetupWizardComponent implements OnInit {
           if (!line) {
             return
           }
-          const cleanLine = line.replace(RE_ANSI_FULL, '').trim()
+          const cleanLine = toPlainLogText(line).trim()
           if (!cleanLine) {
             return
           }

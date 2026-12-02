@@ -1,6 +1,5 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -13,7 +12,6 @@ import {
 } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { TranslatePipe } from '@ngx-translate/core'
-import { ITerminalOptions } from '@xterm/xterm'
 import { Subject } from 'rxjs'
 
 import { SettingsService } from '@/app/core/ui/settings.service'
@@ -44,7 +42,6 @@ export class TerminalWidgetComponent implements OnInit, OnDestroy {
   private $terminal = inject(TerminalService)
   private $settings = inject(SettingsService)
   private $navigationGuard = inject(TerminalNavigationGuardService)
-  private $cdr = inject(ChangeDetectorRef)
 
   // Signals
   readonly widget = input.required<Widget>()
@@ -203,42 +200,9 @@ export class TerminalWidgetComponent implements OnInit, OnDestroy {
     })
 
     // Note: Widget-specific configuration (fontSize, fontWeight, theme) is not implemented
-    // Only global terminal settings via terminalSettingsSubscription are functional
+    // The shell follows the global terminal settings, read when the widget is created.
     this.configureEvent.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       // Reserved for future widget-specific configuration if needed
-    })
-
-    // Subscribe to global terminal settings changes
-    this.$settings.terminalSettingsChanged.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (settings) => {
-        if (!this.$terminal.term) {
-          return
-        }
-        let changed = false
-        if (settings.fontSize && this.$terminal.term.options.fontSize !== settings.fontSize) {
-          this.$terminal.term.options.fontSize = settings.fontSize
-          changed = true
-        }
-        if (settings.fontWeight && this.$terminal.term.options.fontWeight !== settings.fontWeight) {
-          this.$terminal.term.options.fontWeight = settings.fontWeight as ITerminalOptions['fontWeight']
-          changed = true
-        }
-        if (settings.lightingMode !== undefined) {
-          const themeOptions = this.$settings.getTerminalThemeOptions(true)
-          this.$terminal.term.options.theme = themeOptions.theme
-          this.$terminal.term.options.allowTransparency = themeOptions.allowTransparency
-          changed = true
-
-          // Trigger change detection for template bindings (background color, etc.)
-          this.$cdr.markForCheck()
-        }
-        if (changed) {
-          this.resizeEvent.next(undefined)
-          setTimeout(() => {
-            this.$terminal.term.scrollToBottom()
-          }, 100)
-        }
-      },
     })
 
     // Listen for visibility changes to focus terminal when tab becomes visible

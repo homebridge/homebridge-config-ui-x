@@ -1,288 +1,282 @@
-import type { FitAddon } from '@xterm/addon-fit'
-import type { WebLinksAddon } from '@xterm/addon-web-links'
-import type { ITerminalOptions, Terminal } from '@xterm/xterm'
+import type { LogFilter, LogLine } from '@/app/core/utilities/log-lines'
+import type { Observable } from 'rxjs'
 
 import { HttpResponse } from '@angular/common/http'
-import { createEnvironmentInjector, ElementRef, EnvironmentInjector, inject, Injectable } from '@angular/core'
+import { computed, createEnvironmentInjector, EnvironmentInjector, inject, Injectable, OnDestroy, signal } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslateService } from '@ngx-translate/core'
 import { ToastrService } from 'ngx-toastr'
-import { Subject } from 'rxjs'
-import { debounceTime, takeUntil } from 'rxjs/operators'
+import { defer, Subject } from 'rxjs'
+import { startWith, takeUntil } from 'rxjs/operators'
 
 import { ApiService } from '@/app/core/communication/api.service'
-import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
+import { OwnedIoNamespace, WsService } from '@/app/core/communication/ws.service'
 import { ConfirmComponent } from '@/app/core/components/confirm/confirm.component'
 import { CONFIRM_MODAL_DATA } from '@/app/core/modal-data-tokens'
-import { RE_ANSI_SIMPLE, RE_BRACKET_TAG } from '@/app/core/regex.constants'
 import { SAVE_AS } from '@/app/core/utilities/file-saver.factory'
-import { TERMINAL_FACTORY } from '@/app/core/utilities/terminal.factory'
+import { isLogFiltered, LogLineReader, matchesLogFilter, NO_LOG_FILTER } from '@/app/core/utilities/log-lines'
+import { toPlainLogText } from '@/app/core/utilities/log-render'
 
 /**
- * xterm.js always renders a hidden <textarea class="xterm-helper-textarea"> to
- * capture keyboard input. Even with `disableStdin: true` it stays in the DOM
- * and screen readers find it as a focusable "Terminal input" form field — but
- * on read-only views (logs, install progress, restore output) there's nothing
- * to type into it.
- *
- * xterm internally rebuilds parts of its DOM as it renders, so a one-shot
- * patch after `term.open()` isn't enough — a MutationObserver watches the host
- * element and re-applies the patch whenever xterm regenerates the subtree.
- *
- * Returns a disposer the caller must invoke when the terminal goes away, to
- * release the observer.
+ * A change to what the log view shows: every line it shows, drawn again, the lines that follow the ones it shows, or a
+ * notice about the connection, shown until the next redraw. `tail` is the partial line the server has sent so far, or
+ * null while a filter is set, since a filter reads only whole lines. An append is `live` once the server has sent the
+ * tail of the log it opens the connection with, so its lines are new to the log.
  */
-export function hideXtermInputFromScreenReader(host: HTMLElement): () => void {
-  const apply = () => {
-    const ta = host.querySelector('.xterm-helper-textarea') as HTMLTextAreaElement | null
-    if (!ta) {
-      return
-    }
-    // Hide from the AX tree and the tab order, but DO NOT set `disabled` and
-    // DO NOT blur it. xterm copies a selection by focusing this textarea so the
-    // browser's `copy` event reaches xterm's handler — a disabled (or blurred)
-    // textarea can't take focus, which silently breaks Ctrl+C/Cmd+C copy on
-    // every read-only view that uses this helper (logs page + widget, scope
-    // switch, restore).
-    // `aria-hidden` + `tabindex="-1"` already keep it off the screen reader and
-    // out of the tab order, while leaving click/programmatic focus intact.
-    ta.setAttribute('aria-hidden', 'true')
-    ta.setAttribute('tabindex', '-1')
-    ta.setAttribute('readonly', 'true')
-  }
+export type LogUpdate
+  = | { readonly kind: 'append', readonly lines: readonly LogLine[], readonly live: boolean, readonly tail: string | null }
+    | { readonly kind: 'notice', readonly text: string }
+    | { readonly kind: 'redraw', readonly lines: readonly LogLine[], readonly tail: string | null }
 
-  apply()
-  // xterm creates the helper textarea lazily on first render; cover the
-  // common timing windows.
-  setTimeout(apply, 0)
-  setTimeout(apply, 50)
-  setTimeout(apply, 250)
+/**
+ * The most lines kept. The bound keeps a log page that is left open from growing without end, and a filter still finds
+ * a source's lines from well back in the log.
+ */
+export const MAX_LINES = 10000
 
-  const observer = new MutationObserver(apply)
-  observer.observe(host, { childList: true, subtree: true })
+// The terminal size `tail-log` sends. Only the pty log methods (a log file, systemd or a custom command) read it, to size
+// the pty they run the command in, and production always runs the native method, which reads none.
+const TAIL_LOG_SIZE = { cols: 80, rows: 24 }
 
-  return () => observer.disconnect()
-}
-
-@Injectable({
-  providedIn: 'root',
-})
-export class LogService {
+/**
+ * The log one view shows: its stream, its lines, its sources and its filter. Each host of the log view provides its
+ * own, which streams over a connection of its own and closes it when the host goes, so views open at once share none
+ * of it, and closing one leaves the others streaming. That is also why it names no injector to be provided in.
+ */
+// eslint-disable-next-line angular/use-injectable-provided-in
+@Injectable()
+export class LogService implements OnDestroy {
   private $saveAs = inject(SAVE_AS)
-  private $terminals = inject(TERMINAL_FACTORY)
   private injector = inject(EnvironmentInjector)
   private $api = inject(ApiService)
   private $modal = inject(NgbModal)
   private $toastr = inject(ToastrService)
   private $translate = inject(TranslateService)
   private $ws = inject(WsService)
-  private io!: IoNamespace
-  private fitAddon!: FitAddon
-  private webLinksAddon!: WebLinksAddon
-  private resize!: Subject<{ cols: number, rows: number }>
-  private elementResize: Subject<void> | undefined
-  private pluginName: string | undefined
-  private searchFilter: string | null = null
-  private logBuffer: string[] = []
-  private readonly maxBufferSize = 1000 // Maximum number of log chunks to keep in buffer
-  private destroy$ = new Subject<void>()
-  private xtermA11yDisposer: (() => void) | null = null
+  private io: OwnedIoNamespace | null = null
+  private destroyed = false
+  private readonly destroy$ = new Subject<void>()
+  private readonly changes = new Subject<LogUpdate>()
 
-  public term!: Terminal
+  // The lines received, oldest first, and how many of them each source has, so a source leaves the list once its
+  // last line is dropped.
+  private readonly reader = new LogLineReader()
+  private lines: LogLine[] = []
+  private readonly sourceCounts = new Map<string, number>()
+  private readonly seenSources = signal<readonly string[]>([])
 
-  public startTerminal(
-    targetElement: ElementRef,
-    termOpts: ITerminalOptions = {},
-    elementResize?: Subject<void>,
-    pluginName?: string,
-  ) {
-    this.pluginName = pluginName
+  // Whether the server has sent the tail of the log that each connection opens with, so the lines it sends from then
+  // on are new.
+  private live = false
 
-    // Handle element resize events
-    this.elementResize = elementResize
+  // The one filter that this log's view and its download apply.
+  private readonly filter = signal<LogFilter>(NO_LOG_FILTER)
 
-    // Connect to the websocket endpoint
-    this.io = this.$ws.connectToNamespace('log')
+  /** The sources selected in the filter, where none selected means every source. */
+  public readonly selectedSources = computed(() => this.filter().sources)
 
-    // Create addons
-    this.fitAddon = this.$terminals.createFitAddon()
-    this.webLinksAddon = this.$terminals.createWebLinksAddon()
-
-    // Create a terminal instance (always read-only)
-    this.term = this.$terminals.createTerminal({ ...termOpts, disableStdin: true })
-
-    // Load addons
-    this.term.loadAddon(this.fitAddon)
-    this.term.loadAddon(this.webLinksAddon)
-
-    // Create a subject to listen for resize events
-    this.resize = new Subject<{ cols: number, rows: number }>()
-
-    // Open the terminal in the target element
-    this.term.open(targetElement.nativeElement)
-
-    // xterm.js always renders a hidden <textarea.xterm-helper-textarea> to
-    // capture keyboard input. On read-only views (`disableStdin: true`) that
-    // textarea swallows nothing — but screen readers still find it as a
-    // focusable "Terminal input" form field. Hide it from the AX tree.
-    this.xtermA11yDisposer?.()
-    this.xtermA11yDisposer = hideXtermInputFromScreenReader(targetElement.nativeElement)
-
-    // Fit to the element
-    setTimeout(() => {
-      this.fitAddon.fit()
-    })
-
-    // Start the terminal session when the socket is connected.
-    // `IoNamespace.connected` is a ReplaySubject(1), so this subscription
-    // reliably fires for both fresh and cache-hit paths — do NOT also emit
-    // `tail-log` synchronously here, or the server will attach two log streams
-    // to this socket and every line is delivered twice (see #2806).
-    this.io.connected!
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(() => {
-        this.term.reset()
-        this.logBuffer = []
-        this.io.socket.emit('tail-log', { cols: this.term.cols, rows: this.term.rows })
-      })
-
-    // Handle disconnect events
-    this.io.socket.on('disconnect', () => {
-      this.term.write('\n\r\n\rWebsocket failed to connect. Is the server running?\n\r\n\r')
-    })
-
-    // Send resize events to server
-    this.resize
-      .pipe(
-        debounceTime(500),
-        takeUntil(this.destroy$),
-      )
-      .subscribe((size) => {
-        this.io.socket.emit('resize', size)
-      })
-
-    // Subscribe to incoming data events from server to client
-    this.io.socket.on('stdout', (data: string) => {
-      if (this.pluginName) {
-        const lines = data.split('\n\r')
-        let includeNextLine = false
-
-        lines.forEach((line: string) => {
-          if (!line) {
-            return
-          }
-
-          if (includeNextLine) {
-            if (RE_BRACKET_TAG.test(line)) {
-              includeNextLine = false
-            } else {
-              this.term.write(`${line}\n\r`)
-              return
-            }
-          }
-
-          if (line.includes(`36m[${this.pluginName}]`)) {
-            this.term.write(`${line}\n\r`)
-            includeNextLine = true
-          }
-        })
-      } else {
-        // Store raw data in buffer
-        this.logBuffer.push(data)
-
-        // Limit buffer size to prevent memory issues
-        if (this.logBuffer.length > this.maxBufferSize) {
-          this.logBuffer.shift() // Remove oldest entry
-        }
-
-        // Apply search filter if active
-        if (this.searchFilter) {
-          const lines = data.split('\n\r')
-          lines.forEach((line: string) => {
-            if (line && this.lineMatchesFilter(line)) {
-              this.term.write(`${line}\n\r`)
-            }
-          })
-        } else {
-          this.term.write(data)
-        }
-      }
-    })
-
-    // Handle resize events from the client
-    this.term.onResize((size) => {
-      this.resize.next(size)
-    })
-
-    if (this.elementResize) {
-      // Subscribe to grid resize event
-      this.elementResize
-        .pipe(
-          debounceTime(100),
-          takeUntil(this.destroy$),
-        )
-        .subscribe({
-          next: () => {
-            this.fitAddon.fit()
-          },
-        })
+  /**
+   * Every source with a kept line, sorted, and any source still selected, so a selection whose lines have all been
+   * dropped can still be cleared.
+   */
+  public readonly sources = computed(() => {
+    const sources = new Set(this.seenSources())
+    for (const source of this.selectedSources()) {
+      sources.add(source)
     }
-  }
+    return [...sources].sort((a, b) => a.localeCompare(b))
+  })
 
-  public setSearchFilter(filter: string): void {
-    this.searchFilter = filter.toLowerCase()
-    this.redrawTerminalWithFilter()
-  }
+  /**
+   * Every change to what the log view shows. A new subscriber first receives a redraw of the lines kept so far, so a
+   * view that opens after the stream started misses nothing.
+   */
+  public readonly updates: Observable<LogUpdate> = defer(() => this.changes.pipe(startWith(this.redrawUpdate())))
 
-  public clearSearchFilter(): void {
-    this.searchFilter = null
-    this.redrawTerminalWithFilter()
-  }
-
-  public getSearchFilter(): string | null {
-    return this.searchFilter
-  }
-
-  public scrollToBottom(): void {
-    if (this.term) {
-      // Use setTimeout to ensure scrolling happens after any pending terminal updates
-      setTimeout(() => this.term.scrollToLine(this.term.buffer.active.length), 10)
-    }
-  }
-
-  private lineMatchesFilter(line: string): boolean {
-    if (!this.searchFilter) {
-      return true
-    }
-    // Strip ANSI color codes before searching
-    const cleanLine = line.replace(RE_ANSI_SIMPLE, '').toLowerCase()
-    return cleanLine.includes(this.searchFilter)
-  }
-
-  private redrawTerminalWithFilter(): void {
-    if (!this.term) {
+  /**
+   * Stream the log into the view.
+   * @param filter - the filter to start with, where the default passes every line
+   */
+  public startLog(filter: LogFilter = NO_LOG_FILTER): void {
+    // A host can start its log after a request or a timer, by when it may be gone, and a connection opened then would
+    // have nothing left to close it.
+    if (this.destroyed) {
       return
     }
 
-    // Clear the terminal
-    this.term.clear()
+    this.filter.set(filter)
 
-    // Redraw all buffered logs with filter
-    this.logBuffer.forEach((data: string) => {
-      if (this.searchFilter) {
-        const lines = data.split('\n\r')
-        lines.forEach((line: string) => {
-          if (line && this.lineMatchesFilter(line)) {
-            this.term.write(`${line}\n\r`)
-          }
+    // Connect to the websocket endpoint, on a socket of this log's own.
+    const io = this.$ws.connectToOwnedNamespace('log')
+    this.io = io
+
+    // Start the log session when the socket is connected.
+    // `connected` is a ReplaySubject(1), so this subscription reliably fires
+    // for a socket that connects before it attaches. Do NOT also emit
+    // `tail-log` synchronously here, or the server will attach two log streams
+    // to this socket and every line is delivered twice (see #2806).
+    io.connected
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => {
+        // The server sends the tail of the log again, so the lines and sources kept from the last connection go, the
+        // view starts over empty, the lines are not live until that tail is sent, and the filter stays.
+        this.forgetLines()
+        this.live = false
+        this.changes.next(this.redrawUpdate())
+        io.socket.emit('tail-log', TAIL_LOG_SIZE)
+      })
+
+    // The notice stays in the view until the reconnection redraws it.
+    io.socket.on('disconnect', () => {
+      this.changes.next({
+        kind: 'notice',
+        text: this.$translate.instant('logs.disconnected'),
+      })
+    })
+
+    io.socket.on('live', () => {
+      this.live = true
+    })
+
+    // Subscribe to incoming data events from server to client
+    io.socket.on('stdout', (data: string) => {
+      const lines = this.reader.read(data)
+      this.keepLines(lines)
+
+      // Unfiltered, every line reaches the view, and so does the partial line after them. Filtered, only the whole
+      // lines that pass do, and a partial line waits until the rest of it arrives.
+      const filter = this.filter()
+      if (!isLogFiltered(filter)) {
+        this.changes.next({
+          kind: 'append',
+          lines,
+          live: this.live,
+          tail: this.reader.tail,
         })
-      } else {
-        this.term.write(data)
+        return
+      }
+      const shown = lines.filter(line => matchesLogFilter(line, filter))
+      if (shown.length > 0) {
+        this.changes.next({
+          kind: 'append',
+          lines: shown,
+          live: this.live,
+          tail: null,
+        })
       }
     })
   }
 
-  public async downloadLogFile(): Promise<void> {
+  public setSearchFilter(filter: string): void {
+    this.applyFilter({
+      ...this.filter(),
+      search: filter.toLowerCase(),
+    })
+  }
+
+  public clearSearchFilter(): void {
+    this.applyFilter({
+      ...this.filter(),
+      search: null,
+    })
+  }
+
+  public getSearchFilter(): string | null {
+    return this.filter().search
+  }
+
+  /**
+   * Select a source, or clear it when it is already selected.
+   * @param source - the source to toggle
+   */
+  public toggleSourceFilter(source: string): void {
+    const sources = new Set(this.filter().sources)
+    if (!sources.delete(source)) {
+      sources.add(source)
+    }
+    this.applyFilter({
+      ...this.filter(),
+      sources,
+    })
+  }
+
+  /** Clear the selected sources, so every source shows again. */
+  public clearSourceFilter(): void {
+    this.applyFilter({
+      ...this.filter(),
+      sources: new Set(),
+    })
+  }
+
+  private applyFilter(filter: LogFilter): void {
+    this.filter.set(filter)
+    this.changes.next(this.redrawUpdate())
+  }
+
+  // Every kept line the filter passes. Unfiltered, the partial line after them comes too, as it reads on screen.
+  private redrawUpdate(): LogUpdate {
+    const filter = this.filter()
+    if (!isLogFiltered(filter)) {
+      return {
+        kind: 'redraw',
+        lines: [...this.lines],
+        tail: this.reader.tail,
+      }
+    }
+    return {
+      kind: 'redraw',
+      lines: this.lines.filter(line => matchesLogFilter(line, filter)),
+      tail: null,
+    }
+  }
+
+  // Keep the lines a chunk completes, dropping the oldest beyond the limit once per chunk rather than once per line,
+  // and publish the sources only when one arrives or leaves.
+  private keepLines(lines: readonly LogLine[]): void {
+    let sourcesChanged = false
+    for (const line of lines) {
+      this.lines.push(line)
+      if (line.source !== null) {
+        const count = this.sourceCounts.get(line.source) ?? 0
+        this.sourceCounts.set(line.source, count + 1)
+        sourcesChanged ||= count === 0
+      }
+    }
+
+    const excess = this.lines.length - MAX_LINES
+    if (excess > 0) {
+      for (const line of this.lines.splice(0, excess)) {
+        if (line.source === null) {
+          continue
+        }
+        const count = this.sourceCounts.get(line.source)! - 1
+        if (count > 0) {
+          this.sourceCounts.set(line.source, count)
+        } else {
+          this.sourceCounts.delete(line.source)
+          sourcesChanged = true
+        }
+      }
+    }
+
+    if (sourcesChanged) {
+      this.seenSources.set(Array.from(this.sourceCounts.keys()))
+    }
+  }
+
+  private forgetLines(): void {
+    this.reader.reset()
+    this.lines = []
+    this.sourceCounts.clear()
+    this.seenSources.set([])
+  }
+
+  /**
+   * Save the log, after a warning that it can hold secrets. While a filter is set, the whole file is read through the
+   * same filter as the view and saved without its colors.
+   * @param fileName - the name to save it under
+   */
+  public async downloadLogFile(fileName = 'homebridge.log.txt'): Promise<void> {
     const injector = createEnvironmentInjector([
       {
         provide: CONFIRM_MODAL_DATA,
@@ -304,23 +298,7 @@ export class LogService {
     try {
       await ref.result
       try {
-        const res = await this.$api.get('/platform-tools/hb-service/log/download', { observe: 'response', responseType: 'blob' }) as HttpResponse<Blob>
-
-        // If a search filter is active, filter the downloaded log content client-side
-        if (this.searchFilter) {
-          const logText = await res.body!.text()
-          const filter = this.searchFilter
-          const filteredLines = logText.split('\n').filter((line: string) => {
-            const cleanLine = line.replace(RE_ANSI_SIMPLE, '').toLowerCase()
-            return cleanLine.includes(filter)
-          })
-          const filteredBlob = new Blob([
-            filteredLines.join('\n'),
-          ], { type: 'text/plain' })
-          this.$saveAs(filteredBlob, 'homebridge.log.txt')
-        } else {
-          this.$saveAs(res.body!, 'homebridge.log.txt')
-        }
+        this.$saveAs(await this.fetchLogFile(this.filter()), fileName)
       } catch (err) {
         let message: string | undefined
         try {
@@ -336,6 +314,27 @@ export class LogService {
     } catch {
       // Modal dismissed, do nothing
     }
+  }
+
+  private async fetchLogFile(filter: LogFilter): Promise<Blob> {
+    // Unfiltered, the server's own copy of the file, without colors, is saved as it is.
+    if (!isLogFiltered(filter)) {
+      const res = await this.$api.get('/platform-tools/hb-service/log/download', { observe: 'response', responseType: 'blob' }) as HttpResponse<Blob>
+      return res.body!
+    }
+
+    // The colors are what tell the sources apart, so a filtered download asks for them and takes them out afterwards.
+    const res = await this.$api.get('/platform-tools/hb-service/log/download', {
+      observe: 'response',
+      params: { color: 'yes' },
+      responseType: 'blob',
+    }) as HttpResponse<Blob>
+    const reader = new LogLineReader()
+    const lines = reader.read(await res.body!.text()).concat(reader.end())
+    const kept = lines.filter(line => matchesLogFilter(line, filter)).map(line => toPlainLogText(line.text))
+    return new Blob([
+      kept.join('\n'),
+    ], { type: 'text/plain' })
   }
 
   public async truncateLogFile(): Promise<void> {
@@ -366,7 +365,9 @@ export class LogService {
           this.$translate.instant('logs.log_file_truncated'),
           this.$translate.instant('toast.title_success'),
         )
-        this.term?.clear()
+        // The truncated lines are gone from the file, so they go from the view and from any later redraw too.
+        this.forgetLines()
+        this.changes.next(this.redrawUpdate())
       } catch (error) {
         console.error(error)
         const message = (error && typeof error === 'object' && 'error' in error && error.error && typeof error.error === 'object' && 'message' in error.error)
@@ -379,39 +380,15 @@ export class LogService {
     }
   }
 
-  public destroyTerminal() {
-    // Complete all subscriptions
+  /** Stop streaming the log when its host goes, and close the connection that is this log's own. */
+  public ngOnDestroy(): void {
+    this.destroyed = true
     this.destroy$.next()
     this.destroy$.complete()
 
-    // Remove socket event listeners before ending connection
-    if (this.io && this.io.socket) {
-      this.io.socket.removeAllListeners('stdout')
-      this.io.socket.removeAllListeners('disconnect')
-    }
-
-    if (this.io) {
-      this.io.end!()
-    }
-
-    if (this.term) {
-      this.term.dispose()
-    }
-
-    this.xtermA11yDisposer?.()
-    this.xtermA11yDisposer = null
-
-    if (this.resize) {
-      this.resize.complete()
-    }
-
-    if (this.elementResize) {
-      this.elementResize.complete()
-    }
-
-    // Reset for next session
-    this.destroy$ = new Subject<void>()
-    this.logBuffer = []
-    this.searchFilter = null
+    // No one else listens on this socket, so every listener comes off before it closes, and its own disconnect reaches
+    // nothing here. Disconnecting it is what tells the server to stop streaming.
+    this.io?.socket.removeAllListeners()
+    this.io?.end()
   }
 }
