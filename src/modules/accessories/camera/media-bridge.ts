@@ -21,6 +21,7 @@ import crypto from 'node:crypto'
 
 import { CameraError } from './errors.js'
 import { AacEldToOpus, canConvertAudio, canConvertVideo, ffmpegVersion, findFfmpeg, HevcToH264 } from './ffmpeg.js'
+import { H264ParamSetFixer, startsKeyframe } from './h264-param-sets.js'
 import { OpusForwarder } from './opus.js'
 import { bindSocket, growReceiveBuffer, localAddressFor } from './udp.js'
 
@@ -34,6 +35,9 @@ export const KEYFRAME_GAP = 2000
 export const MEDIA_TIMEOUT = 10_000
 /** At most one warning for packets that fail SRTP, in this time */
 const DECRYPT_WARN_GAP = 10_000
+/** At most this many video packets are held before the browser connects (a few seconds of video) */
+const MAX_HELD_PACKETS = 2000
+
 const DEFAULT_VIDEO: VideoParameters = {
   width: 1280,
   height: 720,
@@ -169,6 +173,12 @@ export class WebRTCBridge implements CameraBridge {
   private watchdog?: ReturnType<typeof setTimeout>
   private lastVideoAt = 0
   private lastSequence?: number
+  private readonly h264Fix = new H264ParamSetFixer()
+  private paramSetsLogged = false
+  // Video from the latest keyframe on, held until the browser is connected: packets sent before then are lost,
+  // and the camera may not send another keyframe when asked
+  private connected = false
+  private held: Buffer[] = []
   private closed = false
   private audioConfig: { codec: AudioCodecName, sampleRate: number } = { codec: 'opus', sampleRate: 16 }
   private readonly video: VideoParameters = { ...DEFAULT_VIDEO }
@@ -253,6 +263,10 @@ export class WebRTCBridge implements CameraBridge {
     this.pc.connectionStateChange.subscribe((state) => {
       this.options.debug?.(`connection ${this.options.sessionId} ${state}`)
       this.emitState(state as ConnectionState)
+      if (state === 'connected' && !this.connected) {
+        this.connected = true
+        this.flushHeld()
+      }
     })
   }
 
@@ -609,8 +623,21 @@ export class WebRTCBridge implements CameraBridge {
         this.videoConverter.write(plain) // the converter's output marks the video as alive
         return
       }
-      this.noteVideo(plain)
-      this.track.writeRtp(RtpPacket.deSerialize(plain))
+      const packets = this.video.codec !== 'h265'
+        ? this.h264Fix.process(plain)
+        : [plain]
+      if (packets.length > 1 && !this.paramSetsLogged) {
+        this.paramSetsLogged = true
+        this.options.debug?.(`${this.elapsed()} the camera sends its SPS/PPS apart from the keyframe; they are now sent with each keyframe`)
+      }
+      for (const p of packets) {
+        this.noteVideo(p)
+        if (!this.connected) {
+          this.hold(p)
+          continue
+        }
+        this.track.writeRtp(RtpPacket.deSerialize(p))
+      }
     } catch {
       // a packet that does not parse is dropped
     }
@@ -632,6 +659,32 @@ export class WebRTCBridge implements CameraBridge {
   }
 
   /** Counts a video packet going to the browser, and logs the first packet and the first keyframe */
+  /** Keeps the video from the latest keyframe on, until the browser is connected */
+  private hold(rtp: Buffer): void {
+    if (startsKeyframe(rtp)) {
+      this.held = []
+    }
+    if (this.held.length < MAX_HELD_PACKETS) {
+      this.held.push(rtp)
+    }
+  }
+
+  /** Sends the held video once the browser is connected */
+  private flushHeld(): void {
+    const held = this.held
+    this.held = []
+    if (held.length) {
+      this.options.debug?.(`${this.elapsed()} sent ${held.length} video packets held from the last keyframe until the browser connected`)
+    }
+    for (const p of held) {
+      try {
+        this.track?.writeRtp(this.lib.RtpPacket.deSerialize(p))
+      } catch {
+        // a packet that does not parse is dropped
+      }
+    }
+  }
+
   private noteVideo(rtp: Buffer): void {
     this.lastVideoAt = Date.now()
     this.counts.videoPackets++
