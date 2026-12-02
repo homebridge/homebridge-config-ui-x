@@ -1,10 +1,3 @@
-// ANSI escape sequences
-// eslint-disable-next-line no-control-regex
-export const RE_ANSI = /\x1B\[(\d{1,3}(;\d{1,2})?)?[mGK]/g
-
-// eslint-disable-next-line no-control-regex
-export const RE_ANSI_FULL = /\x1B\[[\d;]*[a-z]/gi
-
 // Character / string manipulation
 export const RE_COLON = /:/g
 export const RE_CHAR_PAIRS = /.{1,2}/g

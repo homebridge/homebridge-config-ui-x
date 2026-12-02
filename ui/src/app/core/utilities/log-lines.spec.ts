@@ -9,7 +9,6 @@ import {
   matchesLogFilter,
   MATTER_SOURCE,
   NO_LOG_FILTER,
-  plainLogText,
 } from '@/app/core/utilities/log-lines'
 
 /**
@@ -379,7 +378,17 @@ describe('filtering the log', () => {
     expect(matchesLogFilter(failure, filterOf(['Kitchen'], 'running', true))).toBe(false)
   })
 
-  it('strips color and other terminal codes from the text', () => {
-    expect(plainLogText('\u001B[36m[Kitchen]\u001B[39m Turned on.\u001B[K')).toBe('[Kitchen] Turned on.')
+  it('searches only the text a row shows after a carriage return', () => {
+    // A progress meter rewrites its line in place, so the steps it wrote over are not on screen to be found.
+    const progress: LogLine = { after: null, source: 'Camera', text: '\u001B[36m[Camera]\u001B[39m frame=1\rframe=2\r' }
+
+    expect(matchesLogFilter(progress, filterOf([], 'frame=2'))).toBe(true)
+    expect(matchesLogFilter(progress, filterOf([], 'frame=1'))).toBe(false)
+  })
+
+  it('searches past the codes the line carries, whatever their kind', () => {
+    const linked: LogLine = { after: null, source: null, text: 'See \u001B]8;;https://example.com\u0007the guide\u001B]8;;\u0007 for help.' }
+
+    expect(matchesLogFilter(linked, filterOf([], 'see the guide for help.'))).toBe(true)
   })
 })

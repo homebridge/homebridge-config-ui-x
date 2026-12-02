@@ -18,6 +18,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(terminal): a selection in any terminal copies in Safari and from the right-click menu, and read-only terminals copy on Ctrl+C.
 - feat(logs): the log view, the plugin log window and the log download share one filter, which reads each line's source from its Homebridge prefix.
 - feat(logs): a plugin picker on the logs page filters the log by source, alongside search.
+- fix(logs): every log reader strips terminal codes through one renderer, and the plain log download strips them across chunk boundaries.
 
 ### Other Changes
 

@@ -16,7 +16,8 @@ import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 import { ConfirmComponent } from '@/app/core/components/confirm/confirm.component'
 import { CONFIRM_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { SAVE_AS } from '@/app/core/utilities/file-saver.factory'
-import { isLogFiltered, LogLineReader, matchesLogFilter, NO_LOG_FILTER, plainLogText } from '@/app/core/utilities/log-lines'
+import { isLogFiltered, LogLineReader, matchesLogFilter, NO_LOG_FILTER } from '@/app/core/utilities/log-lines'
+import { toPlainLogText } from '@/app/core/utilities/log-render'
 import { TERMINAL_FACTORY } from '@/app/core/utilities/terminal.factory'
 
 /**
@@ -411,7 +412,7 @@ export class LogService {
     }) as HttpResponse<Blob>
     const reader = new LogLineReader()
     const lines = reader.read(await res.body!.text()).concat(reader.end())
-    const kept = lines.filter(line => matchesLogFilter(line, filter)).map(line => plainLogText(line.text))
+    const kept = lines.filter(line => matchesLogFilter(line, filter)).map(line => toPlainLogText(line.text))
     return new Blob([
       kept.join('\n'),
     ], { type: 'text/plain' })

@@ -11,9 +11,9 @@ import { ApiService } from '@/app/core/communication/api.service'
 import { listenUntilDestroyed } from '@/app/core/communication/socket-listener'
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 import { SWITCH_TO_SCOPED_MODAL_DATA } from '@/app/core/modal-data-tokens'
-import { RE_ANSI } from '@/app/core/regex.constants'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { SAVE_AS } from '@/app/core/utilities/file-saver.factory'
+import { toPlainLogText } from '@/app/core/utilities/log-render'
 import { hideXtermInputFromScreenReader } from '@/app/core/utilities/log.service'
 import { TERMINAL_FACTORY } from '@/app/core/utilities/terminal.factory'
 
@@ -89,10 +89,7 @@ export class SwitchToScopedComponent implements OnInit, OnDestroy {
 
     listenUntilDestroyed(this.destroyRef, this.io.socket).on('stdout', (data: string | Uint8Array) => {
       this.term.write(data)
-      const dataCleaned = data
-        .toString()
-        .replace(RE_ANSI, '')
-        .trimEnd()
+      const dataCleaned = toPlainLogText(data.toString()).trimEnd()
       if (dataCleaned) {
         this.errorLog += `${dataCleaned}\r\n`
       }

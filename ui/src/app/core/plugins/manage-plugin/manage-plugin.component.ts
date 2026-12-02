@@ -22,11 +22,11 @@ import { HB_V2_MODAL_DATA, MANAGE_PLUGIN_MODAL_DATA, MANAGE_VERSION_MODAL_DATA, 
 import { ChildBridge } from '@/app/core/plugins/manage-plugins.interfaces'
 import { ManageVersionComponent } from '@/app/core/plugins/manage-version/manage-version.component'
 import { PluginLogsComponent } from '@/app/core/plugins/plugin-logs/plugin-logs.component'
-import { RE_ANSI } from '@/app/core/regex.constants'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { ChildBridgesService } from '@/app/core/utilities/child-bridges.service'
 import { SAVE_AS } from '@/app/core/utilities/file-saver.factory'
 import { HttpErrorService } from '@/app/core/utilities/http-error.service'
+import { toPlainLogText } from '@/app/core/utilities/log-render'
 import { hideXtermInputFromScreenReader } from '@/app/core/utilities/log.service'
 import { TERMINAL_FACTORY } from '@/app/core/utilities/terminal.factory'
 import { BackupService } from '@/app/modules/settings/backup/backup.service'
@@ -141,10 +141,7 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
     this.term.write(data)
     // The live region is silenced again on every write.
     this.applyXtermA11yPatches()
-    const dataCleaned = data
-      .toString()
-      .replace(RE_ANSI, '')
-      .trimEnd()
+    const dataCleaned = toPlainLogText(data.toString()).trimEnd()
     if (dataCleaned) {
       this.errorLog += `${dataCleaned}\r\n`
     }

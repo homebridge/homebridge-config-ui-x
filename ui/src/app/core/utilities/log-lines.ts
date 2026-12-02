@@ -1,4 +1,4 @@
-import { RE_ANSI_FULL } from '@/app/core/regex.constants'
+import { toPlainLogText } from '@/app/core/utilities/log-render'
 
 /**
  * Reads the Homebridge log into whole lines and names the source of each one: the plugin, accessory or part of
@@ -144,7 +144,7 @@ export class LogLineReader {
 
 /**
  * Whether a line passes a filter: it belongs to one of the selected sources, or the filter passes Homebridge's lines
- * after them and it is one, or none are selected, and it contains the search, ignoring case and color.
+ * after them and it is one, or none are selected, and the text its row shows contains the search, ignoring case.
  * @param line - the line to test
  * @param filter - the filter to test it against
  */
@@ -152,7 +152,7 @@ export function matchesLogFilter(line: LogLine, filter: LogFilter): boolean {
   if (filter.sources.size > 0 && !isSelected(line, filter)) {
     return false
   }
-  return filter.search === null || plainLogText(line.text).toLowerCase().includes(filter.search)
+  return filter.search === null || toPlainLogText(line.text).toLowerCase().includes(filter.search)
 }
 
 /**
@@ -161,14 +161,6 @@ export function matchesLogFilter(line: LogLine, filter: LogFilter): boolean {
  */
 export function isLogFiltered(filter: LogFilter): boolean {
   return filter.sources.size > 0 || filter.search !== null
-}
-
-/**
- * A line's text without its color and other terminal codes, as it reads on screen.
- * @param text - the line as it was written
- */
-export function plainLogText(text: string): string {
-  return text.replace(RE_ANSI_FULL, '')
 }
 
 // Whether a line is one of the selected sources' own, or a Homebridge line after one of them where the filter passes those.
