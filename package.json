@@ -126,7 +126,7 @@
     "tar": "8.0.2",
     "tcp-port-used": "1.0.3",
     "unzipper": "0.12.5",
-    "werift": "0.28.0"
+    "werift": "0.29.2"
   },
   "optionalDependencies": {
     "macos-temperature-sensor": "2.1.1",
