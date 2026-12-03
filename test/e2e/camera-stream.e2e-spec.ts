@@ -4,16 +4,13 @@ import { Buffer } from 'node:buffer'
 import http from 'node:http'
 import os from 'node:os'
 
+import { capacityFor, HapCameraStream, isOverloaded, tlv, WebRTCBridge } from '@homebridge/camera-utils/webrtc'
 import { NotFoundException } from '@nestjs/common'
 import { WsException } from '@nestjs/websockets'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AccessoriesGateway } from '../../src/modules/accessories/accessories.gateway.js'
 import { CameraStreamsService } from '../../src/modules/accessories/camera/camera-streams.service.js'
-import { capacityFor, isOverloaded } from '../../src/modules/accessories/camera/capacity.js'
-import { HapCameraStream } from '../../src/modules/accessories/camera/hap-stream.js'
-import { WebRTCBridge } from '../../src/modules/accessories/camera/media-bridge.js'
-import * as tlv from '../../src/modules/accessories/camera/tlv.js'
 
 // A variable, so the compiler does not read werift's declarations (see werift-types.ts)
 const WERIFT = 'werift'
