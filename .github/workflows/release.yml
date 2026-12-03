@@ -311,7 +311,11 @@ jobs:
 
       - name: Create Bundle v${{ needs.publish.outputs.npm_version }}
         run: |
-          tar -C $(pwd)/package --owner=0 --group=0 --format=posix -czvf homebridge-config-ui-x-${{ needs.publish.outputs.npm_version }}.tar.gz .
+          # Fix for https://github.com/homebridge/homebridge-apt-pkg/issues/718
+          (
+            cd package
+            tar --owner=0 --group=0 --format=posix  -czvf ../homebridge-config-ui-x-${{ needs.publish.outputs.npm_version }}.tar.gz *
+          )
           shasum -a 256 homebridge-config-ui-x-${{ needs.publish.outputs.npm_version }}.tar.gz > SHASUMS256.txt
 
       - name: Check Bundle v${{ needs.publish.outputs.npm_version }}
