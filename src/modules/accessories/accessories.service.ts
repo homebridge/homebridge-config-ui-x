@@ -1,16 +1,15 @@
+import type { CameraIids, TierCameraIids, WebRTCCameraIids } from '@homebridge/camera-utils/webrtc'
 import type { HapInstance, ServiceType } from '@homebridge/hap-client'
 import type { Socket } from 'socket.io'
 
 import type { MatterAccessoriesResponse, MatterAccessory, MatterAccessoryInfo, MatterAccessoryPart, MatterControlResponse, MatterEvent, MatterService, MatterStateUpdate } from '../../core/matter/matter.interfaces.js'
 import type { AccessoryControlMessage } from './accessories.interfaces.js'
 import type { AccessoryMetadata } from './accessory-metadata.dto.js'
-import type { CameraIids } from './camera/hap-stream.js'
-import type { TierCameraIids } from './camera/tier-stream.js'
-import type { WebRTCCameraIids } from './camera/webrtc-direct.js'
 
 import { Buffer } from 'node:buffer'
 import { join } from 'node:path'
 
+import { isOverloaded } from '@homebridge/camera-utils/webrtc'
 import { HapClient } from '@homebridge/hap-client'
 import { BadGatewayException, BadRequestException, ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common'
 import { mkdirp, pathExists, readJson } from 'fs-extra/esm'
@@ -20,7 +19,6 @@ import { ConfigService } from '../../core/config/config.service.js'
 import { JsonFileStoreService } from '../../core/fs/json-file-store.service.js'
 import { HomebridgeIpcService } from '../../core/homebridge-ipc/homebridge-ipc.service.js'
 import { Logger } from '../../core/logger/logger.service.js'
-import { isOverloaded } from './camera/capacity.js'
 /**
  * Whether a hap-client error is a characteristic answering with a HAP error
  * status (a device that is off or not responding), rather than a failed request.

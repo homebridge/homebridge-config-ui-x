@@ -3,12 +3,10 @@ import type { AddressInfo } from 'node:net'
 import { Buffer } from 'node:buffer'
 import http from 'node:http'
 
+import { chooseTier, decodeTiers, HapCameraStream, readVideoTier, TierCameraStream, tlv } from '@homebridge/camera-utils/webrtc'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { CameraStreamsService } from '../../src/modules/accessories/camera/camera-streams.service.js'
-import { HapCameraStream } from '../../src/modules/accessories/camera/hap-stream.js'
-import { chooseTier, decodeTiers, readVideoTier, TierCameraStream } from '../../src/modules/accessories/camera/tier-stream.js'
-import * as tlv from '../../src/modules/accessories/camera/tlv.js'
 
 const IIDS = {
   aid: 24,

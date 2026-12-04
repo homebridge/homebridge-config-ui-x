@@ -1,5 +1,4 @@
-import type { CameraCapacity } from './capacity.js'
-import type { CameraIids } from './hap-stream.js'
+import type { CameraBridge, CameraCapacity, CameraIids, CameraStreamLike, ConnectionState, TierCameraIids, WebRTCCameraIids } from '@homebridge/camera-utils/webrtc'
 /**
  * Tracks the live camera views: each one pairs a HAP camera stream with a media bridge that serves a browser.
  *
@@ -9,26 +8,17 @@ import type { CameraIids } from './hap-stream.js'
  * Every line about a view starts `[camera] <camera name> (<session id, 8 characters>)`, so one view can be followed
  * through a log. Nothing logged here carries keys, salts, PINs, or SDP.
  */
-import type { CameraBridge, CameraStreamLike, ConnectionState } from './media-bridge.js'
-import type { TierCameraIids } from './tier-stream.js'
-import type { WebRTCCameraIids } from './webrtc-direct.js'
 
 import crypto from 'node:crypto'
 import os from 'node:os'
 
+import { CameraError, canConvertVideo, capacityFor, DirectWebRTCSession, findFfmpeg, findVideoEncoder, HapCameraStream, isOverloaded, MEDIA_TIMEOUT, TierCameraStream, WebRTCBridge } from '@homebridge/camera-utils/webrtc'
 import { Inject, Injectable } from '@nestjs/common'
 import { WsException } from '@nestjs/websockets'
 
 import { ConfigService } from '../../../core/config/config.service.js'
 import { Logger } from '../../../core/logger/logger.service.js'
 import { AccessoriesService } from '../accessories.service.js'
-import { capacityFor, isOverloaded } from './capacity.js'
-import { CameraError } from './errors.js'
-import { canConvertVideo, findFfmpeg, findVideoEncoder } from './ffmpeg.js'
-import { HapCameraStream } from './hap-stream.js'
-import { MEDIA_TIMEOUT, WebRTCBridge } from './media-bridge.js'
-import { TierCameraStream } from './tier-stream.js'
-import { DirectWebRTCSession } from './webrtc-direct.js'
 
 export const MAX_SESSIONS = 4
 /** Starting a stream, from the offer to the answer: the HAP exchange plus the ICE gathering */

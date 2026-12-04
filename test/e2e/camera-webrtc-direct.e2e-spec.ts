@@ -3,10 +3,8 @@ import type { AddressInfo } from 'node:net'
 import { Buffer } from 'node:buffer'
 import http from 'node:http'
 
+import { DirectWebRTCSession, tlv } from '@homebridge/camera-utils/webrtc'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-
-import * as tlv from '../../src/modules/accessories/camera/tlv.js'
-import { DirectWebRTCSession } from '../../src/modules/accessories/camera/webrtc-direct.js'
 
 const IIDS = {
   aid: 24,
