@@ -1,4 +1,4 @@
-import type { FfmpegInfo } from '../../src/modules/accessories/camera/ffmpeg.js'
+import type { FfmpegInfo } from '@homebridge/camera-utils/webrtc'
 
 import { Buffer } from 'node:buffer'
 import dgram from 'node:dgram'
@@ -6,13 +6,10 @@ import { EventEmitter } from 'node:events'
 import os from 'node:os'
 import { PassThrough } from 'node:stream'
 
+import { canConvertAudio, canConvertVideo, HapCameraStream, KEYFRAME_GAP, parseCapabilities, parseCodecList, probeFfmpeg, tlv, videoEncoderCandidates, WebRTCBridge } from '@homebridge/camera-utils/webrtc'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CameraStreamsService } from '../../src/modules/accessories/camera/camera-streams.service.js'
-import { canConvertAudio, canConvertVideo, parseCapabilities, parseCodecList, probeFfmpeg, videoEncoderCandidates } from '../../src/modules/accessories/camera/ffmpeg.js'
-import { HapCameraStream } from '../../src/modules/accessories/camera/hap-stream.js'
-import { KEYFRAME_GAP, WebRTCBridge } from '../../src/modules/accessories/camera/media-bridge.js'
-import * as tlv from '../../src/modules/accessories/camera/tlv.js'
 
 // A variable, so the compiler does not read werift's declarations (see werift-types.ts)
 const WERIFT = 'werift'

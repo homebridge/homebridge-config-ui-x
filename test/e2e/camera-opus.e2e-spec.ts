@@ -1,8 +1,7 @@
 import { Buffer } from 'node:buffer'
 
+import { OpusForwarder } from '@homebridge/camera-utils/webrtc'
 import { describe, expect, it } from 'vitest'
-
-import { OpusForwarder } from '../../src/modules/accessories/camera/opus.js'
 
 function rtp(seq: number, ts: number, pt = 110): Buffer {
   const b = Buffer.alloc(16)
