@@ -315,7 +315,12 @@
                 }
                 <!-- // -->
                 @if (plugin().installedVersion) {
-                  <span ngbDropdown placement="left bottom-end top-end" class="d-inline-block ms-3 mt-auto">
+                  <span
+                    ngbDropdown
+                    placement="left bottom-end top-end"
+                    class="d-inline-block ms-3 mt-auto"
+                    (openChange)="actionsMenu.togglePopover($event)"
+                  >
                     <!-- icon to expand dropdown -->
                     <button
                       type="button"
@@ -326,7 +331,7 @@
                       <i class="fa-solid fa-ellipsis-v fa-lg" aria-hidden="true"></i>
                     </button>
                     <!-- // -->
-                    <div ngbDropdownMenu>
+                    <div #actionsMenu ngbDropdownMenu popover="manual">
                       <!-- plugin config -->
                       <button type="button" ngbDropdownItem (click)="openSettings()">
                         <i class="fas fa-sliders" aria-hidden="true"></i>
