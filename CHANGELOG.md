@@ -18,6 +18,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(logs): selectable log text with a plugin filter, and terminal copy fixes (#3173) (@hjdhjd)
 - feat(plugins): tile icon opens settings, and the author links to their page (#3174) (@hjdhjd)
 - feat(accessories): use @homebridge/camera-utils for the camera live view (#3180) (@NorthernMan54)
+- fix(ui): keep custom ajv keywords when form.ajvOptions is set (#3184) (@digvijay-555)
 
 ### Other Changes
 
