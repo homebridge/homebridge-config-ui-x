@@ -1220,6 +1220,84 @@ describe('the plugins page', () => {
     })
   })
 
+  describe('the header toggles', () => {
+    /**
+     * The header button with this aria label.
+     * @param label - the translation key used as its label
+     */
+    function headerButton(label: string): HTMLButtonElement {
+      return [
+        ...fixture.nativeElement.querySelectorAll('.col-6.text-end button'),
+      ]
+        .find((button: HTMLButtonElement) => button.getAttribute('aria-label') === label) as HTMLButtonElement
+    }
+
+    /** Re-render after a change to a signal. */
+    function render() {
+      fixture.changeDetectorRef.markForCheck()
+      fixture.detectChanges()
+    }
+
+    it('shows search as switched on while the search bar is open', () => {
+      // The same on look as Manage Layout on the status page
+      const page = create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+      page.showSearchBar.set(false)
+      render()
+      expect(headerButton('form.search').classList).not.toContain('active')
+
+      page.showSearchBar.set(true)
+      render()
+      expect(headerButton('form.search').classList).toContain('active')
+      expect(headerButton('form.search').getAttribute('aria-expanded')).toBe('true')
+    })
+
+    it('shows statistics as switched on while the stats tab is open', () => {
+      const page = create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+      expect(headerButton('plugins.stats').classList).not.toContain('active')
+
+      page.showStats()
+      render()
+      expect(headerButton('plugins.stats').classList).toContain('active')
+      expect(headerButton('plugins.stats').getAttribute('aria-expanded')).toBe('true')
+    })
+
+    it('draws statistics as a chart, not the sliders used for manage layout', () => {
+      create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+
+      const icon = headerButton('plugins.stats').querySelector('i')!
+      expect(icon.classList).toContain('fa-chart-simple')
+      expect(icon.classList).not.toContain('fa-sliders')
+    })
+
+    it('joins search and statistics, and keeps help on its own', () => {
+      // Both change what the page shows, so they sit together as one group
+      create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+
+      const group = headerButton('form.search').closest('.btn-group')
+      expect(group).not.toBeNull()
+      expect(group!.getAttribute('role')).toBe('group')
+      expect(headerButton('plugins.stats').closest('.btn-group')).toBe(group)
+      expect(group!.querySelectorAll('button').length).toBe(2)
+      expect(headerButton('support.title').closest('.btn-group')).toBeNull()
+    })
+  })
+
   describe('the stats tab', () => {
     it('paints the page black behind the stats', () => {
       const page = create({

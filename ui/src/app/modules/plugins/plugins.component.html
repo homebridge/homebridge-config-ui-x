@@ -23,36 +23,40 @@
           <i aria-hidden="true" class="fas fa-arrow-alt-circle-up"></i>
         </button>
       }
-      <button
-        type="button"
-        class="btn btn-elegant my-0 me-2"
-        container="body"
-        placement="bottom"
-        triggers="hover"
-        aria-controls="plugin-search-region"
-        [openDelay]="150"
-        [ngbTooltip]="'form.search' | translate"
-        [attr.aria-label]="'form.search' | translate"
-        [attr.aria-expanded]="showSearchBar()"
-        (click)="showSearch()"
-      >
-        <i aria-hidden="true" [class]="`fas fa-search${showSearchBar() ? ' primary-text' : ''}`"></i>
-      </button>
-      <button
-        type="button"
-        class="btn btn-elegant my-0 me-2 d-none d-md-inline-block"
-        container="body"
-        placement="bottom"
-        triggers="hover"
-        aria-controls="stats-header stats-iframe"
-        [openDelay]="150"
-        [ngbTooltip]="'plugins.stats' | translate"
-        [attr.aria-label]="'plugins.stats' | translate"
-        [attr.aria-expanded]="tab() === 'stats'"
-        (click)="showStats()"
-      >
-        <i aria-hidden="true" [class]="`fas fa-sliders${tab() === 'stats' ? ' primary-text' : ''}`"></i>
-      </button>
+      <div class="btn-group me-2 view-toggles" role="group">
+        <button
+          type="button"
+          class="btn btn-elegant my-0"
+          container="body"
+          placement="bottom"
+          triggers="hover"
+          aria-controls="plugin-search-region"
+          [class.active]="showSearchBar()"
+          [openDelay]="150"
+          [ngbTooltip]="'form.search' | translate"
+          [attr.aria-label]="'form.search' | translate"
+          [attr.aria-expanded]="showSearchBar()"
+          (click)="showSearch()"
+        >
+          <i aria-hidden="true" [class]="`fas fa-search${showSearchBar() ? ' primary-text' : ''}`"></i>
+        </button>
+        <button
+          type="button"
+          class="btn btn-elegant my-0 d-none d-md-inline-block"
+          container="body"
+          placement="bottom"
+          triggers="hover"
+          aria-controls="stats-header stats-iframe"
+          [class.active]="tab() === 'stats'"
+          [openDelay]="150"
+          [ngbTooltip]="'plugins.stats' | translate"
+          [attr.aria-label]="'plugins.stats' | translate"
+          [attr.aria-expanded]="tab() === 'stats'"
+          (click)="showStats()"
+        >
+          <i aria-hidden="true" [class]="`fas fa-chart-simple${tab() === 'stats' ? ' primary-text' : ''}`"></i>
+        </button>
+      </div>
     }
     <button
       type="button"

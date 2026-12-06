@@ -21,6 +21,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(ui): keep custom ajv keywords when form.ajvOptions is set (#3184) (@digvijay-555)
 - fix(plugins): prevent menu overflow (#3170) (@dnicolson)
 - feat(status): standardise status page submenu and move widget reorder into a modal
+- fix(plugins): standardise plugins page buttons
 
 ### Other Changes
 
