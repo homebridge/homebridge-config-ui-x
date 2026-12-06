@@ -464,7 +464,8 @@ describe('the terminal pages', () => {
       expect(items(fixture).map(item => item.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true'])
     })
 
-    it('shows how many sources are selected on the button, not by color alone', async () => {
+    it('shows no count badge on the button when sources are picked, while its label still says how many', async () => {
+      // The same as the Accessories Filters button
       const { fixture } = await open(LogsComponent, {
         arrange: () => log.sources.set(['Hallway', 'Homebridge', 'Kitchen']),
       })
@@ -475,7 +476,7 @@ describe('the terminal pages', () => {
       log.toggleSourceFilter('Hallway')
       fixture.detectChanges()
 
-      expect(toggle(fixture).querySelector('.badge')!.textContent!.trim()).toBe('2')
+      expect(toggle(fixture).querySelector('.badge')).toBeNull()
       expect(toggle(fixture).getAttribute('aria-label')).toBe('logs.filter_plugins_active')
     })
 
