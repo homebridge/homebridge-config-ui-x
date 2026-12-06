@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit, signal } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { ActivatedRoute } from '@angular/router'
-import { TranslateService } from '@ngx-translate/core'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
+import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { EditorComponent, NgxEditorModel } from 'ngx-monaco-editor-v2'
 import { ToastrService } from 'ngx-toastr'
 
@@ -15,6 +16,8 @@ import { MobileDetectService } from '@/app/core/utilities/mobile-detect.service'
   imports: [
     EditorComponent,
     FormsModule,
+    NgbTooltip,
+    TranslatePipe,
   ],
   standalone: true,
   templateUrl: './startup-script.component.html',
