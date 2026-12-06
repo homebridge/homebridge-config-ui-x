@@ -1417,6 +1417,18 @@ describe('SettingsComponent', () => {
       expect(component.showSearchBar()).toBe(true)
     })
 
+    it('points the search button at the search box only while it is open', () => {
+      // Pointing at a bar that is not on the page would confuse a screen reader
+      const button = fixture.nativeElement.querySelector('.settings-search-button') as HTMLButtonElement
+      expect(button.hasAttribute('aria-controls')).toBe(false)
+
+      component.toggleSearch()
+      fixture.detectChanges()
+
+      expect(button.getAttribute('aria-controls')).toBe('settings-search-region')
+      expect(fixture.nativeElement.querySelector('#settings-search-region')).not.toBeNull()
+    })
+
     it('clears the query when the box is closed again', () => {
       component.toggleSearch()
       search('backup')
