@@ -307,6 +307,17 @@
   margin-bottom: 0;
 }
 
+// While the layout is being managed a tile is dragged, not tapped, so it shows
+// the move cursor, like a room name does. Each tile sets a pointer on its own
+// box, which would otherwise cover it. The tile's settings button keeps its
+// pointer, as it still opens on a click
+.accessory-item.cursor-move {
+  .accessory-box,
+  .accessory-box .cursor-pointer {
+    cursor: move;
+  }
+}
+
 .noselect {
   -webkit-touch-callout: none; /* iOS Safari */
   -webkit-user-select: none; /* Safari */

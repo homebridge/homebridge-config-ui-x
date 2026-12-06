@@ -2,7 +2,9 @@ import type { AccessoryFilterState } from '@/app/core/accessories/filters/access
 import type { ComponentFixture } from '@angular/core/testing'
 
 import { TestBed } from '@angular/core/testing'
+import { By } from '@angular/platform-browser'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslateService } from '@ngx-translate/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -103,6 +105,65 @@ describe('accessoriesToolbarComponent', () => {
     return sections[section].querySelector<HTMLButtonElement>(`[data-value="${value}"]`)!
   }
 
+  /**
+   * Check that a menu's lines are the theme's dropdown dividers, as in the
+   * plugin menus, and not Bootstrap borders, which stay a light grey in dark
+   * mode. One divider sits between each pair of sections.
+   * @param menu - the open menu
+   */
+  function expectDividerLines(menu: HTMLElement): void {
+    expect(menu.querySelectorAll('.border-top, .border-bottom')).toHaveLength(0)
+
+    const sections = [
+      ...menu.querySelectorAll<HTMLElement>('.accessories-menu-section'),
+    ]
+    expect(sections.length).toBeGreaterThan(1)
+    expect(sections[0].previousElementSibling).toBeNull()
+    for (const section of sections.slice(1)) {
+      expect(section.previousElementSibling!.classList).toContain('dropdown-divider')
+    }
+    expect(menu.querySelector('.accessories-filters-footer')).toBeNull()
+  }
+
+  /**
+   * Check that a menu has no title row and no close button: a click outside
+   * closes it. Once something is set, a reset button sits in the top right
+   * corner instead.
+   * @param menu - the open menu
+   * @param label - the reset button's label, or null when nothing is set
+   */
+  function expectCornerReset(menu: HTMLElement, label: string | null): void {
+    expect(menu.querySelector('h5')).toBeNull()
+    expect(menu.querySelector('.accessories-menu-header')).toBeNull()
+    expect(menu.querySelector('.btn-close')).toBeNull()
+
+    const reset = menu.querySelector<HTMLButtonElement>('.accessories-menu-reset')
+    if (label === null) {
+      expect(reset).toBeNull()
+      return
+    }
+    expect(reset!.getAttribute('aria-label')).toBe(label)
+    expect(reset!.querySelector('i')!.classList).toContain('fa-undo')
+    // Outside the list, so it stays put while the list scrolls
+    expect(reset!.parentElement).toBe(menu)
+  }
+
+  /**
+   * Click somewhere on the page outside the menus, which closes an open menu.
+   * The menu only starts listening a moment after it opens, so the click that
+   * opened it does not close it again
+   */
+  async function clickOutside(): Promise<void> {
+    const tick = () => new Promise(resolve => setTimeout(resolve, 0))
+    await tick()
+    for (const type of ['mousedown', 'mouseup', 'click']) {
+      document.body.dispatchEvent(new MouseEvent(type, { bubbles: true }))
+    }
+    // The menu closes a tick after the mouse button comes up
+    await tick()
+    fixture.detectChanges()
+  }
+
   function openPanel(): void {
     ;(fixture.nativeElement.querySelector('.accessories-filters-button') as HTMLButtonElement).click()
     fixture.detectChanges()
@@ -131,7 +192,6 @@ describe('accessoriesToolbarComponent', () => {
       'accessories.toolbar.clear': 'Clear',
       'accessories.toolbar.clear_all': 'Clear all',
       'form.button_reset': 'Reset',
-      'accessories.toolbar.active_filters': 'active filters',
       'accessories.toolbar.show_hidden_accessories': 'Show hidden accessories',
       'accessories.control.close': 'Close',
       'accessories.toolbar.group_sort': 'Group and sort',
@@ -221,23 +281,43 @@ describe('accessoriesToolbarComponent', () => {
   })
 
   describe('clearing', () => {
-    it('hides the panel footer when no filter is set', () => {
+    it('has no Clear all button when no filter is set', () => {
       setup()
       openPanel()
 
-      expect(document.querySelector('.accessories-filters-footer')).toBeNull()
+      expectCornerReset(document.querySelector('.accessories-filters-menu')!, null)
     })
 
-    it('shows Clear all in the panel footer when a filter is set', () => {
+    it('shows Clear all as an icon in the top right corner when a filter is set', () => {
+      setup({
+        categories: ['lights'],
+      })
+      openPanel()
+
+      expectCornerReset(document.querySelector('.accessories-filters-menu')!, 'Clear all')
+    })
+
+    it('has no Clear all button when only a search is set, as the search has its own clear button', () => {
       setup({ search: 'kettle' })
       openPanel()
 
-      const clear = document.querySelector<HTMLButtonElement>('.accessories-filters-footer .btn-link')!
-      expect(clear.disabled).toBe(false)
-      expect(clear.textContent!.trim()).toBe('Clear all')
+      expectCornerReset(document.querySelector('.accessories-filters-menu')!, null)
     })
 
-    it('clears every filter but keeps the grouping and sort the user picked', () => {
+    it('clears the filters from the corner icon, which then goes away', () => {
+      const toolbar = setup({
+        categories: ['lights'],
+      })
+      openPanel()
+
+      document.querySelector<HTMLButtonElement>('.accessories-filters-menu .accessories-menu-reset')!.click()
+      fixture.detectChanges()
+
+      expect(toolbar.filter()).toEqual(DEFAULT_FILTER_STATE)
+      expectCornerReset(document.querySelector('.accessories-filters-menu')!, null)
+    })
+
+    it('clears every filter but keeps the search, grouping and sort the user picked', () => {
       const toolbar = setup({
         search: 'kettle',
         categories: ['lights'],
@@ -250,6 +330,7 @@ describe('accessoriesToolbarComponent', () => {
 
       expect(toolbar.filter()).toEqual({
         ...DEFAULT_FILTER_STATE,
+        search: 'kettle',
         groupBy: 'category',
         sortBy: 'name',
       })
@@ -306,30 +387,30 @@ describe('accessoriesToolbarComponent', () => {
       fixture.detectChanges()
     }
 
-    it('opens under its button with a titled header and a close button', () => {
+    it('opens under its button with no title, no close button and nothing to reset', () => {
       setup()
       openSortMenu()
 
       expect(sortMenu().classList.contains('show')).toBe(true)
-      expect(sortMenu().querySelector('.accessories-menu-header h5')?.textContent).toContain('Group and sort')
-      expect(sortMenu().querySelector('.accessories-menu-header .btn-close')?.getAttribute('aria-label')).toBe('Close')
+      expectCornerReset(sortMenu(), null)
     })
 
-    it('has no reset footer while grouping and sort are at their defaults', () => {
-      setup()
-      openSortMenu()
-
-      expect(sortMenu().querySelector('.accessories-filters-footer')).toBeNull()
-    })
-
-    it('shows a Reset link in the footer once grouping or sort changes', () => {
+    it('shows Reset as an icon in the top right corner once grouping or sort changes', () => {
       setup()
       openSortMenu()
       sortRow(1, 'name').click()
       fixture.detectChanges()
 
-      const reset = sortMenu().querySelector<HTMLButtonElement>('.accessories-filters-footer .btn-link')!
-      expect(reset.textContent!.trim()).toBe('Reset')
+      expectCornerReset(sortMenu(), 'Reset')
+    })
+
+    it('draws its lines as dropdown dividers, like the plugin menus', () => {
+      setup()
+      openSortMenu()
+      sortRow(1, 'name').click()
+      fixture.detectChanges()
+
+      expectDividerLines(sortMenu())
     })
 
     it('resets grouping and sort to the defaults, leaving the filters unchanged', () => {
@@ -341,7 +422,7 @@ describe('accessoriesToolbarComponent', () => {
       })
       openSortMenu()
 
-      sortMenu().querySelector<HTMLButtonElement>('.accessories-filters-footer .btn-link')!.click()
+      sortMenu().querySelector<HTMLButtonElement>('.accessories-menu-reset')!.click()
       fixture.detectChanges()
 
       expect(toolbar.filter()).toEqual({
@@ -349,7 +430,7 @@ describe('accessoriesToolbarComponent', () => {
         search: 'kettle',
         categories: ['lights'],
       })
-      expect(sortMenu().querySelector('.accessories-filters-footer')).toBeNull()
+      expectCornerReset(sortMenu(), null)
     })
 
     it('lists Group by and Sort as tick rows with uppercase section headings', () => {
@@ -387,12 +468,11 @@ describe('accessoriesToolbarComponent', () => {
       expect(sortRow(1, 'manual').querySelector('.fa-check')).toBeNull()
     })
 
-    it('closes on the close button', () => {
+    it('closes on a click outside', async () => {
       setup()
       openSortMenu()
 
-      ;(sortMenu().querySelector('.accessories-menu-header .btn-close') as HTMLButtonElement).click()
-      fixture.detectChanges()
+      await clickOutside()
 
       expect(sortMenu().classList.contains('show')).toBe(false)
     })
@@ -414,7 +494,28 @@ describe('accessoriesToolbarComponent', () => {
       const button = fixture.nativeElement.querySelector('.accessories-filters-button') as HTMLButtonElement
       expect(isOpen()).toBe(true)
       expect(button.getAttribute('aria-expanded')).toBe('true')
-      expect(fixture.nativeElement.querySelector('.accessories-menu-header h5')?.textContent).toContain('Filters')
+      expectCornerReset(fixture.nativeElement.querySelector('.accessories-filters-menu'), null)
+    })
+
+    it('draws its lines as dropdown dividers, like the plugin menus', () => {
+      setup()
+      openPanel()
+      rows()[0].click()
+      fixture.detectChanges()
+
+      expectDividerLines(fixture.nativeElement.querySelector('.accessories-filters-menu'))
+    })
+
+    it('puts each option on one line, with its full name on hover for when it is cut short', () => {
+      setup()
+      openPanel()
+
+      const labels = rows().map(row => row.querySelector<HTMLElement>('.accessories-menu-label-text')!)
+      const bridge = labels.find(label => label.textContent!.trim() === 'Homebridge')!
+      expect(bridge.getAttribute('title')).toBe('Homebridge')
+      // Translated names get the translation, not the key
+      const lights = labels.find(label => label.textContent!.trim() === 'Lights')!
+      expect(lights.getAttribute('title')).toBe('Lights')
     })
 
     it('stays open while rows are ticked', () => {
@@ -427,12 +528,11 @@ describe('accessoriesToolbarComponent', () => {
       expect(isOpen()).toBe(true)
     })
 
-    it('closes on the close button', () => {
+    it('closes on a click outside', async () => {
       setup()
       openPanel()
 
-      ;(fixture.nativeElement.querySelector('.accessories-menu-header .btn-close') as HTMLButtonElement).click()
-      fixture.detectChanges()
+      await clickOutside()
 
       expect(isOpen()).toBe(false)
     })
@@ -494,18 +594,18 @@ describe('accessoriesToolbarComponent', () => {
       }
     })
 
-    it('shows the number of active filters on the button, with visually hidden text', () => {
+    it('shows no count badge on the button when filters are set, while its label still says how many', () => {
       setup({
         categories: ['lights'],
         showHidden: true,
       })
 
-      const badge = fixture.nativeElement.querySelector('.accessories-filter-badge') as HTMLElement
-      expect(badge.textContent!.replace(/\s+/g, ' ').trim()).toBe('2 active filters')
-      expect(badge.querySelector('.visually-hidden')).not.toBeNull()
+      const button = fixture.nativeElement.querySelector('.accessories-filters-button') as HTMLButtonElement
+      expect(button.querySelector('.badge')).toBeNull()
+      expect(button.getAttribute('aria-label')).toBe('Filters, 2 active, showing 2 of 3')
     })
 
-    it('clears every filter, search included, when Clear all is used', () => {
+    it('leaves the search alone when Clear all is used', () => {
       const toolbar = setup({
         categories: ['lights'],
         search: 'kettle',
@@ -513,7 +613,8 @@ describe('accessoriesToolbarComponent', () => {
 
       toolbar.clear()
 
-      expect(toolbar.filter()).toEqual(DEFAULT_FILTER_STATE)
+      expect(toolbar.filter()).toEqual({ ...DEFAULT_FILTER_STATE, search: 'kettle' })
+      expect(toolbar.searchText()).toBe('kettle')
     })
 
     it('collapses a long section behind Show all, and keeps selected options visible', () => {
@@ -542,24 +643,44 @@ describe('accessoriesToolbarComponent', () => {
     })
   })
 
-  describe('manage layout', () => {
-    it('emits the manage layout toggle', () => {
+  describe('the search button', () => {
+    function searchButton(): HTMLButtonElement {
+      return fixture.nativeElement.querySelector('.accessories-search-button') as HTMLButtonElement
+    }
+
+    it('asks the page to open or close its search bar', () => {
       const toolbar = setup()
       const spy = vi.fn()
-      toolbar.manageLayoutToggle.subscribe(spy)
+      toolbar.searchToggle.subscribe(spy)
 
-      ;(fixture.nativeElement.querySelector('[aria-label="accessories.manage_layout"]') as HTMLButtonElement).click()
+      searchButton().click()
 
       expect(spy).toHaveBeenCalledTimes(1)
     })
 
-    it('reports manage layout as pressed', () => {
+    it('shows search as switched on while the page has its search bar open', () => {
+      // The same on look as Search on the Plugins and Logs pages
       setup()
-      fixture.componentRef.setInput('manageLayoutActive', true)
+      expect(searchButton().classList).not.toContain('active')
+      expect(searchButton().getAttribute('aria-expanded')).toBe('false')
+
+      fixture.componentRef.setInput('searchOpen', true)
       fixture.detectChanges()
 
-      const manage = fixture.nativeElement.querySelector('[aria-label="accessories.manage_layout"]') as HTMLButtonElement
-      expect(manage.getAttribute('aria-pressed')).toBe('true')
+      expect(searchButton().classList).toContain('active')
+      expect(searchButton().getAttribute('aria-expanded')).toBe('true')
+      expect(searchButton().querySelector('i')!.classList).toContain('primary-text')
+    })
+
+    it('points at the search bar only while the page has it open', () => {
+      // Pointing at a bar that is not on the page would confuse a screen reader
+      setup()
+      expect(searchButton().hasAttribute('aria-controls')).toBe(false)
+
+      fixture.componentRef.setInput('searchOpen', true)
+      fixture.detectChanges()
+
+      expect(searchButton().getAttribute('aria-controls')).toBe('accessories-search-region')
     })
   })
 
@@ -731,44 +852,106 @@ describe('accessoriesToolbarComponent', () => {
     })
   })
 
-  describe('reset', () => {
-    it('is hidden while nothing is set', () => {
-      setup()
+  describe('the on look', () => {
+    function filtersButton(): HTMLButtonElement {
+      return fixture.nativeElement.querySelector('.accessories-filters-button') as HTMLButtonElement
+    }
 
-      expect(fixture.nativeElement.querySelector('.accessories-reset-button')).toBeNull()
-    })
+    function sortButton(): HTMLButtonElement {
+      return fixture.nativeElement.querySelector('.accessories-sort-button') as HTMLButtonElement
+    }
 
-    it('shows for an active filter, the search, or a changed grouping or sort', () => {
+    it('shows Filters as switched on only while its menu is open, with the funnel used on the Logs page', async () => {
+      // A set filter does not turn it on
       setup({
         rooms: ['Kitchen'],
       })
-      expect(fixture.nativeElement.querySelector('.accessories-reset-button')).not.toBeNull()
+      expect(filtersButton().classList).not.toContain('active')
+      expect(filtersButton().querySelector('i')!.classList).toContain('fa-filter')
+      expect(filtersButton().querySelector('i')!.classList).not.toContain('primary-text')
+
+      filtersButton().click()
+      fixture.detectChanges()
+      expect(filtersButton().classList).toContain('active')
+      expect(filtersButton().querySelector('i')!.classList).toContain('primary-text')
+
+      await clickOutside()
+      expect(filtersButton().classList).not.toContain('active')
+      expect(filtersButton().querySelector('i')!.classList).not.toContain('primary-text')
     })
 
-    it('shows for search text alone', () => {
-      setup({ search: 'kettle' })
-      expect(fixture.nativeElement.querySelector('.accessories-reset-button')).not.toBeNull()
+    it('shows Group and sort as switched on only while its menu is open', async () => {
+      // A changed grouping or sort does not turn it on
+      setup({
+        sortBy: 'name',
+      })
+      expect(sortButton().classList).not.toContain('active')
+
+      sortButton().click()
+      fixture.detectChanges()
+      expect(sortButton().classList).toContain('active')
+      expect(sortButton().querySelector('i')!.classList).toContain('primary-text')
+
+      await clickOutside()
+      expect(sortButton().classList).not.toContain('active')
+      expect(sortButton().querySelector('i')!.classList).not.toContain('primary-text')
     })
 
-    it('shows for a non-default group or sort alone', () => {
-      setup({ sortBy: 'name' })
-      expect(fixture.nativeElement.querySelector('.accessories-reset-button')).not.toBeNull()
+    it('hides each button\'s tooltip while its menu is open, so it does not cover the menu', async () => {
+      setup()
+      for (const [button, menu] of [
+        ['.accessories-filters-button', '.accessories-filters-menu'],
+        ['.accessories-sort-button', '.accessories-sort-menu'],
+      ] as const) {
+        const element = fixture.debugElement.query(By.css(button))
+        const tip = element.injector.get(NgbTooltip)
+        // Shown by the hover just before the click. No fade, so it closes at once
+        tip.animation = false
+        tip.open()
+        expect(tip.isOpen()).toBe(true)
+
+        ;(element.nativeElement as HTMLButtonElement).click()
+        fixture.detectChanges()
+        expect(tip.isOpen()).toBe(false)
+        expect(tip.disableTooltip).toBe(true)
+
+        await clickOutside()
+        expect(document.querySelector(`${menu}.show`)).toBeNull()
+        expect(tip.disableTooltip).toBe(false)
+      }
     })
 
-    it('clears the search, filters, and grouping and sort back to the defaults when clicked', () => {
-      const toolbar = setup({
+    it('keeps every toolbar tooltip quiet while a menu is open, and tells the page', async () => {
+      // A tooltip from a button beside the open menu would cover part of it
+      setup()
+      const opened: boolean[] = []
+      fixture.componentInstance.menuOpenChange.subscribe(open => opened.push(open))
+      const tips = ['.accessories-search-button', '.accessories-filters-button', '.accessories-sort-button']
+        .map(selector => fixture.debugElement.query(By.css(selector)).injector.get(NgbTooltip))
+      expect(tips.map(tip => tip.disableTooltip)).toEqual([false, false, false])
+
+      filtersButton().click()
+      fixture.detectChanges()
+      expect(tips.map(tip => tip.disableTooltip)).toEqual([true, true, true])
+
+      await clickOutside()
+      expect(tips.map(tip => tip.disableTooltip)).toEqual([false, false, false])
+      expect(opened).toEqual([true, false])
+    })
+
+    it('offers no Reset link beside the buttons, as each part clears itself', () => {
+      // The search bar has its own clear button, Filters has Clear all, and
+      // Group and sort has its own Reset
+      setup({
         search: 'kettle',
         rooms: ['Kitchen'],
-        showHidden: true,
-        groupBy: 'floor',
         sortBy: 'name',
       })
 
-      ;(fixture.nativeElement.querySelector('.accessories-reset-button') as HTMLButtonElement).click()
-      fixture.detectChanges()
-
-      expect(toolbar.filter()).toEqual(DEFAULT_FILTER_STATE)
-      expect(fixture.nativeElement.querySelector('.accessories-reset-button')).toBeNull()
+      const outsideMenus = [
+        ...fixture.nativeElement.querySelectorAll('button'),
+      ].filter((button: HTMLButtonElement) => !button.closest('.accessories-menu'))
+      expect(outsideMenus.map((button: HTMLButtonElement) => button.textContent!.trim())).not.toContain('Reset')
     })
   })
 
@@ -806,6 +989,86 @@ describe('accessoriesToolbarComponent', () => {
     })
   })
 
+  describe('hidden accessories count', () => {
+    /** The Show hidden accessories row */
+    function hiddenRow(): HTMLButtonElement {
+      return rows().find(row => row.textContent!.includes('Show hidden accessories'))!
+    }
+
+    it('shows how many accessories are hidden, in grey at the right like the other counts', () => {
+      setup()
+      openPanel()
+
+      expect(rowText(hiddenRow())).toBe('Show hidden accessories 1')
+      expect(hiddenRow().querySelector('.accessories-pill-count')).not.toBeNull()
+    })
+
+    it('sits under its own Other heading, like the sections above it', () => {
+      setup()
+      openPanel()
+
+      const section = hiddenRow().closest('.accessories-menu-section')!
+      expect(section.getAttribute('role')).toBe('group')
+      expect(section.querySelector('#accessories-menu-section-other')!.textContent!.trim()).toBe('accessories.toolbar.facet_other')
+      expect(section.getAttribute('aria-labelledby')).toBe('accessories-menu-section-other')
+    })
+
+    it('counts only the hidden accessories that match the other filters, and leaves the section out at none', () => {
+      // The hidden switch is in the Office
+      const toolbar = setup({
+        rooms: ['Kitchen'],
+      })
+      openPanel()
+
+      expect(toolbar.hiddenCount()).toBe(0)
+      expect(hiddenRow()).toBeUndefined()
+      expect(document.querySelector('#accessories-menu-section-other')).toBeNull()
+    })
+
+    it('keeps the section while hidden accessories are shown, even with none to show, so it can be switched off', () => {
+      const toolbar = setup({
+        rooms: ['Kitchen'],
+        showHidden: true,
+      })
+      openPanel()
+
+      expect(toolbar.hiddenCount()).toBe(0)
+      expect(rowText(hiddenRow())).toBe('Show hidden accessories 0')
+    })
+
+    it('keeps the same count while hidden accessories are shown', () => {
+      const toolbar = setup({
+        showHidden: true,
+      })
+
+      expect(toolbar.hiddenCount()).toBe(1)
+    })
+  })
+
+  describe('empty sections', () => {
+    it('leaves out a section with nothing to pick, rather than saying nothing matches', () => {
+      // None of these accessories is on, not responding or low on battery
+      const toolbar = setup()
+      openPanel()
+
+      expect(toolbar.orderedFacets().some(facet => facet.key === 'states')).toBe(false)
+      expect(document.getElementById('accessories-menu-section-states')).toBeNull()
+      expect(document.querySelector('.accessories-filters-menu')!.textContent).not.toContain('accessories.toolbar.no_matches')
+    })
+
+    it('keeps a section while one of its values is picked, even with nothing matching', () => {
+      // Otherwise there would be no way to untick it
+      setup({
+        states: ['on'],
+      })
+      openPanel()
+
+      const section = document.getElementById('accessories-menu-section-states')
+      expect(section).not.toBeNull()
+      expect(rows().some(row => row.getAttribute('aria-pressed') === 'true')).toBe(true)
+    })
+  })
+
   describe('label section', () => {
     it('is left out of the panel when no accessory has a label', () => {
       const toolbar = setup()
@@ -827,24 +1090,75 @@ describe('accessoriesToolbarComponent', () => {
   })
 
   describe('variants', () => {
-    it('renders only the search field in the search variant', () => {
+    /** Build the search bar variant. */
+    function searchBar(search = '') {
       fixture = TestBed.createComponent(AccessoriesToolbarComponent)
       fixture.componentRef.setInput('variant', 'search')
-      fixture.componentRef.setInput('filter', DEFAULT_FILTER_STATE)
+      fixture.componentRef.setInput('filter', {
+        ...DEFAULT_FILTER_STATE,
+        search,
+      })
       fixture.detectChanges()
+      return fixture.componentInstance
+    }
 
-      expect(fixture.nativeElement.querySelector('input[type="search"]')).not.toBeNull()
+    it('renders only the search bar in the search variant, the same as on the Plugins page', () => {
+      searchBar()
+
+      expect(fixture.nativeElement.querySelector('#accessories-search-region input.search-bar')).not.toBeNull()
       expect(fixture.nativeElement.querySelector('.accessories-filters-button')).toBeNull()
-      expect(fixture.nativeElement.querySelector('.accessories-manage-layout-button, [aria-label="accessories.manage_layout"]')).toBeNull()
+      expect(fixture.nativeElement.querySelector('.accessories-search-button')).toBeNull()
     })
 
-    it('renders the Filters, Group and sort and Manage layout buttons, and no search field, in the actions variant', () => {
+    it('shows the clear button only while there is a search, and clears it', () => {
+      vi.useFakeTimers()
+      const toolbar = searchBar('kettle')
+      const clear = fixture.nativeElement.querySelector('.search-bar-clear') as HTMLButtonElement
+      expect(clear).not.toBeNull()
+
+      clear.click()
+      vi.advanceTimersByTime(150)
+      fixture.detectChanges()
+
+      expect(toolbar.filter().search).toBe('')
+      expect(fixture.nativeElement.querySelector('.search-bar-clear')).toBeNull()
+    })
+
+    it('puts the cursor in the search bar when the page asks', () => {
+      const toolbar = searchBar()
+
+      toolbar.focusSearch()
+
+      expect(document.activeElement).toBe(fixture.nativeElement.querySelector('input.search-bar'))
+    })
+
+    it('joins Search, Filters and Group and sort in the actions variant, with no search bar', () => {
+      // All three change what the page shows. Manage layout is the page's own
       setup()
 
-      expect(fixture.nativeElement.querySelector('input[type="search"]')).toBeNull()
-      expect(fixture.nativeElement.querySelector('.accessories-filters-button')).not.toBeNull()
-      expect(fixture.nativeElement.querySelector('.accessories-sort-button')).not.toBeNull()
-      expect(fixture.nativeElement.querySelector('[aria-label="accessories.manage_layout"]')).not.toBeNull()
+      const group = fixture.nativeElement.querySelector('.btn-group[role="group"]') as HTMLElement
+      expect(group.querySelector('.accessories-search-button')).not.toBeNull()
+      expect(group.querySelector('.accessories-filters-button')).not.toBeNull()
+      expect(group.querySelector('.accessories-sort-button')).not.toBeNull()
+      expect(fixture.nativeElement.querySelector('input.search-bar')).toBeNull()
+      expect(fixture.nativeElement.querySelector('[aria-label="accessories.manage_layout"]')).toBeNull()
+    })
+
+    it('tucks the buttons away when asked, and closes a menu left open', () => {
+      // The page tucks them away while Manage Layout is off
+      setup()
+      openPanel()
+      expect(document.querySelector('.accessories-filters-menu.show')).not.toBeNull()
+
+      fixture.componentRef.setInput('tucked', true)
+      fixture.detectChanges()
+
+      const buttons = [
+        ...fixture.nativeElement.querySelectorAll('.btn-group[role="group"] .btn.reveal-btn'),
+      ] as HTMLButtonElement[]
+      expect(buttons).toHaveLength(3)
+      expect(buttons.every(button => button.classList.contains('tucked') && button.hasAttribute('inert'))).toBe(true)
+      expect(document.querySelector('.accessories-filters-menu.show')).toBeNull()
     })
   })
 })

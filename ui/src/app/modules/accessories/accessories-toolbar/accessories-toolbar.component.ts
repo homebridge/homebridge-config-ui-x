@@ -2,7 +2,7 @@ import type { BatteryInfo } from '@/app/core/accessories/filters/accessory-batte
 import type { AccessoryCategory } from '@/app/core/accessories/filters/accessory-categories'
 import type { AccessoryFilterState, AccessoryGroupBy, AccessorySortBy, FilterContext, RoomInput } from '@/app/core/accessories/filters/accessory-filters'
 
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, model, output, signal, untracked } from '@angular/core'
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, model, output, signal, untracked, viewChild } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap/dropdown'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
@@ -49,7 +49,6 @@ export interface Facet {
   selected: FacetOption[]
 }
 
-/** A removable chip for one active filter */
 /** A subcategory section shown beneath a selected category */
 export interface SubcategoryGroup {
   category: AccessoryCategory
@@ -57,10 +56,14 @@ export interface SubcategoryGroup {
   options: FacetOption[]
 }
 
-/** The filter with every filter cleared (hidden included), keeping the grouping and sort the user picked */
+/**
+ * The filter with every filter in the Filters menu cleared (hidden included). The search, which
+ * has its own clear button, and the grouping and sort the user picked are kept.
+ */
 function clearedFilter(state: AccessoryFilterState): AccessoryFilterState {
   return {
     ...DEFAULT_FILTER_STATE,
+    search: state.search,
     groupBy: state.groupBy,
     sortBy: state.sortBy,
   }
@@ -123,7 +126,7 @@ function facetCountState(current: AccessoryFilterState, key: FacetKey, value: st
   },
 })
 export class AccessoriesToolbarComponent {
-  /** `search` is the search field row; `actions` is the Reset, Filters, Group and sort and Manage layout buttons */
+  /** `search` is the search bar under the page title; `actions` is the Search, Filters and Group and sort buttons */
   public readonly variant = input<'search' | 'actions'>('search')
   public readonly showKioskMode = SHOW_KIOSK_MODE
   public readonly filter = model.required<AccessoryFilterState>()
@@ -134,11 +137,31 @@ export class AccessoriesToolbarComponent {
   public readonly shown = input(0)
   /** Accessories on the page, before filtering */
   public readonly total = input(0)
-  public readonly manageLayoutActive = input(false)
+  /** Whether the page has its search bar open, for the Search button's on look */
+  public readonly searchOpen = input(false)
+  /**
+   * Whether the buttons are tucked away, while Manage Layout is off. They slide
+   * out beside Add Room when it is switched on
+   */
+  public readonly tucked = input(false)
+  private readonly filtersDropdown = viewChild<NgbDropdown>('filtersDropdown')
+  private readonly sortDropdown = viewChild<NgbDropdown>('sortDropdown')
+
+  /** Whether each menu is open. Its button shows as switched on only while it is */
+  public readonly filtersOpen = signal(false)
+  public readonly sortOpen = signal(false)
+  /**
+   * Whether either menu is open. The toolbar's tooltips stay quiet meanwhile,
+   * so one never covers part of the open menu
+   */
+  public readonly menuOpen = computed(() => this.filtersOpen() || this.sortOpen())
+  /** Tells the page when a menu opens or closes, so its own buttons' tooltips can stay quiet too */
+  public readonly menuOpenChange = output<boolean>()
   /** uniqueId -> labels */
   public readonly labels = input<Record<string, string[]>>({})
 
-  public readonly manageLayoutToggle = output<void>()
+  /** The Search button was pressed: the page opens or closes its search bar */
+  public readonly searchToggle = output<void>()
 
   public readonly groupOptions: Array<{ value: AccessoryGroupBy, labelKey: string }> = [
     { value: 'room', labelKey: 'accessories.toolbar.group_room' },
@@ -155,15 +178,11 @@ export class AccessoriesToolbarComponent {
   ]
 
   public readonly searchText = signal('')
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput')
   /** Sections the user expanded past the first options */
   public readonly expandedFacets = signal<ReadonlySet<FacetKey>>(new Set())
 
   public readonly active = computed(() => isFilterActive(this.filter()))
-
-  /** Whether anything is set that Reset would clear: a filter, the search, or a changed grouping or sort */
-  public readonly resetAvailable = computed(() => isFilterActive(this.filter())
-    || this.filter().search.trim() !== ''
-    || this.groupSortChanged())
 
   /** Whether grouping or sorting differ from the defaults, so the Group and sort menu offers a reset */
   public readonly groupSortChanged = computed(() => this.filter().groupBy !== DEFAULT_FILTER_STATE.groupBy
@@ -271,14 +290,33 @@ export class AccessoriesToolbarComponent {
     ]
   })
 
-  /** The filter sections, in the order the panel shows them. The label section is left out when no accessory has a label. */
+  /**
+   * The filter sections, in the order the panel shows them. A section with
+   * nothing to pick is left out, such as State when no accessory is on, or
+   * Label when no accessory has a label. A picked value always counts as
+   * something to pick, so a section with a filter set never disappears.
+   */
   public readonly orderedFacets = computed<Facet[]>(() => {
     const byKey = new Map(this.facets().map(facet => [facet.key, facet]))
     const hasLabels = this.allLabels().length > 0
     return FACET_ORDER
       .filter(key => key !== 'labels' || hasLabels)
       .map(key => byKey.get(key))
-      .filter((facet): facet is Facet => !!facet)
+      .filter((facet): facet is Facet => !!facet && facet.options.length > 0)
+  })
+
+  /**
+   * How many hidden accessories match the other filters, for the Show hidden
+   * accessories row. Like the other counts, it ignores its own setting.
+   */
+  public readonly hiddenCount = computed(() => {
+    const current = this.filter()
+    const rooms = this.rooms()
+    const batteryIndex = this.batteryIndex()
+    const context = this.labelContext()
+    const withHidden = countMatching(rooms, { ...current, showHidden: true }, batteryIndex, context)
+    const withoutHidden = countMatching(rooms, { ...current, showHidden: false }, batteryIndex, context)
+    return withHidden - withoutHidden
   })
 
   /** How many filters the panel holds on, for the badge on its button */
@@ -301,6 +339,16 @@ export class AccessoriesToolbarComponent {
         this.emit({ search: text })
       })
 
+    // A menu left open would hang under a button that has tucked away
+    effect(() => {
+      if (this.tucked()) {
+        untracked(() => {
+          this.filtersDropdown()?.close()
+          this.sortDropdown()?.close()
+        })
+      }
+    })
+
     // Keep the search box in step when the filter changes from elsewhere (Clear, or the page)
     effect(() => {
       const search = this.filter().search
@@ -310,6 +358,11 @@ export class AccessoriesToolbarComponent {
         }
       })
     })
+  }
+
+  /** Put the cursor in the search bar, when the page has just opened it */
+  public focusSearch(): void {
+    this.searchInput()?.nativeElement.focus()
   }
 
   public onSearch(text: string): void {
@@ -326,13 +379,6 @@ export class AccessoriesToolbarComponent {
     this.emit({ sortBy: value })
   }
 
-  /** Clear the search, every filter, and the grouping and sort, back to the defaults */
-  public resetAll(): void {
-    this.searchPending = false
-    this.searchText.set('')
-    this.filter.set({ ...DEFAULT_FILTER_STATE })
-  }
-
   /** Put grouping and sort back to their defaults, leaving the filters as they are */
   public resetGroupSort(): void {
     this.emit({ groupBy: DEFAULT_FILTER_STATE.groupBy, sortBy: DEFAULT_FILTER_STATE.sortBy })
@@ -347,6 +393,7 @@ export class AccessoriesToolbarComponent {
    * when it opens, so the panel can be placed there.
    */
   public onFiltersOpenChange(open: boolean): void {
+    this.filtersOpen.set(open)
     if (!open) {
       return
     }
@@ -427,9 +474,8 @@ export class AccessoriesToolbarComponent {
     })
   }
 
+  /** Clear the filters in the Filters menu. The search is left as it is */
   public clear(): void {
-    this.searchPending = false
-    this.searchText.set('')
     this.filter.set(clearedFilter(this.filter()))
   }
 

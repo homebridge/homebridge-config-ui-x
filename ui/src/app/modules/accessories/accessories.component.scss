@@ -7,22 +7,30 @@
 
 .services-bag {
   min-height: 170px;
-  justify-content: space-between;
-
-  // Pseudo-element soaks up the leftover space on the last partial row, so
-  // `justify-content: space-between` only stretches full rows (#2790).
-  &::after {
-    content: '';
-    flex: auto;
-  }
 
   @media (max-width: 575px) {
     min-height: initial;
   }
 }
 
+// The tiles spread across the row, with the spare space shared out between
+// them, in manage layout too, so nothing moves when it is switched on. The
+// hidden placeholder boxes after the tiles keep the last row lined up with the
+// rows above.
+.tiles-spread {
+  justify-content: space-between;
+}
+
 .cursor-move {
   cursor: move;
+}
+
+// The room settings button is taller than the room name. Let it overlap the
+// space above and below rather than make the row taller, so the tiles do not
+// move down when manage layout shows it
+.room-edit-btn {
+  margin-top: -7px;
+  margin-bottom: -7px;
 }
 
 .edit-room-hidden {
@@ -76,19 +84,4 @@ a:hover {
 .cdk-drag-preview {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
   border-radius: 0.5rem;
-}
-
-// Header row: the title on the left; the search sits left of the action buttons and wraps to its own row on phones
-.accessories-header-search {
-  flex: 1 1 12rem;
-  min-width: 0;
-  max-width: 22rem;
-}
-
-@media (max-width: 575.98px) {
-  .accessories-header-search {
-    flex: 1 1 100%;
-    max-width: none;
-    order: 10;
-  }
 }

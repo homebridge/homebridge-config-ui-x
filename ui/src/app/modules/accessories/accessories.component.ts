@@ -1,12 +1,12 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup, moveItemInArray } from '@angular/cdk/drag-drop'
 import { NgTemplateOutlet } from '@angular/common'
-import { ChangeDetectionStrategy, Component, computed, createEnvironmentInjector, DestroyRef, EnvironmentInjector, inject, OnDestroy, OnInit, signal } from '@angular/core'
+import { ChangeDetectionStrategy, Component, computed, createEnvironmentInjector, DestroyRef, EnvironmentInjector, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { DragulaModule, DragulaService } from 'ng2-dragula'
-import { ToastrService } from 'ngx-toastr'
+import { ActiveToast, ToastrService } from 'ngx-toastr'
 
 import { ServiceTypeX } from '@/app/core/accessories/accessories.interfaces'
 import { AccessoriesService } from '@/app/core/accessories/accessories.service'
@@ -91,11 +91,20 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
   public readonly linkInsecure = '<a href="https://github.com/homebridge/homebridge-config-ui-x/wiki/Enabling-Accessory-Control" target="_blank"><i class="fas fa-up-right-from-square primary-text"></i></a>'
   public readonly hasPlugins = signal(this.$settings.env.hasInstalledPlugins ?? true)
   public manageLayoutMode = false
+  // The Manage Layout hint shows once per visit to the page: the open toast, and whether it has shown
+  private manageHintToast: ActiveToast<unknown> | null = null
+  private manageHintShown = false
 
   // Signal references for persisted properties from service (persist across navigation)
   public readonly availableBridges = this.$accessories.availableBridges
   public readonly filter = this.$accessories.filterState
+  // The filter is remembered, so a search still set from last time opens the bar
+  // straight away rather than filtering the page with nothing to show why
+  public readonly showSearchBar = signal(this.filter().search.trim() !== '')
+  private readonly searchBar = viewChild<AccessoriesToolbarComponent>('searchBar')
   public readonly collapsed = signal<ReadonlySet<string>>(this.loadCollapsed())
+  /** Whether a toolbar menu is open, so the header's tooltips stay quiet and do not cover it */
+  public readonly toolbarMenuOpen = signal(false)
   public readonly placeholders = Array.from({ length: 10 })
   private $toastr = inject(ToastrService)
 
@@ -152,11 +161,6 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
     this.groups().reduce((count, group) => count + group.services.length, 0),
   )
 
-  public readonly allCollapsed = computed(() => {
-    const groups = this.groups()
-    return groups.length > 0 && groups.every(group => this.collapsed().has(this.groupId(group)))
-  })
-
   /** The name a service's bridge is shown under: the name from the child bridge status socket when known, else the advertised name */
   private withBridgeName(service: ServiceTypeX): ServiceTypeX {
     const username = service.instance?.username
@@ -209,7 +213,11 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
       moves: (_el, _container, handle) => this.usesDragula() && !!handle?.classList.contains('drag-handle'),
     })
 
+    // The tiles sit side by side and wrap onto more rows, so a tile lands by
+    // where the pointer is across the row. Dragula's default reads up and down
+    // only, so dragging a tile sideways dropped it before the first tile in the row
     dragulaService.createGroup('services-bag', {
+      direction: 'horizontal',
       moves: el => this.usesDragula() && !el?.classList.contains('no-drag'),
     })
 
@@ -422,6 +430,7 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
 
   public ngOnDestroy(): void {
     this.$accessories.stop()
+    this.closeManageHint()
 
     // Destroy drag and drop bags
     this.dragulaService.destroy?.('rooms-bag')
@@ -532,6 +541,25 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
     )))
   }
 
+  /**
+   * Open the search bar and put the cursor in it, or close it. Closing clears the
+   * search, as on the Logs page, so a hidden search is not left filtering the page.
+   */
+  public toggleSearch(): void {
+    if (this.showSearchBar()) {
+      this.showSearchBar.set(false)
+      if (this.filter().search !== '') {
+        this.onFilterChange({
+          ...this.filter(),
+          search: '',
+        })
+      }
+      return
+    }
+    this.showSearchBar.set(true)
+    setTimeout(() => this.searchBar()?.focusSearch(), 0)
+  }
+
   /** Called by the toolbar with the next filter. Manage-layout mode changes nothing about it. */
   public onFilterChange(next: AccessoryFilterState): void {
     this.$accessories.setFilterState(next)
@@ -544,8 +572,14 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
   public toggleManageLayout(): void {
     if (this.manageLayoutMode) {
       this.manageLayoutMode = false
+      this.closeManageHint()
       if (!this.layoutLocked()) {
         this.toggleLayoutLock()
+      }
+      // The Search button tucks away with the others, so close its bar as that
+      // button would, clearing the search
+      if (this.showSearchBar()) {
+        this.toggleSearch()
       }
       return
     }
@@ -553,6 +587,45 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
     this.manageLayoutMode = true
     if (this.layoutLocked()) {
       this.toggleLayoutLock()
+    }
+    this.showManageHint()
+  }
+
+  /**
+   * Say how dragging works in the view the user is in, and how to finish, in an
+   * info toast rather than a line of text that pushes the tiles down the page.
+   * A view not grouped by room has nothing to drag, so nothing to save either:
+   * its toast leaves out how to save.
+   * It shows once per visit to the page, so switching manage layout on again does not repeat it.
+   */
+  private showManageHint(): void {
+    if (this.manageHintShown) {
+      return
+    }
+    const view = this.manageView()
+    const hint = {
+      dragula: 'accessories.manage_layout_hint',
+      filtered: 'accessories.manage_filtered_hint',
+      sorted: 'accessories.manage_sorted_hint',
+      ungrouped: 'accessories.manage_ungrouped_hint',
+    }[view as Exclude<ManageView, 'off'>]
+    if (!hint) {
+      return
+    }
+    const sort = this.sortLabel()
+    const how = this.$translate.instant(hint, { sort })
+    const message = view === 'ungrouped'
+      ? how
+      : `${how} ${this.$translate.instant('accessories.manage_layout_save')}`
+    this.manageHintToast = this.$toastr.info(message, this.$translate.instant('accessories.manage_layout'))
+    this.manageHintShown = true
+  }
+
+  /** Close the hint if it is still on screen, as when manage layout is switched off or the page is left */
+  private closeManageHint(): void {
+    if (this.manageHintToast) {
+      this.$toastr.clear(this.manageHintToast.toastId)
+      this.manageHintToast = null
     }
   }
 
@@ -593,16 +666,12 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
     return this.manageLayoutMode && this.filter().groupBy === 'room' && !this.usesDragula()
   }
 
-  /** Whether tiles can be dragged at all, in the normal filtered view or in manage-layout mode */
-  public tilesDraggable(): boolean {
-    return this.canDragBetweenRooms() || this.manageFiltered() || this.manageSorted()
-  }
-
   /**
-   * Whether tiles can be dragged onto another room's group in the normal view, while a room grouping is filtered.
+   * Whether the CDK view's tiles can be dragged. Only in manage-layout mode, so
+   * a slip of the mouse in the normal view never moves an accessory
    */
-  public canDragBetweenRooms(): boolean {
-    return !this.manageLayoutMode && this.filter().groupBy === 'room' && isFilterActive(this.filter())
+  public tilesDraggable(): boolean {
+    return this.manageFiltered() || this.manageSorted()
   }
 
   /** The room groups the page shows: every room in manage-layout mode with room grouping, else the filtered groups */
@@ -630,15 +699,15 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
 
   /**
    * A tile was dropped into a room's group. In filtered manage-layout mode it is placed by uniqueId
-   * among the full room. Otherwise it moves between rooms (appended to the target room), and a drop
-   * within the same group does nothing.
+   * among the full room. In sorted manage-layout mode it moves between rooms (appended to the target
+   * room), and a drop within the same group does nothing.
    */
   public onRoomDrop(event: CdkDragDrop<string, string, string>): void {
     if (this.manageFiltered()) {
       this.placeDroppedTile(event)
       return
     }
-    if (event.previousContainer === event.container || !(this.canDragBetweenRooms() || this.manageSorted())) {
+    if (event.previousContainer === event.container || !this.manageSorted()) {
       return
     }
     const uniqueId = event.item.data
@@ -695,6 +764,15 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
     return summarizeRoom(group.services, this.batteryIndex())
   }
 
+  /** A room as a group, so the room layout shares the collapsed state of the room grouping */
+  public roomGroup(room: { name: string, services: ServiceTypeX[] }): AccessoryGroup {
+    return {
+      key: room.name,
+      label: room.name,
+      services: room.services,
+    }
+  }
+
   /** Identifies a group across renders, including its grouping, so collapse state is per view */
   public groupId(group: AccessoryGroup): string {
     return `${this.filter().groupBy}:${group.key}`
@@ -713,13 +791,6 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
       next.add(id)
     }
     this.setCollapsed(next)
-  }
-
-  /** Collapse every group on screen, or expand them all when they are already collapsed */
-  public toggleAllGroups(): void {
-    this.setCollapsed(this.allCollapsed()
-      ? new Set()
-      : new Set(this.groups().map(group => this.groupId(group))))
   }
 
   private setCollapsed(next: ReadonlySet<string>): void {

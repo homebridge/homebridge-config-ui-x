@@ -1,3 +1,31 @@
+<!-- Lights on, average temperature and low battery, after a room's name -->
+<ng-template #roomBadges let-summary>
+  <div class="room-badges d-flex align-items-center flex-wrap gap-2 ms-3 small text-secondary">
+    @if (summary.lightsOn > 0) {
+      <span
+        class="badge-summary"
+        [attr.aria-label]="'accessories.group.badge_lights_on' | translate: { count: summary.lightsOn }"
+      >
+        <i class="fas fa-lightbulb" aria-hidden="true"></i> {{ summary.lightsOn }}
+      </span>
+    }
+    @if (summary.avgTemperature !== undefined) {
+      <span class="badge-summary" [attr.aria-label]="'accessories.group.badge_avg_temp' | translate">
+        <i class="fas fa-temperature-half" aria-hidden="true"></i>
+        {{ summary.avgTemperature | convertTemp }}&deg;
+      </span>
+    }
+    @if (summary.lowBattery > 0) {
+      <span
+        class="badge-summary"
+        [attr.aria-label]="'accessories.group.badge_low_battery' | translate: { count: summary.lowBattery }"
+      >
+        <i class="fas fa-battery-quarter" aria-hidden="true"></i> {{ summary.lowBattery }}
+      </span>
+    }
+  </div>
+</ng-template>
+
 <ng-template #supportButton>
   <button
     type="button"
@@ -10,91 +38,113 @@
 </ng-template>
 
 @if (enableAccessories) {
-  <div class="accessories-page-header">
-    <div class="accessories-header d-flex flex-wrap align-items-center gap-2 mb-2">
-      <h3 class="primary-text m-0 accessories-title me-auto">{{ 'menu.label_accessories' | translate }}</h3>
+  <!-- The filters panel on a phone opens under this header (see onFiltersOpenChange) -->
+  <div class="row mb-3 accessories-page-header">
+    <div class="col text-truncate">
+      <h3 class="primary-text m-0 text-truncate">{{ 'menu.label_accessories' | translate }}</h3>
+    </div>
+    <div class="col-auto text-end text-nowrap page-header-buttons">
       @if (hasPlugins()) {
-        <div class="accessories-header-search">
+        <!-- Only Manage Layout shows until it is switched on. Search, Filters, Group and sort
+             and Add Room then slide out of it -->
+        <div class="btn-group me-2" role="group">
           <app-accessories-toolbar
-            variant="search"
+            variant="actions"
+            [tucked]="layoutLocked()"
             [filter]="filter()"
             [rooms]="labelledRooms()"
             [bridges]="availableBridges()"
             [batteryIndex]="batteryIndex()"
             [shown]="shownCount()"
             [total]="totalCount()"
-            [manageLayoutActive]="manageLayoutMode"
             [labels]="labels()"
+            [searchOpen]="showSearchBar()"
             (filterChange)="onFilterChange($event)"
-            (manageLayoutToggle)="toggleManageLayout()"
+            (searchToggle)="toggleSearch()"
+            (menuOpenChange)="toolbarMenuOpen.set($event)"
           />
+          <button
+            type="button"
+            class="btn btn-elegant my-0 reveal-btn"
+            container="body"
+            placement="bottom"
+            triggers="hover"
+            [class.tucked]="layoutLocked()"
+            [attr.inert]="layoutLocked() ? '' : null"
+            [disableTooltip]="toolbarMenuOpen()"
+            [openDelay]="150"
+            [ngbTooltip]="'accessories.button_add_room' | translate"
+            [attr.aria-label]="'accessories.button_add_room' | translate"
+            (click)="addRoom()"
+          >
+            <i class="fas fa-folder-plus" aria-hidden="true"></i>
+          </button>
+          <button
+            #layoutTip="ngbTooltip"
+            type="button"
+            class="btn btn-elegant my-0 layout-btn accessories-manage-layout"
+            container="body"
+            placement="bottom"
+            triggers="hover"
+            [class.active]="manageLayoutMode"
+            [class.alone]="layoutLocked()"
+            [disableTooltip]="toolbarMenuOpen()"
+            [openDelay]="150"
+            [ngbTooltip]="(manageLayoutMode ? 'accessories.save_layout' : 'accessories.manage_layout') | translate"
+            [attr.aria-label]="(manageLayoutMode ? 'accessories.save_layout' : 'accessories.manage_layout') | translate"
+            (click)="layoutTip.close(); toggleManageLayout()"
+          >
+            <i class="fas fa-sliders" aria-hidden="true" [class.primary-text]="manageLayoutMode"></i>
+          </button>
         </div>
-        <app-accessories-toolbar
-          variant="actions"
-          [filter]="filter()"
-          [rooms]="labelledRooms()"
-          [bridges]="availableBridges()"
-          [batteryIndex]="batteryIndex()"
-          [shown]="shownCount()"
-          [total]="totalCount()"
-          [manageLayoutActive]="manageLayoutMode"
-          [labels]="labels()"
-          (filterChange)="onFilterChange($event)"
-          (manageLayoutToggle)="toggleManageLayout()"
-        />
-        <button
-          type="button"
-          class="btn btn-elegant my-0 me-2"
-          container="body"
-          placement="bottom"
-          triggers="hover"
-          [hidden]="layoutLocked()"
-          [openDelay]="150"
-          [ngbTooltip]="'accessories.button_add_room' | translate"
-          [attr.aria-label]="'accessories.button_add_room' | translate"
-          (click)="addRoom()"
-        >
-          <i class="fas fa-folder-plus" aria-hidden="true"></i>
-        </button>
       }
       <ng-container *ngTemplateOutlet="supportButton" />
     </div>
   </div>
+  @if (hasPlugins() && showSearchBar()) {
+    <app-accessories-toolbar
+      #searchBar
+      variant="search"
+      [filter]="filter()"
+      [rooms]="labelledRooms()"
+      [bridges]="availableBridges()"
+      [batteryIndex]="batteryIndex()"
+      [shown]="shownCount()"
+      [total]="totalCount()"
+      [labels]="labels()"
+      (filterChange)="onFilterChange($event)"
+    />
+  }
   @if (hasPlugins()) {
-    @if (manageLayoutMode) {
-      <p class="small text-secondary mb-2 manage-hint">
-        @switch (manageView()) {
-          @case ('dragula') {
-            {{ 'accessories.manage_layout_hint' | translate }}
-          }
-          @case ('filtered') {
-            {{ 'accessories.manage_filtered_hint' | translate }}
-          }
-          @case ('sorted') {
-            {{ 'accessories.manage_sorted_hint' | translate: { sort: sortLabel() } }}
-          }
-          @case ('ungrouped') {
-            {{ 'accessories.manage_ungrouped_hint' | translate }}
-          }
-        }
-      </p>
-    }
-
     @if (usesDragula()) {
       <div dragula="rooms-bag" [(dragulaModel)]="rooms">
         @for (room of rooms; track room.name) {
           <div>
             <div class="row">
-              <div class="col-md-12 d-flex align-items-center">
-                <h5
-                  class="primary-text drag-handle room-title m-0 mb-1 mb-sm-0 flex-grow-1"
-                  [class.cursor-move]="!layoutLocked()"
-                >
-                  {{ room.name }}
-                </h5>
+              <div class="col-md-12 d-flex align-items-center mb-1">
                 <button
                   type="button"
-                  class="btn btn-elegant ms-2"
+                  class="btn btn-link p-0 me-2 group-toggle"
+                  [attr.aria-expanded]="!isCollapsed(roomGroup(room))"
+                  [attr.aria-label]="'accessories.group.toggle' | translate"
+                  (click)="toggleGroup(roomGroup(room))"
+                >
+                  <i
+                    class="fas fa-chevron-down group-chevron"
+                    aria-hidden="true"
+                    [class.collapsed]="isCollapsed(roomGroup(room))"
+                  ></i>
+                </button>
+                <h5 class="primary-text drag-handle room-title m-0 mb-1 mb-sm-0" [class.cursor-move]="!layoutLocked()">
+                  {{ room.name }}
+                  <!-- Clicks pass through to the room name, which is what drags the room -->
+                  <span class="group-count small text-secondary ms-2 pe-none">· {{ room.services.length }}</span>
+                </h5>
+                <!-- The same badges as the normal view, so the header does not change when this view opens -->
+                <ng-container *ngTemplateOutlet="roomBadges; context: { $implicit: summaryFor(roomGroup(room)) }" />
+                <button
+                  type="button"
+                  class="btn btn-elegant ms-auto room-edit-btn"
                   container="body"
                   placement="bottom"
                   triggers="hover"
@@ -109,46 +159,39 @@
               </div>
             </div>
             <div class="row mb-4">
-              @if (room.services.length) {
-                <div
-                  class="col-md-12 d-flex flex-wrap noselect services-bag"
-                  dragula="services-bag"
-                  [dragulaModel]="room.services"
-                  (dragulaModelChange)="onServicesReorder(room, $event)"
-                >
-                  @for (service of room.services; track service.uniqueId) {
-                    <div class="accessory-item accessory-tab">
-                      <app-accessory-tile [service]="service" />
-                    </div>
-                  }
-                </div>
-              } @else {
-                <div
-                  class="col-md-12 d-flex flex-wrap noselect"
-                  dragula="services-bag"
-                  [dragulaModel]="room.services"
-                  (dragulaModelChange)="onServicesReorder(room, $event)"
-                >
-                  <app-drag-here-placeholder class="no-drag" />
-                </div>
+              @if (!isCollapsed(roomGroup(room))) {
+                @if (room.services.length) {
+                  <div
+                    class="col-md-12 d-flex flex-wrap noselect services-bag tiles-spread"
+                    dragula="services-bag"
+                    [dragulaModel]="room.services"
+                    (dragulaModelChange)="onServicesReorder(room, $event)"
+                  >
+                    @for (service of room.services; track service.uniqueId) {
+                      <div class="accessory-item accessory-tab cursor-move">
+                        <app-accessory-tile [service]="service" />
+                      </div>
+                    }
+                    @for (placeholder of placeholders; track $index) {
+                      <div class="accessory-box accessory-box-placeholder no-drag"></div>
+                    }
+                  </div>
+                } @else {
+                  <div
+                    class="col-md-12 d-flex flex-wrap noselect"
+                    dragula="services-bag"
+                    [dragulaModel]="room.services"
+                    (dragulaModelChange)="onServicesReorder(room, $event)"
+                  >
+                    <app-drag-here-placeholder class="no-drag" />
+                  </div>
+                }
               }
             </div>
           </div>
         }
       </div>
     } @else {
-      @if (filter().groupBy !== 'none' && groups().length > 1) {
-        <div class="text-end mb-2">
-          <button
-            type="button"
-            class="btn btn-sm btn-link p-0 small"
-            [attr.aria-expanded]="!allCollapsed()"
-            (click)="toggleAllGroups()"
-          >
-            {{ (allCollapsed() ? 'accessories.expand_all' : 'accessories.collapse_all') | translate }}
-          </button>
-        </div>
-      }
       <div cdkDropList [cdkDropListDisabled]="!manageFiltered()" (cdkDropListDropped)="onRoomReorder($event)">
         <div cdkDropListGroup>
           @for (group of displayGroups(); track groupId(group)) {
@@ -160,10 +203,7 @@
                 [cdkDragStartDelay]="{ touch: 200, mouse: 0 }"
               >
                 @if (filter().groupBy !== 'none') {
-                  <div class="d-flex align-items-center group-header mb-1" cdkDragHandle>
-                    @if (manageFiltered()) {
-                      <i class="fas fa-grip-vertical me-2 text-secondary cursor-move" aria-hidden="true"></i>
-                    }
+                  <div class="d-flex align-items-center group-header mb-1">
                     <button
                       type="button"
                       class="btn btn-link p-0 me-2 group-toggle"
@@ -177,7 +217,12 @@
                         [class.collapsed]="isCollapsed(group)"
                       ></i>
                     </button>
-                    <h5 class="primary-text room-title m-0 mb-1 mb-sm-0 d-flex align-items-baseline flex-wrap">
+                    <!-- A room is dragged by its name, the same as in the view with no filter -->
+                    <h5
+                      class="primary-text room-title m-0 mb-1 mb-sm-0 d-flex align-items-baseline flex-wrap"
+                      cdkDragHandle
+                      [class.cursor-move]="manageFiltered()"
+                    >
                       @if (filter().groupBy === 'category' || group.key === floorOtherKey) {
                         {{ group.label | translate }}
                       } @else {
@@ -186,42 +231,12 @@
                       <span class="group-count small text-secondary ms-2">· {{ group.services.length }}</span>
                     </h5>
                     @if (filter().groupBy === 'room') {
-                      <div class="room-badges d-flex align-items-center flex-wrap gap-2 ms-3 small text-secondary">
-                        @if (summaryFor(group).lightsOn > 0) {
-                          <span
-                            class="badge-summary"
-                            [attr.aria-label]="
-                              'accessories.group.badge_lights_on' | translate: { count: summaryFor(group).lightsOn }
-                            "
-                          >
-                            <i class="fas fa-lightbulb" aria-hidden="true"></i> {{ summaryFor(group).lightsOn }}
-                          </span>
-                        }
-                        @if (summaryFor(group).avgTemperature !== undefined) {
-                          <span
-                            class="badge-summary"
-                            [attr.aria-label]="'accessories.group.badge_avg_temp' | translate"
-                          >
-                            <i class="fas fa-temperature-half" aria-hidden="true"></i>
-                            {{ summaryFor(group).avgTemperature | convertTemp }}&deg;
-                          </span>
-                        }
-                        @if (summaryFor(group).lowBattery > 0) {
-                          <span
-                            class="badge-summary"
-                            [attr.aria-label]="
-                              'accessories.group.badge_low_battery' | translate: { count: summaryFor(group).lowBattery }
-                            "
-                          >
-                            <i class="fas fa-battery-quarter" aria-hidden="true"></i> {{ summaryFor(group).lowBattery }}
-                          </span>
-                        }
-                      </div>
+                      <ng-container *ngTemplateOutlet="roomBadges; context: { $implicit: summaryFor(group) }" />
                     }
                     @if (manageRoomRows()) {
                       <button
                         type="button"
-                        class="btn btn-elegant ms-2"
+                        class="btn btn-elegant ms-auto room-edit-btn"
                         container="body"
                         placement="bottom"
                         triggers="hover"
@@ -241,8 +256,9 @@
                   }
                   @defer (on viewport) {
                     <div
-                      class="d-flex flex-wrap noselect group-tiles"
+                      class="d-flex flex-wrap noselect group-tiles tiles-spread"
                       cdkDropList
+                      cdkDropListOrientation="mixed"
                       [cdkDropListData]="group.key"
                       [cdkDropListDisabled]="!tilesDraggable()"
                       [cdkDropListSortingDisabled]="!manageFiltered()"
@@ -252,6 +268,7 @@
                         <div
                           class="accessory-item accessory-tab"
                           cdkDrag
+                          [class.cursor-move]="tilesDraggable()"
                           [cdkDragData]="service.uniqueId"
                           [cdkDragDisabled]="!tilesDraggable()"
                           [cdkDragStartDelay]="{ touch: 200, mouse: 0 }"

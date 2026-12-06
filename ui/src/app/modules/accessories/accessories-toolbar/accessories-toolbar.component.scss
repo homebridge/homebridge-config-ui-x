@@ -1,32 +1,12 @@
-.accessories-topbar {
-  flex-wrap: nowrap;
-  min-width: 0;
-}
-
-.accessories-actions {
-  flex-wrap: nowrap;
-}
-
-.accessories-search {
-  flex: 1 1 0;
-  min-width: 0;
-  max-width: 480px;
-}
-
-.accessories-search-input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.accessories-filter-badge {
-  position: absolute;
-  top: -0.4rem;
-  right: -0.4rem;
-  font-size: 0.65rem;
-}
-
 // Shared box for the Filters and Group/Sort dropdowns, with its own scroll for the sections.
 // Only lay it out while open: a display value here would override the dropdown's hidden state.
+// The header's button column is right-aligned and never wraps; the menus inside it do neither.
 .accessories-menu {
+  // A step smaller than a normal dropdown. The section titles are sized from
+  // this, so they shrink with it
+  font-size: 0.875rem;
+  text-align: start;
+  white-space: normal;
   min-width: 16rem;
   max-width: min(22rem, calc(100vw - 1rem));
   max-height: 70vh;
@@ -38,13 +18,24 @@
   }
 }
 
-.accessories-menu-header,
-.accessories-filters-footer {
-  flex: 0 0 auto;
-}
+// The menus have no title row and no close button: a click outside, Escape or
+// the menu's own button closes them. Once something is set, a reset button sits
+// in the top right corner, over the first section's title line, and stays there
+// while the list scrolls
+.accessories-menu-reset {
+  position: absolute;
+  // Level with the first section title, and in line with the counts below
+  top: 1rem;
+  right: 1rem;
+  z-index: 1;
+  font-size: 0.875rem;
+  line-height: 1;
+  color: var(--bs-secondary);
 
-.accessories-filters-footer .btn {
-  text-transform: none;
+  &:hover,
+  &:focus-visible {
+    color: inherit;
+  }
 }
 
 .accessories-menu-body {
@@ -73,10 +64,6 @@
   padding: 0.5rem 0;
 }
 
-.accessories-menu-section + .accessories-menu-section {
-  border-top: 1px solid var(--bs-border-color);
-}
-
 .accessories-menu-section-title {
   margin-bottom: 0.25rem;
 }
@@ -89,23 +76,31 @@
   width: 100%;
   white-space: normal;
   text-align: left;
+  // Half the dropdown item's padding, so the tick starts in line with the
+  // section title above it and the count sits nearer the right edge
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
 }
 
 .accessories-check {
   display: inline-block;
   flex: 0 0 1.25rem;
   width: 1.25rem;
-  margin-right: 0.5rem;
-  text-align: center;
+  margin-right: 0.375rem;
+  text-align: start;
 }
 
+// One line per option, cut short with "..." when it does not fit
 .accessories-menu-label-text {
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .accessories-suboption {
-  padding-left: 1.5rem;
+  padding-left: 1rem;
 }
 
 .accessories-subcategories {
@@ -119,14 +114,12 @@
 .accessories-pill-count {
   flex: 0 0 auto;
   margin-left: auto;
-  padding-left: 0.5rem;
-  color: var(--bs-secondary-color);
+  // A clear gap after a long name, which is cut short before it reaches here
+  padding-left: 1rem;
+  // The same grey as the section titles. Bootstrap's secondary text colour is
+  // a see-through dark grey, which disappears on the dark mode menu
+  color: var(--bs-secondary);
   font-variant-numeric: tabular-nums;
-}
-
-.accessories-reset-button {
-  text-decoration: none;
-  white-space: nowrap;
 }
 
 :host {
@@ -135,11 +128,58 @@
 
 :host(.accessories-toolbar-actions) {
   display: inline-block;
+  // Line up with the button groups beside it in the page header
+  vertical-align: middle;
 }
 
-.accessories-search-clear {
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease,
-    border-color 0.15s ease;
+// The page joins Add Room and Manage Layout on after these buttons, so the last
+// one has square right corners where they meet
+:host(.accessories-toolbar-actions) .accessories-sort-button {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+// The search bar, the same as on the Plugins and Settings pages
+.accessories-search-form {
+  position: relative;
+}
+
+.search-bar {
+  outline: none;
+  box-sizing: inherit !important;
+  background-color: inherit;
+  height: 50px !important;
+  width: 100%;
+  border-width: 0.5px;
+  padding: 10px 45px 10px 10px;
+  margin-bottom: 15px;
+
+  @media (hover: hover) {
+    &:hover {
+      border: 1px solid #000000;
+    }
+  }
+  &:focus {
+    border: 1px solid #000000;
+    box-shadow: 0 1px 0 0 #000000;
+  }
+}
+
+.search-bar-clear {
+  position: absolute;
+  right: 8px;
+  top: 25px;
+  height: 50px;
+  background: transparent;
+  border: none;
+  font-size: 20px;
+  color: #d0d0d0;
+  cursor: pointer;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+
+  &:hover {
+    color: #a0a0a0;
+  }
 }
