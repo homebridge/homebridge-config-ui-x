@@ -27,6 +27,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(ui): remove the dots from the search text
 - fix(accessories): standardise accessories page buttons and menus
 - feat(accessories): add an appliances category
+- fix(ui): link search buttons to their search bar only while it is open
 
 ### Other Changes
 

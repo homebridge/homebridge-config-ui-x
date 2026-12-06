@@ -26,11 +26,11 @@
       <div class="btn-group me-2 view-toggles" role="group">
         <button
           type="button"
-          class="btn btn-elegant my-0"
+          class="btn btn-elegant my-0 plugins-search-button"
           container="body"
           placement="bottom"
           triggers="hover"
-          aria-controls="plugin-search-region"
+          [attr.aria-controls]="showSearchBar() && tab() === 'main' ? 'plugin-search-region' : null"
           [class.active]="showSearchBar()"
           [openDelay]="150"
           [ngbTooltip]="'form.search' | translate"
@@ -42,11 +42,11 @@
         </button>
         <button
           type="button"
-          class="btn btn-elegant my-0 d-none d-md-inline-block"
+          class="btn btn-elegant my-0 d-none d-md-inline-block plugins-stats-button"
           container="body"
           placement="bottom"
           triggers="hover"
-          aria-controls="stats-header stats-iframe"
+          [attr.aria-controls]="tab() === 'stats' ? 'stats-header stats-iframe' : null"
           [class.active]="tab() === 'stats'"
           [openDelay]="150"
           [ngbTooltip]="'plugins.stats' | translate"

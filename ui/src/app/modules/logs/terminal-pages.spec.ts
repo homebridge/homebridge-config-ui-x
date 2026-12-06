@@ -343,7 +343,7 @@ describe('the terminal pages', () => {
     it('shows search as switched on while the search bar is open', async () => {
       // The same on look as Manage Layout on the status page
       const { fixture, page } = await open(LogsComponent)
-      const search = fixture.nativeElement.querySelector('[aria-controls="logs-search-region"]') as HTMLButtonElement
+      const search = fixture.nativeElement.querySelector('.logs-search-button') as HTMLButtonElement
       expect(search.classList).not.toContain('active')
 
       page.showSearch()
@@ -351,6 +351,19 @@ describe('the terminal pages', () => {
 
       expect(search.classList).toContain('active')
       expect(search.getAttribute('aria-expanded')).toBe('true')
+    })
+
+    it('points the search button at the search bar only while it is open', async () => {
+      // Pointing at a bar that is not on the page would confuse a screen reader
+      const { fixture, page } = await open(LogsComponent)
+      const search = fixture.nativeElement.querySelector('.logs-search-button') as HTMLButtonElement
+      expect(search.hasAttribute('aria-controls')).toBe(false)
+
+      page.showSearch()
+      fixture.detectChanges()
+
+      expect(search.getAttribute('aria-controls')).toBe('logs-search-region')
+      expect(fixture.nativeElement.querySelector('#logs-search-region')).not.toBeNull()
     })
 
     it('hands the download and truncate buttons to the service', async () => {

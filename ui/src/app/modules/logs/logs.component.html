@@ -8,11 +8,11 @@
       <div class="btn-group me-2" role="group">
         <button
           type="button"
-          class="btn btn-elegant my-0"
+          class="btn btn-elegant my-0 logs-search-button"
           container="body"
           placement="bottom"
           triggers="hover"
-          aria-controls="logs-search-region"
+          [attr.aria-controls]="showSearchBar() ? 'logs-search-region' : null"
           [class.active]="showSearchBar()"
           [openDelay]="150"
           [ngbTooltip]="'form.search' | translate"
