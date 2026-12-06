@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, createEnvironmentInjector, DestroyR
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { ActivatedRoute } from '@angular/router'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { ToastrService } from 'ngx-toastr'
 
@@ -24,6 +25,7 @@ const SHOW_KIOSK_TABLETS = false
 @Component({
   selector: 'app-users',
   imports: [
+    NgbTooltip,
     TranslatePipe,
     UsersTabletsComponent,
   ],

@@ -1,9 +1,10 @@
 import type { FakeApi, FakeModalService, FakeSettings, FakeToastr } from '@/testing'
 
-import { NO_ERRORS_SCHEMA } from '@angular/core'
+import { getDebugNode, NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { ActivatedRoute } from '@angular/router'
-import { TranslatePipe } from '@ngx-translate/core'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
+import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { of } from 'rxjs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -86,7 +87,7 @@ describe('usersComponent', () => {
 
     TestBed.overrideComponent(UsersComponent, {
       set: {
-        imports: [TranslatePipe],
+        imports: [TranslatePipe, NgbTooltip],
         schemas: [NO_ERRORS_SCHEMA],
       },
     })
@@ -147,6 +148,15 @@ describe('usersComponent', () => {
   })
 
   describe('adding a user', () => {
+    it('names the add button in a tooltip, like the other header buttons', async () => {
+      create()
+      await settle()
+
+      const button = document.body.querySelector('.users-add-button')!
+      const tip = getDebugNode(button)!.injector.get(NgbTooltip)
+      expect(tip.ngbTooltip).toBe(TestBed.inject(TranslateService).instant('users.button_add_user'))
+    })
+
     it('tells the modal who already exists, so it can reject a duplicate name', async () => {
       const page = create()
 

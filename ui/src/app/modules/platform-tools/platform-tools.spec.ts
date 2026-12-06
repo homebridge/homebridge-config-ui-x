@@ -1,9 +1,10 @@
 import type { FakeApi, FakeIoNamespace, FakeSettings, FakeWs } from '@/testing'
 
-import { NO_ERRORS_SCHEMA } from '@angular/core'
+import { getDebugNode, NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { ActivatedRoute, provideRouter, Router } from '@angular/router'
-import { TranslatePipe } from '@ngx-translate/core'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
+import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { of } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -96,7 +97,7 @@ describe('the platform tools pages', () => {
     // The startup script page renders a Monaco editor; the rest are static
     TestBed.overrideComponent(type as any, {
       set: {
-        imports: [TranslatePipe],
+        imports: [TranslatePipe, NgbTooltip],
         schemas: [NO_ERRORS_SCHEMA],
       },
     })
@@ -341,6 +342,15 @@ describe('the platform tools pages', () => {
       // page is the only one on the document, as TestBed adds it there
       await open(StartupScriptComponent)
       expectOneLineHeader(document.body)
+    })
+
+    it('names the icon-only Save button, for screen readers and in a tooltip', async () => {
+      await open(StartupScriptComponent)
+
+      const save = TestBed.inject(TranslateService).instant('form.button_save')
+      const button = document.body.querySelector('.startup-script-save-button')!
+      expect(button.getAttribute('aria-label')).toBe(save)
+      expect(getDebugNode(button)!.injector.get(NgbTooltip).ngbTooltip).toBe(save)
     })
 
     let editorValue: string

@@ -5,7 +5,12 @@
   <div class="col-auto text-end text-nowrap page-header-buttons">
     <button
       type="button"
-      class="btn btn-elegant waves-effect m-0 me-2"
+      class="btn btn-elegant waves-effect m-0 me-2 users-add-button"
+      container="body"
+      placement="bottom"
+      triggers="hover"
+      [openDelay]="150"
+      [ngbTooltip]="'users.button_add_user' | translate"
       [attr.aria-label]="'users.button_add_user' | translate"
       (click)="openAddNewUser()"
     >
