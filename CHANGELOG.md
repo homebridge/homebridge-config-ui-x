@@ -32,6 +32,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(config-editor): standardise json config page buttons
 - fix(ui): give the header dropdown menus one shared look
 - fix(ui): stop header button tooltips covering the menu or bar they open
+- fix(logs): remove the plugin filter count badge
 
 ### Other Changes
 

@@ -35,7 +35,7 @@
             #sourcesTip="ngbTooltip"
             id="logs-sources-toggle"
             type="button"
-            class="btn btn-elegant my-0 position-relative"
+            class="btn btn-elegant my-0"
             ngbDropdownToggle
             container="body"
             placement="bottom"
@@ -52,12 +52,8 @@
                 | translate: { count: selectedCount() }
             "
           >
+            <!-- No badge for the plugins picked: the tooltip and label say how many -->
             <i aria-hidden="true" class="fas fa-filter" [class.primary-text]="selectedCount() > 0"></i>
-            @if (selectedCount() > 0) {
-              <span class="badge rounded-pill bg-primary logs-sources-badge" aria-hidden="true">{{
-                selectedCount()
-              }}</span>
-            }
           </button>
           <div ngbDropdownMenu role="menu" class="hb-menu logs-sources-menu p-0" aria-labelledby="logs-sources-toggle">
             <div class="hb-menu-body px-2 pt-2 pb-2">
