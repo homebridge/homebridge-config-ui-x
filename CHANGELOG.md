@@ -23,6 +23,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(status): standardise status page submenu and move widget reorder into a modal
 - fix(plugins): standardise plugins page buttons
 - fix(ui): keep page header buttons on one line
+- fix(logs): standardise logs page buttons
 
 ### Other Changes
 

@@ -4,109 +4,116 @@
   </div>
   @if (isAdmin) {
     <div class="col-auto text-end text-nowrap page-header-buttons">
-      <button
-        type="button"
-        class="btn btn-elegant my-0 me-2"
-        container="body"
-        placement="bottom"
-        triggers="hover"
-        aria-controls="logs-search-region"
-        [openDelay]="150"
-        [ngbTooltip]="'form.search' | translate"
-        [attr.aria-label]="'form.search' | translate"
-        [attr.aria-expanded]="showSearchBar()"
-        (click)="showSearch()"
-      >
-        <i aria-hidden="true" [class]="`fas fa-search${showSearchBar() ? ' primary-text' : ''}`"></i>
-      </button>
-      <div ngbDropdown autoClose="outside" placement="bottom-end" class="d-inline-block me-2">
+      <!-- Search and Filter change what the log shows; Download and Clear act on the log file -->
+      <div class="btn-group me-2" role="group">
         <button
-          id="logs-sources-toggle"
           type="button"
-          class="btn btn-elegant my-0 position-relative"
-          ngbDropdownToggle
+          class="btn btn-elegant my-0"
           container="body"
           placement="bottom"
           triggers="hover"
+          aria-controls="logs-search-region"
+          [class.active]="showSearchBar()"
           [openDelay]="150"
-          [ngbTooltip]="
-            (selectedCount() > 0 ? 'logs.filter_plugins_active' : 'logs.filter_plugins')
-              | translate: { count: selectedCount() }
-          "
-          [attr.aria-label]="
-            (selectedCount() > 0 ? 'logs.filter_plugins_active' : 'logs.filter_plugins')
-              | translate: { count: selectedCount() }
-          "
+          [ngbTooltip]="'form.search' | translate"
+          [attr.aria-label]="'form.search' | translate"
+          [attr.aria-expanded]="showSearchBar()"
+          (click)="showSearch()"
         >
-          <i aria-hidden="true" class="fas fa-filter" [class.primary-text]="selectedCount() > 0"></i>
-          @if (selectedCount() > 0) {
-            <span class="badge rounded-pill bg-primary logs-sources-badge" aria-hidden="true">{{
-              selectedCount()
-            }}</span>
-          }
+          <i aria-hidden="true" [class]="`fas fa-search${showSearchBar() ? ' primary-text' : ''}`"></i>
         </button>
-        <div ngbDropdownMenu role="menu" class="logs-sources-menu" aria-labelledby="logs-sources-toggle">
+        <div ngbDropdown autoClose="outside" placement="bottom-end" class="btn-group" role="group">
           <button
+            id="logs-sources-toggle"
             type="button"
-            ngbDropdownItem
-            role="menuitemcheckbox"
-            [attr.aria-checked]="selectedCount() === 0"
-            (click)="showAllSources()"
+            class="btn btn-elegant my-0 position-relative"
+            ngbDropdownToggle
+            container="body"
+            placement="bottom"
+            triggers="hover"
+            [class.active]="selectedCount() > 0"
+            [openDelay]="150"
+            [ngbTooltip]="
+              (selectedCount() > 0 ? 'logs.filter_plugins_active' : 'logs.filter_plugins')
+                | translate: { count: selectedCount() }
+            "
+            [attr.aria-label]="
+              (selectedCount() > 0 ? 'logs.filter_plugins_active' : 'logs.filter_plugins')
+                | translate: { count: selectedCount() }
+            "
           >
-            <span class="logs-sources-check">
-              @if (selectedCount() === 0) {
-                <i aria-hidden="true" class="fas fa-check primary-text"></i>
-              }
-            </span>
-            {{ 'logs.all_plugins' | translate }}
+            <i aria-hidden="true" class="fas fa-filter" [class.primary-text]="selectedCount() > 0"></i>
+            @if (selectedCount() > 0) {
+              <span class="badge rounded-pill bg-primary logs-sources-badge" aria-hidden="true">{{
+                selectedCount()
+              }}</span>
+            }
           </button>
-          @if (sources().length > 0) {
-            <div class="dropdown-divider" role="separator"></div>
-          }
-          @for (source of sources(); track source) {
+          <div ngbDropdownMenu role="menu" class="logs-sources-menu" aria-labelledby="logs-sources-toggle">
             <button
               type="button"
               ngbDropdownItem
               role="menuitemcheckbox"
-              [attr.aria-checked]="selectedSources().has(source)"
-              (click)="toggleSource(source)"
+              [attr.aria-checked]="selectedCount() === 0"
+              (click)="showAllSources()"
             >
               <span class="logs-sources-check">
-                @if (selectedSources().has(source)) {
+                @if (selectedCount() === 0) {
                   <i aria-hidden="true" class="fas fa-check primary-text"></i>
                 }
               </span>
-              {{ source }}
+              {{ 'logs.all_plugins' | translate }}
             </button>
-          }
+            @if (sources().length > 0) {
+              <div class="dropdown-divider" role="separator"></div>
+            }
+            @for (source of sources(); track source) {
+              <button
+                type="button"
+                ngbDropdownItem
+                role="menuitemcheckbox"
+                [attr.aria-checked]="selectedSources().has(source)"
+                (click)="toggleSource(source)"
+              >
+                <span class="logs-sources-check">
+                  @if (selectedSources().has(source)) {
+                    <i aria-hidden="true" class="fas fa-check primary-text"></i>
+                  }
+                </span>
+                {{ source }}
+              </button>
+            }
+          </div>
         </div>
       </div>
-      <button
-        type="button"
-        class="btn btn-elegant my-0 me-2"
-        container="body"
-        placement="bottom"
-        triggers="hover"
-        [openDelay]="150"
-        [ngbTooltip]="'form.button_download' | translate"
-        [attr.aria-label]="'form.button_download' | translate"
-        (click)="downloadLogFile()"
-      >
-        <i class="fas fa-download" aria-hidden="true"></i>
-      </button>
-      <button
-        type="button"
-        class="btn btn-elegant my-0 me-0"
-        container="body"
-        placement="bottom"
-        triggers="hover"
-        [openDelay]="150"
-        [ngbTooltip]="'form.button_delete' | translate"
-        [attr.aria-label]="'form.button_delete' | translate"
-        (click)="truncateLogFile()"
-      >
-        <i class="fas fa-trash-alt" aria-hidden="true"></i>
-      </button>
+      <div class="btn-group" role="group">
+        <button
+          type="button"
+          class="btn btn-elegant my-0"
+          container="body"
+          placement="bottom"
+          triggers="hover"
+          [openDelay]="150"
+          [ngbTooltip]="'form.button_download' | translate"
+          [attr.aria-label]="'form.button_download' | translate"
+          (click)="downloadLogFile()"
+        >
+          <i class="fas fa-download" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="btn btn-elegant my-0"
+          container="body"
+          placement="bottom"
+          triggers="hover"
+          [openDelay]="150"
+          [ngbTooltip]="'form.button_delete' | translate"
+          [attr.aria-label]="'form.button_delete' | translate"
+          (click)="truncateLogFile()"
+        >
+          <i class="fas fa-trash-alt" aria-hidden="true"></i>
+        </button>
+      </div>
     </div>
   }
 </div>
