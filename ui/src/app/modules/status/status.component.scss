@@ -99,3 +99,48 @@ gridster {
     }
   }
 }
+
+// The edit buttons tuck away behind Manage Layout while it is off, and slide
+// out to its left when it is switched on
+.btn-group {
+  .reveal-btn {
+    max-width: 4rem;
+    overflow: hidden;
+    white-space: nowrap;
+    transition:
+      max-width 0.25s ease,
+      padding 0.25s ease,
+      opacity 0.2s ease,
+      background-color 0.25s;
+
+    &.tucked {
+      max-width: 0;
+      padding-left: 0;
+      padding-right: 0;
+      border-width: 0;
+      opacity: 0;
+    }
+  }
+
+  // With the others tucked away Manage Layout is the only button, so it needs
+  // its own rounded left corners back
+  .layout-btn.alone {
+    border-top-left-radius: 0.25rem;
+    border-bottom-left-radius: 0.25rem;
+  }
+
+  // A closed modal hands the focus back to the button that opened it, and the
+  // shared style darkens a focused button. Keep that darker look for keyboard
+  // focus and hover only, so a mouse or touch user does not see the button
+  // stay pressed.
+  .btn-elegant:focus:not(:focus-visible):not(:hover):not(.active) {
+    background-color: #333333 !important;
+    border-color: #333333 !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal-btn {
+      transition: none;
+    }
+  }
+}

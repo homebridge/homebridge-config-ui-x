@@ -34,6 +34,7 @@ describe('the dashboard widget modals', () => {
   let io: FakeIoNamespace
   let http: HttpTestingController
   let resetLayout: ReturnType<typeof vi.fn>
+  let visibilityElement: HTMLElement
 
   /**
    * Build the visibility modal.
@@ -72,6 +73,7 @@ describe('the dashboard widget modals', () => {
     const fixture = TestBed.createComponent(WidgetVisibilityComponent)
     fixture.detectChanges()
     await fixture.whenStable()
+    visibilityElement = fixture.nativeElement
     return fixture.componentInstance
   }
 
@@ -140,6 +142,14 @@ describe('the dashboard widget modals', () => {
   })
 
   describe('choosing which widgets exist', () => {
+    it('explains that the layout is shared by every user', async () => {
+      await openVisibility()
+
+      const body = visibilityElement.querySelector('.modal-body')!.textContent
+      expect(body).toContain('status.widget.account_1')
+      expect(body).toContain('status.widget.account_2')
+    })
+
     it('offers every widget the install supports', async () => {
       const modal = await openVisibility()
 

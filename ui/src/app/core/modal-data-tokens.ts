@@ -229,6 +229,13 @@ export interface WidgetVisibilityModalData {
 
 export const WIDGET_VISIBILITY_MODAL_DATA = new InjectionToken<WidgetVisibilityModalData>('WidgetVisibilityModalData')
 
+// ===== Widget Reorder =====
+export interface WidgetReorderModalData {
+  widgets: { component: string, name: string }[]
+}
+
+export const WIDGET_REORDER_MODAL_DATA = new InjectionToken<WidgetReorderModalData>('WidgetReorderModalData')
+
 // ===== Child Bridges =====
 export interface RestartChildBridgesModalData {
   bridges: any[]

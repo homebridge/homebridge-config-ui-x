@@ -10,14 +10,15 @@
     ></button>
   </div>
   <div class="modal-body">
+    <div class="text-center mb-3">
+      <i class="fas fa-eye-low-vision primary-text icon-xl" aria-hidden="true"></i>
+    </div>
+    <ul class="mb-3">
+      <li [innerHTML]="'status.widget.account_1' | translate"></li>
+      <li [innerHTML]="'status.widget.account_2' | translate"></li>
+    </ul>
     @if (availableWidgets().length) {
       <ul class="list-group list-group-box mb-4">
-        <li class="list-group-item text-center grey-text">
-          <div class="small">
-            <span [innerHTML]="'status.widget.account_1' | translate"></span><br />
-            <span [innerHTML]="'status.widget.account_2' | translate"></span>
-          </div>
-        </li>
         @for (widget of availableWidgets(); track widget.component) {
           <li class="list-group-item">
             <div class="mb-2">{{ widget.name }}</div>

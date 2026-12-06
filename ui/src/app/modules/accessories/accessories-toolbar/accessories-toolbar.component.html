@@ -311,7 +311,7 @@
       [attr.aria-label]="'accessories.manage_layout' | translate"
       (click)="manageLayoutToggle.emit()"
     >
-      <i class="fas fa-up-down-left-right" aria-hidden="true"></i>
+      <i class="fas fa-up-down-left-right" aria-hidden="true" [class.primary-text]="manageLayoutActive()"></i>
     </button>
   </div>
 }
