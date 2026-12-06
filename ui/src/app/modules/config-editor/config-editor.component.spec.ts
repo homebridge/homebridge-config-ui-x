@@ -233,6 +233,21 @@ describe('ConfigEditorComponent', () => {
       }
     })
 
+    it('styles the Editor Mode menu like the other header menus, with a section title', () => {
+      const menu = fixture.nativeElement.querySelector('.config-editor-mode-menu') as HTMLElement
+
+      expect(menu.classList).toContain('hb-menu')
+      expect(menu.querySelector('.hb-menu-section-title')!.textContent!.trim()).toBe('config.editor_mode')
+      const options = [
+        ...menu.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'),
+      ]
+      expect(options.map(option => option.textContent!.trim())).toEqual(['config.editor_mode_default', 'config.editor_mode_plain'])
+      for (const option of options) {
+        expect(option.classList).toContain('hb-menu-option')
+        expect(option.querySelector('.hb-menu-check')).not.toBeNull()
+      }
+    })
+
     it('hides the Editor Mode tooltip while its menu is open, so it does not cover the menu', () => {
       const element = fixture.debugElement.query(By.css('.config-editor-mode-button'))
       const tip = element.injector.get(NgbTooltip)
