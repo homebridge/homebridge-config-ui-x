@@ -937,6 +937,29 @@ describe('the plugins page', () => {
       expect(page.showSearchBar()).toBe(true)
     })
 
+    it('points the search and stats buttons at their panels only while they show', () => {
+      // Pointing at a bar that is not on the page would confuse a screen reader
+      const page = create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+      const searchButton = () => fixture.nativeElement.querySelector('.plugins-search-button') as HTMLButtonElement
+      const statsButton = () => fixture.nativeElement.querySelector('.plugins-stats-button') as HTMLButtonElement
+      expect(searchButton().hasAttribute('aria-controls')).toBe(false)
+      expect(statsButton().hasAttribute('aria-controls')).toBe(false)
+
+      page.showSearch()
+      fixture.detectChanges()
+      expect(searchButton().getAttribute('aria-controls')).toBe('plugin-search-region')
+      expect(fixture.nativeElement.querySelector('#plugin-search-region')).not.toBeNull()
+
+      page.tab.set('stats')
+      fixture.detectChanges()
+      expect(searchButton().hasAttribute('aria-controls')).toBe(false)
+      expect(statsButton().getAttribute('aria-controls')).toBe('stats-header stats-iframe')
+    })
+
     it('leaves the stats tab when it opens', () => {
       const page = create({
         installed: [

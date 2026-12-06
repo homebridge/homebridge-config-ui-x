@@ -5,8 +5,8 @@
   <div class="col-auto text-end text-nowrap page-header-buttons">
     <button
       type="button"
-      class="btn btn-elegant my-0 me-0"
-      aria-controls="settings-search-region"
+      class="btn btn-elegant my-0 me-0 settings-search-button"
+      [attr.aria-controls]="showSearchBar() ? 'settings-search-region' : null"
       [attr.aria-label]="'form.search' | translate"
       [attr.aria-expanded]="showSearchBar()"
       (click)="toggleSearch()"
