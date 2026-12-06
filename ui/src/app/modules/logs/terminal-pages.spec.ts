@@ -340,6 +340,19 @@ describe('the terminal pages', () => {
       expect(log.clearSearchFilter).toHaveBeenCalled()
     })
 
+    it('shows search as switched on while the search bar is open', async () => {
+      // The same on look as Manage Layout on the status page
+      const { fixture, page } = await open(LogsComponent)
+      const search = fixture.nativeElement.querySelector('[aria-controls="logs-search-region"]') as HTMLButtonElement
+      expect(search.classList).not.toContain('active')
+
+      page.showSearch()
+      fixture.detectChanges()
+
+      expect(search.classList).toContain('active')
+      expect(search.getAttribute('aria-expanded')).toBe('true')
+    })
+
     it('hands the download and truncate buttons to the service', async () => {
       const { page } = await open(LogsComponent)
 
@@ -354,6 +367,31 @@ describe('the terminal pages', () => {
   })
 
   describe('the header buttons', () => {
+    /** The header button with this aria label. */
+    function headerButton(fixture: { nativeElement: HTMLElement }, label: string): HTMLButtonElement {
+      return [
+        ...fixture.nativeElement.querySelectorAll<HTMLButtonElement>('.col-auto.text-end button.btn'),
+      ]
+        .find(button => button.getAttribute('aria-label') === label)!
+    }
+
+    it('joins search with filter, and download with clear', async () => {
+      // Search and filter change what the log shows; download and clear act on
+      // the log file
+      const { fixture } = await open(LogsComponent)
+      const groups: HTMLElement[] = [
+        ...fixture.nativeElement.querySelectorAll('.col-auto.text-end > .btn-group'),
+      ]
+      expect(groups.length).toBe(2)
+      expect(groups.map(group => group.getAttribute('role'))).toEqual(['group', 'group'])
+
+      const filter = fixture.nativeElement.querySelector('#logs-sources-toggle') as HTMLButtonElement
+      expect(groups[0].contains(headerButton(fixture, 'form.search'))).toBe(true)
+      expect(groups[0].contains(filter)).toBe(true)
+      expect(groups[1].contains(headerButton(fixture, 'form.button_download'))).toBe(true)
+      expect(groups[1].contains(headerButton(fixture, 'form.button_delete'))).toBe(true)
+    })
+
     it('keeps the header buttons on one line, letting the title shrink instead', async () => {
       // Four buttons did not fit beside the title on a phone, and the last one
       // dropped onto a second line
@@ -410,6 +448,18 @@ describe('the terminal pages', () => {
 
       expect(toggle(fixture).querySelector('.badge')!.textContent!.trim()).toBe('2')
       expect(toggle(fixture).getAttribute('aria-label')).toBe('logs.filter_plugins_active')
+    })
+
+    it('shows the filter as switched on while a source is picked', async () => {
+      const { fixture } = await open(LogsComponent, {
+        arrange: () => log.sources.set(['Homebridge', 'Kitchen']),
+      })
+      expect(toggle(fixture).classList).not.toContain('active')
+
+      log.toggleSourceFilter('Kitchen')
+      fixture.detectChanges()
+
+      expect(toggle(fixture).classList).toContain('active')
     })
 
     it('shows every source again from the reset', async () => {

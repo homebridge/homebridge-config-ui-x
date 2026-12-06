@@ -65,8 +65,8 @@
   // A button keeps the focus after a mouse click, and a closed modal hands the
   // focus back to the button that opened it. Keep the darker look above for
   // keyboard focus and hover only, so a mouse or touch user does not see the
-  // button stay pressed.
-  &:focus:not(:focus-visible):not(:hover):not(.active) {
+  // button stay pressed. A dropdown toggle with its menu open (.show) keeps it.
+  &:focus:not(:focus-visible):not(:hover):not(.active):not(.show) {
     background-color: #333333 !important;
     border-color: #333333 !important;
   }
