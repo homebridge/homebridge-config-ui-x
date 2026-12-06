@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, createEnvironmentInjector, effect, EnvironmentInjector, inject, OnDestroy, OnInit, Renderer2, signal } from '@angular/core'
+import { AfterViewInit, ChangeDetectionStrategy, Component, computed, createEnvironmentInjector, effect, ElementRef, EnvironmentInjector, inject, OnDestroy, OnInit, Renderer2, signal, viewChild } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { ActivatedRoute, Router } from '@angular/router'
 import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap/dropdown'
@@ -43,6 +43,14 @@ declare global {
   }
 }
 
+/**
+ * The narrowest the compare view can be and still show two panes. Below this
+ * Monaco always shows the changes in line, whatever the side-by-side setting,
+ * so the Side-by-side button would do nothing. Passed to Monaco as its own
+ * breakpoint, so the two can never drift apart.
+ */
+const SIDE_BY_SIDE_MIN_WIDTH = 900
+
 /** A true/false preference saved in this browser, or false when storage is unavailable. */
 function readStoredFlag(key: string): boolean {
   try {
@@ -69,7 +77,7 @@ function readStoredFlag(key: string): boolean {
   templateUrl: './config-editor.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ConfigEditorComponent implements OnInit, OnDestroy {
+export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   private injector = inject(EnvironmentInjector)
   private $api = inject(ApiService)
   private $childBridges = inject(ChildBridgesService)
@@ -125,6 +133,12 @@ export class ConfigEditorComponent implements OnInit, OnDestroy {
   private previewEditor?: any
   public diffModifiedModel!: DiffEditorModel
   public readonly renderSideBySide = signal(false)
+  /** Whether the Editor Mode menu is open; its tooltip would cover the menu otherwise */
+  public readonly editorModeMenuOpen = signal(false)
+  /** Whether the page is wide enough for the compare view to show two panes */
+  public readonly roomForSideBySide = signal(false)
+  private readonly page = viewChild.required<ElementRef<HTMLElement>>('page')
+  private pageResizes?: ResizeObserver
 
   constructor() {
     this.isMobile.set(!!this.$md.detect.mobile())
@@ -157,6 +171,7 @@ export class ConfigEditorComponent implements OnInit, OnDestroy {
         ? 'vs-dark'
         : 'vs-light',
       renderSideBySide: this.renderSideBySide(),
+      renderSideBySideInlineBreakpoint: SIDE_BY_SIDE_MIN_WIDTH,
       renderIndicators: true,
       ignoreTrimWhitespace: false,
       glyphMargin: true,
@@ -555,7 +570,6 @@ export class ConfigEditorComponent implements OnInit, OnDestroy {
       this.toggleSideBySide() // reset to default
     }
     this.updateDiffModels()
-    void this.onRestore()
   }
 
   public toggleSideBySide() {
@@ -618,7 +632,18 @@ export class ConfigEditorComponent implements OnInit, OnDestroy {
     return ref.result.then(() => true, () => false)
   }
 
+  public ngAfterViewInit() {
+    // The compare view fills the page's width, so the page tells us when it has room for two panes
+    const page = this.page().nativeElement
+    const measure = () => this.roomForSideBySide.set(page.clientWidth >= SIDE_BY_SIDE_MIN_WIDTH)
+    measure()
+    this.pageResizes = new ResizeObserver(measure)
+    this.pageResizes.observe(page)
+  }
+
   public ngOnDestroy() {
+    this.pageResizes?.disconnect()
+
     const content = document.querySelector('.content')
     this.$renderer.removeStyle(content, 'height')
 
