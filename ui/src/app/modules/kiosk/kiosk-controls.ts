@@ -140,6 +140,7 @@ const CATEGORY_ICON: Record<AccessoryCategory, string> = {
   cameras: 'fa-video',
   sensors: 'fa-gauge-high',
   media: 'fa-tv',
+  appliances: 'fa-blender',
   other: 'fa-circle-question',
 }
 

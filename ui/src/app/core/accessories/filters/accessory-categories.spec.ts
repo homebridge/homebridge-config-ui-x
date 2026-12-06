@@ -51,8 +51,8 @@ describe('getAccessoryCategory', () => {
     ['Speaker', 'media'],
     ['SmartSpeaker', 'media'],
     ['Microphone', 'media'],
-    ['RobotVacuum', 'other'],
-    ['WashingMachine', 'other'],
+    ['RobotVacuum', 'appliances'],
+    ['WashingMachine', 'appliances'],
   ]
 
   it.each(hapCases)('maps HAP type %s to %s', (type, category) => {
@@ -84,7 +84,18 @@ describe('getAccessoryCategory', () => {
     ['TemperatureSensor', 'sensors'],
     ['HumiditySensor', 'sensors'],
     ['AirQualitySensor', 'sensors'],
-    ['RoboticVacuumCleaner', 'other'],
+    ['RoboticVacuumCleaner', 'appliances'],
+    // Matter appliance types Homebridge does not support yet
+    ['LaundryWasher', 'appliances'],
+    ['LaundryDryer', 'appliances'],
+    ['Dishwasher', 'appliances'],
+    ['Refrigerator', 'appliances'],
+    ['TemperatureControlledCabinet', 'appliances'],
+    ['Oven', 'appliances'],
+    ['Cooktop', 'appliances'],
+    ['CookSurface', 'appliances'],
+    ['MicrowaveOven', 'appliances'],
+    ['ExtractorHood', 'appliances'],
   ]
 
   it.each(matterCases)('maps Matter deviceType %s to %s', (deviceType, category) => {
@@ -125,6 +136,7 @@ describe('getAccessoryCategory', () => {
       'cameras',
       'sensors',
       'media',
+      'appliances',
       'other',
     ])
   })
@@ -205,6 +217,16 @@ describe('getAccessorySubcategory', () => {
     ['DoorLock', 'lock'],
     ['OccupancySensor', 'occupancy'],
     ['RoboticVacuumCleaner', 'vacuum'],
+    ['LaundryWasher', 'laundry'],
+    ['LaundryDryer', 'laundry'],
+    ['Dishwasher', 'dishwasher'],
+    ['Refrigerator', 'kitchen'],
+    ['TemperatureControlledCabinet', 'kitchen'],
+    ['Oven', 'kitchen'],
+    ['Cooktop', 'kitchen'],
+    ['CookSurface', 'kitchen'],
+    ['MicrowaveOven', 'kitchen'],
+    ['ExtractorHood', 'kitchen'],
   ]
 
   it.each(matterCases)('maps Matter deviceType %s to %s', (deviceType, subcategory) => {
@@ -273,12 +295,22 @@ describe('getAccessorySubcategory', () => {
       'MotionSensor',
       'Television',
       'RobotVacuum',
+      'WashingMachine',
       'SomethingNew',
     ]
     for (const type of types) {
       const service = hap({ type })
       expect(ACCESSORY_SUBCATEGORIES[getAccessoryCategory(service)]).toContain(getAccessorySubcategory(service))
     }
+    for (const deviceType of ['RoboticVacuumCleaner', 'Dishwasher', 'Oven']) {
+      const service = matter({ deviceType })
+      expect(ACCESSORY_SUBCATEGORIES[getAccessoryCategory(service)]).toContain(getAccessorySubcategory(service))
+    }
+  })
+
+  it('leaves Other for types the table does not know', () => {
+    // Appliances have their own category, so Other is only the catch-all
+    expect(ACCESSORY_SUBCATEGORIES.other).toEqual(['other'])
   })
 
   it('lists subcategories for every category', () => {
