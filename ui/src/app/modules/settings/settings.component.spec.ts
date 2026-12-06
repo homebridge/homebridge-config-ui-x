@@ -1443,6 +1443,19 @@ describe('SettingsComponent', () => {
       expect(element.nativeElement.classList.contains('active')).toBe(true)
     })
 
+    it('closes the search tooltip when clicked, so it does not cover the search box that opens under it', () => {
+      const button = fixture.debugElement.query(By.css('.settings-search-button'))
+      const tip = button.injector.get(NgbTooltip)
+      // Shown by the hover just before the click. No fade, so it closes at once
+      tip.animation = false
+      tip.open()
+      expect(tip.isOpen()).toBe(true)
+
+      ;(button.nativeElement as HTMLButtonElement).click()
+
+      expect(tip.isOpen()).toBe(false)
+    })
+
     it('clears the query when the box is closed again', () => {
       component.toggleSearch()
       search('backup')
