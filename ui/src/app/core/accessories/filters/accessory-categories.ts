@@ -2,7 +2,7 @@ import type { ServiceTypeX } from '@/app/core/accessories/accessories.interfaces
 
 import { isMatterService } from './service-helpers'
 
-export type AccessoryCategory = 'lights' | 'switches' | 'climate' | 'covers' | 'security' | 'cameras' | 'sensors' | 'media' | 'other'
+export type AccessoryCategory = 'lights' | 'switches' | 'climate' | 'covers' | 'security' | 'cameras' | 'sensors' | 'media' | 'appliances' | 'other'
 
 /** Display and grouping order of the categories */
 export const ACCESSORY_CATEGORIES: readonly AccessoryCategory[] = [
@@ -14,6 +14,7 @@ export const ACCESSORY_CATEGORIES: readonly AccessoryCategory[] = [
   'cameras',
   'sensors',
   'media',
+  'appliances',
   'other',
 ]
 
@@ -94,10 +95,21 @@ const TYPE_CATEGORY = new Map<string, AccessoryCategory>([
   ['SmartSpeaker', 'media'],
   ['Microphone', 'media'],
 
-  // Everything else
-  ['RobotVacuum', 'other'],
-  ['RoboticVacuumCleaner', 'other'],
-  ['WashingMachine', 'other'],
+  // Appliances: cleaning, laundry and kitchen. Most are Matter device types
+  // that Homebridge does not support yet, listed so they land here when it does
+  ['RobotVacuum', 'appliances'],
+  ['RoboticVacuumCleaner', 'appliances'],
+  ['WashingMachine', 'appliances'],
+  ['LaundryWasher', 'appliances'],
+  ['LaundryDryer', 'appliances'],
+  ['Dishwasher', 'appliances'],
+  ['Refrigerator', 'appliances'],
+  ['TemperatureControlledCabinet', 'appliances'],
+  ['Oven', 'appliances'],
+  ['Cooktop', 'appliances'],
+  ['CookSurface', 'appliances'],
+  ['MicrowaveOven', 'appliances'],
+  ['ExtractorHood', 'appliances'],
 ])
 
 /** Subcategory keys under each category, in display order. Keys are translated as accessories.subcategories.<key>. */
@@ -152,7 +164,13 @@ export const ACCESSORY_SUBCATEGORIES: Record<AccessoryCategory, readonly string[
     'battery',
   ],
   media: ['television', 'speaker', 'microphone'],
-  other: ['vacuum', 'laundry', 'other'],
+  appliances: [
+    'vacuum',
+    'laundry',
+    'dishwasher',
+    'kitchen',
+  ],
+  other: ['other'],
 }
 
 /** Subcategory of each tile type key. Lightbulb is split by its characteristics, see getAccessorySubcategory. */
@@ -222,6 +240,16 @@ const TYPE_SUBCATEGORY = new Map<string, string>([
   ['RobotVacuum', 'vacuum'],
   ['RoboticVacuumCleaner', 'vacuum'],
   ['WashingMachine', 'laundry'],
+  ['LaundryWasher', 'laundry'],
+  ['LaundryDryer', 'laundry'],
+  ['Dishwasher', 'dishwasher'],
+  ['Refrigerator', 'kitchen'],
+  ['TemperatureControlledCabinet', 'kitchen'],
+  ['Oven', 'kitchen'],
+  ['Cooktop', 'kitchen'],
+  ['CookSurface', 'kitchen'],
+  ['MicrowaveOven', 'kitchen'],
+  ['ExtractorHood', 'kitchen'],
 ])
 
 /** The tile type key a service is classified by: the first candidate with a known category, or undefined */
