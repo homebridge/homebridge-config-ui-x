@@ -1,0 +1,17 @@
+.list-group-box {
+  .list-group-item[role='option'] {
+    cursor: pointer;
+
+    // Show which widget is picked up, even when keyboard focus is elsewhere
+    &[aria-selected='true'] {
+      background-color: rgba(127, 127, 127, 0.12);
+      font-weight: 600;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #4f7cff;
+      outline-offset: -2px;
+      z-index: 1;
+    }
+  }
+}

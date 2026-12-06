@@ -3,15 +3,17 @@ import type { FakeIoNamespace, FakeModalService, FakeSettings, FakeWs } from '@/
 import { NO_ERRORS_SCHEMA } from '@angular/core'
 import { ComponentFixture, TestBed } from '@angular/core/testing'
 import { provideRouter } from '@angular/router'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe } from '@ngx-translate/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { NotificationService } from '@/app/core/communication/notification.service'
-import { WIDGET_CONTROL_MODAL_DATA, WIDGET_VISIBILITY_MODAL_DATA } from '@/app/core/modal-data-tokens'
+import { WIDGET_CONTROL_MODAL_DATA, WIDGET_REORDER_MODAL_DATA, WIDGET_VISIBILITY_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { TerminalNavigationGuardService } from '@/app/core/utilities/terminal-navigation-guard.service'
 import { CreditsComponent } from '@/app/modules/status/credits/credits.component'
 import { StatusComponent } from '@/app/modules/status/status.component'
 import { WidgetControlComponent } from '@/app/modules/status/widget-control/widget-control.component'
+import { WidgetReorderComponent } from '@/app/modules/status/widget-reorder/widget-reorder.component'
 import { WidgetVisibilityComponent } from '@/app/modules/status/widget-visibility/widget-visibility.component'
 import { AVAILABLE_WIDGETS } from '@/app/modules/status/widgets/widgets.component'
 import { fakeWs, locationReload, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
@@ -24,8 +26,8 @@ import { provideFakes, provideTestTranslate } from '@/testing/providers'
  * the interesting behaviour is about that layout: it is loaded over the
  * websocket rather than HTTP, the "loaded" flag is only set once the layout has
  * actually been applied so a dropped acknowledgement retries on the next
- * reconnect, and there is a whole keyboard reordering mode that exists because a
- * drag-and-drop grid is unusable with a screen reader.
+ * reconnect. Reordering happens in a modal, because a drag-and-drop grid is
+ * unusable on a phone or with a screen reader.
  */
 describe('statusComponent', () => {
   let lastFixture: ComponentFixture<StatusComponent>
@@ -115,7 +117,8 @@ describe('statusComponent', () => {
     // The grid is gridster's, and every widget has its own spec
     TestBed.overrideComponent(StatusComponent, {
       set: {
-        imports: [TranslatePipe],
+        // The tooltip is kept because the manage layout button refers to it by name
+        imports: [TranslatePipe, NgbTooltip],
         schemas: [NO_ERRORS_SCHEMA],
       },
     })
@@ -323,28 +326,132 @@ describe('statusComponent', () => {
       page.lockLayout()
 
       // Nothing has moved, so there is nothing to save; the write happens when
-      // gridster reports a change, when a widget asks, or on leaving reorder mode
+      // gridster reports a change, when a widget asks, or when a reorder is saved
       expect(savedLayout()).toBeUndefined()
     })
+  })
 
-    it('saves a reorder in progress rather than discarding it', async () => {
-      vi.useFakeTimers()
+  describe('the manage layout button', () => {
+    /** Re-render after a change to a signal. */
+    function render() {
+      lastFixture.changeDetectorRef.markForCheck()
+      lastFixture.detectChanges()
+    }
+
+    /** The header buttons, by their aria labels. */
+    function headerButtons(): HTMLButtonElement[] {
+      return [
+        ...lastFixture.nativeElement.querySelectorAll('.btn-group button'),
+      ]
+    }
+
+    /**
+     * The header button with this aria label.
+     * @param label - the translation key used as its label
+     */
+    function headerButton(label: string): HTMLButtonElement | undefined {
+      return headerButtons().find(button => button.getAttribute('aria-label') === label)
+    }
+
+    it('unlocks, then locks again', async () => {
       const page = await open({
         layout: [
           widget('CpuWidgetComponent'),
-          widget('MemoryWidgetComponent', { mobileOrder: 1 }),
         ],
       })
-      page.unlockLayout()
-      page.toggleReorderMode()
-      page.moveComponent('MemoryWidgetComponent', -1)
 
-      page.lockLayout()
+      page.toggleLock()
+      expect(page.isUnlocked()).toBe(true)
+      expect(page.options.draggable?.enabled).toBe(true)
 
-      // Locking means "I am done", so an unsaved reorder is applied rather than
-      // thrown away
-      expect(page.reorderMode()).toBe(false)
-      expect(savedLayout().map((item: any) => item.component)).toEqual(['MemoryWidgetComponent', 'CpuWidgetComponent'])
+      page.toggleLock()
+      expect(page.isUnlocked()).toBe(false)
+      expect(page.options.draggable?.enabled).toBe(false)
+    })
+
+    it('matches the manage layout button on the accessories page', async () => {
+      // Same label, and the same pressed state for a screen reader and the eye
+      const page = await open({
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+      })
+
+      const button = lastFixture.nativeElement.querySelector('#manage-layout-button')
+      expect(button.getAttribute('aria-label')).toBe('accessories.manage_layout')
+      expect(button.getAttribute('aria-pressed')).toBe('false')
+      expect(button.classList).not.toContain('active')
+
+      page.toggleLock()
+      render()
+      expect(button.getAttribute('aria-pressed')).toBe('true')
+      expect(button.classList).toContain('active')
+      // The icon takes the theme colour while it is on, like the old reorder toggle
+      expect(button.querySelector('i').classList).toContain('primary-text')
+    })
+
+    it('keeps the edit buttons tucked away and out of reach while locked', async () => {
+      // ⚠️ They are hidden by width, not removed, so they can slide out. Without
+      // inert, Tab and a screen reader would still find the invisible buttons.
+      await open({
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+      })
+
+      for (const label of ['status.widget.show_hide', 'status.reorder.enter_button_label']) {
+        const button = headerButton(label)!
+        expect(button.classList).toContain('tucked')
+        expect(button.hasAttribute('inert')).toBe(true)
+      }
+    })
+
+    it('brings the edit buttons out when unlocked', async () => {
+      const page = await open({
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+      })
+
+      page.toggleLock()
+      render()
+
+      for (const label of ['status.widget.show_hide', 'status.reorder.enter_button_label']) {
+        const button = headerButton(label)!
+        expect(button.classList).not.toContain('tucked')
+        expect(button.hasAttribute('inert')).toBe(false)
+      }
+    })
+
+    it('offers only reorder on a phone', async () => {
+      const page = await open({
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+      })
+      page.page.set({ mobile: true, phone: true })
+      page.toggleLock()
+      render()
+
+      expect(headerButton('status.widget.show_hide')).toBeUndefined()
+      expect(headerButton('status.reorder.enter_button_label')).toBeDefined()
+      expect(lastFixture.nativeElement.querySelector('#manage-layout-button')).not.toBeNull()
+    })
+
+    it('shows the widget settings cogs only while unlocked', async () => {
+      // Phones included: they used to show the cogs all the time
+      const page = await open({
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+      })
+      page.page.set({ mobile: true, phone: true })
+      render()
+      expect(lastFixture.nativeElement.querySelector('.widget-control-button')).toBeNull()
+
+      page.toggleLock()
+      render()
+      expect(lastFixture.nativeElement.querySelector('.widget-control-button')).not.toBeNull()
     })
   })
 
@@ -619,11 +726,7 @@ describe('statusComponent', () => {
     })
   })
 
-  describe('reordering with the keyboard', () => {
-    beforeEach(() => {
-      vi.useFakeTimers()
-    })
-
+  describe('reordering the widgets', () => {
     /**
      * Build the page with three widgets in a known order.
      */
@@ -637,297 +740,81 @@ describe('statusComponent', () => {
       })
     }
 
-    it('selects the first widget and offers the instructions', async () => {
+    it('opens the reorder modal with the widgets in their current order', async () => {
       const page = await openThree()
 
-      page.toggleReorderMode()
+      const done = page.reorderWidgets()
 
-      // The instructions are the first widget's accessible description, so they
-      // are read straight after its name rather than racing a live region
-      expect(page.reorderMode()).toBe(true)
-      expect(page.selectedReorderComponent()).toBe('CpuWidgetComponent')
-      expect(page.showReorderHelp()).toBe(true)
+      // The modal is handed names it can read aloud, not component names
+      expect(modal.lastOpened()?.content).toBe(WidgetReorderComponent)
+      expect(modal.dataFor(WIDGET_REORDER_MODAL_DATA)?.widgets).toEqual([
+        { component: 'CpuWidgetComponent', name: 'status.cpu.title_cpu' },
+        { component: 'MemoryWidgetComponent', name: 'status.memory.title_memory' },
+        { component: 'NetworkWidgetComponent', name: 'status.network.title_network' },
+      ])
+      modal.lastOpened()!.ref.dismiss('Dismiss')
+      await done
     })
 
-    it('moves the selected widget up and down', async () => {
+    it('applies and saves the new order', async () => {
       const page = await openThree()
-      page.toggleReorderMode()
 
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
+      const done = page.reorderWidgets()
+      modal.lastOpened()!.ref.close(['NetworkWidgetComponent', 'CpuWidgetComponent', 'MemoryWidgetComponent'])
+      await done
 
       expect(page.dashboard().map(item => item.component))
-        .toEqual(['MemoryWidgetComponent', 'CpuWidgetComponent', 'NetworkWidgetComponent'])
+        .toEqual(['NetworkWidgetComponent', 'CpuWidgetComponent', 'MemoryWidgetComponent'])
+      expect(savedLayout().map((item: any) => item.component))
+        .toEqual(['NetworkWidgetComponent', 'CpuWidgetComponent', 'MemoryWidgetComponent'])
+    })
 
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'ArrowUp' }))
+    it('renumbers the mobile order to match', async () => {
+      const page = await openThree()
+
+      const done = page.reorderWidgets()
+      modal.lastOpened()!.ref.close(['NetworkWidgetComponent', 'CpuWidgetComponent', 'MemoryWidgetComponent'])
+      await done
+
+      // The phone layout is drawn in mobileOrder, so leaving it stale would show
+      // the old order there
+      expect(page.dashboard().map(item => item.mobileOrder)).toEqual([0, 1, 2])
+    })
+
+    it('keeps the same widget objects, so the grid does not rebuild them', async () => {
+      // ⚠️ A copied widget is a new widget to the grid: a terminal widget would
+      // lose its session just because the list was reordered
+      const page = await openThree()
+      const cpu = page.dashboard()[0]
+
+      const done = page.reorderWidgets()
+      modal.lastOpened()!.ref.close(['MemoryWidgetComponent', 'NetworkWidgetComponent', 'CpuWidgetComponent'])
+      await done
+
+      expect(page.dashboard()[2]).toBe(cpu)
+    })
+
+    it('keeps a widget the modal did not list, at the end', async () => {
+      const page = await openThree()
+
+      const done = page.reorderWidgets()
+      modal.lastOpened()!.ref.close(['NetworkWidgetComponent', 'CpuWidgetComponent'])
+      await done
+
+      expect(page.dashboard().map(item => item.component))
+        .toEqual(['NetworkWidgetComponent', 'CpuWidgetComponent', 'MemoryWidgetComponent'])
+    })
+
+    it('changes nothing when the modal is dismissed', async () => {
+      const page = await openThree()
+
+      const done = page.reorderWidgets()
+      modal.lastOpened()!.ref.dismiss('Dismiss')
+      await done
 
       expect(page.dashboard().map(item => item.component))
         .toEqual(['CpuWidgetComponent', 'MemoryWidgetComponent', 'NetworkWidgetComponent'])
-    })
-
-    it('renumbers the mobile order after a move', async () => {
-      const page = await openThree()
-      page.toggleReorderMode()
-
-      page.moveComponent('NetworkWidgetComponent', -1)
-
-      // The rendered order comes from mobileOrder, so leaving it stale would
-      // show a different order from the list the user is editing
-      expect(page.dashboard().map(item => item.mobileOrder)).toEqual([0, 1, 2])
-      expect(page.dashboard().map(item => item.component))
-        .toEqual(['CpuWidgetComponent', 'NetworkWidgetComponent', 'MemoryWidgetComponent'])
-    })
-
-    it('refuses to move the first widget up', async () => {
-      const page = await openThree()
-      page.toggleReorderMode()
-
-      expect(page.moveComponent('CpuWidgetComponent', -1)).toBe(false)
-      expect(page.dashboard()[0].component).toBe('CpuWidgetComponent')
-    })
-
-    it('refuses to move the last widget down', async () => {
-      const page = await openThree()
-      page.toggleReorderMode()
-
-      expect(page.moveComponent('NetworkWidgetComponent', 1)).toBe(false)
-    })
-
-    it('refuses to move a widget that is not there', async () => {
-      const page = await openThree()
-      page.toggleReorderMode()
-
-      expect(page.moveComponent('WeatherWidgetComponent', 1)).toBe(false)
-    })
-
-    it('sends a widget to the top and the bottom', async () => {
-      const page = await openThree()
-      page.toggleReorderMode()
-      page.setSelectedReorderComponent('NetworkWidgetComponent')
-
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'Home' }))
-      expect(page.dashboard()[0].component).toBe('NetworkWidgetComponent')
-
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'End' }))
-      expect(page.dashboard().at(-1)!.component).toBe('NetworkWidgetComponent')
-    })
-
-    it('moves the selection with tab, wrapping round the ends', async () => {
-      const page = await openThree()
-      page.toggleReorderMode()
-
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'Tab' }))
-      expect(page.selectedReorderComponent()).toBe('MemoryWidgetComponent')
-
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }))
-      expect(page.selectedReorderComponent()).toBe('CpuWidgetComponent')
-
-      // Wrapping keeps the user inside the list instead of tabbing out of the
-      // mode they are in
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }))
-      expect(page.selectedReorderComponent()).toBe('NetworkWidgetComponent')
-    })
-
-    it('drops the instructions after the first keypress', async () => {
-      const page = await openThree()
-      page.toggleReorderMode()
-
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'Tab' }))
-
-      // They only need reading once, and repeating them on every arrow press
-      // would drown out the position announcements
-      expect(page.showReorderHelp()).toBe(false)
-    })
-
-    it.each([
-      [
-        'Home',
-        ['NetworkWidgetComponent', 'CpuWidgetComponent', 'MemoryWidgetComponent'],
-      ],
-      [
-        'ArrowLeft',
-        ['NetworkWidgetComponent', 'CpuWidgetComponent', 'MemoryWidgetComponent'],
-      ],
-    ])('sends the widget to the top on %s', async (key, expected) => {
-      // A long dashboard would otherwise need one arrow press per position
-      const page = await openThree()
-      page.toggleReorderMode()
-      page.setSelectedReorderComponent('NetworkWidgetComponent')
-
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key }))
-
-      expect(page.dashboard().map(item => item.component)).toEqual(expected)
-    })
-
-    it.each([
-      [
-        'End',
-        ['MemoryWidgetComponent', 'NetworkWidgetComponent', 'CpuWidgetComponent'],
-      ],
-      [
-        'ArrowRight',
-        ['MemoryWidgetComponent', 'NetworkWidgetComponent', 'CpuWidgetComponent'],
-      ],
-    ])('sends the widget to the bottom on %s', async (key, expected) => {
-      const page = await openThree()
-      page.toggleReorderMode()
-
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key }))
-
-      expect(page.dashboard().map(item => item.component)).toEqual(expected)
-    })
-
-    it('moves the selection down the list on tab', async () => {
-      const page = await openThree()
-      page.toggleReorderMode()
-
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'Tab' }))
-
-      expect(page.selectedReorderComponent()).toBe('MemoryWidgetComponent')
-    })
-
-    it('moves it back up on shift tab', async () => {
-      const page = await openThree()
-      page.toggleReorderMode()
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'Tab' }))
-
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }))
-
-      expect(page.selectedReorderComponent()).toBe('CpuWidgetComponent')
-    })
-
-    it('wraps round the end of the list', async () => {
-      // ⚠️ Tab is the only way through the list here, so stopping at the end would
-      // leave the first widget unreachable without leaving the mode
-      const page = await openThree()
-      page.toggleReorderMode()
-
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'Tab' }))
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'Tab' }))
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'Tab' }))
-
-      expect(page.selectedReorderComponent()).toBe('CpuWidgetComponent')
-    })
-
-    it('leaves the mode on escape, keeping the changes', async () => {
-      const page = await openThree()
-      page.toggleReorderMode()
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
-
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'Escape' }))
-
-      // ⚠️ Escape means "I am finished", not "undo": the moves have already been
-      // announced as done, so throwing them away here would contradict that
-      expect(page.reorderMode()).toBe(false)
-      expect(savedLayout().map((item: any) => item.component))
-        .toEqual(['MemoryWidgetComponent', 'CpuWidgetComponent', 'NetworkWidgetComponent'])
-    })
-
-    it.each([
-      ['a key it does not use', 'a'],
-      ['the space bar', ' '],
-      ['enter', 'Enter'],
-    ])('lets %s through to the page', async (_case, key) => {
-      // ⚠️ Swallowing everything would make the mode a keyboard trap
-      const page = await openThree()
-      page.toggleReorderMode()
-      const event = new KeyboardEvent('keydown', { key })
-      const preventDefault = vi.spyOn(event, 'preventDefault')
-
-      page.onReorderKeydown(event)
-
-      expect(preventDefault).not.toHaveBeenCalled()
-    })
-
-    it.each([
-      'ArrowUp',
-      'ArrowDown',
-      'Home',
-      'End',
-      'Tab',
-      'Escape',
-    ])('takes %s for itself', async (key) => {
-      // Otherwise arrow keys scroll the page underneath and tab leaves the list
-      const page = await openThree()
-      page.toggleReorderMode()
-      const event = new KeyboardEvent('keydown', { key })
-      const preventDefault = vi.spyOn(event, 'preventDefault')
-      const stopPropagation = vi.spyOn(event, 'stopPropagation')
-
-      page.onReorderKeydown(event)
-
-      expect(preventDefault).toHaveBeenCalled()
-      expect(stopPropagation).toHaveBeenCalled()
-    })
-
-    it('moves the keyboard focus onto the selected widget', async () => {
-      // ⚠️ The selection is only announced because focus follows it. Without this
-      // the reader stays on whatever was focused when the mode was entered and
-      // says nothing as the user tabs.
-      //
-      // ⚠️ Called directly rather than by advancing the timer it is queued on:
-      // running the timers here forces a render of the real template, which dies
-      // on a directive this spec deliberately does not import
-      const page = await openThree()
-      const item = document.createElement('button')
-      item.id = 'reorder-item-MemoryWidgetComponent'
-      document.body.append(item)
-
-      ;(page as any).focusReorderItem('MemoryWidgetComponent')
-
-      expect(document.activeElement).toBe(item)
-      item.remove()
-    })
-
-    it('carries on when the widget has not been rendered yet', async () => {
-      const page = await openThree()
-
-      expect(() => (page as any).focusReorderItem('MemoryWidgetComponent')).not.toThrow()
-    })
-
-    it('ignores keys when not reordering', async () => {
-      const page = await openThree()
-
-      page.onReorderKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
-
-      expect(page.dashboard()[0].component).toBe('CpuWidgetComponent')
-    })
-
-    it('ignores a selection request for a widget that is not there', async () => {
-      const page = await openThree()
-      page.toggleReorderMode()
-
-      page.setSelectedReorderComponent('WeatherWidgetComponent')
-
-      expect(page.selectedReorderComponent()).toBe('CpuWidgetComponent')
-    })
-
-    it('saves and announces when the mode is left', async () => {
-      const page = await openThree()
-      page.toggleReorderMode()
-      page.moveComponent('MemoryWidgetComponent', -1)
-
-      page.toggleReorderMode()
-
-      expect(page.reorderMode()).toBe(false)
-      expect(page.selectedReorderComponent()).toBeNull()
-      expect(page.actionLiveMessage()).toContain('status.reorder.disabled')
-      expect(savedLayout().map((item: any) => item.component))
-        .toEqual(['MemoryWidgetComponent', 'CpuWidgetComponent', 'NetworkWidgetComponent'])
-    })
-
-    it('re-announces the same message twice in a row', async () => {
-      const page = await openThree()
-      page.toggleReorderMode()
-
-      page.moveComponent('MemoryWidgetComponent', -1)
-      const first = page.actionLiveMessage()
-      page.moveComponent('MemoryWidgetComponent', 1)
-      page.moveComponent('MemoryWidgetComponent', -1)
-
-      // An unchanged live region is not read again, so an invisible character is
-      // added to force it
-      expect(page.actionLiveMessage()).not.toBe(first)
-      expect(page.actionLiveMessage()).toContain('status.reorder.moved')
+      expect(savedLayout()).toBeUndefined()
     })
 
     it('names the widgets in a way a screen reader can read', async () => {
@@ -936,7 +823,6 @@ describe('statusComponent', () => {
       // Component names are not something to read aloud
       expect(page.getWidgetDisplayName('CpuWidgetComponent')).toBe('status.cpu.title_cpu')
       expect(page.getWidgetDisplayName('AccessoriesWidgetComponent')).toBe('menu.label_accessories')
-      expect(page.getReorderItemAriaLabel('CpuWidgetComponent')).toBe('status.reorder.item_label')
     })
   })
 
@@ -1048,29 +934,6 @@ describe('statusComponent', () => {
       const page = await open()
 
       expect(page.getWidgetDisplayName('WidgetComponent')).toBe('WidgetComponent')
-    })
-
-    it('announces the position of a widget being reordered', async () => {
-      const page = await open({
-        layout: [
-          {
-            component: 'CpuWidgetComponent',
-            x: 0,
-            y: 0,
-            cols: 2,
-            rows: 2,
-          },
-          {
-            component: 'MemoryWidgetComponent',
-            x: 2,
-            y: 0,
-            cols: 2,
-            rows: 2,
-          },
-        ],
-      })
-
-      expect(page.getReorderItemAriaLabel('MemoryWidgetComponent')).toBe('status.reorder.item_label')
     })
 
     it('names the settings button after the widget it belongs to', async () => {

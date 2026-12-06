@@ -1,0 +1,84 @@
+<div class="modal-content">
+  <div class="modal-header">
+    <h5 class="modal-title">{{ 'status.reorder.enter_button' | translate }}</h5>
+    <button
+      type="button"
+      class="btn-close"
+      data-bs-dismiss="modal"
+      [attr.aria-label]="'form.button_close' | translate"
+      (click)="dismissModal()"
+    ></button>
+  </div>
+  <div class="modal-body">
+    <div class="visually-hidden" role="status" aria-atomic="true">{{ liveMessage() }}</div>
+    <div class="text-center mb-3">
+      <i class="fas fa-arrow-down-up-across-line primary-text icon-xl" aria-hidden="true"></i>
+    </div>
+    <ul class="mb-3">
+      <li>{{ 'status.reorder.note_1' | translate }}</li>
+      <li>{{ 'status.reorder.note_2' | translate }}</li>
+    </ul>
+    <ul
+      class="list-group list-group-box mb-0"
+      role="listbox"
+      [attr.aria-label]="'status.reorder.listbox_label' | translate"
+    >
+      @for (widget of widgets(); track widget.component) {
+        <li
+          class="list-group-item d-flex justify-content-between align-items-center"
+          role="option"
+          [id]="`reorder-item-${widget.component}`"
+          [attr.ngbAutofocus]="$first ? '' : null"
+          [attr.tabindex]="widget.component === selected() ? '0' : '-1'"
+          [attr.aria-selected]="widget.component === selected()"
+          [attr.aria-label]="getItemAriaLabel(widget)"
+          [attr.aria-describedby]="showHelp() && widget.component === selected() ? 'reorder-instructions' : null"
+          (focus)="select(widget.component)"
+          (keydown)="onKeydown($event)"
+        >
+          <span class="pe-2" aria-hidden="true">{{ widget.name }}</span>
+          <span class="btn-group" role="group" aria-hidden="true">
+            <button
+              type="button"
+              class="btn btn-primary waves-effect py-1"
+              tabindex="-1"
+              [disabled]="$first"
+              (click)="move(widget.component, -1)"
+            >
+              <i class="fas fa-chevron-up" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary waves-effect py-1"
+              tabindex="-1"
+              [disabled]="$last"
+              (click)="move(widget.component, 1)"
+            >
+              <i class="fas fa-chevron-down" aria-hidden="true"></i>
+            </button>
+          </span>
+        </li>
+      }
+    </ul>
+    <span id="reorder-instructions" class="visually-hidden">{{ 'status.reorder.instructions' | translate }}</span>
+  </div>
+  <div class="modal-footer justify-content-between">
+    <div class="text-start">
+      <button
+        type="button"
+        class="btn btn-elegant"
+        data-bs-dismiss="modal"
+        [attr.aria-label]="'form.button_close' | translate"
+        (click)="dismissModal()"
+      >
+        {{ 'form.button_close' | translate }}
+      </button>
+    </div>
+    <div class="text-center"></div>
+    <div class="text-end">
+      <button type="button" class="btn btn-primary" [disabled]="isFormUnchanged()" (click)="saveModal()">
+        {{ 'form.button_save' | translate }}
+      </button>
+    </div>
+  </div>
+</div>
