@@ -3,7 +3,9 @@ import type { ComponentFixture } from '@angular/core/testing'
 
 import { ChangeDetectorRef, LOCALE_ID } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
+import { By } from '@angular/platform-browser'
 import { provideRouter, Router } from '@angular/router'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslateService } from '@ngx-translate/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -1427,6 +1429,18 @@ describe('SettingsComponent', () => {
 
       expect(button.getAttribute('aria-controls')).toBe('settings-search-region')
       expect(fixture.nativeElement.querySelector('#settings-search-region')).not.toBeNull()
+    })
+
+    it('gives the search button a tooltip and lights it up while the box is open, like the other pages', () => {
+      const element = fixture.debugElement.query(By.css('.settings-search-button'))
+      const tip = element.injector.get(NgbTooltip)
+      expect(tip.ngbTooltip).toBe(TestBed.inject(TranslateService).instant('form.search'))
+      expect(element.nativeElement.classList.contains('active')).toBe(false)
+
+      component.toggleSearch()
+      fixture.detectChanges()
+
+      expect(element.nativeElement.classList.contains('active')).toBe(true)
     })
 
     it('clears the query when the box is closed again', () => {

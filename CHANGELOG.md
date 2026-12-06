@@ -28,6 +28,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(accessories): standardise accessories page buttons and menus
 - feat(accessories): add an appliances category
 - fix(ui): link search buttons to their search bar only while it is open
+- fix(ui): add tooltips to the settings, users and startup script header buttons
 
 ### Other Changes
 

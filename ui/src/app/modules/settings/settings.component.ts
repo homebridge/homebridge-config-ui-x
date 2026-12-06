@@ -7,6 +7,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { FormControl, FormsModule, ReactiveFormsModule, UntypedFormControl } from '@angular/forms'
 import { Router, RouterLink } from '@angular/router'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { isStandalonePWA } from 'is-standalone-pwa'
 import { ToastrService } from 'ngx-toastr'
@@ -45,6 +46,7 @@ import { WallpaperComponent } from '@/app/modules/settings/wallpaper/wallpaper.c
     TitleCasePipe,
     TranslatePipe,
     SpinnerComponent,
+    NgbTooltip,
   ],
   standalone: true,
   templateUrl: './settings.component.html',

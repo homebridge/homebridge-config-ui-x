@@ -6,7 +6,13 @@
     <button
       type="button"
       class="btn btn-elegant my-0 me-0 settings-search-button"
+      container="body"
+      placement="bottom"
+      triggers="hover"
       [attr.aria-controls]="showSearchBar() ? 'settings-search-region' : null"
+      [class.active]="showSearchBar()"
+      [openDelay]="150"
+      [ngbTooltip]="'form.search' | translate"
       [attr.aria-label]="'form.search' | translate"
       [attr.aria-expanded]="showSearchBar()"
       (click)="toggleSearch()"
