@@ -1,8 +1,11 @@
-import type { FakeIoNamespace, FakeModalService, FakeSettings, FakeWs } from '@/testing'
+import type { FakeIoNamespace, FakeModalService, FakeSettings, FakeToastr, FakeWs } from '@/testing'
 
-import { NO_ERRORS_SCHEMA, signal } from '@angular/core'
-import { ComponentFixture, TestBed } from '@angular/core/testing'
+import { NgTemplateOutlet } from '@angular/common'
+import { ChangeDetectorRef, NO_ERRORS_SCHEMA, signal } from '@angular/core'
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing'
+import { By } from '@angular/platform-browser'
 import { provideRouter } from '@angular/router'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe } from '@ngx-translate/core'
 import { DragulaService } from 'ng2-dragula'
 import { Subject } from 'rxjs'
@@ -11,12 +14,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { DEFAULT_FILTER_STATE } from '@/app/core/accessories/filters/accessory-filters'
 import { ConvertTempPipe } from '@/app/core/pipes/convert-temp.pipe'
+import { AccessoriesToolbarComponent } from '@/app/modules/accessories/accessories-toolbar/accessories-toolbar.component'
 import { AccessoriesComponent } from '@/app/modules/accessories/accessories.component'
 import { AccessorySupportComponent } from '@/app/modules/accessories/accessory-support/accessory-support.component'
 import { AddRoomComponent } from '@/app/modules/accessories/add-room/add-room.component'
 import { EditRoomComponent } from '@/app/modules/accessories/edit-room/edit-room.component'
 import { ADD_ROOM_MODAL_DATA, EDIT_ROOM_MODAL_DATA } from '@/app/modules/accessories/modal-data-tokens'
-import { fakeWs, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
+import { expectOneLineHeader, fakeWs, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -39,6 +43,7 @@ describe('accessoriesComponent', () => {
   let statusIo: FakeIoNamespace
   let childIo: FakeIoNamespace
   let modal: FakeModalService
+  let toastr: FakeToastr
   let accessories: Record<string, any>
   let accessoryData: Subject<any>
   let dragula: Record<string, ReturnType<typeof vi.fn>>
@@ -71,6 +76,7 @@ describe('accessoriesComponent', () => {
     statusIo = ws.namespace('status')
     childIo = ws.namespace('child-bridges')
     modal = modalServiceSpy()
+    toastr = toastrStub()
     accessoryData = new Subject()
     dropEvents = new Subject()
 
@@ -135,7 +141,7 @@ describe('accessoriesComponent', () => {
           settings,
           ws,
           modal,
-          toastr: toastrStub(),
+          toastr,
           auth: makeAuth({
             user: { admin: options.admin ?? true },
           }),
@@ -146,10 +152,17 @@ describe('accessoriesComponent', () => {
     })
 
     // The tiles are covered by their own routing spec, and dragula needs a real
-    // layout to do anything useful
+    // layout to do anything useful. The toolbar is real, so the page can hand
+    // it the cursor, and NgbTooltip backs the header's `#layoutTip` reference
     TestBed.overrideComponent(AccessoriesComponent, {
       set: {
-        imports: [TranslatePipe, ConvertTempPipe],
+        imports: [
+          NgTemplateOutlet,
+          TranslatePipe,
+          ConvertTempPipe,
+          NgbTooltip,
+          AccessoriesToolbarComponent,
+        ],
         schemas: [NO_ERRORS_SCHEMA],
       },
     })
@@ -240,6 +253,425 @@ describe('accessoriesComponent', () => {
       })
 
       expect(page.hasPlugins()).toBe(false)
+    })
+  })
+
+  describe('the page header', () => {
+    /** Re-render after a change the page made to itself. */
+    function render(): void {
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+    }
+
+    function searchBar(): HTMLElement | null {
+      return fixture.nativeElement.querySelector('#accessories-search-region')
+    }
+
+    function addRoomButton(): HTMLButtonElement {
+      return fixture.nativeElement.querySelector('.page-header-buttons [aria-label="accessories.button_add_room"]') as HTMLButtonElement
+    }
+
+    function manageLayoutButton(): HTMLButtonElement {
+      return fixture.nativeElement.querySelector('.page-header-buttons .accessories-manage-layout') as HTMLButtonElement
+    }
+
+    it('keeps the header buttons on one line, letting the title shrink instead', async () => {
+      // On a phone the buttons would otherwise drop onto a second line
+      await open()
+
+      expectOneLineHeader(fixture.nativeElement)
+    })
+
+    it('keeps the Add Room and Manage Layout tooltips quiet while a toolbar menu is open', async () => {
+      // Their tooltips drop down beside the menus and would cover part of one
+      await open()
+      const tips = [
+        addRoomButton(),
+        manageLayoutButton(),
+      ]
+        .map(button => fixture.debugElement.query(By.css(`[aria-label="${button.getAttribute('aria-label')}"]`)).injector.get(NgbTooltip))
+      const toolbar = fixture.debugElement.query(By.directive(AccessoriesToolbarComponent)).componentInstance as AccessoriesToolbarComponent
+
+      toolbar.menuOpenChange.emit(true)
+      render()
+      expect(tips.map(tip => tip.disableTooltip)).toEqual([true, true])
+
+      toolbar.menuOpenChange.emit(false)
+      render()
+      expect(tips.map(tip => tip.disableTooltip)).toEqual([false, false])
+    })
+
+    it('opens the search bar from the Search button and puts the cursor in it', async () => {
+      vi.useFakeTimers()
+      const page = await open()
+      expect(searchBar()).toBeNull()
+
+      page.toggleSearch()
+      render()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(page.showSearchBar()).toBe(true)
+      expect(document.activeElement).toBe(searchBar()!.querySelector('input.search-bar'))
+    })
+
+    it('clears the search when the bar is closed again', async () => {
+      const page = await open({
+        filter: { search: 'kettle' },
+      })
+
+      page.toggleSearch()
+      render()
+
+      // Left running with the bar hidden, the search would filter the page with
+      // nothing on screen to show why
+      expect(page.showSearchBar()).toBe(false)
+      expect(page.filter().search).toBe('')
+      expect(searchBar()).toBeNull()
+    })
+
+    it('opens with the search bar showing when a remembered search is still set', async () => {
+      const page = await open({
+        filter: { search: 'kettle' },
+      })
+
+      expect(page.showSearchBar()).toBe(true)
+      expect(searchBar()).not.toBeNull()
+    })
+
+    it('joins Add Room to Manage Layout, tucked away while the layout is locked', async () => {
+      // The same as the edit buttons behind Manage Layout on the status page
+      await open()
+
+      expect(addRoomButton().closest('.btn-group')).toBe(manageLayoutButton().closest('.btn-group'))
+      expect(addRoomButton().classList).toContain('tucked')
+      expect(addRoomButton().hasAttribute('inert')).toBe(true)
+      expect(manageLayoutButton().classList).toContain('alone')
+      expect(manageLayoutButton().getAttribute('aria-label')).toBe('accessories.manage_layout')
+    })
+
+    it('joins Search, Filters and Group and sort onto Add Room, all tucked away until Manage Layout is on', async () => {
+      const page = await open()
+      const viewButtons = () => [
+        ...fixture.nativeElement.querySelectorAll('.accessories-search-button, .accessories-filters-button, .accessories-sort-button'),
+      ] as HTMLButtonElement[]
+      expect(viewButtons()).toHaveLength(3)
+      // One button group, in this order
+      const group = manageLayoutButton().closest('.page-header-buttons > .btn-group')!
+      expect(group.firstElementChild!.tagName).toBe('APP-ACCESSORIES-TOOLBAR')
+      expect(viewButtons().every(button => group.contains(button))).toBe(true)
+      expect(viewButtons().every(button => button.classList.contains('tucked') && button.hasAttribute('inert'))).toBe(true)
+
+      page.toggleManageLayout()
+      render()
+      expect(viewButtons().every(button => !button.classList.contains('tucked') && !button.hasAttribute('inert'))).toBe(true)
+
+      page.toggleManageLayout()
+      render()
+      expect(viewButtons().every(button => button.classList.contains('tucked'))).toBe(true)
+    })
+
+    it('closes the search bar and clears its search when Manage Layout is switched off', async () => {
+      // Its button tucks away, so the bar goes as that button would close it
+      const page = await open()
+      page.toggleManageLayout()
+      page.toggleSearch()
+      page.onFilterChange({
+        ...page.filter(),
+        search: 'kettle',
+      })
+      render()
+      expect(searchBar()).not.toBeNull()
+
+      page.toggleManageLayout()
+      render()
+
+      expect(page.showSearchBar()).toBe(false)
+      expect(searchBar()).toBeNull()
+      expect(page.filter().search).toBe('')
+    })
+
+    it('slides Add Room out and shows Manage Layout as switched on while it is on', async () => {
+      const page = await open()
+
+      page.toggleManageLayout()
+      render()
+
+      expect(addRoomButton().classList).not.toContain('tucked')
+      expect(addRoomButton().hasAttribute('inert')).toBe(false)
+      expect(manageLayoutButton().classList).toContain('active')
+      expect(manageLayoutButton().classList).not.toContain('alone')
+      expect(manageLayoutButton().querySelector('i')!.classList).toContain('primary-text')
+    })
+
+    it('names the button Save Layout while the layout is being managed', async () => {
+      // The same button finishes the job, so it says what a click will do
+      const page = await open()
+
+      page.toggleManageLayout()
+      render()
+      expect(manageLayoutButton().getAttribute('aria-label')).toBe('accessories.save_layout')
+      expect(manageLayoutButton().getAttribute('aria-pressed')).toBeNull()
+
+      page.toggleManageLayout()
+      render()
+      expect(manageLayoutButton().getAttribute('aria-label')).toBe('accessories.manage_layout')
+    })
+
+    it('draws Manage Layout with the sliders, as on the status page', async () => {
+      await open()
+
+      const icon = manageLayoutButton().querySelector('i')!
+      expect(icon.classList).toContain('fa-sliders')
+      expect(icon.classList).not.toContain('fa-up-down-left-right')
+    })
+  })
+
+  describe('the tile layout', () => {
+    /** Render the tile blocks, which otherwise wait to scroll into view. */
+    async function renderTiles(): Promise<HTMLElement[]> {
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+      for (const block of await fixture.getDeferBlocks()) {
+        await block.render(DeferBlockState.Complete)
+      }
+      return [
+        ...fixture.nativeElement.querySelectorAll('.group-tiles'),
+      ]
+    }
+
+    it('keeps the tiles spread across the row when manage layout is switched on', async () => {
+      // Nothing moves on the switch, so the tile the user is aiming for stays
+      // put. A filter keeps manage layout on this view rather than dragula's
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+        filter: {
+          rooms: ['Kitchen'],
+        },
+      })
+
+      const spread = await renderTiles()
+      expect(spread.length).toBeGreaterThan(0)
+      expect(spread.every(tiles => tiles.classList.contains('tiles-spread'))).toBe(true)
+
+      page.toggleManageLayout()
+      const managing = await renderTiles()
+      expect(managing.length).toBeGreaterThan(0)
+      expect(managing.every(tiles => tiles.classList.contains('tiles-spread'))).toBe(true)
+    })
+
+    it('spreads the tiles in the dragula view too, with the last row lined up and nothing to drag in it', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+            makeService({ uniqueId: 'b' }),
+          ]),
+        ],
+      })
+
+      page.toggleManageLayout()
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+
+      const bag = fixture.nativeElement.querySelector('.services-bag') as HTMLElement
+      expect(bag.classList).toContain('tiles-spread')
+      const fillers = [
+        ...bag.querySelectorAll('.accessory-box-placeholder'),
+      ]
+      expect(fillers.length).toBeGreaterThan(0)
+      // The fillers come after the tiles, and dragula leaves them where they are
+      expect(bag.lastElementChild!.classList).toContain('accessory-box-placeholder')
+      expect(fillers.every(filler => filler.classList.contains('no-drag'))).toBe(true)
+    })
+
+    it('keeps the room chevrons in the dragula view, so rooms can still be folded', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+          roomOf('Office', [
+            makeService({ uniqueId: 'b' }),
+          ]),
+        ],
+      })
+
+      page.toggleManageLayout()
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+      expect(page.usesDragula()).toBe(true)
+
+      const toggles = [
+        ...fixture.nativeElement.querySelectorAll('.group-toggle'),
+      ] as HTMLButtonElement[]
+      expect(toggles).toHaveLength(2)
+      expect(fixture.nativeElement.querySelectorAll('.services-bag')).toHaveLength(2)
+
+      toggles[0].click()
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+
+      expect(toggles[0].getAttribute('aria-expanded')).toBe('false')
+      expect(fixture.nativeElement.querySelectorAll('.services-bag')).toHaveLength(1)
+      // The same folded state as the normal view, so it carries across
+      expect(page.isCollapsed(page.roomGroup({ name: 'Kitchen', services: [] }))).toBe(true)
+    })
+
+    it('shows the move cursor on the tiles in the dragula view', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+      })
+
+      page.toggleManageLayout()
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+
+      const tiles = [
+        ...fixture.nativeElement.querySelectorAll('.services-bag .accessory-item'),
+      ]
+      expect(tiles.length).toBeGreaterThan(0)
+      expect(tiles.every(tile => tile.classList.contains('cursor-move'))).toBe(true)
+    })
+
+    it('shows the move cursor on the tiles in the CDK view only while managing the layout', async () => {
+      // With a filter, manage layout uses the CDK view. Outside it the tiles
+      // cannot be dragged, so they keep their pointer
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+        filter: {
+          rooms: ['Kitchen'],
+        },
+      })
+
+      const moveTiles = async () => {
+        await renderTiles()
+        return fixture.nativeElement.querySelectorAll('.group-tiles .accessory-item.cursor-move').length
+      }
+      expect(await moveTiles()).toBe(0)
+
+      page.toggleManageLayout()
+      expect(page.tilesDraggable()).toBe(true)
+      expect(await moveTiles()).toBeGreaterThan(0)
+    })
+
+    it('keeps the room name rows the same height when the room settings buttons appear', async () => {
+      // The settings button is taller than the room name. It overlaps the space
+      // above and below instead, so the tiles do not jump down. Layout is not
+      // measured here, so this checks the hooks the styles hang off
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+      })
+
+      page.toggleManageLayout()
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+
+      const settings = fixture.nativeElement.querySelector('[aria-label="accessories.button_edit_room"]') as HTMLElement
+      expect(settings.classList).toContain('room-edit-btn')
+      // The same gap under the room name as the normal view's group header
+      expect(settings.parentElement!.classList).toContain('mb-1')
+    })
+
+    it('keeps the accessory count beside the room name in the dragula view', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+            makeService({ uniqueId: 'b' }),
+          ]),
+        ],
+      })
+
+      page.toggleManageLayout()
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+      expect(page.usesDragula()).toBe(true)
+
+      const count = fixture.nativeElement.querySelector('h5.drag-handle .group-count') as HTMLElement
+      expect(count, 'the room count').not.toBeNull()
+      expect(count.textContent!.trim()).toBe('· 2')
+      // A press on the count still grabs the room name, which drags the room
+      expect(count.classList).toContain('pe-none')
+    })
+
+    it('drags a room by its name in the filtered view, with no grip icon, as in the dragula view', async () => {
+      // A grip before the room's arrow would push the name along when manage layout opens
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+        filter: {
+          rooms: ['Kitchen'],
+        },
+      })
+
+      page.toggleManageLayout()
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+      expect(page.manageFiltered()).toBe(true)
+
+      expect(fixture.nativeElement.querySelector('.fa-grip-vertical')).toBeNull()
+      const name = fixture.nativeElement.querySelector('.group-header h5.room-title') as HTMLElement
+      expect(name.hasAttribute('cdkDragHandle')).toBe(true)
+      expect(name.classList).toContain('cursor-move')
+      expect(fixture.nativeElement.querySelector('.group-header')!.hasAttribute('cdkDragHandle')).toBe(false)
+    })
+
+    it('puts the room settings button at the right end of the row in the filtered view, as in the dragula view', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+        filter: {
+          rooms: ['Kitchen'],
+        },
+      })
+
+      page.toggleManageLayout()
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+      expect(page.manageFiltered()).toBe(true)
+
+      const settings = fixture.nativeElement.querySelector('.group-header .room-edit-btn') as HTMLElement
+      expect(settings, 'the room settings button').not.toBeNull()
+      expect(settings.classList).toContain('ms-auto')
+    })
+
+    it('sorts the tiles across wrapping rows, not as a single column', async () => {
+      await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+        filter: {
+          rooms: ['Kitchen'],
+        },
+      })
+
+      const lists = await renderTiles()
+      expect(lists.length).toBeGreaterThan(0)
+      expect(lists.every(tiles => tiles.getAttribute('cdkDropListOrientation') === 'mixed')).toBe(true)
     })
   })
 
@@ -493,6 +925,18 @@ describe('accessoriesComponent', () => {
       expect(page.filter().rooms).toEqual(['Office'])
     })
 
+    it('places a dragged tile by where the pointer is across the row', async () => {
+      // The tiles sit side by side, so reading the pointer up and down only
+      // dropped a tile dragged to the right before the first tile in the row
+      await open()
+
+      const servicesGroup = dragula.createGroup.mock.calls.find(call => call[0] === 'services-bag')![1]
+      const roomsGroup = dragula.createGroup.mock.calls.find(call => call[0] === 'rooms-bag')![1]
+      expect(servicesGroup.direction).toBe('horizontal')
+      // Rooms stack one above another, so they keep the up and down default
+      expect(roomsGroup.direction).toBeUndefined()
+    })
+
     it('only allows dragging while in manage layout mode', async () => {
       const page = await open()
       const servicesGroup = dragula.createGroup.mock.calls.find(call => call[0] === 'services-bag')![1]
@@ -619,8 +1063,8 @@ describe('accessoriesComponent', () => {
       expect(page.isCollapsed(page.groups()[0])).toBe(false)
     })
 
-    it('collapses every group, then expands them all', async () => {
-      const page = await open({
+    it('offers no Collapse all or Expand all link, as each room folds on its own', async () => {
+      await open({
         rooms: [
           roomOf('Kitchen', [
             makeService({ uniqueId: 'a' }),
@@ -631,12 +1075,13 @@ describe('accessoriesComponent', () => {
         ],
       })
 
-      page.toggleAllGroups()
-      expect(page.allCollapsed()).toBe(true)
-
-      page.toggleAllGroups()
-      expect(page.allCollapsed()).toBe(false)
-      expect(page.groups().some(group => page.isCollapsed(group))).toBe(false)
+      // The rooms wait to scroll into view, so render them first
+      for (const block of await fixture.getDeferBlocks()) {
+        await block.render(DeferBlockState.Complete)
+      }
+      expect(fixture.nativeElement.querySelectorAll('.group-toggle')).toHaveLength(2)
+      expect(fixture.nativeElement.textContent).not.toContain('accessories.collapse_all')
+      expect(fixture.nativeElement.textContent).not.toContain('accessories.expand_all')
     })
   })
 
@@ -676,6 +1121,29 @@ describe('accessoriesComponent', () => {
       const badges = fixture.nativeElement.querySelectorAll('.badge-summary')
       expect(badges.length).toBe(1)
       expect(badges[0].textContent).toContain('21')
+    })
+
+    it('keeps the badges when manage layout switches to the dragula view, so the header does not change', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({
+              uniqueId: 'a',
+              type: 'TemperatureSensor',
+              values: { CurrentTemperature: 20 },
+            }),
+          ]),
+        ],
+      })
+
+      page.toggleManageLayout()
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+      expect(page.usesDragula()).toBe(true)
+
+      const badges = fixture.nativeElement.querySelectorAll('.badge-summary')
+      expect(badges.length).toBe(1)
+      expect(badges[0].textContent).toContain('20')
     })
   })
 
@@ -1376,7 +1844,9 @@ describe('accessoriesComponent', () => {
       expect(fixture.nativeElement.querySelector('.accessory-move-toggle')).toBeNull()
     })
 
-    it('drops a tile into another room group and moves it by its uniqueId', async () => {
+    it('does not move tiles between rooms outside manage layout, even with a filter on', async () => {
+      // Tiles only move while the layout is being managed, so a slip of the
+      // mouse in the normal view cannot move an accessory to another room
       const page = await open({
         rooms: [
           roomOf('Kitchen', [
@@ -1389,55 +1859,8 @@ describe('accessoriesComponent', () => {
           rooms: ['Kitchen'],
         },
       })
-      const from = { data: 'Kitchen' }
-      const to = { data: 'Office' }
 
-      page.onRoomDrop({
-        previousContainer: from,
-        container: to,
-        item: { data: 'kettle' },
-      } as any)
-
-      expect(accessories.moveServicesToRoom).toHaveBeenCalledTimes(1)
-      expect(accessories.moveServicesToRoom).toHaveBeenCalledWith(['kettle'], 'Office')
-    })
-
-    it('ignores a drop within the same room group', async () => {
-      const page = await open({
-        rooms: [
-          roomOf('Kitchen', [
-            makeService({ uniqueId: 'kettle' }),
-            makeService({ uniqueId: 'ceiling' }),
-          ]),
-        ],
-        filter: {
-          groupBy: 'room',
-          rooms: ['Kitchen'],
-        },
-      })
-      const group = { data: 'Kitchen' }
-
-      page.onRoomDrop({
-        previousContainer: group,
-        container: group,
-        item: { data: 'kettle' },
-      } as any)
-
-      expect(accessories.moveServicesToRoom).not.toHaveBeenCalled()
-    })
-
-    it('does not allow drops between rooms while no filter is on', async () => {
-      const page = await open({
-        rooms: [
-          roomOf('Kitchen', [
-            makeService({ uniqueId: 'kettle' }),
-          ]),
-          roomOf('Office', []),
-        ],
-        filter: { groupBy: 'room' },
-      })
-
-      expect(page.canDragBetweenRooms()).toBe(false)
+      expect(page.tilesDraggable()).toBe(false)
       page.onRoomDrop({
         previousContainer: { data: 'Kitchen' },
         container: { data: 'Office' },
@@ -1445,26 +1868,7 @@ describe('accessoriesComponent', () => {
       } as any)
 
       expect(accessories.moveServicesToRoom).not.toHaveBeenCalled()
-    })
-
-    it('keeps the filtered drag off the normal view while in manage layout mode', async () => {
-      const page = await open({
-        rooms: [
-          roomOf('Kitchen', [
-            makeService({ uniqueId: 'kettle' }),
-          ]),
-          roomOf('Office', []),
-        ],
-        filter: {
-          groupBy: 'room',
-          rooms: ['Kitchen'],
-        },
-      })
-      expect(page.canDragBetweenRooms()).toBe(true)
-
-      page.manageLayoutMode = true
-
-      expect(page.canDragBetweenRooms()).toBe(false)
+      expect(accessories.placeService).not.toHaveBeenCalled()
     })
   })
 
@@ -1608,6 +2012,31 @@ describe('accessoriesComponent', () => {
   })
 
   describe('manage layout views', () => {
+    /**
+     * The hint for the view shows once, in an info toast rather than a line on
+     * the page, and ends by saying how to save.
+     * @param hint - the translation key of the view's hint
+     */
+    /** The toast for the view. `save` is false for a view where nothing can move, so nothing needs saving */
+    function expectManageToast(hint: string, save = true): void {
+      expect(toastr.at('info')).toHaveLength(1)
+      expect(toastr.last()!.message).toBe(save
+        ? `${hint} accessories.manage_layout_save`
+        : hint)
+      // Named after the button, as its tooltip is
+      expect(toastr.last()!.title).toBe('accessories.manage_layout')
+      expect(fixture.nativeElement.textContent).not.toContain(hint)
+    }
+
+    it('shows no toast when manage layout is switched off again', async () => {
+      const page = await openView({ groupBy: 'room', sortBy: 'manual' })
+
+      page.toggleManageLayout()
+      page.toggleManageLayout()
+
+      expect(toastr.at('info')).toHaveLength(1)
+    })
+
     /** Two rooms, one with two tiles, so a drop has something to move */
     async function openView(filter: Record<string, any>) {
       return open({
@@ -1636,7 +2065,7 @@ describe('accessoriesComponent', () => {
       expect(page.manageSorted()).toBe(false)
       expect(page.tilesDraggable()).toBe(false)
       expect(servicesGroup.moves(tile, null, tile)).toBe(true)
-      expect(fixture.nativeElement.textContent).toContain('accessories.manage_layout_hint')
+      expectManageToast('accessories.manage_layout_hint')
     })
 
     it('uses CDK with every room and room reordering for room grouping in manual sort with a filter', async () => {
@@ -1657,7 +2086,7 @@ describe('accessoriesComponent', () => {
       expect(page.tilesDraggable()).toBe(true)
       expect(page.displayGroups().map(group => group.key)).toEqual(['Kitchen', 'Office'])
       expect(servicesGroup.moves(tile, null, tile)).toBe(false)
-      expect(fixture.nativeElement.textContent).toContain('accessories.manage_filtered_hint')
+      expectManageToast('accessories.manage_filtered_hint')
     })
 
     it('moves tiles between rooms only, with room reordering off, for room grouping in another sort', async () => {
@@ -1674,7 +2103,7 @@ describe('accessoriesComponent', () => {
       expect(page.manageSorted()).toBe(true)
       expect(page.tilesDraggable()).toBe(true)
       expect(servicesGroup.moves(tile, null, tile)).toBe(false)
-      expect(fixture.nativeElement.textContent).toContain('accessories.manage_sorted_hint')
+      expectManageToast('accessories.manage_sorted_hint')
     })
 
     it('disables tile drag when not grouped by room, and shows the group-by-room hint', async () => {
@@ -1687,7 +2116,7 @@ describe('accessoriesComponent', () => {
       expect(page.usesDragula()).toBe(false)
       expect(page.tilesDraggable()).toBe(false)
       expect(page.manageRoomRows()).toBe(false)
-      expect(fixture.nativeElement.textContent).toContain('accessories.manage_ungrouped_hint')
+      expectManageToast('accessories.manage_ungrouped_hint', false)
     })
 
     it('moves a tile into another room when sorted, appending it, with one call', async () => {

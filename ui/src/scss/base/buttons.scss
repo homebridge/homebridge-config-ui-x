@@ -154,3 +154,40 @@
     transition: background-color 0.25s;
   }
 }
+
+// Manage Layout on the Status and Accessories pages. Its edit buttons tuck away
+// behind it while it is off, and slide out to its left when it is switched on.
+.btn-group {
+  .reveal-btn {
+    max-width: 4rem;
+    overflow: hidden;
+    white-space: nowrap;
+    transition:
+      max-width 0.25s ease,
+      padding 0.25s ease,
+      opacity 0.2s ease,
+      background-color 0.25s;
+
+    &.tucked {
+      max-width: 0;
+      padding-left: 0;
+      padding-right: 0;
+      border-width: 0;
+      opacity: 0;
+    }
+  }
+
+  // With the others tucked away Manage Layout is the only button, so it needs
+  // its own rounded left corners back. The `>` matches the strength of
+  // Bootstrap's own button group corner rules, which come before this file.
+  > .layout-btn.alone {
+    border-top-left-radius: 0.25rem;
+    border-bottom-left-radius: 0.25rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal-btn {
+      transition: none;
+    }
+  }
+}

@@ -204,6 +204,8 @@ export default antfu(
             'expect',
             'assert',
             'expectOneLineHeader',
+            'expectDividerLines',
+            'expectCornerReset',
           ],
         },
       ],
