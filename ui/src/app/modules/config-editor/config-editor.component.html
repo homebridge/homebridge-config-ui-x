@@ -33,40 +33,50 @@
           </button>
           <div
             ngbDropdownMenu
+            class="hb-menu config-editor-mode-menu p-0"
             role="menu"
-            [attr.aria-label]="'config.editor_mode' | translate"
             [attr.aria-labelledby]="'hb-editor-mode-toggle'"
           >
-            <button
-              type="button"
-              ngbDropdownItem
-              role="menuitemradio"
-              [class.active]="!preferPlainTextEditor()"
-              [attr.aria-checked]="!preferPlainTextEditor()"
-              (click)="setPlainTextEditor(false)"
-            >
-              <span class="hb-editor-mode-check">
-                @if (!preferPlainTextEditor()) {
-                  <i aria-hidden="true" class="fas fa-check primary-text"></i>
-                }
-              </span>
-              {{ 'config.editor_mode_default' | translate }}
-            </button>
-            <button
-              type="button"
-              ngbDropdownItem
-              role="menuitemradio"
-              [class.active]="preferPlainTextEditor()"
-              [attr.aria-checked]="preferPlainTextEditor()"
-              (click)="setPlainTextEditor(true)"
-            >
-              <span class="hb-editor-mode-check">
-                @if (preferPlainTextEditor()) {
-                  <i aria-hidden="true" class="fas fa-check primary-text"></i>
-                }
-              </span>
-              {{ 'config.editor_mode_plain' | translate }}
-            </button>
+            <div class="hb-menu-body px-2 pt-2 pb-2">
+              <section class="hb-menu-section" role="group" aria-labelledby="config-editor-mode-title">
+                <h6
+                  class="hb-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+                  id="config-editor-mode-title"
+                >
+                  {{ 'config.editor_mode' | translate }}
+                </h6>
+                <button
+                  type="button"
+                  ngbDropdownItem
+                  class="hb-menu-option"
+                  role="menuitemradio"
+                  [attr.aria-checked]="!preferPlainTextEditor()"
+                  (click)="setPlainTextEditor(false)"
+                >
+                  <span class="hb-menu-check" aria-hidden="true">
+                    @if (!preferPlainTextEditor()) {
+                      <i class="fas fa-check primary-text"></i>
+                    }
+                  </span>
+                  <span class="hb-menu-label">{{ 'config.editor_mode_default' | translate }}</span>
+                </button>
+                <button
+                  type="button"
+                  ngbDropdownItem
+                  class="hb-menu-option"
+                  role="menuitemradio"
+                  [attr.aria-checked]="preferPlainTextEditor()"
+                  (click)="setPlainTextEditor(true)"
+                >
+                  <span class="hb-menu-check" aria-hidden="true">
+                    @if (preferPlainTextEditor()) {
+                      <i class="fas fa-check primary-text"></i>
+                    }
+                  </span>
+                  <span class="hb-menu-label">{{ 'config.editor_mode_plain' | translate }}</span>
+                </button>
+              </section>
+            </div>
           </div>
         </div>
         <!-- Only when there is room for two panes: on a narrower page Monaco shows the changes in line anyway -->

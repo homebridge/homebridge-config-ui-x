@@ -89,7 +89,7 @@
       </button>
       <div
         ngbDropdownMenu
-        class="accessories-menu accessories-filters-menu p-0"
+        class="hb-menu accessories-menu accessories-filters-menu p-0"
         role="dialog"
         [attr.aria-label]="'accessories.toolbar.filters' | translate"
       >
@@ -109,18 +109,18 @@
             <i class="fas fa-undo" aria-hidden="true"></i>
           </button>
         }
-        <div class="accessories-menu-body px-2 pt-2 pb-2">
+        <div class="hb-menu-body accessories-menu-body px-2 pt-2 pb-2">
           @for (facet of orderedFacets(); track facet.key; let first = $first) {
             @if (!first) {
               <div class="dropdown-divider m-0"></div>
             }
             <section
-              class="accessories-menu-section"
+              class="hb-menu-section accessories-menu-section"
               role="group"
               [attr.aria-labelledby]="`accessories-menu-section-${facet.key}`"
             >
               <h6
-                class="accessories-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+                class="hb-menu-section-title accessories-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
                 [attr.id]="`accessories-menu-section-${facet.key}`"
               >
                 {{ facet.labelKey | translate }}
@@ -129,18 +129,20 @@
                 <button
                   type="button"
                   ngbDropdownItem
-                  class="accessories-menu-option"
+                  class="hb-menu-option accessories-menu-option"
                   [attr.aria-pressed]="isSelected(facet, option)"
                   (click)="toggleValue(facet.key, option.value)"
                 >
-                  <span class="accessories-check" aria-hidden="true">
+                  <span class="hb-menu-check accessories-check" aria-hidden="true">
                     @if (isSelected(facet, option)) {
                       <i class="fas fa-check primary-text"></i>
                     }
                   </span>
                   @let optionLabel = option.translate ? (option.label | translate) : option.label;
                   <!-- Names like a bridge's can be long, so the full name shows on hover -->
-                  <span class="accessories-menu-label-text" [attr.title]="optionLabel">{{ optionLabel }}</span>
+                  <span class="hb-menu-label accessories-menu-label-text" [attr.title]="optionLabel">{{
+                    optionLabel
+                  }}</span>
                   <span class="accessories-pill-count">{{ option.count }}</span>
                 </button>
                 @if (subcategoryGroupFor(facet, option); as group) {
@@ -159,17 +161,19 @@
                       <button
                         type="button"
                         ngbDropdownItem
-                        class="accessories-menu-option accessories-suboption"
+                        class="hb-menu-option accessories-menu-option accessories-suboption"
                         [attr.aria-pressed]="isSubcategorySelected(sub.value)"
                         (click)="toggleSubcategory(sub.value)"
                       >
-                        <span class="accessories-check" aria-hidden="true">
+                        <span class="hb-menu-check accessories-check" aria-hidden="true">
                           @if (isSubcategorySelected(sub.value)) {
                             <i class="fas fa-check primary-text"></i>
                           }
                         </span>
                         @let subLabel = sub.label | translate;
-                        <span class="accessories-menu-label-text" [attr.title]="subLabel">{{ subLabel }}</span>
+                        <span class="hb-menu-label accessories-menu-label-text" [attr.title]="subLabel">{{
+                          subLabel
+                        }}</span>
                         <span class="accessories-pill-count">{{ sub.count }}</span>
                       </button>
                     }
@@ -198,9 +202,13 @@
             @if (orderedFacets().length) {
               <div class="dropdown-divider m-0"></div>
             }
-            <section class="accessories-menu-section" role="group" aria-labelledby="accessories-menu-section-other">
+            <section
+              class="hb-menu-section accessories-menu-section"
+              role="group"
+              aria-labelledby="accessories-menu-section-other"
+            >
               <h6
-                class="accessories-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+                class="hb-menu-section-title accessories-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
                 id="accessories-menu-section-other"
               >
                 {{ 'accessories.toolbar.facet_other' | translate }}
@@ -208,16 +216,16 @@
               <button
                 type="button"
                 ngbDropdownItem
-                class="accessories-menu-option"
+                class="hb-menu-option accessories-menu-option"
                 [attr.aria-pressed]="filter().showHidden"
                 (click)="toggleShowHidden()"
               >
-                <span class="accessories-check" aria-hidden="true">
+                <span class="hb-menu-check accessories-check" aria-hidden="true">
                   @if (filter().showHidden) {
                     <i class="fas fa-check primary-text"></i>
                   }
                 </span>
-                <span class="accessories-menu-label-text">{{
+                <span class="hb-menu-label accessories-menu-label-text">{{
                   'accessories.toolbar.show_hidden_accessories' | translate
                 }}</span>
                 <span class="accessories-pill-count">{{ hiddenCount() }}</span>
@@ -256,7 +264,7 @@
       </button>
       <div
         ngbDropdownMenu
-        class="accessories-menu accessories-sort-menu p-0"
+        class="hb-menu accessories-menu accessories-sort-menu p-0"
         role="dialog"
         [attr.aria-label]="'accessories.toolbar.group_sort' | translate"
       >
@@ -275,10 +283,14 @@
             <i class="fas fa-undo" aria-hidden="true"></i>
           </button>
         }
-        <div class="accessories-menu-body px-2 pt-2 pb-2">
-          <section class="accessories-menu-section" role="group" aria-labelledby="accessories-sort-title-group-by">
+        <div class="hb-menu-body accessories-menu-body px-2 pt-2 pb-2">
+          <section
+            class="hb-menu-section accessories-menu-section"
+            role="group"
+            aria-labelledby="accessories-sort-title-group-by"
+          >
             <h6
-              class="accessories-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+              class="hb-menu-section-title accessories-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
               id="accessories-sort-title-group-by"
             >
               {{ 'accessories.toolbar.group_by' | translate }}
@@ -287,25 +299,29 @@
               <button
                 type="button"
                 ngbDropdownItem
-                class="accessories-menu-option"
+                class="hb-menu-option accessories-menu-option"
                 role="menuitemradio"
                 [attr.data-value]="option.value"
                 [attr.aria-checked]="filter().groupBy === option.value"
                 (click)="onGroupBy(option.value)"
               >
-                <span class="accessories-check" aria-hidden="true">
+                <span class="hb-menu-check accessories-check" aria-hidden="true">
                   @if (filter().groupBy === option.value) {
                     <i class="fas fa-check primary-text"></i>
                   }
                 </span>
-                <span class="accessories-menu-label-text">{{ option.labelKey | translate }}</span>
+                <span class="hb-menu-label accessories-menu-label-text">{{ option.labelKey | translate }}</span>
               </button>
             }
           </section>
           <div class="dropdown-divider m-0"></div>
-          <section class="accessories-menu-section" role="group" aria-labelledby="accessories-sort-title-sort-by">
+          <section
+            class="hb-menu-section accessories-menu-section"
+            role="group"
+            aria-labelledby="accessories-sort-title-sort-by"
+          >
             <h6
-              class="accessories-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+              class="hb-menu-section-title accessories-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
               id="accessories-sort-title-sort-by"
             >
               {{ 'accessories.toolbar.sort_by' | translate }}
@@ -314,18 +330,18 @@
               <button
                 type="button"
                 ngbDropdownItem
-                class="accessories-menu-option"
+                class="hb-menu-option accessories-menu-option"
                 role="menuitemradio"
                 [attr.data-value]="option.value"
                 [attr.aria-checked]="filter().sortBy === option.value"
                 (click)="onSortBy(option.value)"
               >
-                <span class="accessories-check" aria-hidden="true">
+                <span class="hb-menu-check accessories-check" aria-hidden="true">
                   @if (filter().sortBy === option.value) {
                     <i class="fas fa-check primary-text"></i>
                   }
                 </span>
-                <span class="accessories-menu-label-text">{{ option.labelKey | translate }}</span>
+                <span class="hb-menu-label accessories-menu-label-text">{{ option.labelKey | translate }}</span>
               </button>
             }
           </section>

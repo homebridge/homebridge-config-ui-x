@@ -49,40 +49,52 @@
               }}</span>
             }
           </button>
-          <div ngbDropdownMenu role="menu" class="logs-sources-menu" aria-labelledby="logs-sources-toggle">
-            <button
-              type="button"
-              ngbDropdownItem
-              role="menuitemcheckbox"
-              [attr.aria-checked]="selectedCount() === 0"
-              (click)="showAllSources()"
-            >
-              <span class="logs-sources-check">
-                @if (selectedCount() === 0) {
-                  <i aria-hidden="true" class="fas fa-check primary-text"></i>
+          <div ngbDropdownMenu role="menu" class="hb-menu logs-sources-menu p-0" aria-labelledby="logs-sources-toggle">
+            <div class="hb-menu-body px-2 pt-2 pb-2">
+              <section class="hb-menu-section" role="group" aria-labelledby="logs-sources-title">
+                <h6
+                  class="hb-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+                  id="logs-sources-title"
+                >
+                  {{ 'menu.label_plugins' | translate }}
+                </h6>
+                <button
+                  type="button"
+                  ngbDropdownItem
+                  class="hb-menu-option"
+                  role="menuitemcheckbox"
+                  [attr.aria-checked]="selectedCount() === 0"
+                  (click)="showAllSources()"
+                >
+                  <span class="hb-menu-check" aria-hidden="true">
+                    @if (selectedCount() === 0) {
+                      <i class="fas fa-check primary-text"></i>
+                    }
+                  </span>
+                  <span class="hb-menu-label">{{ 'logs.all_plugins' | translate }}</span>
+                </button>
+                @if (sources().length > 0) {
+                  <div class="dropdown-divider" role="separator"></div>
                 }
-              </span>
-              {{ 'logs.all_plugins' | translate }}
-            </button>
-            @if (sources().length > 0) {
-              <div class="dropdown-divider" role="separator"></div>
-            }
-            @for (source of sources(); track source) {
-              <button
-                type="button"
-                ngbDropdownItem
-                role="menuitemcheckbox"
-                [attr.aria-checked]="selectedSources().has(source)"
-                (click)="toggleSource(source)"
-              >
-                <span class="logs-sources-check">
-                  @if (selectedSources().has(source)) {
-                    <i aria-hidden="true" class="fas fa-check primary-text"></i>
-                  }
-                </span>
-                {{ source }}
-              </button>
-            }
+                @for (source of sources(); track source) {
+                  <button
+                    type="button"
+                    ngbDropdownItem
+                    class="hb-menu-option"
+                    role="menuitemcheckbox"
+                    [attr.aria-checked]="selectedSources().has(source)"
+                    (click)="toggleSource(source)"
+                  >
+                    <span class="hb-menu-check" aria-hidden="true">
+                      @if (selectedSources().has(source)) {
+                        <i class="fas fa-check primary-text"></i>
+                      }
+                    </span>
+                    <span class="hb-menu-label" [attr.title]="source">{{ source }}</span>
+                  </button>
+                }
+              </section>
+            </div>
           </div>
         </div>
       </div>

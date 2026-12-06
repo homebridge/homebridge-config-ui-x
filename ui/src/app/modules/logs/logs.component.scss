@@ -118,19 +118,6 @@
   font-size: 0.65rem;
 }
 
-// A log with many sources scrolls inside the menu rather than running off the page
-.logs-sources-menu {
-  max-height: 60vh;
-  overflow-y: auto;
-}
-
-.logs-sources-check {
-  display: inline-block;
-  width: 1.25rem;
-  margin-right: 0.5rem;
-  text-align: center;
-}
-
 .search-bar-badge {
   position: absolute;
   right: 10px;

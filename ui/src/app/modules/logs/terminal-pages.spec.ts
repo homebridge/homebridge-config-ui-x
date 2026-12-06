@@ -490,6 +490,22 @@ describe('the terminal pages', () => {
       expect(items(fixture)[0].getAttribute('aria-checked')).toBe('true')
     })
 
+    it('looks like the other header menus: a section title, a tick column, and long names cut short', async () => {
+      const { fixture } = await open(LogsComponent, {
+        arrange: () => log.sources.set(['Homebridge', 'Kitchen']),
+      })
+      const menu = fixture.nativeElement.querySelector('.logs-sources-menu') as HTMLElement
+
+      expect(menu.classList).toContain('hb-menu')
+      expect(menu.querySelector('.hb-menu-section-title')!.textContent!.trim()).toBe('menu.label_plugins')
+      for (const item of items(fixture)) {
+        expect(item.classList).toContain('hb-menu-option')
+        expect(item.querySelector('.hb-menu-check')).not.toBeNull()
+      }
+      // The full name is still there on hover when "…" cuts it short
+      expect(items(fixture)[1].querySelector('.hb-menu-label')!.getAttribute('title')).toBe('Homebridge')
+    })
+
     it('keeps the menu open while sources are picked', async () => {
       // Picking several sources one after another would otherwise mean opening
       // the menu again for each one
