@@ -26,6 +26,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(logs): standardise logs page buttons
 - fix(ui): remove the dots from the search text
 - fix(accessories): standardise accessories page buttons and menus
+- feat(accessories): add an appliances category
 
 ### Other Changes
 
