@@ -25,6 +25,7 @@
       }
       <div class="btn-group me-2 view-toggles" role="group">
         <button
+          #searchTip="ngbTooltip"
           type="button"
           class="btn btn-elegant my-0 plugins-search-button"
           container="body"
@@ -36,11 +37,12 @@
           [ngbTooltip]="'form.search' | translate"
           [attr.aria-label]="'form.search' | translate"
           [attr.aria-expanded]="showSearchBar()"
-          (click)="showSearch()"
+          (click)="searchTip.close(); showSearch()"
         >
           <i aria-hidden="true" [class]="`fas fa-search${showSearchBar() ? ' primary-text' : ''}`"></i>
         </button>
         <button
+          #statsTip="ngbTooltip"
           type="button"
           class="btn btn-elegant my-0 d-none d-md-inline-block plugins-stats-button"
           container="body"
@@ -52,7 +54,7 @@
           [ngbTooltip]="'plugins.stats' | translate"
           [attr.aria-label]="'plugins.stats' | translate"
           [attr.aria-expanded]="tab() === 'stats'"
-          (click)="showStats()"
+          (click)="statsTip.close(); showStats()"
         >
           <i aria-hidden="true" [class]="`fas fa-chart-simple${tab() === 'stats' ? ' primary-text' : ''}`"></i>
         </button>

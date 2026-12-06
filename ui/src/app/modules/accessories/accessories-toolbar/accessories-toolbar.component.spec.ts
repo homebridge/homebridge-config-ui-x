@@ -648,6 +648,19 @@ describe('accessoriesToolbarComponent', () => {
       return fixture.nativeElement.querySelector('.accessories-search-button') as HTMLButtonElement
     }
 
+    it('closes its tooltip when clicked, so it does not cover the search bar that opens under it', () => {
+      setup()
+      const tip = fixture.debugElement.query(By.css('.accessories-search-button')).injector.get(NgbTooltip)
+      // Shown by the hover just before the click. No fade, so it closes at once
+      tip.animation = false
+      tip.open()
+      expect(tip.isOpen()).toBe(true)
+
+      searchButton().click()
+
+      expect(tip.isOpen()).toBe(false)
+    })
+
     it('asks the page to open or close its search bar', () => {
       const toolbar = setup()
       const spy = vi.fn()
