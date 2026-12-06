@@ -382,7 +382,7 @@
   "form.label_invalid_strict": "設定の検証に失敗しました。保存前にフォームを確認してください。",
   "form.label_valid": "設定の検証に成功しました。",
   "form.optional": "Optional",
-  "form.search": "Search...",
+  "form.search": "Search",
   "form.select.auto": "自動 (ブラウザの設定に従う)",
   "login.invalid_code": "入力したコードが間違っているか有効期限が切れています",
   "login.invalid_credentials": "ユーザー名またはパスワードが間違っています",

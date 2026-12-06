@@ -382,7 +382,7 @@
   "form.label_invalid_strict": "Configuratie verificatie mislukt - controleer het formulier voordat u opslaat.",
   "form.label_valid": "Configuratie verificatie geslaagd.",
   "form.optional": "Optional",
-  "form.search": "Search...",
+  "form.search": "Search",
   "form.select.auto": "Automatisch (Gebruik Browser Instellingen)",
   "login.invalid_code": "De ingevoerde code is onjuist of verlopen",
   "login.invalid_credentials": "Ongeldige gebruikersnaam of wachtwoord.",

@@ -382,7 +382,7 @@
   "form.label_invalid_strict": "La validación de la configuración falló - por favor revisa el formulario antes de guardar.",
   "form.label_valid": "La validación de la configuración fue exitosa.",
   "form.optional": "Opcional",
-  "form.search": "Buscar...",
+  "form.search": "Buscar",
   "form.select.auto": "Automático (Usar ajustes del navegador)",
   "login.invalid_code": "El código introducido es incorrecto o ha caducado",
   "login.invalid_credentials": "Usuario o contraseña incorrectos",

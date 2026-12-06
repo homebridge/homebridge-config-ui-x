@@ -382,7 +382,7 @@
   "form.label_invalid_strict": "אימות הקונפיגורציה נכשל - אנא בדוק את הטופס לפני השמירה.",
   "form.label_valid": "אימות הקונפיגורציה עבר בהצלחה.",
   "form.optional": "Optional",
-  "form.search": "Search...",
+  "form.search": "Search",
   "form.select.auto": "אוטומטי (השתמש בהגדרות הדפדפן)",
   "login.invalid_code": "הקוד שהוזן שגוי או פג תוקף",
   "login.invalid_credentials": "שם משתמש וסיסמה לא תקינים",

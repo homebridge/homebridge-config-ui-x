@@ -382,7 +382,7 @@
   "form.label_invalid_strict": "Convalida della configurazione fallita - per favore controlla il modulo prima di salvare.",
   "form.label_valid": "Convalida della configurazione superata.",
   "form.optional": "Opzionale",
-  "form.search": "Cerca...",
+  "form.search": "Cerca",
   "form.select.auto": "Automatico (Usa impostazioni browser)",
   "login.invalid_code": "Il codice inserito non è corretto o è scaduto",
   "login.invalid_credentials": "Utente o password non validi",

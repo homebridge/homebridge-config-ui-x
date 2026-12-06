@@ -382,7 +382,7 @@
   "form.label_invalid_strict": "Xác thực cấu hình thất bại - vui lòng kiểm tra lại trước khi lưu.",
   "form.label_valid": "Xác thực cấu hình thành công.",
   "form.optional": "Tùy chọn",
-  "form.search": "Tìm kiếm...",
+  "form.search": "Tìm kiếm",
   "form.select.auto": "Tự động (Theo cài đặt trình duyệt)",
   "login.invalid_code": "Mã đã nhập không đúng hoặc đã hết hạn",
   "login.invalid_credentials": "Tên đăng nhập hoặc mật khẩu không đúng",

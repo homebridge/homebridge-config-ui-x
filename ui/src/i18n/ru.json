@@ -382,7 +382,7 @@
   "form.label_invalid_strict": "Ошибка проверки конфигурации — пожалуйста, проверьте форму перед сохранением.",
   "form.label_valid": "Проверка конфигурации успешно пройдена.",
   "form.optional": "Optional",
-  "form.search": "Search...",
+  "form.search": "Search",
   "form.select.auto": "Автоматически (использовать настройки браузера)",
   "login.invalid_code": "The code entered is incorrect or has expired",
   "login.invalid_credentials": "Неверное имя пользователя или пароль",

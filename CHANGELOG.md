@@ -24,6 +24,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(plugins): standardise plugins page buttons
 - fix(ui): keep page header buttons on one line
 - fix(logs): standardise logs page buttons
+- fix(ui): remove the dots from the search text
 
 ### Other Changes
 
