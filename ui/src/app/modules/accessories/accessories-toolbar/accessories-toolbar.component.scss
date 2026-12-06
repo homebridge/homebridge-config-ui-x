@@ -1,22 +1,4 @@
-// Shared box for the Filters and Group/Sort dropdowns, with its own scroll for the sections.
-// Only lay it out while open: a display value here would override the dropdown's hidden state.
-// The header's button column is right-aligned and never wraps; the menus inside it do neither.
-.accessories-menu {
-  // A step smaller than a normal dropdown. The section titles are sized from
-  // this, so they shrink with it
-  font-size: 0.875rem;
-  text-align: start;
-  white-space: normal;
-  min-width: 16rem;
-  max-width: min(22rem, calc(100vw - 1rem));
-  max-height: 70vh;
-  overflow: hidden;
-
-  &.show {
-    display: flex;
-    flex-direction: column;
-  }
-}
+// The look of the menus (sections, titles, ticks) is shared in scss/components/menus.scss.
 
 // The menus have no title row and no close button: a click outside, Escape or
 // the menu's own button closes them. Once something is set, a reset button sits
@@ -38,12 +20,6 @@
   }
 }
 
-.accessories-menu-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-}
-
 // On phones the panel spans the viewport, starting under the top bar (set when it opens)
 @media (max-width: 575.98px) {
   .accessories-filters-menu {
@@ -58,45 +34,6 @@
     transform: none !important;
     border-radius: 0;
   }
-}
-
-.accessories-menu-section {
-  padding: 0.5rem 0;
-}
-
-.accessories-menu-section-title {
-  margin-bottom: 0.25rem;
-}
-
-// One tick row per option, like the bridge filter menu: the theme's dropdown-item look, a fixed check column,
-// the label, and the count at the right in muted text.
-.accessories-menu-option {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  white-space: normal;
-  text-align: left;
-  // Half the dropdown item's padding, so the tick starts in line with the
-  // section title above it and the count sits nearer the right edge
-  padding-left: 0.5rem;
-  padding-right: 0.5rem;
-}
-
-.accessories-check {
-  display: inline-block;
-  flex: 0 0 1.25rem;
-  width: 1.25rem;
-  margin-right: 0.375rem;
-  text-align: start;
-}
-
-// One line per option, cut short with "..." when it does not fit
-.accessories-menu-label-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .accessories-suboption {

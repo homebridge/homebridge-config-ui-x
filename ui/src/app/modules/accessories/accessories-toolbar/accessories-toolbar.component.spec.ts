@@ -970,6 +970,19 @@ describe('accessoriesToolbarComponent', () => {
       expect(fixture.nativeElement.querySelectorAll('.accessories-filters-menu input[type="checkbox"]').length).toBe(0)
     })
 
+    it('uses the shared header menu look, the same as the Logs and JSON config menus', () => {
+      setup()
+      for (const selector of ['.accessories-filters-menu', '.accessories-sort-menu']) {
+        const menu = fixture.nativeElement.querySelector(selector) as HTMLElement
+        expect(menu.classList).toContain('hb-menu')
+        expect(menu.querySelector('.hb-menu-body .hb-menu-section .hb-menu-section-title')).not.toBeNull()
+        const option = menu.querySelector('.accessories-menu-option')!
+        expect(option.classList).toContain('hb-menu-option')
+        expect(option.querySelector('.hb-menu-check')).not.toBeNull()
+        expect(option.querySelector('.hb-menu-label')).not.toBeNull()
+      }
+    })
+
     it('shows Show hidden accessories as a tick row', () => {
       const toolbar = setup()
       openPanel()
