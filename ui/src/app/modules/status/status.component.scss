@@ -129,15 +129,6 @@ gridster {
     border-bottom-left-radius: 0.25rem;
   }
 
-  // A closed modal hands the focus back to the button that opened it, and the
-  // shared style darkens a focused button. Keep that darker look for keyboard
-  // focus and hover only, so a mouse or touch user does not see the button
-  // stay pressed.
-  .btn-elegant:focus:not(:focus-visible):not(:hover):not(.active) {
-    background-color: #333333 !important;
-    border-color: #333333 !important;
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .reveal-btn {
       transition: none;

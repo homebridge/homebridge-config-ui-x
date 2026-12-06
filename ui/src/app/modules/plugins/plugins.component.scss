@@ -108,3 +108,11 @@ form {
     opacity: 0;
   }
 }
+
+// Search and Statistics are joined. Below the md breakpoint Statistics is
+// hidden, but Bootstrap still squares off the corners Search shares with it.
+@media (max-width: 767.98px) {
+  .view-toggles > .btn:first-child {
+    border-radius: 0.25rem;
+  }
+}
