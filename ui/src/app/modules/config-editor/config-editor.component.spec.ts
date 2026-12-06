@@ -2,7 +2,9 @@ import type { FakeApi, FakeModalService, FakeToastr } from '@/testing'
 import type { ComponentFixture } from '@angular/core/testing'
 
 import { TestBed } from '@angular/core/testing'
+import { By } from '@angular/platform-browser'
 import { ActivatedRoute, provideRouter } from '@angular/router'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { NGX_MONACO_EDITOR_CONFIG } from 'ngx-monaco-editor-v2'
 import { of } from 'rxjs'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,7 +16,7 @@ import { ChildBridgesService } from '@/app/core/utilities/child-bridges.service'
 import { MobileDetectService } from '@/app/core/utilities/mobile-detect.service'
 import { ConfigEditorComponent } from '@/app/modules/config-editor/config-editor.component'
 import { ConfigRestoreComponent } from '@/app/modules/config-editor/config-restore/config-restore.component'
-import { expectOneLineHeader, fakeApi, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
+import { expectOneLineHeader, fakeApi, makeSettings, modalServiceSpy, resizeObserved, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -165,7 +167,7 @@ describe('ConfigEditorComponent', () => {
     it('reveals and hides through the rendered button without changing the credential', async () => {
       component.homebridgeConfig.set(JSON.stringify({ ...validConfig, password: 'original-secret' }))
       fixture.detectChanges()
-      const toggle = fixture.nativeElement.querySelector('button') as HTMLButtonElement
+      const toggle = fixture.nativeElement.querySelector('.config-lock-button') as HTMLButtonElement
       toggle.click()
       fixture.detectChanges()
       expect(fixture.nativeElement.querySelector('textarea').value).not.toContain('original-secret')
@@ -179,7 +181,7 @@ describe('ConfigEditorComponent', () => {
     it('shows the toggle as a lock icon, with the masking notice only in its tooltip', () => {
       component.toggleSecrets()
       fixture.detectChanges()
-      const toggle = (): HTMLButtonElement => fixture.nativeElement.querySelector('button')
+      const toggle = (): HTMLButtonElement => fixture.nativeElement.querySelector('.config-lock-button')
       const icon = (): HTMLElement => toggle().querySelector('i') as HTMLElement
 
       // masked: an unlock icon, no text on the button, and the notice is not printed on the page
@@ -189,8 +191,9 @@ describe('ConfigEditorComponent', () => {
       expect(toggle().getAttribute('aria-label')).toBe('config.privacy.reveal')
       expect(toggle().getAttribute('aria-description')).toBe('config.privacy.notice')
       expect(fixture.nativeElement.textContent).not.toContain('config.privacy.notice')
-      // the only button, so no gap on its right: the save button takes that place once unlocked
-      expect(toggle().classList).not.toContain('me-2')
+      // the only button showing, so it has its own rounded corners on both sides
+      expect(toggle().classList).toContain('alone')
+      expect(toggle().classList).not.toContain('active')
 
       // revealed: a lock icon to hide the secrets again
       toggle().click()
@@ -198,8 +201,51 @@ describe('ConfigEditorComponent', () => {
       expect(icon().classList).toContain('fa-lock')
       expect(toggle().textContent?.trim()).toBe('')
       expect(toggle().getAttribute('aria-label')).toBe('config.privacy.hide')
-      expect(toggle().classList).toContain('me-2')
+      expect(toggle().classList).not.toContain('alone')
+      expect(toggle().classList).toContain('active')
       expect(toggle().hasAttribute('aria-description')).toBe(false)
+    })
+
+    it('tucks the editing buttons behind the lock, and slides them out when it is unlocked', () => {
+      const bar = (): HTMLElement => fixture.nativeElement.querySelector('.page-header-buttons > .btn-group')
+      const editing = () => [
+        '.config-editor-mode-button',
+        '.config-restore-button',
+        '.config-save-button',
+      ].map(selector => fixture.nativeElement.querySelector(selector) as HTMLButtonElement)
+
+      // One joined bar, with the lock at its right end for the others to slide out of
+      expect(bar().lastElementChild!.classList).toContain('config-lock-button')
+      expect(fixture.nativeElement.querySelectorAll('.page-header-buttons > .btn-group')).toHaveLength(1)
+
+      // Unlocked (as every case starts): all of them out and usable
+      for (const button of editing()) {
+        expect(button.classList).not.toContain('tucked')
+        expect(button.hasAttribute('inert')).toBe(false)
+      }
+
+      // Locked: still in the bar, so they can slide, but hidden and out of reach
+      component.toggleSecrets()
+      fixture.detectChanges()
+      for (const button of editing()) {
+        expect(button.classList).toContain('tucked')
+        expect(button.hasAttribute('inert')).toBe(true)
+      }
+    })
+
+    it('hides the Editor Mode tooltip while its menu is open, so it does not cover the menu', () => {
+      const element = fixture.debugElement.query(By.css('.config-editor-mode-button'))
+      const tip = element.injector.get(NgbTooltip)
+      // Shown by the hover just before the click. No fade, so it closes at once
+      tip.animation = false
+      tip.open()
+      expect(tip.isOpen()).toBe(true)
+
+      ;(element.nativeElement as HTMLButtonElement).click()
+      fixture.detectChanges()
+
+      expect(tip.isOpen()).toBe(false)
+      expect(tip.disableTooltip).toBe(true)
     })
 
     it('fails closed for incomplete edits and keeps those edits when revealed again', () => {
@@ -1395,6 +1441,28 @@ describe('ConfigEditorComponent', () => {
       expect(component.originalConfig()).toBe('')
     })
 
+    it('offers side by side only when the page is wide enough for Monaco to show two panes', () => {
+      // Below 900px Monaco shows the changes in line whatever the setting, so the button would do nothing
+      component.isMobile.set(false)
+      component.originalConfig.set('{ "the original": true }')
+      const page = fixture.nativeElement.firstElementChild as HTMLElement
+      const button = () => fixture.nativeElement.querySelector('.config-side-by-side-button')
+      const widen = (width: number) => {
+        Object.defineProperty(page, 'clientWidth', { configurable: true, value: width })
+        resizeObserved(page)
+        fixture.detectChanges()
+      }
+
+      widen(899)
+      expect(button()).toBeNull()
+
+      widen(900)
+      expect(button()).not.toBeNull()
+
+      widen(600)
+      expect(button()).toBeNull()
+    })
+
     it('puts the original config back when the restore is abandoned', async () => {
       component.originalConfig.set('{ "the original": true }')
       component.homebridgeConfig.set('{ "the backup": true }')
@@ -1403,6 +1471,17 @@ describe('ConfigEditorComponent', () => {
 
       expect(component.homebridgeConfig()).toBe('{ "the original": true }')
       expect(component.originalConfig()).toBe('')
+    })
+
+    it('goes straight back to the editor when the restore is abandoned, without opening the backup list again', async () => {
+      component.originalConfig.set('{ "the original": true }')
+      component.homebridgeConfig.set('{ "the backup": true }')
+      const opened = modal.opened.length
+
+      component.onCancelRestore()
+      await settleRestore()
+
+      expect(modal.opened.length).toBe(opened)
     })
 
     it('folds the diff back to one pane when the restore is abandoned', async () => {

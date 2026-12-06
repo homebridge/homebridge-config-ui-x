@@ -1,40 +1,30 @@
-<div class="flex-column d-flex align-items-stretch h-100">
+<div #page class="flex-column d-flex align-items-stretch h-100">
   <div class="row">
     <div class="col text-truncate">
       <h3 class="primary-text m-0 text-truncate">{{ 'menu.config_json_editor' | translate }}</h3>
     </div>
     <div class="col-auto text-end text-nowrap page-header-buttons">
-      <button
-        type="button"
-        class="btn btn-elegant waves-effect my-0"
-        container="body"
-        placement="bottom"
-        triggers="hover"
-        [class.me-2]="secretsRevealed()"
-        [disabled]="saveInProgress()"
-        [openDelay]="150"
-        [ngbTooltip]="(secretsRevealed() ? 'config.privacy.hide' : 'config.privacy.notice') | translate"
-        [attr.aria-label]="(secretsRevealed() ? 'config.privacy.hide' : 'config.privacy.reveal') | translate"
-        [attr.aria-description]="secretsRevealed() ? null : ('config.privacy.notice' | translate)"
-        (click)="toggleSecrets()"
-      >
-        <i
-          class="fas"
-          aria-hidden="true"
-          [class.fa-unlock]="!secretsRevealed()"
-          [class.fa-lock]="secretsRevealed()"
-        ></i>
-      </button>
-      @if (secretsRevealed()) {
-        <div ngbDropdown placement="bottom-end" class="d-none d-sm-inline-block me-2">
+      <!-- Only the lock shows until it is unlocked; the editing buttons then slide out of it -->
+      <div class="btn-group" role="group">
+        <div
+          ngbDropdown
+          placement="bottom-end"
+          class="btn-group d-none d-sm-inline-flex config-editor-mode-group"
+          role="group"
+          (openChange)="editorModeTip.close(); editorModeMenuOpen.set($event)"
+        >
           <button
+            #editorModeTip="ngbTooltip"
             id="hb-editor-mode-toggle"
             type="button"
-            class="btn btn-elegant my-0"
+            class="btn btn-elegant my-0 reveal-btn config-editor-mode-button"
             ngbDropdownToggle
             container="body"
             placement="bottom"
             triggers="hover"
+            [class.tucked]="!secretsRevealed()"
+            [attr.inert]="secretsRevealed() ? null : ''"
+            [disableTooltip]="editorModeMenuOpen()"
             [openDelay]="150"
             [ngbTooltip]="'config.editor_mode' | translate"
             [attr.aria-label]="'config.editor_mode' | translate"
@@ -79,43 +69,16 @@
             </button>
           </div>
         </div>
-        @if (originalConfig()) {
+        <!-- Only when there is room for two panes: on a narrower page Monaco shows the changes in line anyway -->
+        @if (!isMobile() && originalConfig() && roomForSideBySide()) {
           <button
             type="button"
-            class="btn btn-danger waves-effect my-0 me-2"
+            class="btn btn-elegant my-0 reveal-btn config-side-by-side-button"
             container="body"
             placement="bottom"
             triggers="hover"
-            [disabled]="saveInProgress()"
-            [openDelay]="150"
-            [ngbTooltip]="'form.button_cancel' | translate"
-            [attr.aria-label]="'form.button_cancel' | translate"
-            (click)="onCancelRestore()"
-          >
-            <i aria-hidden="true" class="fas fa-times"></i>
-          </button>
-        } @else {
-          <button
-            type="button"
-            class="btn btn-elegant waves-effect my-0 me-2"
-            container="body"
-            placement="bottom"
-            triggers="hover"
-            [openDelay]="150"
-            [attr.aria-label]="'form.button_restore' | translate"
-            [ngbTooltip]="'form.button_restore' | translate"
-            (click)="onRestore()"
-          >
-            <i aria-hidden="true" class="fas fa-history"></i>
-          </button>
-        }
-        @if (!isMobile() && originalConfig()) {
-          <button
-            type="button"
-            class="btn btn-elegant waves-effect my-0 me-2"
-            container="body"
-            placement="bottom"
-            triggers="hover"
+            [class.tucked]="!secretsRevealed()"
+            [attr.inert]="secretsRevealed() ? null : ''"
             [openDelay]="150"
             [attr.aria-label]="
               (renderSideBySide() ? 'config.restore.view_inline' : 'config.restore.view_side_by_side') | translate
@@ -133,12 +96,48 @@
             ></i>
           </button>
         }
+        @if (originalConfig()) {
+          <button
+            type="button"
+            class="btn btn-danger my-0 reveal-btn config-cancel-restore-button"
+            container="body"
+            placement="bottom"
+            triggers="hover"
+            [class.tucked]="!secretsRevealed()"
+            [attr.inert]="secretsRevealed() ? null : ''"
+            [disabled]="saveInProgress()"
+            [openDelay]="150"
+            [ngbTooltip]="'form.button_cancel' | translate"
+            [attr.aria-label]="'form.button_cancel' | translate"
+            (click)="onCancelRestore()"
+          >
+            <i aria-hidden="true" class="fas fa-times"></i>
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="btn btn-elegant my-0 reveal-btn config-restore-button"
+            container="body"
+            placement="bottom"
+            triggers="hover"
+            [class.tucked]="!secretsRevealed()"
+            [attr.inert]="secretsRevealed() ? null : ''"
+            [openDelay]="150"
+            [attr.aria-label]="'form.button_restore' | translate"
+            [ngbTooltip]="'form.button_restore' | translate"
+            (click)="onRestore()"
+          >
+            <i aria-hidden="true" class="fas fa-history"></i>
+          </button>
+        }
         <button
           type="button"
-          class="btn btn-elegant waves-effect my-0 me-0"
+          class="btn btn-elegant my-0 reveal-btn config-save-button"
           container="body"
           placement="bottom"
           triggers="hover"
+          [class.tucked]="!secretsRevealed()"
+          [attr.inert]="secretsRevealed() ? null : ''"
           [disabled]="saveInProgress()"
           [openDelay]="150"
           [ngbTooltip]="'form.button_save' | translate"
@@ -151,7 +150,31 @@
             <i aria-hidden="true" class="fas fa-circle-notch fa-spin"></i>
           }
         </button>
-      }
+        <button
+          #lockTip="ngbTooltip"
+          type="button"
+          class="btn btn-elegant my-0 me-0 layout-btn config-lock-button"
+          container="body"
+          placement="bottom"
+          triggers="hover"
+          [class.active]="secretsRevealed()"
+          [class.alone]="!secretsRevealed()"
+          [disabled]="saveInProgress()"
+          [openDelay]="150"
+          [ngbTooltip]="(secretsRevealed() ? 'config.privacy.hide' : 'config.privacy.notice') | translate"
+          [attr.aria-label]="(secretsRevealed() ? 'config.privacy.hide' : 'config.privacy.reveal') | translate"
+          [attr.aria-description]="secretsRevealed() ? null : ('config.privacy.notice' | translate)"
+          (click)="lockTip.close(); toggleSecrets()"
+        >
+          <i
+            class="fas"
+            aria-hidden="true"
+            [class.fa-unlock]="!secretsRevealed()"
+            [class.fa-lock]="secretsRevealed()"
+            [class.primary-text]="secretsRevealed()"
+          ></i>
+        </button>
+      </div>
     </div>
   </div>
 

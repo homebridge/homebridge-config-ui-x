@@ -28,3 +28,14 @@
   margin-right: 0.5rem;
   text-align: center;
 }
+
+// On a phone the Editor Mode menu is hidden, so the button after it starts the
+// JSON config header bar and needs its own rounded left corners back. Bootstrap
+// squares them because it still follows the hidden menu in the group.
+@media (max-width: 575.98px) {
+  .btn-group > .config-editor-mode-group + .btn {
+    border-top-left-radius: var(--bs-btn-border-radius);
+    border-bottom-left-radius: var(--bs-btn-border-radius);
+    margin-left: 0;
+  }
+}
