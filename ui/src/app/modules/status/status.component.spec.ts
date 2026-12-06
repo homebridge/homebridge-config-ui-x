@@ -16,7 +16,7 @@ import { WidgetControlComponent } from '@/app/modules/status/widget-control/widg
 import { WidgetReorderComponent } from '@/app/modules/status/widget-reorder/widget-reorder.component'
 import { WidgetVisibilityComponent } from '@/app/modules/status/widget-visibility/widget-visibility.component'
 import { AVAILABLE_WIDGETS } from '@/app/modules/status/widgets/widgets.component'
-import { fakeWs, locationReload, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
+import { expectOneLineHeader, fakeWs, locationReload, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -452,6 +452,17 @@ describe('statusComponent', () => {
       page.toggleLock()
       render()
       expect(lastFixture.nativeElement.querySelector('.widget-control-button')).not.toBeNull()
+    })
+
+    it('keeps the header buttons on one line, letting the title shrink instead', async () => {
+      // On a phone the buttons would otherwise drop onto a second line
+      await open({
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+      })
+
+      expectOneLineHeader(lastFixture.nativeElement)
     })
   })
 

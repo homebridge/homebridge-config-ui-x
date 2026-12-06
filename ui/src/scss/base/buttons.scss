@@ -72,6 +72,13 @@
   }
 }
 
+// The buttons beside a page's title sit a little tighter, so more of them fit
+// on one line on a phone
+.page-header-buttons .btn {
+  padding-left: 0.625rem;
+  padding-right: 0.625rem;
+}
+
 .btn-control {
   color: #000000;
   background-color: #f4f4f4;

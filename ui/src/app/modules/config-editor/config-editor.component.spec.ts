@@ -14,7 +14,7 @@ import { ChildBridgesService } from '@/app/core/utilities/child-bridges.service'
 import { MobileDetectService } from '@/app/core/utilities/mobile-detect.service'
 import { ConfigEditorComponent } from '@/app/modules/config-editor/config-editor.component'
 import { ConfigRestoreComponent } from '@/app/modules/config-editor/config-restore/config-restore.component'
-import { fakeApi, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
+import { expectOneLineHeader, fakeApi, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -137,6 +137,11 @@ describe('ConfigEditorComponent', () => {
 
   afterAll(() => {
     document.querySelector('.content')?.remove()
+  })
+
+  it('keeps the header buttons on one line, letting the title shrink instead', async () => {
+    // On a phone the buttons would otherwise drop onto a second line
+    expectOneLineHeader(fixture.nativeElement)
   })
 
   describe('secret privacy', () => {

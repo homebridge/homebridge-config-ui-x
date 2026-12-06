@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { getStoredToken, setStoredToken } from '@/app/core/auth/token-store'
 import { CONFIRM_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import {
+  expectOneLineHeader,
   fakeApi,
   fakeIoNamespace,
   fakeTerminals,
@@ -281,6 +282,27 @@ describe('testing toolkit', () => {
 
     it('gives each widget its own event subjects', () => {
       expect(makeWidget().$resizeEvent).not.toBe(makeWidget().$resizeEvent)
+    })
+  })
+
+  describe('expectOneLineHeader', () => {
+    /**
+     * A page title row with these classes.
+     * @param titleColumn - the classes on the title's column
+     * @param buttonColumn - the classes on the button column
+     */
+    function header(titleColumn: string, buttonColumn: string): HTMLElement {
+      const root = document.createElement('div')
+      root.innerHTML = `<div class="row"><div class="${titleColumn}"><h3 class="primary-text text-truncate">Logs</h3></div><div class="${buttonColumn}"><button>A</button></div></div>`
+      return root
+    }
+
+    it('passes a title that shrinks beside buttons that do not wrap', () => {
+      expect(() => expectOneLineHeader(header('col text-truncate', 'col-auto text-end text-nowrap page-header-buttons'))).not.toThrow()
+    })
+
+    it('fails the old half-and-half layout, where the buttons wrapped on a phone', () => {
+      expect(() => expectOneLineHeader(header('col-6', 'col-6 text-end'))).toThrow()
     })
   })
 })

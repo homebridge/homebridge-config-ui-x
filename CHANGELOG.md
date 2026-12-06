@@ -22,6 +22,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(plugins): prevent menu overflow (#3170) (@dnicolson)
 - feat(status): standardise status page submenu and move widget reorder into a modal
 - fix(plugins): standardise plugins page buttons
+- fix(ui): keep page header buttons on one line
 
 ### Other Changes
 

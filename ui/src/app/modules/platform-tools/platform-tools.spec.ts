@@ -13,7 +13,7 @@ import { ContainerRestartComponent } from '@/app/modules/platform-tools/docker/c
 import { StartupScriptComponent } from '@/app/modules/platform-tools/docker/startup-script/startup-script.component'
 import { RestartLinuxComponent } from '@/app/modules/platform-tools/linux/restart-linux/restart-linux.component'
 import { ShutdownLinuxComponent } from '@/app/modules/platform-tools/linux/shutdown-linux/shutdown-linux.component'
-import { fakeApi, fakeWs, makeSettings, toastrStub } from '@/testing'
+import { expectOneLineHeader, fakeApi, fakeWs, makeSettings, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -336,6 +336,13 @@ describe('the platform tools pages', () => {
   })
 
   describe('editing the container startup script', () => {
+    it('keeps the header buttons on one line, letting the title shrink instead', async () => {
+      // On a phone the Save button would otherwise drop onto a second line. The
+      // page is the only one on the document, as TestBed adds it there
+      await open(StartupScriptComponent)
+      expectOneLineHeader(document.body)
+    })
+
     let editorValue: string
 
     /**

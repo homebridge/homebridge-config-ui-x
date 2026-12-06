@@ -1,9 +1,9 @@
 <div class="row mb-3">
-  <div class="col-6">
-    <h3 class="primary-text m-0">{{ 'menu.label_status' | translate }}</h3>
+  <div class="col text-truncate">
+    <h3 class="primary-text m-0 text-truncate">{{ 'menu.label_status' | translate }}</h3>
   </div>
   @if (consoleStatus() === 'up' && isAdmin) {
-    <div class="col-6 text-end">
+    <div class="col-auto text-end text-nowrap page-header-buttons">
       <!-- Only Manage Layout shows until it is switched on; the edit buttons then slide out of it -->
       <div class="btn-group" role="group">
         @if (!page().phone) {
