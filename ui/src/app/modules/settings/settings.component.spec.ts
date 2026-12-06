@@ -20,7 +20,7 @@ import { ResetAllBridgesComponent } from '@/app/modules/settings/reset-all-bridg
 import { ResetIndividualBridgesComponent } from '@/app/modules/settings/reset-individual-bridges/reset-individual-bridges.component'
 import { SettingsComponent } from '@/app/modules/settings/settings.component'
 import { WallpaperComponent } from '@/app/modules/settings/wallpaper/wallpaper.component'
-import { fakeApi, locationReload, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
+import { expectOneLineHeader, fakeApi, locationReload, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -1588,6 +1588,11 @@ describe('SettingsComponent', () => {
         expect(component.isItemHidden('setting-linux-restart')).toBe(true)
       })
     })
+  })
+
+  it('keeps the header buttons on one line, letting the title shrink instead', async () => {
+    // On a phone the buttons would otherwise drop onto a second line
+    expectOneLineHeader(fixture.nativeElement)
   })
 
   describe('log out all devices', () => {

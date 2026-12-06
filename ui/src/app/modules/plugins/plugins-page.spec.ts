@@ -16,7 +16,7 @@ import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
 import { UpdateAllModalComponent } from '@/app/core/update-all/update-all-modal.component'
 import { PluginSupportComponent } from '@/app/modules/plugins/plugin-support/plugin-support.component'
 import { PluginsComponent } from '@/app/modules/plugins/plugins.component'
-import { cacheStub, fakeApi, fakeWs, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
+import { cacheStub, expectOneLineHeader, fakeApi, fakeWs, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -1227,7 +1227,7 @@ describe('the plugins page', () => {
      */
     function headerButton(label: string): HTMLButtonElement {
       return [
-        ...fixture.nativeElement.querySelectorAll('.col-6.text-end button'),
+        ...fixture.nativeElement.querySelectorAll('.col-auto.text-end button'),
       ]
         .find((button: HTMLButtonElement) => button.getAttribute('aria-label') === label) as HTMLButtonElement
     }
@@ -1295,6 +1295,17 @@ describe('the plugins page', () => {
       expect(headerButton('plugins.stats').closest('.btn-group')).toBe(group)
       expect(group!.querySelectorAll('button').length).toBe(2)
       expect(headerButton('support.title').closest('.btn-group')).toBeNull()
+    })
+
+    it('keeps the header buttons on one line, letting the title shrink instead', () => {
+      // On a phone the buttons would otherwise drop onto a second line
+      create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+
+      expectOneLineHeader(fixture.nativeElement)
     })
   })
 

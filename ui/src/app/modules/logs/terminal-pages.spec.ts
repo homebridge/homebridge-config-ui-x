@@ -11,7 +11,7 @@ import { TerminalNavigationGuardService } from '@/app/core/utilities/terminal-na
 import { TerminalService } from '@/app/core/utilities/terminal.service'
 import { LogsComponent } from '@/app/modules/logs/logs.component'
 import { TerminalComponent } from '@/app/modules/platform-tools/terminal/terminal.component'
-import { makeAuth, makeSettings, toastrStub } from '@/testing'
+import { expectOneLineHeader, makeAuth, makeSettings, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -350,6 +350,16 @@ describe('the terminal pages', () => {
       // reimplement either
       expect(log.downloadLogFile).toHaveBeenCalled()
       expect(log.truncateLogFile).toHaveBeenCalled()
+    })
+  })
+
+  describe('the header buttons', () => {
+    it('keeps the header buttons on one line, letting the title shrink instead', async () => {
+      // Four buttons did not fit beside the title on a phone, and the last one
+      // dropped onto a second line
+      const { fixture } = await open(LogsComponent)
+
+      expectOneLineHeader(fixture.nativeElement)
     })
   })
 

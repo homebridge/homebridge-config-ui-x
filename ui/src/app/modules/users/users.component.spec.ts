@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ADD_USER_MODAL_DATA, USER_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { UsersComponent } from '@/app/modules/users/users.component'
-import { fakeApi, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
+import { expectOneLineHeader, fakeApi, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -107,6 +107,13 @@ describe('usersComponent', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(console.error).mockClear()
+  })
+
+  it('keeps the header buttons on one line, letting the title shrink instead', () => {
+    // On a phone the buttons would otherwise drop onto a second line. The page
+    // is the only one on the document, as TestBed adds it there
+    create()
+    expectOneLineHeader(document.body)
   })
 
   describe('the list', () => {

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { AuthService } from '@/app/core/auth/auth.service'
 import { KioskDevicesService } from '@/app/modules/kiosk/kiosk-devices.service'
+import { expectOneLineHeader } from '@/testing'
 import { provideTestTranslate } from '@/testing/providers'
 
 import { TabletPairComponent } from './tablet-pair.component'
@@ -96,6 +97,11 @@ describe('usersTabletsComponent', () => {
     ]
       .find((entry: any) => entry.textContent.includes(label)) as HTMLButtonElement
   }
+
+  it('keeps the header buttons on one line, letting the title shrink instead', async () => {
+    // On a phone the buttons would otherwise drop onto a second line
+    expectOneLineHeader(fixture.nativeElement)
+  })
 
   it('lists each tablet with its scope label and pairing state', async () => {
     await settle()

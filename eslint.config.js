@@ -196,7 +196,17 @@ export default antfu(
       // `*.e2e-spec.ts`), and this repo titles describe blocks after the class
       // under test, so switch off the lowercase-title rule where it does apply
       'test/prefer-lowercase-title': 'off',
-      'test/expect-expect': 'error',
+      // Shared checks from `@/testing` count as assertions
+      'test/expect-expect': [
+        'error',
+        {
+          assertFunctionNames: [
+            'expect',
+            'assert',
+            'expectOneLineHeader',
+          ],
+        },
+      ],
       'test/no-commented-out-tests': 'error',
       'test/no-conditional-expect': 'error',
       'test/no-disabled-tests': 'warn',
