@@ -382,7 +382,7 @@
   "form.label_invalid_strict": "Asetuksia ei hyväksytty - ole hyvä ja tarkista tiedot ennen tallentamista.",
   "form.label_valid": "Asetukset hyväksytty.",
   "form.optional": "Optional",
-  "form.search": "Search...",
+  "form.search": "Search",
   "form.select.auto": "Automattinen (Käytä selaimen asetuksia)",
   "login.invalid_code": "The code entered is incorrect or has expired",
   "login.invalid_credentials": "Väärä käyttäjätunnus tai salasana",

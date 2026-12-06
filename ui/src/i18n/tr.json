@@ -382,7 +382,7 @@
   "form.label_invalid_strict": "Config validation failed - please review the form before saving.",
   "form.label_valid": "Config validation passed.",
   "form.optional": "Optional",
-  "form.search": "Search...",
+  "form.search": "Search",
   "form.select.auto": "Automatic (Use Browser Settings)",
   "login.invalid_code": "The code entered is incorrect or has expired",
   "login.invalid_credentials": "Geçersiz Kullanıcı Adı ve Parola",

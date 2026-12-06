@@ -382,7 +382,7 @@
   "form.label_invalid_strict": "Validasi konfigurasi gagal - harap tinjau formulir sebelum menyimpan.",
   "form.label_valid": "Validasi konfigurasi berhasil.",
   "form.optional": "Optional",
-  "form.search": "Search...",
+  "form.search": "Search",
   "form.select.auto": "Otomatis (Gunakan Pengaturan Peramban)",
   "login.invalid_code": "The code entered is incorrect or has expired",
   "login.invalid_credentials": "Nama Pengguna dan Kata Sandi Salah",

@@ -382,7 +382,7 @@
   "form.label_invalid_strict": "設定驗證失敗，請先檢查表單再儲存。",
   "form.label_valid": "設定驗證通過。",
   "form.optional": "選填",
-  "form.search": "搜尋……",
+  "form.search": "搜尋",
   "form.select.auto": "自動（使用瀏覽器設定）",
   "login.invalid_code": "輸入的驗證碼不正確或已過期",
   "login.invalid_credentials": "使用者名稱或密碼無效",

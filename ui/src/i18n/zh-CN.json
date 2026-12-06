@@ -382,7 +382,7 @@
   "form.label_invalid_strict": "配置验证失败 - 请在保存前检查表单。",
   "form.label_valid": "配置验证通过。",
   "form.optional": "Optional",
-  "form.search": "搜索...",
+  "form.search": "搜索",
   "form.select.auto": "自动（使用浏览器设置）",
   "login.invalid_code": "输入的代码不正确或已过期",
   "login.invalid_credentials": "无效的用户名或密码",

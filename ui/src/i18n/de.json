@@ -382,7 +382,7 @@
   "form.label_invalid_strict": "Konfigurationsüberprüfung fehlgeschlagen - bitte überprüfe alles vor dem Speichern.",
   "form.label_valid": "Konfigurationsüberprüfung bestanden.",
   "form.optional": "Optional",
-  "form.search": "Suchen...",
+  "form.search": "Suchen",
   "form.select.auto": "Automatisch (Browsereinstellungen verwenden)",
   "login.invalid_code": "Der eingegebene Code ist falsch oder abgelaufen",
   "login.invalid_credentials": "Ungültiger Benutzername und/oder Passwort",

@@ -382,7 +382,7 @@
   "form.label_invalid_strict": "Weryfikacja konfiguracji nie powiodła się - przejrzyj formularz przed zapisaniem.",
   "form.label_valid": "Weryfikacja konfiguracji pomyślna",
   "form.optional": "Optional",
-  "form.search": "Search...",
+  "form.search": "Search",
   "form.select.auto": "Automatycznie (użyj ustawień przeglądarki)",
   "login.invalid_code": "Wprowadzony kod jest nieprawidłowy lub wygasł.",
   "login.invalid_credentials": "Nieprawidłowa nazwa lub hasło użytkownika",
