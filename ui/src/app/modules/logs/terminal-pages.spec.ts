@@ -2,7 +2,9 @@ import type { FakeSettings } from '@/testing'
 
 import { signal } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
+import { By } from '@angular/platform-browser'
 import { provideRouter } from '@angular/router'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -366,6 +368,20 @@ describe('the terminal pages', () => {
       expect(fixture.nativeElement.querySelector('#logs-search-region')).not.toBeNull()
     })
 
+    it('closes the search tooltip when clicked, so it does not cover the search bar that opens under it', async () => {
+      const { fixture } = await open(LogsComponent)
+      const button = fixture.debugElement.query(By.css('.logs-search-button'))
+      const tip = button.injector.get(NgbTooltip)
+      // Shown by the hover just before the click. No fade, so it closes at once
+      tip.animation = false
+      tip.open()
+      expect(tip.isOpen()).toBe(true)
+
+      ;(button.nativeElement as HTMLButtonElement).click()
+
+      expect(tip.isOpen()).toBe(false)
+    })
+
     it('hands the download and truncate buttons to the service', async () => {
       const { page } = await open(LogsComponent)
 
@@ -504,6 +520,23 @@ describe('the terminal pages', () => {
       }
       // The full name is still there on hover when "…" cuts it short
       expect(items(fixture)[1].querySelector('.hb-menu-label')!.getAttribute('title')).toBe('Homebridge')
+    })
+
+    it('hides the filter tooltip while its menu is open, so it does not cover the menu', async () => {
+      const { fixture } = await open(LogsComponent, {
+        arrange: () => log.sources.set(['Homebridge', 'Kitchen']),
+      })
+      const tip = fixture.debugElement.query(By.css('#logs-sources-toggle')).injector.get(NgbTooltip)
+      // Shown by the hover just before the click. No fade, so it closes at once
+      tip.animation = false
+      tip.open()
+      expect(tip.isOpen()).toBe(true)
+
+      toggle(fixture).click()
+      fixture.detectChanges()
+
+      expect(tip.isOpen()).toBe(false)
+      expect(tip.disableTooltip).toBe(true)
     })
 
     it('keeps the menu open while sources are picked', async () => {

@@ -34,6 +34,7 @@
        tuck away with Add Room while Manage Layout is off -->
   <div class="btn-group" role="group" [attr.aria-label]="'accessories.toolbar.label' | translate">
     <button
+      #searchTip="ngbTooltip"
       type="button"
       class="btn btn-elegant my-0 reveal-btn accessories-search-button"
       container="body"
@@ -48,7 +49,7 @@
       [ngbTooltip]="'form.search' | translate"
       [attr.aria-label]="'form.search' | translate"
       [attr.aria-expanded]="searchOpen()"
-      (click)="searchToggle.emit()"
+      (click)="searchTip.close(); searchToggle.emit()"
     >
       <i aria-hidden="true" [class]="`fas fa-search${searchOpen() ? ' primary-text' : ''}`"></i>
     </button>

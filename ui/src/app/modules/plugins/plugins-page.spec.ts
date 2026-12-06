@@ -4,7 +4,9 @@ import type { ComponentFixture } from '@angular/core/testing'
 
 import { NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
+import { By } from '@angular/platform-browser'
 import { provideRouter, Router } from '@angular/router'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe } from '@ngx-translate/core'
 import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -128,7 +130,7 @@ describe('the plugins page', () => {
 
     TestBed.overrideComponent(PluginsComponent, {
       set: {
-        imports: [TranslatePipe],
+        imports: [TranslatePipe, NgbTooltip],
         schemas: [NO_ERRORS_SCHEMA],
       },
     })
@@ -958,6 +960,27 @@ describe('the plugins page', () => {
       fixture.detectChanges()
       expect(searchButton().hasAttribute('aria-controls')).toBe(false)
       expect(statsButton().getAttribute('aria-controls')).toBe('stats-header stats-iframe')
+    })
+
+    it('closes the search and stats tooltips when clicked, so they do not cover what opens under them', () => {
+      create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+      for (const selector of ['.plugins-search-button', '.plugins-stats-button']) {
+        const button = fixture.debugElement.query(By.css(selector))
+        const tip = button.injector.get(NgbTooltip)
+        // Shown by the hover just before the click. No fade, so it closes at once
+        tip.animation = false
+        tip.open()
+        expect(tip.isOpen()).toBe(true)
+
+        ;(button.nativeElement as HTMLButtonElement).click()
+        fixture.detectChanges()
+
+        expect(tip.isOpen()).toBe(false)
+      }
     })
 
     it('leaves the stats tab when it opens', () => {

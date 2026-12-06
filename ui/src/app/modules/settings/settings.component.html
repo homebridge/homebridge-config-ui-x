@@ -4,6 +4,7 @@
   </div>
   <div class="col-auto text-end text-nowrap page-header-buttons">
     <button
+      #searchTip="ngbTooltip"
       type="button"
       class="btn btn-elegant my-0 me-0 settings-search-button"
       container="body"
@@ -15,7 +16,7 @@
       [ngbTooltip]="'form.search' | translate"
       [attr.aria-label]="'form.search' | translate"
       [attr.aria-expanded]="showSearchBar()"
-      (click)="toggleSearch()"
+      (click)="searchTip.close(); toggleSearch()"
     >
       <i aria-hidden="true" [class]="`fas fa-search${showSearchBar() ? ' primary-text' : ''}`"></i>
     </button>

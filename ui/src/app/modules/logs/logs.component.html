@@ -7,6 +7,7 @@
       <!-- Search and Filter change what the log shows; Download and Clear act on the log file -->
       <div class="btn-group me-2" role="group">
         <button
+          #searchTip="ngbTooltip"
           type="button"
           class="btn btn-elegant my-0 logs-search-button"
           container="body"
@@ -18,12 +19,20 @@
           [ngbTooltip]="'form.search' | translate"
           [attr.aria-label]="'form.search' | translate"
           [attr.aria-expanded]="showSearchBar()"
-          (click)="showSearch()"
+          (click)="searchTip.close(); showSearch()"
         >
           <i aria-hidden="true" [class]="`fas fa-search${showSearchBar() ? ' primary-text' : ''}`"></i>
         </button>
-        <div ngbDropdown autoClose="outside" placement="bottom-end" class="btn-group" role="group">
+        <div
+          ngbDropdown
+          autoClose="outside"
+          placement="bottom-end"
+          class="btn-group"
+          role="group"
+          (openChange)="sourcesTip.close(); sourcesMenuOpen.set($event)"
+        >
           <button
+            #sourcesTip="ngbTooltip"
             id="logs-sources-toggle"
             type="button"
             class="btn btn-elegant my-0 position-relative"
@@ -32,6 +41,7 @@
             placement="bottom"
             triggers="hover"
             [class.active]="selectedCount() > 0"
+            [disableTooltip]="sourcesMenuOpen()"
             [openDelay]="150"
             [ngbTooltip]="
               (selectedCount() > 0 ? 'logs.filter_plugins_active' : 'logs.filter_plugins')

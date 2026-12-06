@@ -31,6 +31,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(ui): add tooltips to the settings, users and startup script header buttons
 - fix(config-editor): standardise json config page buttons
 - fix(ui): give the header dropdown menus one shared look
+- fix(ui): stop header button tooltips covering the menu or bar they open
 
 ### Other Changes
 

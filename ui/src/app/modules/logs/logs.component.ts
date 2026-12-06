@@ -53,6 +53,8 @@ export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate 
   public readonly selectedCount = computed(() => this.selectedSources().size)
 
   public readonly showSearchBar = signal(false)
+  /** Whether the plugin filter menu is open; its tooltip would cover the menu otherwise */
+  public readonly sourcesMenuOpen = signal(false)
   public readonly showExitButton = signal(false)
   public terminalTheme: 'light' | 'dark' = 'dark'
   public form = new FormGroup({
