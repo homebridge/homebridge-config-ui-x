@@ -1,10 +1,17 @@
+// The name takes the room that is left and is cut short with "…". Without
+// min-width: 0 a long name would not shrink, and would squeeze the icons instead
 .flex-child {
+  flex: 1 1 auto;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+// The HAP and Matter icons always sit side by side, at their full size
 .hb-status-icon {
+  flex: 0 0 auto;
+  white-space: nowrap;
   font-size: 20px;
 }
 

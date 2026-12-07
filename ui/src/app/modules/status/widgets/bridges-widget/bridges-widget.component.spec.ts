@@ -1,6 +1,6 @@
 import type { FakeApi, FakeIoNamespace, FakeSettings, FakeWs } from '@/testing'
 
-import { NO_ERRORS_SCHEMA } from '@angular/core'
+import { ApplicationRef, NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { TranslatePipe } from '@ngx-translate/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -142,6 +142,25 @@ describe('bridgesWidgetComponent', () => {
       // Sorted, because the server returns them in config order and the user
       // scans this list looking for one bridge
       expect(widget.childBridges().map(bridge => bridge.name)).toEqual(['Alpha', 'Zulu'])
+    })
+
+    it('cuts a long name short rather than squeezing the icons onto two lines', async () => {
+      await open({
+        bridges: [
+          makeBridge({ name: 'A Very Long Child Bridge Name That Does Not Fit' }),
+        ],
+      })
+      TestBed.inject(ApplicationRef).tick()
+
+      const row = document.querySelectorAll<HTMLElement>('.hb-status-row')[1]
+      const name = getComputedStyle(row.querySelector('.flex-child')!)
+      const icons = getComputedStyle(row.querySelector('.hb-status-icon')!)
+
+      // A flex item never shrinks below its text unless its min-width is 0
+      expect(name.minWidth).toBe('0px')
+      expect(name.textOverflow).toBe('ellipsis')
+      expect(icons.flexShrink).toBe('0')
+      expect(icons.whiteSpace).toBe('nowrap')
     })
 
     it('starts every bridge as not restarting', async () => {
