@@ -33,6 +33,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(ui): give the header dropdown menus one shared look
 - fix(ui): stop header button tooltips covering the menu or bar they open
 - fix(logs): remove the plugin filter count badge
+- fix(accessories): stop the filter and sort menus widening or zooming out the page
 
 ### Other Changes
 

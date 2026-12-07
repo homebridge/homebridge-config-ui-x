@@ -3,6 +3,7 @@ import type { ComponentFixture } from '@angular/core/testing'
 
 import { TestBed } from '@angular/core/testing'
 import { By } from '@angular/platform-browser'
+import { NgbDropdown } from '@ng-bootstrap/ng-bootstrap/dropdown'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslateService } from '@ngx-translate/core'
@@ -393,6 +394,26 @@ describe('accessoriesToolbarComponent', () => {
 
       expect(sortMenu().classList.contains('show')).toBe(true)
       expectCornerReset(sortMenu(), null)
+    })
+
+    it('spans the screen under the top bar on phones, like the filters panel', () => {
+      setup()
+      openSortMenu()
+
+      // Placed by itself, the menu stuck out past the right edge and the phone zoomed out
+      expect(sortMenu().classList.contains('accessories-phone-panel')).toBe(true)
+      expect(fixture.nativeElement.style.getPropertyValue('--accessories-menu-top')).toBe('0px')
+    })
+
+    it('opens both menus from the right edge of their button, so neither widens the page', () => {
+      setup()
+
+      // Tried first from the left edge, a menu sticks out past the right side of the
+      // screen while it is placed, and a tablet zooms out to fit the wider page
+      const placements = fixture.debugElement
+        .queryAll(By.directive(NgbDropdown))
+        .map(element => element.injector.get(NgbDropdown).placement)
+      expect(placements).toEqual(['bottom-end', 'bottom-end'])
     })
 
     it('shows Reset as an icon in the top right corner once grouping or sort changes', () => {

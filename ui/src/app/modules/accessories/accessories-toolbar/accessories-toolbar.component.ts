@@ -389,17 +389,16 @@ export class AccessoriesToolbarComponent {
   }
 
   /**
-   * On phones the Filters panel spans the viewport under the top bar. Record where the top bar ends
-   * when it opens, so the panel can be placed there.
+   * On phones the Filters and Group & Sort menus span the viewport under the top bar. Record where
+   * the top bar ends when one opens, so the menu can be placed there.
    */
-  public onFiltersOpenChange(open: boolean): void {
-    this.filtersOpen.set(open)
+  public placeMenuUnderHeader(open: boolean): void {
     if (!open) {
       return
     }
     const header = this.host.nativeElement.closest<HTMLElement>('.accessories-page-header')
     const bottom = header?.getBoundingClientRect().bottom ?? 0
-    this.host.nativeElement.style.setProperty('--accessories-filters-top', `${bottom}px`)
+    this.host.nativeElement.style.setProperty('--accessories-menu-top', `${bottom}px`)
   }
 
   /** Add or remove one value from a multi-select filter. Any selected value matches within a filter. */
