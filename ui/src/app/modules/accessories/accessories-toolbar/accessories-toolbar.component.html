@@ -58,10 +58,12 @@
       #filtersDropdown="ngbDropdown"
       ngbDropdown
       autoClose="outside"
-      placement="bottom-start bottom-end top-start"
+      placement="bottom-end"
       class="btn-group accessories-filters"
       role="group"
-      (openChange)="filtersTip.close(); onFiltersOpenChange($event); menuOpenChange.emit(menuOpen())"
+      (openChange)="
+        filtersTip.close(); filtersOpen.set($event); placeMenuUnderHeader($event); menuOpenChange.emit(menuOpen())
+      "
     >
       <button
         #filtersTip="ngbTooltip"
@@ -90,7 +92,7 @@
       </button>
       <div
         ngbDropdownMenu
-        class="hb-menu accessories-menu accessories-filters-menu p-0"
+        class="hb-menu accessories-menu accessories-filters-menu accessories-phone-panel p-0"
         role="dialog"
         [attr.aria-label]="'accessories.toolbar.filters' | translate"
       >
@@ -241,9 +243,12 @@
       #sortDropdown="ngbDropdown"
       ngbDropdown
       autoClose="outside"
+      placement="bottom-end"
       class="btn-group"
       role="group"
-      (openChange)="sortTip.close(); sortOpen.set($event); menuOpenChange.emit(menuOpen())"
+      (openChange)="
+        sortTip.close(); sortOpen.set($event); placeMenuUnderHeader($event); menuOpenChange.emit(menuOpen())
+      "
     >
       <button
         #sortTip="ngbTooltip"
@@ -265,7 +270,7 @@
       </button>
       <div
         ngbDropdownMenu
-        class="hb-menu accessories-menu accessories-sort-menu p-0"
+        class="hb-menu accessories-menu accessories-sort-menu accessories-phone-panel p-0"
         role="dialog"
         [attr.aria-label]="'accessories.toolbar.group_sort' | translate"
       >
