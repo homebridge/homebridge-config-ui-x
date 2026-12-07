@@ -35,6 +35,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(logs): remove the plugin filter count badge
 - fix(accessories): stop the filter and sort menus widening or zooming out the page
 - fix(status): keep the bridge status icons side by side when the name is long
+- fix(settings): line the port overview rows up on the left on small screens
 
 ### Other Changes
 
