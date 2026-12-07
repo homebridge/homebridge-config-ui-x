@@ -26,7 +26,7 @@
         <app-child-bridge-status-icons [bridge]="mainBridgeIconSource()" [serverRestarting]="isRestarting()" />
       </div>
       <div class="align-self-center flex-child px-2">{{ homebridgeStatus()?.name || 'Homebridge' }}</div>
-      <div class="grey-text ms-auto d-flex align-items-center" aria-hidden="true">
+      <div class="grey-text ms-auto d-flex align-items-center flex-shrink-0" aria-hidden="true">
         @if (homebridgeStatus()?.status !== 'pending' && !isRestarting() && isAdmin) {
           <i class="fas fa-power-off"></i>
         }
@@ -52,7 +52,7 @@
           <app-child-bridge-status-icons [bridge]="bridge" [serverRestarting]="isRestarting()" />
         </div>
         <div class="align-self-center flex-child px-2">{{ bridge.name }}</div>
-        <div class="grey-text ms-auto d-flex align-items-center" aria-hidden="true">
+        <div class="grey-text ms-auto d-flex align-items-center flex-shrink-0" aria-hidden="true">
           @if (bridge.status !== 'pending' && !bridge.restarting && !isRestarting() && isAdmin) {
             <i class="fas fa-power-off"></i>
           }
