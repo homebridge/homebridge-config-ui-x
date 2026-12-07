@@ -1,5 +1,6 @@
 import type { FakeApi, FakeSettings } from '@/testing'
 
+import { ApplicationRef } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -700,6 +701,34 @@ describe('settings modals', () => {
         'Ring',
       ])
       expect(modal.loading()).toBe(false)
+    })
+
+    it('lines its rows up on the left when they stack on a small screen', async () => {
+      api.respond('get', '/server/network/overview', {
+        entries: [
+          {
+            service: 'Homebridge',
+            port: 51826,
+            protocol: 'hap',
+            bridge: 'Homebridge',
+            status: 'ok',
+          },
+        ],
+        conflicts: [],
+      })
+      await open(PortOverviewModalComponent)
+      TestBed.inject(ApplicationRef).tick()
+
+      const rows = [
+        ...document.querySelectorAll<HTMLElement>('.list-group-item.flex-column'),
+      ]
+      expect(rows).toHaveLength(4)
+      for (const row of rows) {
+        // Stacked rows sit on the left, like the accessory info rows; side by side they centre vertically
+        expect(row.classList).toContain('align-items-start')
+        expect(row.classList).toContain('align-items-md-center')
+        expect(row.classList).not.toContain('align-items-center')
+      }
     })
 
     it('reports the ui under its product name', async () => {
