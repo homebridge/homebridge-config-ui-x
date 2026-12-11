@@ -1,6 +1,7 @@
 import type { HomebridgeServiceHelper } from '../../src/bin/hb-service.js'
 
 import { Buffer } from 'node:buffer'
+import { join } from 'node:path'
 import process from 'node:process'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,8 +10,11 @@ import { LinuxInstaller } from '../../src/bin/platforms/linux.js'
 import { getSignedByKeyring, parseDpkgOwner, setNodesourceMajorVersion } from '../../src/bin/platforms/nodesource.js'
 
 // In-memory apt config, so these tests never touch the real system
-const { files, execSync, execFileSync } = vi.hoisted(() => ({
+const { files, owners, execSync, execFileSync } = vi.hoisted(() => ({
   files: new Map<string, string>(),
+  // Owner uid of a folder, so the apt runtime owner check needs no real folder. Keys are made
+  // with join(), like the code under test, so they match on Windows too (\opt\homebridge\lib)
+  owners: new Map<string, number>(),
   execSync: vi.fn(),
   execFileSync: vi.fn(),
 }))
@@ -22,6 +26,18 @@ vi.mock('node:child_process', async importOriginal => ({
   execSync,
   execFileSync,
 }))
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return {
+    ...actual,
+    statSync: vi.fn((path: string, ...rest: any[]) => owners.has(path)
+      ? {
+          uid: owners.get(path),
+        }
+      : (actual.statSync as any)(path, ...rest)),
+  }
+})
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -133,6 +149,86 @@ describe('LinuxInstaller update-node', () => {
       execFileSync.mockImplementation(() => {
         throw new Error('no path found')
       })
+      const tarball = vi.spyOn(installer as any, 'updateNodeFromTarball').mockResolvedValue(undefined)
+
+      await installer.updateNodejs({ target: '22.22.2', rebuild: false })
+
+      expect(tarball).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('the apt runtime owner check', () => {
+    const originalExecPath = process.execPath
+    const originalGetuid = Object.getOwnPropertyDescriptor(process, 'getuid')
+    const names: Record<string, string> = { 999: 'homebridge', 1001: 'admin' }
+    const runAs = (uid: number) => Object.defineProperty(process, 'getuid', {
+      value: () => uid,
+      configurable: true,
+      writable: true,
+    })
+
+    beforeEach(() => {
+      files.clear()
+      owners.clear()
+      owners.set(join('/opt/homebridge', 'lib'), 999)
+      vi.stubEnv('HOMEBRIDGE_APT_PACKAGE', '1')
+      Object.defineProperty(process, 'execPath', { value: '/opt/homebridge/bin/node', configurable: true })
+      execSync.mockReset()
+      execFileSync.mockReset()
+      execFileSync.mockImplementation((command: string, args: string[]) => {
+        if (command === 'id' && names[args[1]]) {
+          return Buffer.from(`${names[args[1]]}\n`)
+        }
+        throw new Error(`unexpected ${command}`)
+      })
+    })
+
+    afterEach(() => {
+      Object.defineProperty(process, 'execPath', { value: originalExecPath, configurable: true })
+      if (originalGetuid) {
+        Object.defineProperty(process, 'getuid', originalGetuid)
+      } else {
+        delete (process as any).getuid
+      }
+    })
+
+    it('refuses to update node.js as a user that does not own the runtime', async () => {
+      runAs(1001)
+      const tarball = vi.spyOn(installer as any, 'updateNodeFromTarball').mockResolvedValue(undefined)
+
+      await expect(installer.updateNodejs({ target: '22.22.2', rebuild: false })).rejects.toThrow('process.exit(1)')
+
+      expect(tarball).not.toHaveBeenCalled()
+      expect(logger.error.mock.calls[0][0]).toContain(`"homebridge" user, which owns ${join('/opt/homebridge', 'lib')}. You are "admin"`)
+      expect(logger.error.mock.calls[2][0]).toContain('sudo hb-service')
+    })
+
+    it('updates node.js as the user that owns the runtime', async () => {
+      runAs(999)
+      const tarball = vi.spyOn(installer as any, 'updateNodeFromTarball').mockResolvedValue(undefined)
+
+      await installer.updateNodejs({ target: '22.22.2', rebuild: false })
+
+      expect(tarball).toHaveBeenCalledOnce()
+      expect(logger.error).not.toHaveBeenCalled()
+    })
+
+    it('refuses to rebuild as a user that does not own the runtime', async () => {
+      runAs(1001)
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      await installer.rebuild(true)
+
+      expect(execSync).not.toHaveBeenCalled()
+      expect(logger.error.mock.calls[0][0]).toContain('"homebridge" user')
+    })
+
+    it('leaves other installs alone', async () => {
+      vi.stubEnv('HOMEBRIDGE_APT_PACKAGE', '')
+      vi.stubEnv('HOMEBRIDGE_SYNOLOGY_PACKAGE', '')
+      runAs(0)
+      Object.defineProperty(process, 'execPath', { value: '/usr/local/bin/node', configurable: true })
+      owners.set(join('/usr/local', 'lib'), 1001)
       const tarball = vi.spyOn(installer as any, 'updateNodeFromTarball').mockResolvedValue(undefined)
 
       await installer.updateNodejs({ target: '22.22.2', rebuild: false })
