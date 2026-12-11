@@ -46,6 +46,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - ci: run the beta tests on fewer machines, with a validate result check (#3168)
 - fix(plugins): include exact npm keyword matches in single-word searches (#3162) (@llKoull)
 - chore(i18n): sync the language files and remove unused strings
+- fix(hb-service): stop update-node and rebuild running as the wrong user on the apt package
 
 ### Homebridge Dependencies
 

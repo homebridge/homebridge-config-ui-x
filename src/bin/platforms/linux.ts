@@ -190,6 +190,7 @@ export class LinuxInstaller extends BasePlatform {
       if (this.isPackage()) {
         // Must not run as root in package mode
         this.checkIsNotRoot()
+        this.checkOwnsAptRuntime(dirname(dirname(process.execPath)))
       } else {
         this.checkForRoot()
       }
@@ -295,6 +296,8 @@ export class LinuxInstaller extends BasePlatform {
       this.hbService.logger.error(`Cannot update Node.js on your system. Non-standard installation path detected: ${targetPath}`)
       process.exit(1)
     }
+
+    this.checkOwnsAptRuntime(targetPath)
 
     const hasNodesource = targetPath === '/usr' && (await pathExists(NODESOURCE_LIST) || await pathExists(NODESOURCE_SOURCES))
     if (hasNodesource && !this.is32BitArm()) {
@@ -666,6 +669,54 @@ export class LinuxInstaller extends BasePlatform {
       this.hbService.logger.error('ERROR: If you know what you are doing; you can override this by adding --allow-root')
       process.exit(1)
     }
+  }
+
+  /**
+   * In the apt package the service user owns the Node.js runtime and the UI in /opt/homebridge
+   * (the package hands them back before every start). Run as any other user, a Node.js update or
+   * a rebuild fails part way and leaves files behind that the service cannot replace.
+   * "sudo hb-service" goes through the package's wrapper, which switches to the right user, but
+   * another user's shell can still reach this script on its PATH (e.g. "su admin" from the
+   * Homebridge Terminal keeps /opt/homebridge/bin first).
+   * @param targetPath - the folder that holds bin/node, e.g. /opt/homebridge
+   */
+  private checkOwnsAptRuntime(targetPath: string) {
+    if (process.env.HOMEBRIDGE_APT_PACKAGE !== '1' || process.getuid() === 0) {
+      // Root has already been allowed or refused by checkIsNotRoot
+      return
+    }
+
+    const runtimePath = join(targetPath, 'lib')
+    let ownerUid: number
+    try {
+      ownerUid = statSync(runtimePath).uid
+    } catch (e) {
+      // Nothing there to check
+      return
+    }
+
+    if (ownerUid === process.getuid()) {
+      return
+    }
+
+    // The user name for a uid, or "uid 1001" when it has none
+    const nameOf = (uid: number) => {
+      try {
+        return execFileSync('id', [
+          '-nu',
+          String(uid),
+        ]).toString('utf8').trim() || `uid ${uid}`
+      } catch (e) {
+        return `uid ${uid}`
+      }
+    }
+    const owner = nameOf(ownerUid)
+    const current = nameOf(process.getuid())
+
+    this.hbService.logger.error(`ERROR: This command must be run as the "${owner}" user, which owns ${runtimePath}. You are "${current}".`)
+    this.hbService.logger.error('Run it from the Homebridge Terminal without switching user, or use sudo, which switches to that user for you.')
+    this.hbService.logger.error(`EXAMPLE: sudo hb-service ${this.hbService.action}`)
+    process.exit(1)
   }
 
   /**
