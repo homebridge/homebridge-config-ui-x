@@ -25,6 +25,11 @@ export default defineConfig({
     // the module, so adding an unrelated spec elsewhere could silently strip
     // the mock out of another one.
     isolate: true,
+    // Style files load as empty text in specs unless listed here. Only the
+    // ones a spec reads are let through, so the rest stay cheap to skip.
+    css: {
+      include: [/widget-toolbar\.scss/],
+    },
     // GitHub's shared runners can be several times slower than a local machine
     testTimeout: process.env.CI ? 20_000 : 5_000,
     server: {
