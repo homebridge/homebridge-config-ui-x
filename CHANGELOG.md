@@ -46,6 +46,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(accessories): drop the extra gap under the last control in accessory windows
 - fix(accessories): show the filter menu's show all and show fewer as menu rows
 - fix(ui): translate the labels and messages that were still written in english
+- fix(i18n): correct typos and grammar in the english strings
 
 ### Other Changes
 
