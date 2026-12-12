@@ -765,6 +765,8 @@ describe('SettingsComponent', () => {
 
       expect(api.callsTo('put', '/config-editor/matter')).toHaveLength(0)
       expect(component.matterPortIsInvalid()).toBe(true)
+      // In the user's language. The test translations show each key as it is
+      expect(toastr.error).toHaveBeenCalledWith('settings.matter.port_reserved', 'toast.title_error')
     })
 
     it.each([

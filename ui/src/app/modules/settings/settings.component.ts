@@ -2262,7 +2262,7 @@ export class SettingsComponent implements OnInit {
     // Check for reserved ports
     if ([5353, 8080, 8443].includes(value)) {
       this.matterPortIsInvalid.set(true)
-      this.$toastr.error('Port 5353, 8080, and 8443 are reserved and cannot be used', this.$translate.instant('toast.title_error'))
+      this.$toastr.error(this.$translate.instant('settings.matter.port_reserved'), this.$translate.instant('toast.title_error'))
       return
     }
 

@@ -68,10 +68,11 @@ describe('the small shared components', () => {
       expect(host.querySelector('.toast-title')?.getAttribute('aria-label')).toBeNull()
     })
 
-    it('keeps the close button labelled, since it has no visible text', () => {
+    it('keeps the close button labelled in the user\'s language, since it has no visible text', () => {
       const host = create('Plugin installed')
 
-      expect(host.querySelector('.toast-close-button')?.getAttribute('aria-label')).toBe('Close')
+      // The test translations show each key as it is
+      expect(host.querySelector('.toast-close-button')?.getAttribute('aria-label')).toBe('form.button_close')
     })
 
     it('hides the decorative cross from screen readers', () => {

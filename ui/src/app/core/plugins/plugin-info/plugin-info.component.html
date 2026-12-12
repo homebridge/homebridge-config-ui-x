@@ -10,7 +10,8 @@
     ></button>
   </div>
   <div class="modal-body text-center">
-    <img alt="Plugin Icon" class="mb-3 plugin-icon-card" [src]="pluginIcon()" (error)="handleIconError()" />
+    <!-- The plugin name is right under the icon, so the icon is left out for screen readers -->
+    <img alt="" class="mb-3 plugin-icon-card" [src]="pluginIcon()" (error)="handleIconError()" />
     <h4 class="mb-1">{{ plugin.displayName }}</h4>
     <p class="grey-text mb-0 font-monospace">{{ plugin.name }}</p>
     <p class="grey-text mb-1 font-monospace">&#64;{{ plugin.author }}</p>

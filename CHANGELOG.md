@@ -45,6 +45,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(accessories): make camera full screen work in an iphone home screen app
 - fix(accessories): drop the extra gap under the last control in accessory windows
 - fix(accessories): show the filter menu's show all and show fewer as menu rows
+- fix(ui): translate the labels and messages that were still written in english
 
 ### Other Changes
 
