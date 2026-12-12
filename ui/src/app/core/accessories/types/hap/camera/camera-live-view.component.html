@@ -1,5 +1,27 @@
 @if (supported()) {
-  <video #video class="w-100 bg-black rounded" autoplay playsinline muted></video>
+  <!-- The video stays in this frame when it fills the page, so the stream plays on without a break -->
+  <div
+    class="camera-live-frame"
+    [class.camera-live-filled]="filled()"
+    [attr.role]="filled() ? 'dialog' : null"
+    [attr.aria-modal]="filled() ? 'true' : null"
+    [attr.aria-label]="filled() ? ('accessories.live_view.fullscreen' | translate) : null"
+  >
+    <video #video class="w-100 bg-black rounded" autoplay playsinline muted></video>
+    @if (filled()) {
+      <!-- Focused when the video fills the page, so Escape closes it here -->
+      <button
+        #closeButton
+        type="button"
+        class="btn btn-elegant m-0 camera-live-close"
+        (click)="closeFilled()"
+        (keydown.escape)="onEscape($event)"
+      >
+        <i class="fas fa-compress me-1" aria-hidden="true"></i>
+        {{ 'form.button_close' | translate }}
+      </button>
+    }
+  </div>
 }
 <p
   class="small mt-2 mb-0"

@@ -189,4 +189,96 @@ describe('CameraLiveViewComponent', () => {
     expect(video.requestFullscreen).toHaveBeenCalledTimes(2)
     delete proto.requestFullscreen
   })
+
+  describe('full screen on an iPhone', () => {
+    let homeScreen: boolean
+
+    /** An iPhone: no standard full screen, only Safari's own video player */
+    function asIphone(options: { homeScreen: boolean }): any {
+      fixture.destroy()
+      homeScreen = options.homeScreen
+      Object.defineProperty(navigator, 'standalone', {
+        configurable: true,
+        get: () => homeScreen,
+      })
+      const proto = HTMLVideoElement.prototype as any
+      proto.webkitEnterFullscreen = vi.fn()
+      createFixture()
+      return fixture.nativeElement.querySelector('video')
+    }
+
+    function fullscreenButton(): HTMLButtonElement {
+      return Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
+        .find(b => b.textContent.includes('accessories.live_view.fullscreen'))!
+    }
+
+    function frame(): HTMLElement {
+      return fixture.nativeElement.querySelector('.camera-live-frame')
+    }
+
+    afterEach(() => {
+      delete (navigator as any).standalone
+      delete (HTMLVideoElement.prototype as any).webkitEnterFullscreen
+    })
+
+    it('opens Safari\'s own video player in Safari', () => {
+      const video = asIphone({ homeScreen: false })
+
+      fullscreenButton().click()
+      fixture.detectChanges()
+
+      expect(video.webkitEnterFullscreen).toHaveBeenCalledTimes(1)
+      expect(fixture.nativeElement.querySelector('.camera-live-filled')).toBeNull()
+    })
+
+    it('fills the page in a web app opened from the home screen, where Safari\'s player does not open', () => {
+      const video = asIphone({ homeScreen: true })
+
+      fullscreenButton().click()
+      fixture.detectChanges()
+
+      expect(video.webkitEnterFullscreen).not.toHaveBeenCalled()
+      expect(frame().classList).toContain('camera-live-filled')
+      // The same video element, so the stream plays on
+      expect(frame().querySelector('video')).toBe(video)
+
+      const close = frame().querySelector('.camera-live-close') as HTMLButtonElement
+      expect(close.textContent).toContain('form.button_close')
+      close.click()
+      fixture.detectChanges()
+      expect(frame().classList).not.toContain('camera-live-filled')
+      expect(frame().querySelector('.camera-live-close')).toBeNull()
+    })
+
+    it('closes the filled page with Escape, without the key reaching the camera window', () => {
+      asIphone({ homeScreen: true })
+      fullscreenButton().click()
+      fixture.detectChanges()
+
+      const reachedWindow = vi.fn()
+      fixture.nativeElement.addEventListener('keydown', reachedWindow)
+      frame().querySelector('.camera-live-close')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      fixture.detectChanges()
+
+      expect(frame().classList).not.toContain('camera-live-filled')
+      expect(reachedWindow).not.toHaveBeenCalled()
+    })
+  })
+
+  it('fills the page when the browser refuses to go full screen', async () => {
+    fixture.destroy()
+    const proto = HTMLVideoElement.prototype as any
+    proto.requestFullscreen = vi.fn(async () => {
+      throw new TypeError('not allowed')
+    })
+    createFixture()
+
+    fixture.componentInstance.fullscreen()
+    await Promise.resolve()
+    await Promise.resolve()
+    fixture.detectChanges()
+
+    expect(fixture.nativeElement.querySelector('.camera-live-frame').classList).toContain('camera-live-filled')
+    delete proto.requestFullscreen
+  })
 })
