@@ -47,6 +47,12 @@ export class SchemaFormComponent implements OnInit, OnDestroy {
     returnEmptyFields: false,
     setSchemaDefaults: true,
     autocomplete: false,
+    // ng-formworks shows one blank starter item in an empty list. Its tick boxes
+    // write false and its schema defaults fill in, so the "blank" item was saved
+    // as a junk entry and failed the item's required fields (#3194). An empty
+    // list now shows only its add button; a list with minItems still starts with
+    // that many items.
+    defaultWidgetOptions: { listItems: 0 },
   }
 
   private lastValidState: boolean | undefined = undefined
