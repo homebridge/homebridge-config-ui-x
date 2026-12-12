@@ -662,6 +662,35 @@ describe('accessoriesToolbarComponent', () => {
       toolbar.toggleExpanded('labels')
       expect(toolbar.visibleOptions(facet).length).toBe(10)
     })
+
+    it('shows Show all as a menu row like the options, with an arrow that turns when open', () => {
+      setup()
+      const many = Array.from({ length: 10 }, (_, index) => service(`item${index}`))
+      fixture.componentRef.setInput('rooms', [
+        { name: 'Hall', services: many },
+      ])
+      fixture.componentRef.setInput('labels', Object.fromEntries(many.map((entry, index) => [
+        entry.uniqueId,
+        [`L${index}`],
+      ])))
+      fixture.detectChanges()
+
+      const more = fixture.nativeElement.querySelector('.accessories-menu-more') as HTMLButtonElement
+      // A menu row, so it lines up with the options and the arrow keys reach it, not a small link
+      expect(more.classList).toContain('dropdown-item')
+      expect(more.classList).toContain('hb-menu-option')
+      expect(more.classList).not.toContain('btn-link')
+      expect(more.querySelector('.hb-menu-check .fa-chevron-down')).not.toBeNull()
+      expect(more.textContent).toContain('accessories.toolbar.show_all')
+      expect(more.getAttribute('aria-expanded')).toBe('false')
+
+      more.click()
+      fixture.detectChanges()
+
+      expect(more.textContent).toContain('accessories.toolbar.show_fewer')
+      expect(more.getAttribute('aria-expanded')).toBe('true')
+      expect(more.querySelector('.fa-chevron-down')!.classList).toContain('fa-rotate-180')
+    })
   })
 
   describe('the search button', () => {

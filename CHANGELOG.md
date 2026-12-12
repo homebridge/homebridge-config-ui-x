@@ -44,6 +44,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(accessories): keep the tile corner icons clear of the edge, as far in as from the top
 - fix(accessories): make camera full screen work in an iphone home screen app
 - fix(accessories): drop the extra gap under the last control in accessory windows
+- fix(accessories): show the filter menu's show all and show fewer as menu rows
 
 ### Other Changes
 

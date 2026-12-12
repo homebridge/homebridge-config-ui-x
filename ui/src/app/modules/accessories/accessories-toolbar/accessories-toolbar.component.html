@@ -184,17 +184,22 @@
                 }
               }
               @if (facet.options.length > 8) {
+                @let expanded = expandedFacets().has(facet.key);
+                <!-- A row like the options above, so it lines up with them and the arrow keys reach it.
+                     The arrow and colour match the other show-more controls in the UI -->
                 <button
                   type="button"
-                  class="btn btn-sm btn-link p-0 mt-1 ms-2 small"
+                  ngbDropdownItem
+                  class="hb-menu-option accessories-menu-option accessories-menu-more primary-text"
+                  [attr.aria-expanded]="expanded"
                   (click)="toggleExpanded(facet.key)"
                 >
-                  {{
-                    (expandedFacets().has(facet.key)
-                      ? 'accessories.toolbar.show_fewer'
-                      : 'accessories.toolbar.show_all'
-                    ) | translate
-                  }}
+                  <span class="hb-menu-check accessories-check" aria-hidden="true">
+                    <i class="fas fa-chevron-down" [class.fa-rotate-180]="expanded"></i>
+                  </span>
+                  <span class="hb-menu-label">{{
+                    (expanded ? 'accessories.toolbar.show_fewer' : 'accessories.toolbar.show_all') | translate
+                  }}</span>
                 </button>
               }
             </section>
