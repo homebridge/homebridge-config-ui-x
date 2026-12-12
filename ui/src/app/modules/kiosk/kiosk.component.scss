@@ -1,4 +1,6 @@
-// The kiosk page is its own full-screen layout: it sets its own colours, so it reads the same in either theme.
+// The kiosk page is its own full-screen layout, in the app's colours. The app's
+// dark mode is a class on <body>, not Bootstrap's colour mode, so the colours
+// follow that class rather than Bootstrap's --bs-body-bg, which stays light.
 :host {
   display: block;
   min-height: 100vh;
@@ -6,8 +8,13 @@
 
 .kiosk {
   min-height: 100vh;
-  background: var(--bs-body-bg, #111);
-  color: var(--bs-body-color, #eee);
+  background: #f4f4f4; // the app's page background
+  color: #212529;
+
+  :host-context(.dark-mode) & {
+    background: #000;
+    color: #fff;
+  }
   display: flex;
   flex-direction: column;
   user-select: none;
@@ -47,14 +54,14 @@
   flex: 0 0 auto;
 
   &.kiosk-connection-up {
-    background: #2ecc71;
+    background: #4caf50; // the app's green-text
   }
 }
 
 .kiosk-banner {
   padding: 0.5rem 1rem;
-  background: #f39c12;
-  color: #111;
+  background: var(--bs-warning);
+  color: #000;
   text-align: center;
   font-weight: 600;
 }
@@ -102,15 +109,22 @@
   display: flex;
   min-height: 7.5rem;
   border-radius: 1rem;
-  background: rgba(127, 127, 127, 0.14);
+  background: #e0e0e0; // an accessory tile, as on the Accessories page
   overflow: hidden;
 
-  &.kiosk-tile-on {
-    background: rgba(255, 193, 7, 0.22);
+  :host-context(.dark-mode) & {
+    background: #2b2b2b;
+  }
+
+  // On looks the same as an accessory tile that is on in the main app
+  &.kiosk-tile-on,
+  :host-context(.dark-mode) &.kiosk-tile-on {
+    background: #fff;
+    color: #000;
   }
 
   &.kiosk-tile-not-responding {
-    box-shadow: inset 0 0 0 2px #e74c3c;
+    box-shadow: inset 0 0 0 2px #d32f2f; // the app's red-text
   }
 
   &.kiosk-tile-locked {
@@ -202,10 +216,15 @@
   overflow-y: auto;
   padding: 1.25rem;
   border-radius: 1rem;
-  background: var(--bs-body-bg, #222);
-  color: var(--bs-body-color, #eee);
+  background: #fff; // the app's pop-up background
+  color: #212529;
   box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.5);
   user-select: auto;
+
+  :host-context(.dark-mode) & {
+    background: #242424;
+    color: #fff;
+  }
 }
 
 .kiosk-panel-title {
@@ -221,7 +240,6 @@
 }
 
 .kiosk-panel-error {
-  color: #e74c3c;
   margin: 0.5rem 0 0;
 }
 

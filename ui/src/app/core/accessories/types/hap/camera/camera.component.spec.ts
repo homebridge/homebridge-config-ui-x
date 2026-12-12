@@ -8,8 +8,8 @@ import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AccessoriesService } from '@/app/core/accessories/accessories.service'
-import { CameraLiveViewComponent } from '@/app/core/accessories/types/hap/camera/camera-live-view.component'
 import { CameraComponent } from '@/app/core/accessories/types/hap/camera/camera.component'
+import { CameraManageComponent } from '@/app/core/accessories/types/hap/camera/camera.manage.component'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { fakeApi } from '@/testing/fakes/api.fake'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
@@ -305,16 +305,28 @@ describe('CameraComponent clicks', () => {
     el.dispatchEvent(new MouseEvent('mouseup', { button: 0, detail: 1 }))
   }
 
-  it('opens the live view when the tile body is clicked', () => {
+  it('opens the control window, like the other tiles, when the tile body is clicked', () => {
     click(fixture.nativeElement.querySelector('.accessory-box'))
 
     expect(open).toHaveBeenCalledTimes(1)
     const [component, options] = open.mock.calls[0]
-    expect(component).toBe(CameraLiveViewComponent)
-    expect(options).toMatchObject({ size: 'xl', centered: true })
+    expect(component).toBe(CameraManageComponent)
+    expect(options).toMatchObject({ size: 'md', backdrop: 'static' })
   })
 
-  it('opens the live view even before characteristic control is ready', () => {
+  it('opens the same window on a long press, so there is only one', () => {
+    vi.useFakeTimers()
+    const box = fixture.nativeElement.querySelector('.accessory-box') as HTMLElement
+    box.dispatchEvent(new MouseEvent('mousedown', { button: 0, detail: 1 }))
+    vi.advanceTimersByTime(1_000)
+    box.dispatchEvent(new MouseEvent('mouseup', { button: 0, detail: 1 }))
+    vi.useRealTimers()
+
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(open.mock.calls[0][0]).toBe(CameraManageComponent)
+  })
+
+  it('opens the window even before characteristic control is ready', () => {
     fixture.componentRef.setInput('readyForControl', false)
     fixture.detectChanges()
 
@@ -395,12 +407,12 @@ describe('CameraComponent with camera views turned off', () => {
     expect(fixture.nativeElement.querySelector('.accessory-svg')).not.toBeNull()
   })
 
-  it('opens the accessory info instead of the live view when clicked', () => {
+  it('still opens the control window when clicked, which then leaves out the live video', () => {
     const el = fixture.nativeElement.querySelector('.accessory-box') as HTMLElement
     el.dispatchEvent(new MouseEvent('mousedown', { button: 0, detail: 1 }))
     el.dispatchEvent(new MouseEvent('mouseup', { button: 0, detail: 1 }))
 
-    expect(open).not.toHaveBeenCalled()
-    expect(accessories.showAccessoryInformation).toHaveBeenCalledWith(expect.objectContaining({ uniqueId: 'camera-1' }))
+    expect(open.mock.calls[0][0]).toBe(CameraManageComponent)
+    expect(accessories.showAccessoryInformation).not.toHaveBeenCalled()
   })
 })

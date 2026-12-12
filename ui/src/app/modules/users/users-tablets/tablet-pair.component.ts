@@ -25,6 +25,7 @@ export function pairingUrl(code: string): string {
   ],
   standalone: true,
   templateUrl: './tablet-pair.component.html',
+  styleUrl: './tablet-pair.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TabletPairComponent implements OnInit {
@@ -44,7 +45,7 @@ export class TabletPairComponent implements OnInit {
   protected readonly remainingMs = computed(() => {
     const pairing = this.pairing()
     return pairing
-      ? Math.max(0, Date.parse(pairing.expiresAt) - this.now())
+      ? Math.max(0, pairing.expiresAt - this.now())
       : 0
   })
 

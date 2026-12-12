@@ -7,26 +7,18 @@ import {
   computed,
   ElementRef,
   inject,
-  InjectionToken,
+  input,
   signal,
   viewChild,
 } from '@angular/core'
-import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslatePipe } from '@ngx-translate/core'
 
 import { CameraStreamService } from '@/app/core/accessories/camera-stream.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
 
-export interface CameraLiveViewData {
-  uniqueId: string
-  name: string
-}
-
-export const CAMERA_LIVE_VIEW_DATA = new InjectionToken<CameraLiveViewData>('CAMERA_LIVE_VIEW_DATA')
-
 /**
- * The "Live view" window of a camera tile: plays the camera's live video over WebRTC. The
- * stream belongs to this window, so it stops when the window closes.
+ * The live video at the top of a camera's control window, played over WebRTC. The stream
+ * belongs to this view, so it stops when the window closes.
  */
 @Component({
   selector: 'app-camera-live-view',
@@ -39,14 +31,14 @@ export const CAMERA_LIVE_VIEW_DATA = new InjectionToken<CameraLiveViewData>('CAM
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CameraLiveViewComponent implements AfterViewInit {
-  private data = inject(CAMERA_LIVE_VIEW_DATA)
-  private activeModal = inject(NgbActiveModal)
   private stream = inject(CameraStreamService)
   private $settings = inject(SettingsService)
 
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video')
 
-  public readonly name = this.data.name
+  /** The camera's unique id, which the stream is asked for */
+  public readonly uniqueId = input.required<string>()
+
   public readonly state = this.stream.state
   public readonly audio = this.stream.audio
   public readonly transcoded = this.stream.transcoded
@@ -67,7 +59,7 @@ export class CameraLiveViewComponent implements AfterViewInit {
       // The template's muted attribute does not set the property, so the sound would play until the user turned it off
       video.nativeElement.muted = true
       this.stream.debug = !!this.$settings.env.accessoryControl?.debug
-      void this.stream.start(this.data.uniqueId, video.nativeElement)
+      void this.stream.start(this.uniqueId(), video.nativeElement)
     }
   }
 
@@ -100,10 +92,6 @@ export class CameraLiveViewComponent implements AfterViewInit {
     } else if (typeof video.webkitEnterFullscreen === 'function') {
       video.webkitEnterFullscreen()
     }
-  }
-
-  public dismiss(): void {
-    this.activeModal.dismiss()
   }
 }
 

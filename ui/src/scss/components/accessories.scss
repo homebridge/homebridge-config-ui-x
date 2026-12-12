@@ -123,6 +123,10 @@
     cursor: pointer;
     float: right;
     position: absolute;
+    // Above the tile, like the status icons: the button comes before the tile,
+    // so a tile that is itself positioned (the camera tile is, for its snapshot)
+    // would otherwise be drawn over it and hide it
+    z-index: 2;
     top: 25px;
     right: 15px;
     padding: 10px;
@@ -242,33 +246,6 @@
       &:active,
       &:hover {
         opacity: 1;
-      }
-    }
-  }
-
-  // A camera tile with a snapshot: the photo is painted over the menu button
-  // that sits before it, so the button is lifted above it, and drawn white on a
-  // dark disc so it reads on any picture. The tile is the next sibling.
-  .manage-accessory-button:has(~ * .on-snapshot) {
-    z-index: 2;
-    opacity: 1;
-    background: rgba(0, 0, 0, 0.35);
-    border-radius: 50%;
-
-    i {
-      color: #fff !important;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
-    }
-
-    @media (hover: hover) {
-      &:hover,
-      &:active {
-        opacity: 1;
-        background: rgba(0, 0, 0, 0.5);
-
-        i {
-          color: #fff !important;
-        }
       }
     }
   }

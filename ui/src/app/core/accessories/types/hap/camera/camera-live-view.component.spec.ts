@@ -3,11 +3,10 @@ import type { ComponentFixture } from '@angular/core/testing'
 
 import { signal } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
-import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CameraStreamService } from '@/app/core/accessories/camera-stream.service'
-import { CAMERA_LIVE_VIEW_DATA, CameraLiveViewComponent } from '@/app/core/accessories/types/hap/camera/camera-live-view.component'
+import { CameraLiveViewComponent } from '@/app/core/accessories/types/hap/camera/camera-live-view.component'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { provideTestTranslate } from '@/testing/providers'
 
@@ -20,7 +19,6 @@ describe('CameraLiveViewComponent', () => {
   let details: ReturnType<typeof signal<string | undefined>>
   let settingsEnv: { accessoryControl?: { debug?: boolean } }
   let stream: { details: typeof details, debug: boolean, state: typeof state, audio: typeof audio, transcoded: typeof transcoded, direct: typeof direct, start: ReturnType<typeof vi.fn>, stop: ReturnType<typeof vi.fn> }
-  let activeModal: { dismiss: ReturnType<typeof vi.fn> }
 
   beforeEach(() => {
     state = signal<CameraStreamState>({ status: 'connecting' })
@@ -39,19 +37,11 @@ describe('CameraLiveViewComponent', () => {
       start: vi.fn(async () => {}),
       stop: vi.fn(async () => {}),
     }
-    activeModal = {
-      dismiss: vi.fn(),
-    }
 
     TestBed.configureTestingModule({
       imports: [CameraLiveViewComponent],
       providers: [
         provideTestTranslate(),
-        {
-          provide: CAMERA_LIVE_VIEW_DATA,
-          useValue: { uniqueId: 'camera-1', name: 'Front Door' },
-        },
-        { provide: NgbActiveModal, useValue: activeModal },
         {
           provide: SettingsService,
           useValue: { env: settingsEnv },
@@ -71,6 +61,7 @@ describe('CameraLiveViewComponent', () => {
 
   function createFixture() {
     fixture = TestBed.createComponent(CameraLiveViewComponent)
+    fixture.componentRef.setInput('uniqueId', 'camera-1')
     fixture.detectChanges()
   }
 
@@ -82,14 +73,13 @@ describe('CameraLiveViewComponent', () => {
     return (fixture.nativeElement.querySelector('[role="status"]') as HTMLElement).textContent.trim()
   }
 
-  it('starts the stream in its video element with the camera name as title', () => {
+  it('starts the stream for the camera in its video element', () => {
     const video = fixture.nativeElement.querySelector('video') as HTMLVideoElement
 
     expect(stream.start).toHaveBeenCalledWith('camera-1', video)
     expect(video.hasAttribute('autoplay')).toBe(true)
     expect(video.hasAttribute('playsinline')).toBe(true)
     expect(video.hasAttribute('muted')).toBe(true)
-    expect(fixture.nativeElement.querySelector('.modal-title').textContent.trim()).toBe('Front Door')
     expect(statusText()).toBe('accessories.live_view.connecting')
   })
 
@@ -121,7 +111,7 @@ describe('CameraLiveViewComponent', () => {
   })
 
   function soundButton(): HTMLButtonElement | null {
-    return fixture.nativeElement.querySelector('.modal-footer button[aria-pressed]')
+    return fixture.nativeElement.querySelector('button[aria-pressed]')
   }
 
   it('shows no sound button when the camera has no audio', () => {
@@ -163,13 +153,6 @@ describe('CameraLiveViewComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('accessories.live_view.direct')
   })
 
-  it('closes the window from the Close button and the header', () => {
-    const buttons = fixture.nativeElement.querySelectorAll('button')
-    Array.from<HTMLButtonElement>(buttons).forEach(button => button.click())
-
-    expect(activeModal.dismiss).toHaveBeenCalledTimes(buttons.length)
-  })
-
   it('sets the stream debug flag from the accessory control setting before it starts', () => {
     fixture.destroy()
     settingsEnv.accessoryControl = { debug: true }
@@ -199,7 +182,7 @@ describe('CameraLiveViewComponent', () => {
     fixture.componentInstance.fullscreen()
     expect(video.requestFullscreen).toHaveBeenCalledTimes(1)
 
-    const button = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('.modal-footer button'))
+    const button = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
       .find(b => b.textContent.includes('accessories.live_view.fullscreen'))
     expect(button).toBeDefined()
     button!.click()

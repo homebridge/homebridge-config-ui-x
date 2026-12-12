@@ -2,6 +2,7 @@ import type { KioskDevice } from '@/app/modules/kiosk/kiosk-devices.service'
 
 import { ChangeDetectionStrategy, Component, createEnvironmentInjector, DestroyRef, EnvironmentInjector, inject, OnInit, signal } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { ToastrService } from 'ngx-toastr'
 
@@ -16,6 +17,7 @@ import { TabletEditComponent } from '@/app/modules/users/users-tablets/tablet-ed
 @Component({
   selector: 'app-users-tablets',
   imports: [
+    NgbTooltip,
     TranslatePipe,
   ],
   standalone: true,
