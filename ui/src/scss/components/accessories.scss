@@ -127,15 +127,18 @@
     // so a tile that is itself positioned (the camera tile is, for its snapshot)
     // would otherwise be drawn over it and hide it
     z-index: 2;
+    // The icon sits as far in from the tile's right edge as from its top. The
+    // line the icon sits on is taller than the icon, which adds 4px above it,
+    // so the button is 4px further from the right than from the top
     top: 25px;
-    right: 15px;
+    right: 19px;
     padding: 10px;
     background: none;
     border: 0;
 
     @media (max-width: 575px) {
       top: 5px !important;
-      right: 5px !important;
+      right: 9px !important;
       padding: 7px;
     }
 
@@ -157,10 +160,12 @@
   .manage-accessory-button {
     opacity: 0;
 
+    // The icons keep Font Awesome's own width of 1.25em. A narrower box lets a
+    // wide icon, such as the battery or the crossed-out eye, spill past its
+    // right side, towards the tile's edge.
     .accessory-hidden-icon,
     .accessory-hidden-hover-icon {
       display: inline-block;
-      width: 1em;
       text-align: center;
     }
 
@@ -180,7 +185,6 @@
 
       i {
         display: inline-block;
-        width: 1em;
         text-align: center;
         animation: accessory-status-icon-in 0.2s ease-out;
 
@@ -197,7 +201,6 @@
 
     .accessory-status-hover-icon {
       display: none;
-      width: 1em;
       text-align: center;
     }
 

@@ -41,6 +41,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(ui): stop an empty plugin settings list saving a blank item (#3194)
 - fix(accessories): match the camera, kiosk and tablet screens to the rest of the ui
 - feat(accessories): fold a room or group by clicking its name, as well as its arrow
+- fix(accessories): keep the tile corner icons clear of the edge, as far in as from the top
 
 ### Other Changes
 
