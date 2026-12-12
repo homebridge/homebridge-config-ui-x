@@ -37,6 +37,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(status): keep the bridge status icons side by side when the name is long
 - fix(settings): line the port overview rows up on the left on small screens
 - fix(status): keep widget title icons at the right edge on phones when manage layout is off
+- fix(plugins): open the plugin menu beside its button on iphone, not higher up the page
 
 ### Other Changes
 
