@@ -32,6 +32,8 @@ export const ACCESSORY_MANAGE_MODAL_DATA = new InjectionToken<AccessoryManageMod
   selector: 'app-base-manage',
   template: '',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Every control window inherits this, so the shared styles can find them all
+  host: { class: 'accessory-manage' },
 })
 export abstract class BaseManageComponent implements OnInit {
   protected destroyRef = inject(DestroyRef)

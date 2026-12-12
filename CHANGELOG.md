@@ -43,6 +43,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(accessories): fold a room or group by clicking its name, as well as its arrow
 - fix(accessories): keep the tile corner icons clear of the edge, as far in as from the top
 - fix(accessories): make camera full screen work in an iphone home screen app
+- fix(accessories): drop the extra gap under the last control in accessory windows
 
 ### Other Changes
 
