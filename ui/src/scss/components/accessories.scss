@@ -326,3 +326,10 @@
     color: var(--bs-danger) !important;
   }
 }
+
+// An accessory's control window ends at its own padding, whichever control comes
+// last. Many controls show only for some accessories, so a bottom margin on any
+// of them would add a gap under the window's content when it ended up last
+.accessory-manage .modal-body > :last-child {
+  margin-bottom: 0 !important;
+}
