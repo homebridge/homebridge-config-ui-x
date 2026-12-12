@@ -39,7 +39,8 @@ export interface KioskDeviceInput {
 
 export interface PairingCode {
   code: string
-  expiresAt: string
+  /** When the code stops working, in milliseconds since 1970, as the server sends it */
+  expiresAt: number
 }
 
 /**

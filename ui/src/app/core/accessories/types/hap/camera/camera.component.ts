@@ -20,7 +20,6 @@ import { filter } from 'rxjs'
 import { ServiceTypeX } from '@/app/core/accessories/accessories.interfaces'
 import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { ACCESSORY_MANAGE_MODAL_DATA } from '@/app/core/accessories/types/base-manage.component'
-import { CAMERA_LIVE_VIEW_DATA, CameraLiveViewComponent } from '@/app/core/accessories/types/hap/camera/camera-live-view.component'
 import { cameraPart } from '@/app/core/accessories/types/hap/camera/camera-parts'
 import { CameraManageComponent } from '@/app/core/accessories/types/hap/camera/camera.manage.component'
 import { ApiService } from '@/app/core/communication/api.service'
@@ -76,6 +75,7 @@ export class CameraComponent implements OnInit, AfterViewInit {
   private observer?: IntersectionObserver
 
   public readonly service = input.required<ServiceTypeX>()
+  /** Passed to every tile; the camera's window does not wait for it */
   public readonly readyForControl = input<boolean>(false)
 
   /** HomeKit requires a video doorbell to have a Doorbell service; a plain camera has none */
@@ -218,41 +218,12 @@ export class CameraComponent implements OnInit, AfterViewInit {
     this.snapshotUrl.set(url)
   }
 
-  /** A tap opens the live view, or the accessory's info when the option is off */
+  /**
+   * A tap or a long press opens the camera's one control window: its live video, motion sensor,
+   * microphone and speaker. The live video uses its own stream, so the window opens before
+   * characteristic control is ready.
+   */
   public onClick() {
-    if (!this.cameraViewsEnabled) {
-      void this.$accessories.showAccessoryInformation(this.service())
-      return
-    }
-
-    // Live view uses its own stream, so it does not wait for characteristic control to be ready
-    const modalInjector = createEnvironmentInjector(
-      [
-        {
-          provide: CAMERA_LIVE_VIEW_DATA,
-          useValue: {
-            uniqueId: this.service().uniqueId ?? '',
-            name: (this.service().customName || this.service().serviceName || '').trim(),
-          },
-        },
-      ],
-      this.injector,
-    )
-
-    this.$modal.open(CameraLiveViewComponent, {
-      size: 'xl',
-      centered: true,
-      backdrop: 'static',
-      injector: modalInjector,
-    })
-  }
-
-  /** A long press opens the camera's manage window: its motion sensor, microphone and speaker */
-  public openManage() {
-    if (!this.readyForControl()) {
-      return
-    }
-
     const modalInjector = createEnvironmentInjector(
       [
         {

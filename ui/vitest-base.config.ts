@@ -28,7 +28,12 @@ export default defineConfig({
     // Style files load as empty text in specs unless listed here. Only the
     // ones a spec reads are let through, so the rest stay cheap to skip.
     css: {
-      include: [/widget-toolbar\.scss/],
+      include: [
+        /widget-toolbar\.scss/,
+        /accessories\.scss/,
+        /camera\.component\.scss/,
+        /kiosk\.component\.scss/,
+      ],
     },
     // GitHub's shared runners can be several times slower than a local machine
     testTimeout: process.env.CI ? 20_000 : 5_000,

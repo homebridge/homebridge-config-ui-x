@@ -1,49 +1,30 @@
-<div class="modal-content">
-  <div class="modal-header">
-    <div>
-      <p class="grey-text small mb-0">{{ 'accessories.live_view.title' | translate }}</p>
-      <h5 class="modal-title">{{ name }}</h5>
-    </div>
-    <button
-      type="button"
-      class="btn-close"
-      [attr.aria-label]="'form.button_close' | translate"
-      (click)="dismiss()"
-    ></button>
-  </div>
-  <div class="modal-body">
-    @if (supported()) {
-      <video #video class="w-100 bg-black rounded" autoplay playsinline muted></video>
-    }
-    <p
-      class="mt-3 mb-0"
-      role="status"
-      aria-live="polite"
-      [class.red-text]="state().status === 'error'"
-      [class.grey-text]="state().status !== 'error'"
-    >
-      {{ status().key | translate: status().params }}
-    </p>
-    @if (supported() && transcoded()) {
-      <p class="grey-text small mt-1 mb-0">{{ 'accessories.live_view.transcoded' | translate }}</p>
-    }
-    @if (supported() && direct(); as tier) {
-      <p class="grey-text small mt-1 mb-0">
-        {{ 'accessories.live_view.direct' | translate: { size: `${tier.width}×${tier.height}` } }}
-      </p>
-    }
-    @if (supported() && details(); as info) {
-      <p class="grey-text small mt-1 mb-0 font-monospace">{{ info }}</p>
-    }
-  </div>
-  <div class="modal-footer">
-    @if (supported() && audio()) {
-      <button
-        type="button"
-        class="btn btn-outline-secondary me-auto"
-        [attr.aria-pressed]="unmuted()"
-        (click)="toggleSound()"
-      >
+@if (supported()) {
+  <video #video class="w-100 bg-black rounded" autoplay playsinline muted></video>
+}
+<p
+  class="small mt-2 mb-0"
+  role="status"
+  aria-live="polite"
+  [class.red-text]="state().status === 'error'"
+  [class.grey-text]="state().status !== 'error'"
+>
+  {{ status().key | translate: status().params }}
+</p>
+@if (supported() && transcoded()) {
+  <p class="grey-text small mt-1 mb-0">{{ 'accessories.live_view.transcoded' | translate }}</p>
+}
+@if (supported() && direct(); as tier) {
+  <p class="grey-text small mt-1 mb-0">
+    {{ 'accessories.live_view.direct' | translate: { size: `${tier.width}×${tier.height}` } }}
+  </p>
+}
+@if (supported() && details(); as info) {
+  <p class="grey-text small mt-1 mb-0 font-monospace">{{ info }}</p>
+}
+@if (supported() && (audio() || canFullscreen())) {
+  <div class="d-flex justify-content-center gap-2 mt-3">
+    @if (audio()) {
+      <button type="button" class="btn btn-elegant m-0" [attr.aria-pressed]="unmuted()" (click)="toggleSound()">
         <i
           class="fas me-1"
           aria-hidden="true"
@@ -53,14 +34,11 @@
         {{ 'accessories.live_view.sound' | translate }}
       </button>
     }
-    @if (supported() && canFullscreen()) {
-      <button type="button" class="btn btn-outline-secondary" (click)="fullscreen()">
+    @if (canFullscreen()) {
+      <button type="button" class="btn btn-elegant m-0" (click)="fullscreen()">
         <i class="fas fa-expand me-1" aria-hidden="true"></i>
         {{ 'accessories.live_view.fullscreen' | translate }}
       </button>
     }
-    <button type="button" class="btn btn-secondary" (click)="dismiss()">
-      {{ 'form.button_close' | translate }}
-    </button>
   </div>
-</div>
+}

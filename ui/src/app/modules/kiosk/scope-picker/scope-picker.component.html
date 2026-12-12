@@ -5,9 +5,9 @@
       @for (room of rooms(); track room) {
         <button
           type="button"
-          class="btn btn-sm rounded-pill"
+          class="btn btn-sm m-0"
           [class.btn-primary]="isPicked('rooms', room)"
-          [class.btn-outline-secondary]="!isPicked('rooms', room)"
+          [class.btn-elegant]="!isPicked('rooms', room)"
           [attr.aria-pressed]="isPicked('rooms', room)"
           (click)="toggleRoom(room)"
         >
@@ -22,9 +22,9 @@
       @for (category of categories; track category) {
         <button
           type="button"
-          class="btn btn-sm rounded-pill"
+          class="btn btn-sm m-0"
           [class.btn-primary]="isPicked('categories', category)"
-          [class.btn-outline-secondary]="!isPicked('categories', category)"
+          [class.btn-elegant]="!isPicked('categories', category)"
           [attr.aria-pressed]="isPicked('categories', category)"
           (click)="toggleCategory(category)"
         >
@@ -38,9 +38,9 @@
           @for (subcategory of subcategoriesFor(category); track subcategory) {
             <button
               type="button"
-              class="btn btn-sm rounded-pill"
-              [class.btn-secondary]="isPicked('subcategories', subcategory)"
-              [class.btn-outline-secondary]="!isPicked('subcategories', subcategory)"
+              class="btn btn-sm m-0"
+              [class.btn-primary]="isPicked('subcategories', subcategory)"
+              [class.btn-elegant]="!isPicked('subcategories', subcategory)"
               [attr.aria-pressed]="isPicked('subcategories', subcategory)"
               (click)="toggleSubcategory(subcategory)"
             >
@@ -57,9 +57,9 @@
       @for (label of labels(); track label) {
         <button
           type="button"
-          class="btn btn-sm rounded-pill"
+          class="btn btn-sm m-0"
           [class.btn-primary]="isPicked('labels', label)"
-          [class.btn-outline-secondary]="!isPicked('labels', label)"
+          [class.btn-elegant]="!isPicked('labels', label)"
           [attr.aria-pressed]="isPicked('labels', label)"
           (click)="toggleLabel(label)"
         >

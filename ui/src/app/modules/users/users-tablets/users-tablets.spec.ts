@@ -51,7 +51,8 @@ describe('usersTabletsComponent', () => {
       update: vi.fn(async () => device()),
       pairingCode: vi.fn(async () => ({
         code: 'ABCD2345',
-        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        // Milliseconds, as the server sends it (test/e2e/kiosk.e2e-spec.ts)
+        expiresAt: Date.now() + 60_000,
       })),
       refreshDevice: vi.fn(async () => device()),
       ensureSession: vi.fn(async () => {}),
@@ -95,7 +96,8 @@ describe('usersTabletsComponent', () => {
     return [
       ...fixture.nativeElement.querySelectorAll('button'),
     ]
-      .find((entry: any) => entry.textContent.includes(label)) as HTMLButtonElement
+      // Icon-only buttons carry their name in aria-label
+      .find((entry: any) => `${entry.textContent} ${entry.getAttribute('aria-label') ?? ''}`.includes(label)) as HTMLButtonElement
   }
 
   it('keeps the header buttons on one line, letting the title shrink instead', async () => {
@@ -131,7 +133,7 @@ describe('usersTabletsComponent', () => {
 
   it('updates the sensitive setting straight away', async () => {
     await settle()
-    const toggle = fixture.nativeElement.querySelector('input[role="switch"]') as HTMLInputElement
+    const toggle = fixture.nativeElement.querySelector('input.rendux-input') as HTMLInputElement
     toggle.checked = true
     toggle.dispatchEvent(new Event('change'))
     await settle()
@@ -160,7 +162,8 @@ describe('tabletPairComponent', () => {
   it('shows the code and counts down to expiry, then offers a new code', async () => {
     const pairingCode = vi.fn(async () => ({
       code: 'ABCD2345',
-      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      // Milliseconds, as the server sends it (test/e2e/kiosk.e2e-spec.ts)
+      expiresAt: Date.now() + 60_000,
     }))
     TestBed.configureTestingModule({
       imports: [TabletPairComponent],

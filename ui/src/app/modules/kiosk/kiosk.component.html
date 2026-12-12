@@ -114,10 +114,10 @@
       >
         @if (panel() === 'pin') {
           <h2 class="kiosk-panel-title">{{ 'kiosk.panel.pin_title' | translate }}</h2>
-          <label class="form-label" for="kiosk-pin-entry">{{ 'kiosk.panel.pin_label' | translate }}</label>
+          <label class="d-block mb-2" for="kiosk-pin-entry">{{ 'kiosk.panel.pin_label' | translate }}</label>
           <input
             id="kiosk-pin-entry"
-            class="form-control kiosk-pin-input"
+            class="form-control custom-input kiosk-pin-input"
             type="password"
             inputmode="numeric"
             autocomplete="off"
@@ -127,7 +127,7 @@
             (keydown.enter)="unlock()"
           />
           @if (pinWrong()) {
-            <p class="kiosk-panel-error" role="alert">{{ 'kiosk.panel.pin_wrong' | translate }}</p>
+            <p class="kiosk-panel-error red-text" role="alert">{{ 'kiosk.panel.pin_wrong' | translate }}</p>
           }
           <div class="d-flex gap-2 mt-3">
             <button type="button" class="btn btn-elegant" (click)="closePanel()">
@@ -149,12 +149,13 @@
           </div>
 
           <fieldset class="mb-3">
-            <legend class="form-label">{{ 'kiosk.panel.theme' | translate }}</legend>
+            <legend class="fs-6 mb-2">{{ 'kiosk.panel.theme' | translate }}</legend>
             <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="'kiosk.panel.theme' | translate">
               <button
                 type="button"
-                class="btn btn-elegant"
-                [class.active]="settings().theme === 'dark'"
+                class="btn"
+                [class.btn-primary]="settings().theme === 'dark'"
+                [class.btn-elegant]="settings().theme !== 'dark'"
                 [attr.aria-pressed]="settings().theme === 'dark'"
                 (click)="setTheme('dark')"
               >
@@ -162,8 +163,9 @@
               </button>
               <button
                 type="button"
-                class="btn btn-elegant"
-                [class.active]="settings().theme === 'light'"
+                class="btn"
+                [class.btn-primary]="settings().theme === 'light'"
+                [class.btn-elegant]="settings().theme !== 'light'"
                 [attr.aria-pressed]="settings().theme === 'light'"
                 (click)="setTheme('light')"
               >
@@ -173,28 +175,29 @@
           </fieldset>
 
           @if (!device) {
-            <div class="form-check form-switch mb-1">
-              <input
-                id="kiosk-allow-sensitive"
-                class="form-check-input"
-                type="checkbox"
-                role="switch"
-                [checked]="allowSensitive()"
-                (change)="setAllowSensitive($event)"
-              />
-              <label class="form-check-label" for="kiosk-allow-sensitive">{{
-                'kiosk.panel.allow_sensitive' | translate
-              }}</label>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="text-start me-3">{{ 'kiosk.panel.allow_sensitive' | translate }}</span>
+              <div class="text-end grey-text d-flex align-items-center">
+                <input
+                  id="kiosk-allow-sensitive"
+                  type="checkbox"
+                  class="rendux-input"
+                  [checked]="allowSensitive()"
+                  [attr.aria-label]="'kiosk.panel.allow_sensitive' | translate"
+                  (change)="setAllowSensitive($event)"
+                />
+                <label for="kiosk-allow-sensitive" class="rendux-label ms-3"></label>
+              </div>
             </div>
-            <p class="small text-secondary mb-3">{{ 'kiosk.panel.allow_sensitive_note' | translate }}</p>
+            <p class="small grey-text mb-3">{{ 'kiosk.panel.allow_sensitive_note' | translate }}</p>
           }
 
           <div class="mb-3">
-            <label class="form-label" for="kiosk-new-pin">{{ 'kiosk.panel.pin_new' | translate }}</label>
+            <label class="d-block mb-2" for="kiosk-new-pin">{{ 'kiosk.panel.pin_new' | translate }}</label>
             <div class="d-flex gap-2">
               <input
                 id="kiosk-new-pin"
-                class="form-control"
+                class="form-control custom-input"
                 type="password"
                 inputmode="numeric"
                 autocomplete="off"
@@ -213,7 +216,7 @@
               }
             </div>
             @if (newPinInvalid()) {
-              <p class="kiosk-panel-error" role="alert">{{ 'kiosk.panel.pin_invalid' | translate }}</p>
+              <p class="kiosk-panel-error red-text" role="alert">{{ 'kiosk.panel.pin_invalid' | translate }}</p>
             }
           </div>
 

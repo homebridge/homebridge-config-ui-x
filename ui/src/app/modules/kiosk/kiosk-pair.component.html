@@ -3,10 +3,10 @@
     <h1 class="kiosk-message-title">{{ 'kiosk.pair.title' | translate }}</h1>
     <p>{{ 'kiosk.pair.text' | translate }}</p>
     <form class="kiosk-pair-form" (submit)="$event.preventDefault(); submit()">
-      <label class="form-label" for="kiosk-pair-code">{{ 'kiosk.pair.code_label' | translate }}</label>
+      <label class="d-block mb-2" for="kiosk-pair-code">{{ 'kiosk.pair.code_label' | translate }}</label>
       <input
         id="kiosk-pair-code"
-        class="form-control kiosk-pair-input"
+        class="form-control custom-input kiosk-pair-input"
         type="text"
         inputmode="text"
         autocomplete="off"
@@ -18,7 +18,7 @@
         [value]="code()"
         (input)="onCodeInput($event)"
       />
-      <p id="kiosk-pair-error" class="kiosk-panel-error" role="alert">
+      <p id="kiosk-pair-error" class="kiosk-panel-error red-text" role="alert">
         @if (error()) {
           {{ error() | translate }}
         }

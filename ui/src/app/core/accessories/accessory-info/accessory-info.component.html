@@ -86,7 +86,7 @@
                 </div>
               </div>
               @if (newRoomError) {
-                <div class="text-danger small text-start mt-1" role="alert">{{ newRoomError | translate }}</div>
+                <div class="red-text small text-start mt-1" role="alert">{{ newRoomError | translate }}</div>
               }
             }
           </div>
@@ -98,11 +98,11 @@
           @if (pendingLabels.length) {
             <div class="d-flex flex-wrap gap-1 mb-2 justify-content-start justify-content-md-end">
               @for (label of pendingLabels; track label) {
-                <span class="badge text-bg-secondary d-inline-flex align-items-center gap-1 accessory-label-chip">
+                <span class="badge badge-primary d-inline-flex align-items-center gap-1">
                   {{ label }}
                   <button
                     type="button"
-                    class="btn-close btn-close-white accessory-label-remove"
+                    class="btn-close btn-close-white"
                     [attr.aria-label]="'accessories.labels_remove' | translate: { label }"
                     (click)="removeLabel(label)"
                   ></button>
