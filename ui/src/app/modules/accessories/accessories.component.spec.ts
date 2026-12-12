@@ -1037,6 +1037,75 @@ describe('accessoriesComponent', () => {
       expect(localStorage.getItem('accessories-collapsed-v1')).toContain('room:Kitchen')
     })
 
+    /**
+     * Press and release the pointer on an element, as a click or a drag does.
+     * @param element - where the pointer goes down
+     * @param moveBy - how far the pointer moves before it comes up
+     */
+    function pressAndRelease(element: HTMLElement, moveBy = 0): void {
+      element.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 10 }))
+      element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10 + moveBy, clientY: 10 }))
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+    }
+
+    it('folds and opens a group from a click on its name, the same as its arrow', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+      })
+      for (const block of await fixture.getDeferBlocks()) {
+        await block.render(DeferBlockState.Complete)
+      }
+
+      const name = fixture.nativeElement.querySelector('.group-header h5.group-name-toggle') as HTMLElement
+      expect(name, 'the group name').not.toBeNull()
+      pressAndRelease(name)
+      expect(page.isCollapsed(page.groups()[0])).toBe(true)
+      expect(fixture.nativeElement.querySelector('.group-toggle')!.getAttribute('aria-expanded')).toBe('false')
+
+      pressAndRelease(name)
+      expect(page.isCollapsed(page.groups()[0])).toBe(false)
+    })
+
+    it('folds a room from a click on its name in the dragula view too', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+      })
+      page.toggleManageLayout()
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+      expect(page.usesDragula()).toBe(true)
+
+      pressAndRelease(fixture.nativeElement.querySelector('h5.drag-handle.group-name-toggle'))
+
+      expect(page.isCollapsed(page.roomGroup({ name: 'Kitchen', services: [] }))).toBe(true)
+    })
+
+    it('does not fold a room when its name is dragged, as the name is also what moves the room', async () => {
+      const page = await open({
+        rooms: [
+          roomOf('Kitchen', [
+            makeService({ uniqueId: 'a' }),
+          ]),
+        ],
+      })
+      page.toggleManageLayout()
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+
+      pressAndRelease(fixture.nativeElement.querySelector('h5.drag-handle.group-name-toggle'), 30)
+
+      expect(page.isCollapsed(page.roomGroup({ name: 'Kitchen', services: [] }))).toBe(false)
+    })
+
     it('opens with the groups collapsed last time', async () => {
       localStorage.setItem('accessories-collapsed-v1', JSON.stringify(['room:Kitchen']))
       const page = await open({

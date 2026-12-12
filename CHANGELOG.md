@@ -40,6 +40,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(plugins): open the plugin menu beside its button on iphone, not higher up the page
 - fix(ui): stop an empty plugin settings list saving a blank item (#3194)
 - fix(accessories): match the camera, kiosk and tablet screens to the rest of the ui
+- feat(accessories): fold a room or group by clicking its name, as well as its arrow
 
 ### Other Changes
 

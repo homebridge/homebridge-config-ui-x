@@ -135,7 +135,16 @@
                     [class.collapsed]="isCollapsed(roomGroup(room))"
                   ></i>
                 </button>
-                <h5 class="primary-text drag-handle room-title m-0 mb-1 mb-sm-0" [class.cursor-move]="!layoutLocked()">
+                <!-- A click on the name folds the room, the same as the arrow. Keyboard users have the
+                     arrow, so the name is left out of the tab order rather than being a second stop -->
+                <h5
+                  class="primary-text drag-handle room-title group-name-toggle m-0 mb-1 mb-sm-0"
+                  tabindex="-1"
+                  [class.cursor-move]="!layoutLocked()"
+                  (pointerdown)="onGroupNamePress($event)"
+                  (click)="onGroupNameClick(roomGroup(room), $event)"
+                  (keydown.enter)="toggleGroup(roomGroup(room))"
+                >
                   {{ room.name }}
                   <!-- Clicks pass through to the room name, which is what drags the room -->
                   <span class="group-count small text-secondary ms-2 pe-none">· {{ room.services.length }}</span>
@@ -217,11 +226,17 @@
                         [class.collapsed]="isCollapsed(group)"
                       ></i>
                     </button>
-                    <!-- A room is dragged by its name, the same as in the view with no filter -->
+                    <!-- A room is dragged by its name, the same as in the view with no filter. A click on
+                         the name folds the group, the same as the arrow. Keyboard users have the arrow,
+                         so the name is left out of the tab order rather than being a second stop -->
                     <h5
-                      class="primary-text room-title m-0 mb-1 mb-sm-0 d-flex align-items-baseline flex-wrap"
+                      class="primary-text room-title group-name-toggle m-0 mb-1 mb-sm-0 d-flex align-items-baseline flex-wrap"
+                      tabindex="-1"
                       cdkDragHandle
                       [class.cursor-move]="manageFiltered()"
+                      (pointerdown)="onGroupNamePress($event)"
+                      (click)="onGroupNameClick(group, $event)"
+                      (keydown.enter)="toggleGroup(group)"
                     >
                       @if (filter().groupBy === 'category' || group.key === floorOtherKey) {
                         {{ group.label | translate }}
