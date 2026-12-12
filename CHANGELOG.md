@@ -50,6 +50,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(plugins): include exact npm keyword matches in single-word searches (#3162) (@llKoull)
 - chore(i18n): sync the language files and remove unused strings
 - fix(hb-service): stop update-node and rebuild running as the wrong user on the apt package
+- ci: replace the wiki discord notification action, which crashed on an edit summary
 
 ### Homebridge Dependencies
 
