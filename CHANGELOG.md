@@ -48,6 +48,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(ui): translate the labels and messages that were still written in english
 - fix(i18n): correct typos and grammar in the english strings
 - fix(i18n): translate the strings still in english in every language
+- fix(i18n): correct mistakes in the existing translations
 
 ### Other Changes
 
