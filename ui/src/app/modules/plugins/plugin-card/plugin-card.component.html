@@ -315,11 +315,12 @@
                 }
                 <!-- // -->
                 @if (plugin().installedVersion) {
+                  <!-- Opened at the end of the page (container="body"), so the card cannot clip it and every browser places it beside its button -->
                   <span
                     ngbDropdown
+                    container="body"
                     placement="left bottom-end top-end"
                     class="d-inline-block ms-3 mt-auto"
-                    (openChange)="actionsMenu.togglePopover($event)"
                   >
                     <!-- icon to expand dropdown -->
                     <button
@@ -331,7 +332,7 @@
                       <i class="fa-solid fa-ellipsis-v fa-lg" aria-hidden="true"></i>
                     </button>
                     <!-- // -->
-                    <div #actionsMenu ngbDropdownMenu popover="manual">
+                    <div ngbDropdownMenu>
                       <!-- plugin config -->
                       <button type="button" ngbDropdownItem (click)="openSettings()">
                         <i class="fas fa-sliders" aria-hidden="true"></i>

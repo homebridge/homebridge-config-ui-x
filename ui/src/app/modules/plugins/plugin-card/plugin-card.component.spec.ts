@@ -331,6 +331,22 @@ describe('PluginCardComponent', () => {
       expect(items).toContain('plugins.button_uninstall')
     })
 
+    it('opens the menu at the end of the page, outside the card and the browser top layer', () => {
+      // In the top layer Safari placed the menu against the top of the page, not
+      // beside its button, so on a phone it opened out of view. Inside the card
+      // it made the page taller instead. At the end of the page neither happens.
+      const element = render()
+      element.querySelector<HTMLButtonElement>('[ngbdropdowntoggle]')!.click()
+      fixture.detectChanges()
+
+      const menu = document.querySelector<HTMLElement>('.dropdown-menu.show')!
+
+      expect(menu).not.toBeNull()
+      expect(element.contains(menu)).toBe(false)
+      expect(document.body.contains(menu)).toBe(true)
+      expect(menu.hasAttribute('popover')).toBe(false)
+    })
+
     it('keeps the ui plugin out of the uninstall and disable options', () => {
       // Uninstalling or disabling the ui from inside the ui would lock the
       // user out of the only place they could undo it
