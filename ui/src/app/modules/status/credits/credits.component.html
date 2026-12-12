@@ -15,46 +15,30 @@
     </div>
     <h5>Homebridge</h5>
     <ul>
-      <li>
-        Homebridge was originally created by
-        <a href="https://twitter.com/nfarina" target="_blank" rel="noopener noreferrer">Nick Farina</a>.
-      </li>
-      <li>
-        The original HomeKit API work was done by
-        <a href="https://twitter.com/khaost" target="_blank" rel="noopener noreferrer">Khaos Tian</a> in his
-        <a href="https://github.com/homebridge/HAP-NodeJS" target="_blank" rel="noopener noreferrer">HAP-NodeJS</a>
-        project.
-      </li>
-      <li>
-        Homebridge and HAP-NodeJS have since been maintained and improved by
-        <a href="https://github.com/Supereg" target="_blank" rel="noopener noreferrer">Supereg</a>.
-      </li>
-      <li>
-        The <span class="font-monospace">hb-service</span> utility was created by
-        <a href="https://github.com/oznu" target="_blank" rel="noopener noreferrer">oznu</a>.
-      </li>
-      <li>
-        We are grateful to
-        <a href="https://github.com/homebridge/homebridge/graphs/contributors">all contributors</a> of Homebridge since
-        its first commit in December 2014.
-      </li>
+      <li [innerHTML]="'status.credits.homebridge_created' | translate: { link: links.nfarina }"></li>
+      <li
+        [innerHTML]="'status.credits.hap_original' | translate: { author: links.khaost, project: links.hapNodeJs }"
+      ></li>
+      <li [innerHTML]="'status.credits.homebridge_maintained' | translate: { link: links.supereg }"></li>
+      <li [innerHTML]="'status.credits.hb_service' | translate: { tool: hbService, link: links.oznu }"></li>
+      <li
+        [innerHTML]="
+          'status.credits.homebridge_contributors'
+            | translate
+              : { link: contributorsLink(homebridgeContributors, 'status.credits.all_contributors' | translate) }
+        "
+      ></li>
     </ul>
     <h5>Homebridge UI</h5>
     <ul>
-      <li>
-        Homebridge UI was originally created by
-        <a href="https://github.com/oznu" target="_blank" rel="noopener noreferrer">oznu</a>.
-      </li>
-      <li>
-        Thanks to
-        <a href="https://github.com/rfiorentino1" target="_blank" rel="noopener noreferrer">rfiorentino1</a> for their
-        contributions to improving the accessibility of the UI.
-      </li>
-      <li>
-        We are grateful to
-        <a href="https://github.com/homebridge/homebridge-config-ui-x/graphs/contributors">all contributors</a> of the
-        Homebridge UI since its first commit in July 2017.
-      </li>
+      <li [innerHTML]="'status.credits.ui_created' | translate: { link: links.oznu }"></li>
+      <li [innerHTML]="'status.credits.ui_accessibility' | translate: { link: links.rfiorentino1 }"></li>
+      <li
+        [innerHTML]="
+          'status.credits.ui_contributors'
+            | translate: { link: contributorsLink(uiContributors, 'status.credits.all_contributors' | translate) }
+        "
+      ></li>
     </ul>
     <h5>{{ 'status.credits.translations' | translate }}</h5>
     <ul>
@@ -74,10 +58,7 @@
     </ul>
     <h5>{{ 'status.credits.supporters' | translate }}</h5>
     <ul>
-      <li>
-        Thanks to <a href="https://github.com/appletechy" target="_blank" rel="noopener noreferrer">appletechy</a> for
-        being an active and super supportive member of the community.
-      </li>
+      <li [innerHTML]="'status.credits.supporter_appletechy' | translate: { link: links.appletechy }"></li>
     </ul>
     <h5>{{ 'menu.label_plugins' | translate }}</h5>
     <ul>

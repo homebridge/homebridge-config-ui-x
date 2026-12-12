@@ -24,7 +24,7 @@
         <div class="position-relative d-inline-block">
           <img
             class="img-fluid rounded mx-auto d-block wallpaper-preview"
-            alt="Current Wallpaper"
+            [alt]="'settings.display.wallpaper_current' | translate"
             [src]="wallpaperUrl()"
           />
           <button
