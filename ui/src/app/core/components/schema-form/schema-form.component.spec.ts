@@ -115,13 +115,15 @@ describe('schemaFormComponent', () => {
     it('turns off everything that would fight the surrounding modal', () => {
       // Each of these changes every plugin's form at once: the modal supplies
       // its own save button, the app must not fetch assets from the internet,
-      // and empty fields must not be written back into config.json
+      // and empty fields - or an empty list's starter item (#3194) - must not
+      // be written back into config.json
       expect(component.jsonFormOptions).toEqual({
         addSubmit: false,
         loadExternalAssets: false,
         returnEmptyFields: false,
         setSchemaDefaults: true,
         autocomplete: false,
+        defaultWidgetOptions: { listItems: 0 },
       })
     })
   })
