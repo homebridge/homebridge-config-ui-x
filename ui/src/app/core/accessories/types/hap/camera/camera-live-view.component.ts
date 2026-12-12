@@ -1,17 +1,20 @@
 import type { CameraStreamState } from '@/app/core/accessories/camera-stream.service'
 
 import {
+  afterNextRender,
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   inject,
+  Injector,
   input,
   signal,
   viewChild,
 } from '@angular/core'
 import { TranslatePipe } from '@ngx-translate/core'
+import { isStandalonePWA } from 'is-standalone-pwa'
 
 import { CameraStreamService } from '@/app/core/accessories/camera-stream.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
@@ -27,6 +30,7 @@ import { SettingsService } from '@/app/core/ui/settings.service'
   ],
   standalone: true,
   templateUrl: './camera-live-view.component.html',
+  styleUrl: './camera-live-view.component.scss',
   providers: [CameraStreamService],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -34,7 +38,13 @@ export class CameraLiveViewComponent implements AfterViewInit {
   private stream = inject(CameraStreamService)
   private $settings = inject(SettingsService)
 
+  private injector = inject(Injector)
+
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video')
+  private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton')
+
+  /** Whether the video fills the page, the full screen of an iPhone home screen web app */
+  public readonly filled = signal(false)
 
   /** The camera's unique id, which the stream is asked for */
   public readonly uniqueId = input.required<string>()
@@ -73,12 +83,10 @@ export class CameraLiveViewComponent implements AfterViewInit {
     }
   }
 
-  /** Whether the browser can show the video full screen (the standard API, or iOS's own player) */
+  /** Whether the browser can show the video full screen (the standard API, iOS's own player, or the page filled) */
   public canFullscreen(): boolean {
-    const proto = (typeof HTMLVideoElement === 'undefined'
-      ? undefined
-      : HTMLVideoElement.prototype) as any
-    return !!proto && (typeof proto.requestFullscreen === 'function' || typeof proto.webkitEnterFullscreen === 'function')
+    const proto = videoPrototype()
+    return !!proto && (typeof proto.requestFullscreen === 'function' || typeof proto.webkitEnterFullscreen === 'function' || fillsInPage())
   }
 
   /** Show the video full screen */
@@ -87,12 +95,57 @@ export class CameraLiveViewComponent implements AfterViewInit {
     if (!video) {
       return
     }
-    if (typeof video.requestFullscreen === 'function') {
-      void video.requestFullscreen()
+    if (fillsInPage()) {
+      this.fill()
+    } else if (typeof video.requestFullscreen === 'function') {
+      // Refused when the page may not go full screen, such as in a frame that does not allow it
+      Promise.resolve(video.requestFullscreen()).catch(() => this.fill())
     } else if (typeof video.webkitEnterFullscreen === 'function') {
       video.webkitEnterFullscreen()
+    } else {
+      this.fill()
     }
   }
+
+  /** Close the video that fills the page */
+  public closeFilled(): void {
+    this.filled.set(false)
+  }
+
+  /** Escape closes the video that fills the page, and stops there, so the camera window stays open */
+  public onEscape(event: Event): void {
+    if (this.filled()) {
+      event.stopPropagation()
+      this.closeFilled()
+    }
+  }
+
+  /** The video fills the page, with a Close button, for a browser that will not show it full screen */
+  private fill(): void {
+    this.filled.set(true)
+    // On the Close button, so the keyboard can close it and Escape closes this, not the window
+    afterNextRender(() => this.closeButton()?.nativeElement.focus(), { injector: this.injector })
+  }
+}
+
+function videoPrototype(): any {
+  return typeof HTMLVideoElement === 'undefined'
+    ? undefined
+    : HTMLVideoElement.prototype
+}
+
+/**
+ * Whether full screen means filling the page: an iPhone web app opened from the home screen.
+ * Safari on an iPhone has only its own video player for full screen, and in a home screen
+ * web app that player does not open. With no Safari bars around the page, filling it looks
+ * the same. An iPad has the standard full screen, so it keeps that.
+ */
+function fillsInPage(): boolean {
+  const proto = videoPrototype()
+  if (!proto || typeof proto.requestFullscreen === 'function') {
+    return false
+  }
+  return Boolean(isStandalonePWA())
 }
 
 function statusLine(state: CameraStreamState): { key: string, params: Record<string, string> } {

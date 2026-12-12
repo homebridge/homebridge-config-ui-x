@@ -1,0 +1,25 @@
+// Full screen for an iPhone web app opened from the home screen: the video fills
+// the page, above the camera window, and follows the phone when it turns.
+.camera-live-filled {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 0 !important;
+  }
+}
+
+// Clear of the notch and the rounded corners of the screen
+.camera-live-close {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  right: calc(env(safe-area-inset-right, 0px) + 12px);
+}
