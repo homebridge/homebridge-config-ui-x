@@ -94,6 +94,8 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
   // The Manage Layout hint shows once per visit to the page: the open toast, and whether it has shown
   private manageHintToast: ActiveToast<unknown> | null = null
   private manageHintShown = false
+  // Where the pointer went down on a group name, so a drag of the name is not also taken as a click on it
+  private groupNamePressedAt: { x: number, y: number } | null = null
 
   // Signal references for persisted properties from service (persist across navigation)
   public readonly availableBridges = this.$accessories.availableBridges
@@ -791,6 +793,23 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
       next.add(id)
     }
     this.setCollapsed(next)
+  }
+
+  public onGroupNamePress(event: PointerEvent): void {
+    this.groupNamePressedAt = { x: event.clientX, y: event.clientY }
+  }
+
+  /**
+   * A click on a group's name folds or opens it, the same as its arrow. The name
+   * also drags the room in manage layout, so a press that moved is a drag, not a click
+   */
+  public onGroupNameClick(group: AccessoryGroup, event: MouseEvent): void {
+    const pressedAt = this.groupNamePressedAt
+    this.groupNamePressedAt = null
+    if (pressedAt && Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > 4) {
+      return
+    }
+    this.toggleGroup(group)
   }
 
   private setCollapsed(next: ReadonlySet<string>): void {

@@ -21,6 +21,13 @@
   justify-content: space-between;
 }
 
+// A click on a group's name folds it, the same as its arrow. Comes before
+// `.cursor-move` so the move cursor still wins while the room can be dragged
+.group-name-toggle {
+  cursor: pointer;
+  user-select: none;
+}
+
 .cursor-move {
   cursor: move;
 }
