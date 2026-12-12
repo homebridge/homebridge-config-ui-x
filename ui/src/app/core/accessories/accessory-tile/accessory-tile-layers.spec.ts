@@ -92,4 +92,36 @@ describe('accessory tile menu button layer', () => {
     // white icon colour stopped the icons turning purple on hover
     expect(look('snapshot')).toEqual(look('plain'))
   })
+
+  it('leaves each corner icon its full width, so a wide one does not reach the tile edge', () => {
+    style = document.createElement('style')
+    style.textContent = compileString(source('/src/scss/components/accessories.scss')).css
+    document.head.appendChild(style)
+    document.body.innerHTML = `
+      <div class="accessory-item">
+        <button class="manage-accessory-button accessory-low-battery-indicator">
+          <span class="accessory-status-icons">
+            <i class="fas fa-battery-quarter accessory-low-battery-icon"></i>
+            <i class="fas fa-triangle-exclamation accessory-not-responding-icon"></i>
+          </span>
+          <i class="fas fa-bars accessory-status-hover-icon"></i>
+        </button>
+      </div>
+      <div class="accessory-item">
+        <button class="manage-accessory-button accessory-hidden-indicator">
+          <i class="fas fa-eye-slash accessory-hidden-icon"></i>
+          <i class="fas fa-bars accessory-hidden-hover-icon"></i>
+        </button>
+      </div>`
+    const rules = style.sheet!.cssRules
+
+    // Font Awesome draws each icon 1.25em wide. A 1em box let the battery and the
+    // crossed-out eye spill to the right, so the battery touched a phone tile's edge
+    const widths = Array.from(document.querySelectorAll('.manage-accessory-button i'))
+      .map(icon => [
+        icon.className,
+        declared(icon, rules, 'width'),
+      ])
+    expect(widths).toEqual(widths.map(([name]) => [name, []]))
+  })
 })
