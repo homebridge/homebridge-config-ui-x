@@ -612,6 +612,22 @@ describe('PluginCardComponent', () => {
       expect(toastr.error).toHaveBeenCalled()
       expect(card().childBridgeRestartInProgress()).toBe(false)
     })
+
+    it.each(['start', 'stop', 'restart'])('shows the %s failure in its own words', async (action) => {
+      // Putting the english verb into a shared sentence left every language with
+      // an english word in the middle of it
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      render({ isConfigured: true, hasChildBridges: true }, [
+        makeChildBridge(),
+      ])
+      ws.namespace('child-bridges').socket.respondTo(`${action}-child-bridge`, () => {
+        throw new Error('socket error')
+      })
+
+      await card().doChildBridgeAction(action as any)
+
+      expect(toastr.error).toHaveBeenCalledWith(`plugins.bridge.action_error_${action}`, 'toast.title_error')
+    })
   })
 
   describe('the plugin log and the info panels', () => {

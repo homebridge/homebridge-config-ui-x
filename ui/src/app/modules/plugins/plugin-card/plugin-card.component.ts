@@ -301,7 +301,13 @@ export class PluginCardComponent implements OnInit {
       }
     } catch (error) {
       console.error(error)
-      this.$toastr.error(this.$translate.instant('plugins.bridge.action_error', { action }), this.$translate.instant('toast.title_error'))
+      // One message per action, so each language can say the verb in its own words
+      const message = {
+        start: 'plugins.bridge.action_error_start',
+        stop: 'plugins.bridge.action_error_stop',
+        restart: 'plugins.bridge.action_error_restart',
+      }[action]
+      this.$toastr.error(this.$translate.instant(message), this.$translate.instant('toast.title_error'))
       this.childBridgeRestartInProgress.set(false)
     } finally {
       setTimeout(() => {
