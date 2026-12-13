@@ -1,27 +1,33 @@
-import type { CameraStreamState } from '@/app/core/accessories/camera-stream.service'
+import type { CameraStreamService, CameraStreamState } from '@/app/core/accessories/camera-stream.service'
 
 import {
   afterNextRender,
-  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
   input,
+  OnDestroy,
+  OnInit,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core'
 import { TranslatePipe } from '@ngx-translate/core'
 import { isStandalonePWA } from 'is-standalone-pwa'
 
-import { CameraStreamService } from '@/app/core/accessories/camera-stream.service'
+import { CAMERA_STREAM_FACTORY, cameraStreamSupported } from '@/app/core/accessories/camera-stream.service'
+import { ApiService } from '@/app/core/communication/api.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
 
 /**
- * The live video at the top of a camera's control window, played over WebRTC. The stream
- * belongs to this view, so it stops when the window closes.
+ * The live video at the top of a camera's control window, played over WebRTC. It plays only
+ * once the user presses Start, and Stop ends it. Until then, and after it stops, the camera's
+ * latest snapshot is shown in its place. The stream belongs to this view, so it also stops
+ * when the window closes.
  */
 @Component({
   selector: 'app-camera-live-view',
@@ -31,12 +37,13 @@ import { SettingsService } from '@/app/core/ui/settings.service'
   standalone: true,
   templateUrl: './camera-live-view.component.html',
   styleUrl: './camera-live-view.component.scss',
-  providers: [CameraStreamService],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CameraLiveViewComponent implements AfterViewInit {
-  private stream = inject(CameraStreamService)
+export class CameraLiveViewComponent implements OnInit, OnDestroy {
+  private newStream = inject(CAMERA_STREAM_FACTORY)
+  private $api = inject(ApiService)
   private $settings = inject(SettingsService)
+  private destroyed = false
 
   private injector = inject(Injector)
 
@@ -49,11 +56,21 @@ export class CameraLiveViewComponent implements AfterViewInit {
   /** The camera's unique id, which the stream is asked for */
   public readonly uniqueId = input.required<string>()
 
-  public readonly state = this.stream.state
-  public readonly audio = this.stream.audio
-  public readonly transcoded = this.stream.transcoded
-  public readonly direct = this.stream.direct
-  public readonly details = this.stream.details
+  /**
+   * The stream playing now, or the one the camera or server last ended; Stop clears it. Each Start
+   * makes a new one, so a stream that was stopped while still connecting can not take over the next.
+   */
+  private readonly stream = signal<CameraStreamService | undefined>(undefined)
+
+  public readonly state = computed<CameraStreamState>(() => this.stream()?.state()
+    ?? (cameraStreamSupported()
+      ? { status: 'idle' }
+      : { status: 'unsupported' }))
+
+  public readonly audio = computed(() => !!this.stream()?.audio())
+  public readonly transcoded = computed(() => !!this.stream()?.transcoded())
+  public readonly direct = computed(() => this.stream()?.direct())
+  public readonly details = computed(() => this.stream()?.details())
 
   /** Video starts muted so that it can autoplay; the user turns the sound on */
   public readonly unmuted = signal(false)
@@ -63,14 +80,91 @@ export class CameraLiveViewComponent implements AfterViewInit {
 
   public readonly supported = computed(() => this.state().status !== 'unsupported')
 
-  public ngAfterViewInit(): void {
-    const video = this.video()
-    if (video) {
-      // The template's muted attribute does not set the property, so the sound would play until the user turned it off
-      video.nativeElement.muted = true
-      this.stream.debug = !!this.$settings.env.accessoryControl?.debug
-      void this.stream.start(this.uniqueId(), video.nativeElement)
+  /** Whether the video is connecting or playing, so Stop is offered rather than Start */
+  public readonly playing = computed(() => ['connecting', 'live'].includes(this.state().status))
+
+  /** The camera's latest snapshot as an object URL, shown while no video plays, or null while there is none */
+  public readonly snapshotUrl = signal<string | null>(null)
+
+  public constructor() {
+    // When the camera or the server ends the video, a fresh snapshot replaces it
+    effect(() => {
+      const status = this.state().status
+      if (status === 'ended' || status === 'error') {
+        untracked(() => void this.loadSnapshot())
+      }
+    })
+  }
+
+  public ngOnInit(): void {
+    void this.loadSnapshot()
+  }
+
+  /** Start the video, or stop it while it plays */
+  public toggle(): void {
+    if (this.playing()) {
+      this.stop()
+    } else {
+      this.start()
     }
+  }
+
+  /** Start the live video in the player */
+  public start(): void {
+    const video = this.video()?.nativeElement
+    if (!video || this.playing()) {
+      return
+    }
+    // The template's muted attribute does not set the property, so the sound would play until the user turned it off
+    video.muted = true
+    this.unmuted.set(false)
+    const stream = this.newStream()
+    stream.debug = !!this.$settings.env.accessoryControl?.debug
+    this.stream.set(stream)
+    void stream.start(this.uniqueId(), video)
+  }
+
+  /**
+   * Stop the live video, and clear the player. A fresh snapshot is shown in its place, not the
+   * last frame, which would look like the camera was still live.
+   */
+  public stop(): void {
+    const stream = this.stream()
+    this.stream.set(undefined)
+    this.filled.set(false)
+    void stream?.stop()
+    const video = this.video()?.nativeElement
+    if (video) {
+      video.srcObject = null
+    }
+    void this.loadSnapshot()
+  }
+
+  public ngOnDestroy(): void {
+    this.destroyed = true
+    void this.stream()?.stop()
+    this.replaceSnapshot(null)
+  }
+
+  /** Ask for the camera's latest snapshot. With none (204) or a failure, the last one stays */
+  private async loadSnapshot(): Promise<void> {
+    try {
+      const blob = await this.$api.get<Blob>(`/accessories/${encodeURIComponent(this.uniqueId())}/snapshot`, { responseType: 'blob' })
+      if (!this.destroyed && blob && blob.size > 0) {
+        this.replaceSnapshot(URL.createObjectURL(blob))
+      }
+    } catch {
+      // Keep the last snapshot, or the camera icon if there has never been one
+    }
+  }
+
+  /** Show a new snapshot, and release the one it replaces */
+  private replaceSnapshot(url: string | null): void {
+    const previous = this.snapshotUrl()
+    if (previous) {
+      URL.revokeObjectURL(previous)
+    }
+    this.snapshotUrl.set(url)
   }
 
   /** Turn the camera's sound on or off */
@@ -164,6 +258,8 @@ function statusLine(state: CameraStreamState): { key: string, params: Record<str
       }
     case 'unsupported':
       return { key: 'accessories.live_view.unsupported', params: {} }
+    case 'idle':
+      return { key: 'accessories.live_view.idle', params: {} }
     default:
       return { key: 'accessories.live_view.connecting', params: {} }
   }

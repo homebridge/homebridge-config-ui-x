@@ -1,6 +1,6 @@
 import type { DirectTier } from '@/app/core/accessories/camera-direct'
 
-import { inject, Injectable, OnDestroy, signal } from '@angular/core'
+import { inject, Injectable, InjectionToken, Injector, OnDestroy, runInInjectionContext, signal } from '@angular/core'
 import { firstValueFrom } from 'rxjs'
 
 import { browserOffer, canPlayDirect, offerTiers, readTierLimit, rememberFailedTier, TIER_LIMIT_MS, tierKey, underLimit } from '@/app/core/accessories/camera-direct'
@@ -19,18 +19,36 @@ const DEBUG_INTERVAL_MS = 2000
 const DEBUG_LOG_EVERY = 5
 
 export type CameraStreamState
-  = | { status: 'connecting' }
+  = | { status: 'idle' }
+    | { status: 'connecting' }
     | { status: 'live' }
     | { status: 'ended', reason: string }
     | { status: 'error', message: string }
     | { status: 'unsupported' }
 
+/** Whether this browser can play a live view at all */
+export function cameraStreamSupported(): boolean {
+  return typeof RTCPeerConnection !== 'undefined'
+}
+
+/**
+ * Makes a new stream for each start of a live view: a stream runs once, and once stopped it
+ * stays stopped, so a start still connecting can never reach the stream that follows it.
+ */
+export const CAMERA_STREAM_FACTORY = new InjectionToken<() => CameraStreamService>('CAMERA_STREAM_FACTORY', {
+  providedIn: 'root',
+  factory: () => {
+    const injector = inject(Injector)
+    return () => runInInjectionContext(injector, () => new CameraStreamService())
+  },
+})
+
 /**
  * Plays one live WebRTC view of a camera in a video element. The server answers the offer
  * from its own camera stream; no ICE servers are used, so this works on the local network.
  *
- * Provide one instance per live view. The stream is stopped by stop(), when the server ends
- * it, when the page is hidden, and when the owning component is destroyed.
+ * Make one instance per start, with CAMERA_STREAM_FACTORY. The stream is stopped by stop(),
+ * when the server ends it, and when the page is hidden.
  */
 @Injectable({ providedIn: 'root' })
 export class CameraStreamService implements OnDestroy {
@@ -75,7 +93,7 @@ export class CameraStreamService implements OnDestroy {
    * @param video - the element to play the stream in
    */
   public async start(uniqueId: string, video: HTMLVideoElement): Promise<void> {
-    if (typeof RTCPeerConnection === 'undefined') {
+    if (!cameraStreamSupported()) {
       this.state.set({ status: 'unsupported' })
       return
     }
