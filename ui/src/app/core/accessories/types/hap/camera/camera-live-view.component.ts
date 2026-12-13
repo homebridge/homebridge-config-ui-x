@@ -16,6 +16,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe } from '@ngx-translate/core'
 import { isStandalonePWA } from 'is-standalone-pwa'
 
@@ -25,13 +26,14 @@ import { SettingsService } from '@/app/core/ui/settings.service'
 
 /**
  * The live video at the top of a camera's control window, played over WebRTC. It plays only
- * once the user presses Start, and Stop ends it. Until then, and after it stops, the camera's
- * latest snapshot is shown in its place. The stream belongs to this view, so it also stops
+ * once the user taps the snapshot, and a tap on the video stops it. Until then, and after it
+ * stops, the camera's latest snapshot is shown in its place. The stream belongs to this view, so it also stops
  * when the window closes.
  */
 @Component({
   selector: 'app-camera-live-view',
   imports: [
+    NgbTooltip,
     TranslatePipe,
   ],
   standalone: true,
@@ -57,8 +59,8 @@ export class CameraLiveViewComponent implements OnInit, OnDestroy {
   public readonly uniqueId = input.required<string>()
 
   /**
-   * The stream playing now, or the one the camera or server last ended; Stop clears it. Each Start
-   * makes a new one, so a stream that was stopped while still connecting can not take over the next.
+   * The stream playing now, or the one the camera or server last ended; stopping clears it. Each
+   * start makes a new one, so a stream that was stopped while still connecting can not take over the next.
    */
   private readonly stream = signal<CameraStreamService | undefined>(undefined)
 
@@ -80,7 +82,7 @@ export class CameraLiveViewComponent implements OnInit, OnDestroy {
 
   public readonly supported = computed(() => this.state().status !== 'unsupported')
 
-  /** Whether the video is connecting or playing, so Stop is offered rather than Start */
+  /** Whether the video is connecting or playing, so a tap on it stops it rather than starts it */
   public readonly playing = computed(() => ['connecting', 'live'].includes(this.state().status))
 
   /** The camera's latest snapshot as an object URL, shown while no video plays, or null while there is none */
@@ -98,15 +100,6 @@ export class CameraLiveViewComponent implements OnInit, OnDestroy {
 
   public ngOnInit(): void {
     void this.loadSnapshot()
-  }
-
-  /** Start the video, or stop it while it plays */
-  public toggle(): void {
-    if (this.playing()) {
-      this.stop()
-    } else {
-      this.start()
-    }
   }
 
   /** Start the live video in the player */

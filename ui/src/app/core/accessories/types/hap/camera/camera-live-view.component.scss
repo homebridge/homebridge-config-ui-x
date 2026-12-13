@@ -1,6 +1,14 @@
-// The latest snapshot in the video's place until Start is pressed, with a play button over it
+// The stop button sits over the video
+.camera-live-frame {
+  position: relative;
+}
+
+// The latest snapshot in the video's place until it is tapped, with a play button over it
 .camera-live-poster {
   position: relative;
+  width: 100%;
+  padding: 0;
+  border: 0;
   aspect-ratio: 16 / 9;
   display: flex;
   align-items: center;
@@ -39,8 +47,34 @@
   color: #fff;
   font-size: 24px;
 
-  i {
+  .fa-play {
     margin-left: 4px; // the triangle looks centred a little right of the middle
+  }
+}
+
+// Covers the playing video, so a tap on it stops it. The stop button shows only with a
+// mouse over the video, or the keyboard on it: a touch screen has no hover to show it on.
+.camera-live-stop {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+
+  .camera-live-play {
+    opacity: 0;
+    transition: opacity 0.15s ease-in-out;
+  }
+
+  &:focus-visible .camera-live-play {
+    opacity: 1;
+  }
+
+  @media (hover: hover) {
+    &:hover .camera-live-play {
+      opacity: 1;
+    }
   }
 }
 

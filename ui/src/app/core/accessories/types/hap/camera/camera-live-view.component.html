@@ -9,16 +9,32 @@
   >
     <!-- Hidden while no video plays, but kept, so the stream has somewhere to play -->
     <video #video class="w-100 bg-black rounded" autoplay playsinline muted [class.d-none]="!playing()"></video>
+    @if (playing() && !filled()) {
+      <!-- A tap on the video stops it; with a mouse, a stop button shows while the pointer is over it -->
+      <button
+        type="button"
+        class="camera-live-stop rounded"
+        [attr.aria-label]="'accessories.live_view.stop' | translate"
+        (click)="stop()"
+      >
+        <span class="camera-live-play" aria-hidden="true"><i class="fas fa-stop"></i></span>
+      </button>
+    }
     @if (!playing()) {
-      <!-- The latest snapshot in the video's place; a click starts the video, as the Start button below does for the keyboard -->
-      <div class="camera-live-poster bg-black rounded" aria-hidden="true" (click)="start()">
+      <!-- The latest snapshot in the video's place; a tap starts the video -->
+      <button
+        type="button"
+        class="camera-live-poster bg-black rounded"
+        [attr.aria-label]="'accessories.live_view.start' | translate"
+        (click)="start()"
+      >
         @if (snapshotUrl(); as url) {
           <img alt="" draggable="false" [src]="url" />
         } @else {
-          <i class="fas fa-video fa-2x camera-live-poster-icon"></i>
+          <i class="fas fa-video fa-2x camera-live-poster-icon" aria-hidden="true"></i>
         }
-        <span class="camera-live-play"><i class="fas fa-play"></i></span>
-      </div>
+        <span class="camera-live-play" aria-hidden="true"><i class="fas fa-play"></i></span>
+      </button>
     }
     @if (filled()) {
       <!-- Focused when the video fills the page, so Escape closes it here -->
@@ -56,32 +72,34 @@
   <p class="grey-text small mt-1 mb-0 font-monospace">{{ info }}</p>
 }
 @if (supported()) {
+  <!-- Icons only; their names are for screen readers, and show on hover with a mouse -->
   <div class="d-flex justify-content-center flex-wrap gap-2 mt-3">
-    <!-- One button that changes, so the keyboard focus stays on it -->
-    <button type="button" class="btn btn-elegant m-0" (click)="toggle()">
-      <i class="fas me-1" aria-hidden="true" [class.fa-stop]="playing()" [class.fa-play]="!playing()"></i>
-      {{ (playing() ? 'accessories.live_view.stop' : 'accessories.live_view.start') | translate }}
-    </button>
     <!-- Sound and Full screen stay in place, greyed out while no video (or no sound) plays -->
     <button
       type="button"
       class="btn btn-elegant m-0"
+      triggers="hover"
+      [ngbTooltip]="'accessories.live_view.sound' | translate"
+      [openDelay]="150"
+      [attr.aria-label]="'accessories.live_view.sound' | translate"
       [disabled]="!playing() || !audio()"
       [attr.aria-pressed]="unmuted()"
       (click)="toggleSound()"
     >
-      <i
-        class="fas me-1"
-        aria-hidden="true"
-        [class.fa-volume-high]="unmuted()"
-        [class.fa-volume-xmark]="!unmuted()"
-      ></i>
-      {{ 'accessories.live_view.sound' | translate }}
+      <i class="fas" aria-hidden="true" [class.fa-volume-high]="unmuted()" [class.fa-volume-xmark]="!unmuted()"></i>
     </button>
     @if (canFullscreen()) {
-      <button type="button" class="btn btn-elegant m-0" [disabled]="!playing()" (click)="fullscreen()">
-        <i class="fas fa-expand me-1" aria-hidden="true"></i>
-        {{ 'accessories.live_view.fullscreen' | translate }}
+      <button
+        type="button"
+        class="btn btn-elegant m-0"
+        triggers="hover"
+        [ngbTooltip]="'accessories.live_view.fullscreen' | translate"
+        [openDelay]="150"
+        [attr.aria-label]="'accessories.live_view.fullscreen' | translate"
+        [disabled]="!playing()"
+        (click)="fullscreen()"
+      >
+        <i class="fas fa-expand" aria-hidden="true"></i>
       </button>
     }
   </div>

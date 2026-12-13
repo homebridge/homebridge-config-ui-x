@@ -115,25 +115,39 @@ describe('CameraLiveViewComponent', () => {
     return fixture.nativeElement.querySelector('.camera-live-poster')
   }
 
+  /** A button by its name, which the icon-only buttons carry for screen readers */
   function button(key: string): HTMLButtonElement | undefined {
     return Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
-      .find(b => b.textContent.includes(key))
+      .find(b => b.getAttribute('aria-label') === key)
   }
 
-  /** Press Start, as the user does to see the video */
+  function stopButton(): HTMLButtonElement | null {
+    return fixture.nativeElement.querySelector('.camera-live-stop')
+  }
+
+  /** Tap the snapshot, as the user does to see the video */
   function pressStart() {
-    button('accessories.live_view.start')!.click()
+    poster()!.click()
+    fixture.detectChanges()
+  }
+
+  /** Tap the playing video, as the user does to stop it */
+  function pressStop() {
+    stopButton()!.click()
     fixture.detectChanges()
   }
 
   it('does not start the video when the window opens', () => {
     expect(newStream).not.toHaveBeenCalled()
     expect(statusText()).toBe('accessories.live_view.idle')
-    expect(button('accessories.live_view.start')).toBeDefined()
+    // The snapshot is the start button, named for screen readers
+    expect(button('accessories.live_view.start')).toBe(poster())
+    expect(poster()!.tagName).toBe('BUTTON')
+    expect(stopButton()).toBeNull()
     expect(video().classList).toContain('d-none')
   })
 
-  it('starts the stream for the camera in its video element from the Start button', () => {
+  it('starts the stream for the camera in its video element from a tap on the snapshot', () => {
     pressStart()
 
     expect(stream.start).toHaveBeenCalledWith('camera-1', video())
@@ -142,12 +156,19 @@ describe('CameraLiveViewComponent', () => {
     expect(video().hasAttribute('playsinline')).toBe(true)
     expect(video().hasAttribute('muted')).toBe(true)
     expect(statusText()).toBe('accessories.live_view.connecting')
-    // The same button now stops it, so the keyboard focus stays where it was
+    // A tap on the video now stops it: the stop button covers the video
     expect(button('accessories.live_view.start')).toBeUndefined()
-    expect(button('accessories.live_view.stop')).toBeDefined()
+    expect(button('accessories.live_view.stop')).toBe(stopButton())
+    expect(stopButton()!.parentElement!.querySelector('video')).toBe(video())
   })
 
-  it('shows the latest snapshot in the video\'s place until Start is pressed', async () => {
+  it('has no separate start or stop button below the video', () => {
+    expect(fixture.nativeElement.querySelectorAll('.btn .fa-play, .btn .fa-stop')).toHaveLength(0)
+    pressStart()
+    expect(fixture.nativeElement.querySelectorAll('.btn .fa-play, .btn .fa-stop')).toHaveLength(0)
+  })
+
+  it('shows the latest snapshot in the video\'s place until it is tapped', async () => {
     await settle()
 
     expect(api.callsTo('get', SNAPSHOT_URL)[0].options).toEqual({ responseType: 'blob' })
@@ -167,29 +188,22 @@ describe('CameraLiveViewComponent', () => {
     expect(poster()!.querySelector('.fa-video')).not.toBeNull()
   })
 
-  it('starts the video from a click on the snapshot', () => {
-    poster()!.click()
-    fixture.detectChanges()
-
-    expect(stream.start).toHaveBeenCalledTimes(1)
-  })
-
-  it('stops the stream from the Stop button, clears the player and shows a fresh snapshot', async () => {
+  it('stops the stream from a tap on the video, clears the player and shows a fresh snapshot', async () => {
     await settle()
     pressStart()
     state.set({ status: 'live' })
     fixture.detectChanges()
     video().srcObject = {} as MediaStream
 
-    button('accessories.live_view.stop')!.click()
-    fixture.detectChanges()
+    pressStop()
     await settle()
 
     expect(stream.stop).toHaveBeenCalledTimes(1)
     expect(video().srcObject).toBeNull()
     expect(video().classList).toContain('d-none')
     expect(statusText()).toBe('accessories.live_view.idle')
-    expect(button('accessories.live_view.start')).toBeDefined()
+    expect(stopButton()).toBeNull()
+    expect(button('accessories.live_view.start')).toBe(poster())
     // Not the last frame, which would look live
     expect(api.callsTo('get', SNAPSHOT_URL)).toHaveLength(2)
     expect(poster()!.querySelector('img')!.getAttribute('src')).toBe('blob:snapshot-2')
@@ -198,8 +212,7 @@ describe('CameraLiveViewComponent', () => {
 
   it('makes a new stream for each start, so a stopped one can not reach the next', () => {
     pressStart()
-    button('accessories.live_view.stop')!.click()
-    fixture.detectChanges()
+    pressStop()
     pressStart()
 
     expect(newStream).toHaveBeenCalledTimes(2)
@@ -208,7 +221,7 @@ describe('CameraLiveViewComponent', () => {
     expect(streams[1].stop).not.toHaveBeenCalled()
   })
 
-  it('shows a fresh snapshot and offers Start again when the camera ends the video', async () => {
+  it('shows a fresh snapshot to tap again when the camera ends the video', async () => {
     pressStart()
     await settle()
     state.set({ status: 'ended', reason: 'Camera went offline' })
@@ -217,7 +230,7 @@ describe('CameraLiveViewComponent', () => {
 
     expect(api.callsTo('get', SNAPSHOT_URL)).toHaveLength(2)
     expect(poster()).not.toBeNull()
-    expect(button('accessories.live_view.start')).toBeDefined()
+    expect(stopButton()).toBeNull()
   })
 
   it('stops the stream and releases the snapshot when the window closes', async () => {
@@ -250,13 +263,13 @@ describe('CameraLiveViewComponent', () => {
     expect(fixture.componentInstance.status().params).toEqual({ message: 'Camera is busy' })
   })
 
-  it('shows the unsupported message without a video element or Start', () => {
+  it('shows the unsupported message without a video element or a snapshot to tap', () => {
     fixture.destroy()
     vi.stubGlobal('RTCPeerConnection', undefined)
     createFixture()
 
     expect(fixture.nativeElement.querySelector('video')).toBeNull()
-    expect(button('accessories.live_view.start')).toBeUndefined()
+    expect(poster()).toBeNull()
     expect(statusText()).toBe('accessories.live_view.unsupported')
   })
 
@@ -283,9 +296,23 @@ describe('CameraLiveViewComponent', () => {
     fixture.detectChanges()
     expect(soundButton()!.disabled).toBe(false)
 
-    button('accessories.live_view.stop')!.click()
-    fixture.detectChanges()
+    pressStop()
     expect(soundButton()!.disabled).toBe(true)
+  })
+
+  it('shows only icons in the sound and full screen buttons, named for screen readers', () => {
+    fixture.destroy()
+    const proto = HTMLVideoElement.prototype as any
+    proto.requestFullscreen = vi.fn()
+    createFixture()
+    pressStart()
+
+    for (const key of ['accessories.live_view.sound', 'accessories.live_view.fullscreen']) {
+      const found = button(key)!
+      expect(found.textContent.trim()).toBe('')
+      expect(found.querySelector('i.fas')).not.toBeNull()
+    }
+    delete proto.requestFullscreen
   })
 
   it('unmutes the video from the sound button and reports it as pressed', () => {
@@ -384,8 +411,7 @@ describe('CameraLiveViewComponent', () => {
     }
 
     function fullscreenButton(): HTMLButtonElement {
-      return Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
-        .find(b => b.textContent.includes('accessories.live_view.fullscreen'))!
+      return button('accessories.live_view.fullscreen')!
     }
 
     function frame(): HTMLElement {
@@ -417,6 +443,8 @@ describe('CameraLiveViewComponent', () => {
       expect(frame().classList).toContain('camera-live-filled')
       // The same video element, so the stream plays on
       expect(frame().querySelector('video')).toBe(video)
+      // A tap on the filled video does not stop it; Close is the way out
+      expect(stopButton()).toBeNull()
 
       const close = frame().querySelector('.camera-live-close') as HTMLButtonElement
       expect(close.textContent).toContain('form.button_close')
