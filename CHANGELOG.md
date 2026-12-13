@@ -51,6 +51,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(i18n): correct mistakes in the existing translations
 - fix(plugins): show the child bridge start, stop and restart errors fully translated
 - feat(accessories): start the camera live view from a button, with a snapshot until it plays
+- feat(accessories): tap the camera video to start or stop it, and show icon-only video buttons
 
 ### Other Changes
 
