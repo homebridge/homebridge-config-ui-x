@@ -1,3 +1,49 @@
+// The latest snapshot in the video's place until Start is pressed, with a play button over it
+.camera-live-poster {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    -webkit-user-drag: none;
+    user-select: none;
+  }
+}
+
+.camera-live-poster-icon {
+  color: #7f7f7f;
+}
+
+.camera-live-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 24px;
+
+  i {
+    margin-left: 4px; // the triangle looks centred a little right of the middle
+  }
+}
+
 // Full screen for an iPhone web app opened from the home screen: the video fills
 // the page, above the camera window, and follows the phone when it turns.
 .camera-live-filled {

@@ -1,59 +1,84 @@
 import type { CameraStreamState } from '@/app/core/accessories/camera-stream.service'
+import type { FakeApi } from '@/testing/fakes/api.fake'
 import type { ComponentFixture } from '@angular/core/testing'
 
 import { signal } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CameraStreamService } from '@/app/core/accessories/camera-stream.service'
+import { CAMERA_STREAM_FACTORY } from '@/app/core/accessories/camera-stream.service'
 import { CameraLiveViewComponent } from '@/app/core/accessories/types/hap/camera/camera-live-view.component'
 import { SettingsService } from '@/app/core/ui/settings.service'
-import { provideTestTranslate } from '@/testing/providers'
+import { fakeApi } from '@/testing/fakes/api.fake'
+import { provideFakes, provideTestTranslate } from '@/testing/providers'
+
+const SNAPSHOT_URL = '/accessories/camera-1/snapshot'
+
+/** A stand-in for one stream, with signals the test can move along */
+function makeStream() {
+  return {
+    debug: false,
+    state: signal<CameraStreamState>({ status: 'connecting' }),
+    audio: signal(false),
+    transcoded: signal(false),
+    direct: signal<{ mid: string, width: number, height: number } | undefined>(undefined),
+    details: signal<string | undefined>(undefined),
+    start: vi.fn(async () => {}),
+    stop: vi.fn(async () => {}),
+  }
+}
 
 describe('CameraLiveViewComponent', () => {
   let fixture: ComponentFixture<CameraLiveViewComponent>
-  let state: ReturnType<typeof signal<CameraStreamState>>
-  let audio: ReturnType<typeof signal<boolean>>
-  let transcoded: ReturnType<typeof signal<boolean>>
-  let direct: ReturnType<typeof signal<{ mid: string, width: number, height: number } | undefined>>
-  let details: ReturnType<typeof signal<string | undefined>>
+  let api: FakeApi
+  let streams: ReturnType<typeof makeStream>[]
+  let stream: ReturnType<typeof makeStream>
+  let state: ReturnType<typeof makeStream>['state']
+  let audio: ReturnType<typeof makeStream>['audio']
+  let transcoded: ReturnType<typeof makeStream>['transcoded']
+  let direct: ReturnType<typeof makeStream>['direct']
+  let details: ReturnType<typeof makeStream>['details']
   let settingsEnv: { accessoryControl?: { debug?: boolean } }
-  let stream: { details: typeof details, debug: boolean, state: typeof state, audio: typeof audio, transcoded: typeof transcoded, direct: typeof direct, start: ReturnType<typeof vi.fn>, stop: ReturnType<typeof vi.fn> }
+  let newStream: ReturnType<typeof vi.fn>
+  let objectUrls: number
+  let revoked: string[]
+  const createObjectURL = URL.createObjectURL
+  const revokeObjectURL = URL.revokeObjectURL
 
   beforeEach(() => {
-    state = signal<CameraStreamState>({ status: 'connecting' })
-    audio = signal(false)
-    transcoded = signal(false)
-    direct = signal(undefined)
-    details = signal<string | undefined>(undefined)
+    streams = []
+    stream = makeStream()
+    ;({ state, audio, transcoded, direct, details } = stream)
+    // The first stream is the one the tests drive; each further Start gets a new one
+    newStream = vi.fn(() => {
+      const next = streams.length === 0
+        ? stream
+        : makeStream()
+      streams.push(next)
+      return next
+    })
     settingsEnv = {}
-    stream = {
-      details,
-      debug: false,
-      state,
-      audio,
-      transcoded,
-      direct,
-      start: vi.fn(async () => {}),
-      stop: vi.fn(async () => {}),
-    }
+    api = fakeApi()
+    api.respond('get', SNAPSHOT_URL, () => new Blob(['jpeg'], { type: 'image/jpeg' }))
+    objectUrls = 0
+    revoked = []
+    URL.createObjectURL = vi.fn(() => `blob:snapshot-${++objectUrls}`)
+    URL.revokeObjectURL = vi.fn((url: string) => {
+      revoked.push(url)
+    })
+    vi.stubGlobal('RTCPeerConnection', class {})
 
     TestBed.configureTestingModule({
       imports: [CameraLiveViewComponent],
       providers: [
         provideTestTranslate(),
+        provideFakes({ api }),
         {
           provide: SettingsService,
           useValue: { env: settingsEnv },
         },
+        { provide: CAMERA_STREAM_FACTORY, useValue: newStream },
       ],
-    })
-    TestBed.overrideComponent(CameraLiveViewComponent, {
-      set: {
-        providers: [
-          { provide: CameraStreamService, useValue: stream },
-        ],
-      },
     })
 
     createFixture()
@@ -67,23 +92,146 @@ describe('CameraLiveViewComponent', () => {
 
   afterEach(() => {
     fixture.destroy()
+    URL.createObjectURL = createObjectURL
+    URL.revokeObjectURL = revokeObjectURL
+    vi.unstubAllGlobals()
   })
+
+  /** Let the snapshot request answer, then update the page */
+  async function settle() {
+    await new Promise(resolve => setTimeout(resolve))
+    fixture.detectChanges()
+  }
 
   function statusText(): string {
     return (fixture.nativeElement.querySelector('[role="status"]') as HTMLElement).textContent.trim()
   }
 
-  it('starts the stream for the camera in its video element', () => {
-    const video = fixture.nativeElement.querySelector('video') as HTMLVideoElement
+  function video(): HTMLVideoElement {
+    return fixture.nativeElement.querySelector('video')
+  }
 
-    expect(stream.start).toHaveBeenCalledWith('camera-1', video)
-    expect(video.hasAttribute('autoplay')).toBe(true)
-    expect(video.hasAttribute('playsinline')).toBe(true)
-    expect(video.hasAttribute('muted')).toBe(true)
+  function poster(): HTMLElement | null {
+    return fixture.nativeElement.querySelector('.camera-live-poster')
+  }
+
+  function button(key: string): HTMLButtonElement | undefined {
+    return Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
+      .find(b => b.textContent.includes(key))
+  }
+
+  /** Press Start, as the user does to see the video */
+  function pressStart() {
+    button('accessories.live_view.start')!.click()
+    fixture.detectChanges()
+  }
+
+  it('does not start the video when the window opens', () => {
+    expect(newStream).not.toHaveBeenCalled()
+    expect(statusText()).toBe('accessories.live_view.idle')
+    expect(button('accessories.live_view.start')).toBeDefined()
+    expect(video().classList).toContain('d-none')
+  })
+
+  it('starts the stream for the camera in its video element from the Start button', () => {
+    pressStart()
+
+    expect(stream.start).toHaveBeenCalledWith('camera-1', video())
+    expect(video().classList).not.toContain('d-none')
+    expect(video().hasAttribute('autoplay')).toBe(true)
+    expect(video().hasAttribute('playsinline')).toBe(true)
+    expect(video().hasAttribute('muted')).toBe(true)
     expect(statusText()).toBe('accessories.live_view.connecting')
+    // The same button now stops it, so the keyboard focus stays where it was
+    expect(button('accessories.live_view.start')).toBeUndefined()
+    expect(button('accessories.live_view.stop')).toBeDefined()
+  })
+
+  it('shows the latest snapshot in the video\'s place until Start is pressed', async () => {
+    await settle()
+
+    expect(api.callsTo('get', SNAPSHOT_URL)[0].options).toEqual({ responseType: 'blob' })
+    expect(poster()!.querySelector('img')!.getAttribute('src')).toBe('blob:snapshot-1')
+
+    pressStart()
+    expect(poster()).toBeNull()
+  })
+
+  it('shows the camera icon in the video\'s place when the camera has no snapshot', async () => {
+    fixture.destroy()
+    api.respond('get', SNAPSHOT_URL, () => new Blob([]))
+    createFixture()
+    await settle()
+
+    expect(poster()!.querySelector('img')).toBeNull()
+    expect(poster()!.querySelector('.fa-video')).not.toBeNull()
+  })
+
+  it('starts the video from a click on the snapshot', () => {
+    poster()!.click()
+    fixture.detectChanges()
+
+    expect(stream.start).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops the stream from the Stop button, clears the player and shows a fresh snapshot', async () => {
+    await settle()
+    pressStart()
+    state.set({ status: 'live' })
+    fixture.detectChanges()
+    video().srcObject = {} as MediaStream
+
+    button('accessories.live_view.stop')!.click()
+    fixture.detectChanges()
+    await settle()
+
+    expect(stream.stop).toHaveBeenCalledTimes(1)
+    expect(video().srcObject).toBeNull()
+    expect(video().classList).toContain('d-none')
+    expect(statusText()).toBe('accessories.live_view.idle')
+    expect(button('accessories.live_view.start')).toBeDefined()
+    // Not the last frame, which would look live
+    expect(api.callsTo('get', SNAPSHOT_URL)).toHaveLength(2)
+    expect(poster()!.querySelector('img')!.getAttribute('src')).toBe('blob:snapshot-2')
+    expect(revoked).toEqual(['blob:snapshot-1'])
+  })
+
+  it('makes a new stream for each start, so a stopped one can not reach the next', () => {
+    pressStart()
+    button('accessories.live_view.stop')!.click()
+    fixture.detectChanges()
+    pressStart()
+
+    expect(newStream).toHaveBeenCalledTimes(2)
+    expect(streams[0].stop).toHaveBeenCalledTimes(1)
+    expect(streams[1].start).toHaveBeenCalledWith('camera-1', video())
+    expect(streams[1].stop).not.toHaveBeenCalled()
+  })
+
+  it('shows a fresh snapshot and offers Start again when the camera ends the video', async () => {
+    pressStart()
+    await settle()
+    state.set({ status: 'ended', reason: 'Camera went offline' })
+    fixture.detectChanges()
+    await settle()
+
+    expect(api.callsTo('get', SNAPSHOT_URL)).toHaveLength(2)
+    expect(poster()).not.toBeNull()
+    expect(button('accessories.live_view.start')).toBeDefined()
+  })
+
+  it('stops the stream and releases the snapshot when the window closes', async () => {
+    await settle()
+    pressStart()
+
+    fixture.destroy()
+
+    expect(stream.stop).toHaveBeenCalledTimes(1)
+    expect(revoked).toEqual(['blob:snapshot-1'])
   })
 
   it('moves through the status lines', () => {
+    pressStart()
     state.set({ status: 'live' })
     fixture.detectChanges()
     expect(statusText()).toBe('accessories.live_view.live')
@@ -102,7 +250,18 @@ describe('CameraLiveViewComponent', () => {
     expect(fixture.componentInstance.status().params).toEqual({ message: 'Camera is busy' })
   })
 
-  it('shows the unsupported message without a video element', () => {
+  it('shows the unsupported message without a video element or Start', () => {
+    fixture.destroy()
+    vi.stubGlobal('RTCPeerConnection', undefined)
+    createFixture()
+
+    expect(fixture.nativeElement.querySelector('video')).toBeNull()
+    expect(button('accessories.live_view.start')).toBeUndefined()
+    expect(statusText()).toBe('accessories.live_view.unsupported')
+  })
+
+  it('shows the unsupported message when the stream finds it can not play', () => {
+    pressStart()
     state.set({ status: 'unsupported' })
     fixture.detectChanges()
 
@@ -114,11 +273,23 @@ describe('CameraLiveViewComponent', () => {
     return fixture.nativeElement.querySelector('button[aria-pressed]')
   }
 
-  it('shows no sound button when the camera has no audio', () => {
-    expect(soundButton()).toBeNull()
+  it('greys out the sound button while no video plays, or the camera sends no sound', () => {
+    expect(soundButton()!.disabled).toBe(true)
+
+    pressStart()
+    expect(soundButton()!.disabled).toBe(true)
+
+    audio.set(true)
+    fixture.detectChanges()
+    expect(soundButton()!.disabled).toBe(false)
+
+    button('accessories.live_view.stop')!.click()
+    fixture.detectChanges()
+    expect(soundButton()!.disabled).toBe(true)
   })
 
   it('unmutes the video from the sound button and reports it as pressed', () => {
+    pressStart()
     audio.set(true)
     fixture.detectChanges()
     const video = fixture.nativeElement.querySelector('video') as HTMLVideoElement
@@ -138,6 +309,7 @@ describe('CameraLiveViewComponent', () => {
   })
 
   it('notes that the video was converted only when the server transcoded it', () => {
+    pressStart()
     expect(fixture.nativeElement.textContent).not.toContain('accessories.live_view.transcoded')
 
     transcoded.set(true)
@@ -146,6 +318,7 @@ describe('CameraLiveViewComponent', () => {
   })
 
   it('notes a view straight from the camera only when it plays one', () => {
+    pressStart()
     expect(fixture.nativeElement.textContent).not.toContain('accessories.live_view.direct')
 
     direct.set({ mid: '1', width: 1280, height: 720 })
@@ -161,11 +334,13 @@ describe('CameraLiveViewComponent', () => {
       debugAtStart = stream.debug
     })
     createFixture()
+    pressStart()
 
     expect(debugAtStart).toBe(true)
   })
 
   it('shows the details line only when there are details', () => {
+    pressStart()
     expect(fixture.nativeElement.querySelector('.font-monospace')).toBeNull()
 
     details.set('1280x720 30fps')
@@ -178,15 +353,15 @@ describe('CameraLiveViewComponent', () => {
     const proto = HTMLVideoElement.prototype as any
     proto.requestFullscreen = vi.fn()
     createFixture()
-    const video = fixture.nativeElement.querySelector('video') as any
+    // Greyed out until the video plays
+    expect(button('accessories.live_view.fullscreen')!.disabled).toBe(true)
+    pressStart()
+    const player = video() as any
     fixture.componentInstance.fullscreen()
-    expect(video.requestFullscreen).toHaveBeenCalledTimes(1)
+    expect(player.requestFullscreen).toHaveBeenCalledTimes(1)
 
-    const button = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
-      .find(b => b.textContent.includes('accessories.live_view.fullscreen'))
-    expect(button).toBeDefined()
-    button!.click()
-    expect(video.requestFullscreen).toHaveBeenCalledTimes(2)
+    button('accessories.live_view.fullscreen')!.click()
+    expect(player.requestFullscreen).toHaveBeenCalledTimes(2)
     delete proto.requestFullscreen
   })
 
@@ -204,6 +379,7 @@ describe('CameraLiveViewComponent', () => {
       const proto = HTMLVideoElement.prototype as any
       proto.webkitEnterFullscreen = vi.fn()
       createFixture()
+      pressStart()
       return fixture.nativeElement.querySelector('video')
     }
 
