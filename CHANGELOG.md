@@ -49,6 +49,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(i18n): correct typos and grammar in the english strings
 - fix(i18n): translate the strings still in english in every language
 - fix(i18n): correct mistakes in the existing translations
+- fix(plugins): show the child bridge start, stop and restart errors fully translated
 
 ### Other Changes
 
