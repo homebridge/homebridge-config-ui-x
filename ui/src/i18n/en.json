@@ -1231,7 +1231,7 @@
   "support.links.discord_sub": "Join the Homebridge Discord chat server to chat with other users and developers.",
   "support.links.documentation": "Documentation",
   "support.links.documentation_sub": "The Homebridge documentation provides a wealth of information on how to get started with Homebridge and common issue resolutions.",
-  "support.links.issue": "Report An Issue",
+  "support.links.issue": "Report an Issue",
   "support.links.issue_sub": "If you are experiencing an issue with Homebridge, please open a new issue on GitHub. This should not be used for issues with specific plugins.",
   "support.links.reddit": "Reddit Community",
   "support.links.reddit_sub": "The Homebridge subreddit is a great place to share your Homebridge setup and ask for help.",
