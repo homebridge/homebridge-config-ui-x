@@ -51,6 +51,9 @@ export class ManagePluginsService {
   private pluginListRefreshSubject = new Subject<void>()
   public onPluginListRefresh = this.pluginListRefreshSubject.asObservable()
 
+  // Settings modals still loading or open, by plugin name
+  private pendingSettings = new Map<string, Promise<unknown>>()
+
   /**
    * Open the Update All modal. Both entry points (the plugins page toolbar
    * and the update-info widget) come through here so the modal's options
@@ -351,10 +354,28 @@ export class ManagePluginsService {
   }
 
   /**
-   * Open the plugin settings modal
+   * Open the plugin settings modal. The editor context can take a while to
+   * load (for example while the plugin restarts), so a second click on the
+   * same plugin's settings button before the modal appears gets the pending
+   * open back instead of starting another, which would put a second modal on
+   * top of the first. The plugin is free again once the load fails or the
+   * modal closes.
    * @param plugin
    */
-  async settings(plugin: Plugin) {
+  settings(plugin: Plugin): Promise<unknown> {
+    const pending = this.pendingSettings.get(plugin.name)
+    if (pending) {
+      return pending
+    }
+
+    const opening = this.openSettingsModal(plugin).finally(() => {
+      this.pendingSettings.delete(plugin.name)
+    })
+    this.pendingSettings.set(plugin.name, opening)
+    return opening
+  }
+
+  private async openSettingsModal(plugin: Plugin) {
     let editorContext: PluginEditorContext | undefined
     try {
       editorContext = await this.loadEditorContext(plugin.name)
