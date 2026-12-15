@@ -197,6 +197,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(settings): bind homebridge to a network interface by its ip address, not only its name (#3126) (@stalinCCCP415)
 - feat(accessories): show a low battery icon on accessory tiles (#3149)
 - fix(auth): accept only HS256 tokens (#3154) (@ofri-peretz)
+- fix(i18n): use sentence case for the Report an Issue link text
 
 ### Other Changes
 
