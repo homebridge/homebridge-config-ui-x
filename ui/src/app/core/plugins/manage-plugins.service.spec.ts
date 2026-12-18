@@ -594,6 +594,91 @@ describe('managePluginsService', () => {
 
       expect(api.lastCall('get')?.url).toBe('/plugins/%40scope%2Fhomebridge-example/editor-context')
     })
+
+    describe('clicked again while it is still loading', () => {
+      // ⚠️ The editor context can take seconds, for example while the plugin
+      // restarts, so the first click looks like it did nothing. Each click used
+      // to open its own modal once its load finished, leaving two modals with
+      // two sets of close and save buttons on top of each other (#3199)
+
+      /** Hold the editor-context response until the test lets it go. */
+      function holdEditorContext() {
+        let release: (value: unknown) => void = () => {}
+        let fail: (error: unknown) => void = () => {}
+        const response = new Promise((resolveFn, rejectFn) => {
+          release = resolveFn
+          fail = rejectFn
+        })
+        api.respond('get', /editor-context/, () => response)
+        return { release, fail }
+      }
+
+      it('loads and opens the schema form once', async () => {
+        const held = holdEditorContext()
+
+        void service.settings(makePlugin())
+        void service.settings(makePlugin())
+        await settle()
+        held.release(editorContext())
+        await settle()
+
+        expect(api.callsTo('get', /editor-context/)).toHaveLength(1)
+        expect(modal.opened).toHaveLength(1)
+      })
+
+      it('opens the plugin own ui once', async () => {
+        const held = holdEditorContext()
+
+        void service.settings(makePlugin())
+        void service.settings(makePlugin())
+        held.release(editorContext({
+          configSchema: { customUi: true },
+        }))
+        await settle()
+
+        expect(customPlugins.openCustomSettingsUi).toHaveBeenCalledTimes(1)
+      })
+
+      it('does not hold up a different plugin', async () => {
+        holdEditorContext()
+
+        void service.settings(makePlugin())
+        void service.settings(makePlugin({ name: 'homebridge-other' }))
+        await settle()
+
+        expect(api.callsTo('get', /editor-context/)).toHaveLength(2)
+      })
+
+      it('can be opened once the failed load has been reported', async () => {
+        const held = holdEditorContext()
+
+        void service.settings(makePlugin())
+        void service.settings(makePlugin())
+        held.fail(new Error('plugin is restarting'))
+        await settle()
+
+        expect(toastr.error).toHaveBeenCalledTimes(1)
+
+        api.respond('get', /editor-context/, editorContext())
+        void service.settings(makePlugin())
+        await settle()
+
+        expect(modal.lastOpened()!.content).toBe(PluginConfigComponent)
+      })
+
+      it('can be opened again once the modal has been closed', async () => {
+        api.respond('get', /editor-context/, editorContext())
+
+        void service.settings(makePlugin())
+        await settle()
+        modal.lastOpened()!.ref.dismiss()
+        await settle()
+        void service.settings(makePlugin())
+        await settle()
+
+        expect(modal.opened).toHaveLength(2)
+      })
+    })
   })
 
   describe('opening the json editor directly', () => {
