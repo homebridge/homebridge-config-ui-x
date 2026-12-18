@@ -2,6 +2,84 @@
 
 All notable changes to `homebridge-config-ui-x` will be documented in this file. This project tries to adhere to [Semantic Versioning](http://semver.org/).
 
+## v5.31.0 (2026-12-20)
+
+### Highlights
+
+- 🔎 A renovated accessories tab: search, filters, grouping, a room picker, labels and floors
+- 📷 Camera snapshots on tiles, and a live view over WebRTC, including iOS 27 cameras
+- 📜 Log text can be selected, with a filter by plugin
+- 🔐 Logging out affects only this browser, with a new option to log out of all devices
+- 🧭 Page buttons, menus and the status page layout now look and work the same way across the UI
+- 🌍 Every language is fully translated
+
+### UI Changes
+
+- feat(accessories): search, filters, grouping, room picker, labels and floors (#3158) (@NorthernMan54)
+- feat(accessories): camera snapshots on tiles, and a live view over webrtc (#3159) (@NorthernMan54)
+- feat(accessories): ios 27 cameras, and a direct live view over webrtc (#3167) (@NorthernMan54)
+- fix(auth): log out only this browser, and add a log out of all devices option (#3169)
+- fix(accessories): stop relayed camera video staying black (#3175) (@NorthernMan54)
+- feat(logs): selectable log text with a plugin filter, and terminal copy fixes (#3173) (@hjdhjd)
+- feat(plugins): tile icon opens settings, and the author links to their page (#3174) (@hjdhjd)
+- feat(accessories): use @homebridge/camera-utils for the camera live view (#3180) (@NorthernMan54)
+- fix(ui): keep custom ajv keywords when form.ajvOptions is set (#3184) (@digvijay-555)
+- fix(plugins): prevent menu overflow (#3170) (@dnicolson)
+- feat(status): standardise status page submenu and move widget reorder into a modal
+- fix(plugins): standardise plugins page buttons
+- fix(ui): keep page header buttons on one line
+- fix(logs): standardise logs page buttons
+- fix(ui): remove the dots from the search text
+- fix(accessories): standardise accessories page buttons and menus
+- feat(accessories): add an appliances category
+- fix(ui): link search buttons to their search bar only while it is open
+- fix(ui): add tooltips to the settings, users and startup script header buttons
+- fix(config-editor): standardise json config page buttons
+- fix(ui): give the header dropdown menus one shared look
+- fix(ui): stop header button tooltips covering the menu or bar they open
+- fix(logs): remove the plugin filter count badge
+- fix(accessories): stop the filter and sort menus widening or zooming out the page
+- fix(status): keep the bridge status icons side by side when the name is long
+- fix(settings): line the port overview rows up on the left on small screens
+- fix(status): keep widget title icons at the right edge on phones when manage layout is off
+- fix(plugins): open the plugin menu beside its button on iphone, not higher up the page
+- fix(ui): stop an empty plugin settings list saving a blank item (#3194)
+- fix(accessories): match the camera, kiosk and tablet screens to the rest of the ui
+- feat(accessories): fold a room or group by clicking its name, as well as its arrow
+- fix(accessories): keep the tile corner icons clear of the edge, as far in as from the top
+- fix(accessories): make camera full screen work in an iphone home screen app
+- fix(accessories): drop the extra gap under the last control in accessory windows
+- fix(accessories): show the filter menu's show all and show fewer as menu rows
+- fix(ui): translate the labels and messages that were still written in english
+- fix(i18n): correct typos and grammar in the english strings
+- fix(i18n): translate the strings still in english in every language
+- fix(i18n): correct mistakes in the existing translations
+- fix(plugins): show the child bridge start, stop and restart errors fully translated
+- feat(accessories): start the camera live view from a button, with a snapshot until it plays
+- feat(accessories): tap the camera video to start or stop it, and show icon-only video buttons
+- fix(i18n): use taiwan wording and consistent punctuation in the zh-tw strings (#3203) (@tasict)
+- fix(plugins): stop repeated settings clicks opening two settings windows (#3200) (@tasict)
+- fix(i18n): use sentence case for the Report an Issue link text (#3204) (@dnicolson)
+
+### Other Changes
+
+- test(accessories): start each accessories test on an idle machine (@NorthernMan54)
+- chore: remove the CONFIG_UI_VERSION docker checks (@NorthernMan54)
+- fix(server): stop homebridge before the ui restarts itself after an update
+- ci: run the beta tests on fewer machines, with a validate result check (#3168)
+- fix(plugins): include exact npm keyword matches in single-word searches (#3162) (@llKoull)
+- chore(i18n): sync the language files and remove unused strings
+- fix(hb-service): stop update-node and rebuild running as the wrong user on the apt package
+- ci: replace the wiki discord notification action, which crashed on an edit summary
+- chore(deps): dependency updates
+
+### Homebridge Dependencies
+
+- `@homebridge/camera-utils` @ `v4.0.0`
+- `@homebridge/hap-client` @ `v5.6.0`
+- `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
+- `@homebridge/plugin-ui-utils` @ `v2.3.1`
+
 ## v5.30.2 (2026-11-29)
 
 ### Highlights

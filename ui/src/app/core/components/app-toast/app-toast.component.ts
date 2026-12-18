@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core'
+import { TranslatePipe } from '@ngx-translate/core'
 import { Toast } from 'ngx-toastr'
 
 // ngx-toastr's default template gives the message both a role="alert"
@@ -9,6 +10,7 @@ import { Toast } from 'ngx-toastr'
 // is now read exactly once.
 @Component({
   selector: '[toast-component]',
+  imports: [TranslatePipe],
   standalone: true,
   templateUrl: './app-toast.component.html',
   styleUrl: './app-toast.component.scss',

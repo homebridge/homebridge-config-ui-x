@@ -13,6 +13,9 @@
     <p class="grey-text mb-4">
       {{ (isDoorbell ? 'accessories.core.doorbell' : 'accessories.core.camera') | translate }}
     </p>
+    @if (liveView) {
+      <app-camera-live-view class="d-block mb-4" [uniqueId]="service.uniqueId ?? ''" />
+    }
     @if (motionSensor) {
       <h6>{{ 'accessories.core.motion_sensor' | translate }}</h6>
       @if (motionSensor.values.MotionDetected) {

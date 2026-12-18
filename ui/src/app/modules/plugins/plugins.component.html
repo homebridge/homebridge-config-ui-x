@@ -3,10 +3,10 @@
 }
 
 <div class="row mb-3">
-  <div class="col-6">
-    <h3 class="primary-text m-0">{{ 'menu.label_plugins' | translate }}</h3>
+  <div class="col text-truncate">
+    <h3 class="primary-text m-0 text-truncate">{{ 'menu.label_plugins' | translate }}</h3>
   </div>
-  <div class="col-6 text-end">
+  <div class="col-auto text-end text-nowrap page-header-buttons">
     @if (isAdmin) {
       @if (availableUpdateCount() >= 2) {
         <button
@@ -23,36 +23,42 @@
           <i aria-hidden="true" class="fas fa-arrow-alt-circle-up"></i>
         </button>
       }
-      <button
-        type="button"
-        class="btn btn-elegant my-0 me-2"
-        container="body"
-        placement="bottom"
-        triggers="hover"
-        aria-controls="plugin-search-region"
-        [openDelay]="150"
-        [ngbTooltip]="'form.search' | translate"
-        [attr.aria-label]="'form.search' | translate"
-        [attr.aria-expanded]="showSearchBar()"
-        (click)="showSearch()"
-      >
-        <i aria-hidden="true" [class]="`fas fa-search${showSearchBar() ? ' primary-text' : ''}`"></i>
-      </button>
-      <button
-        type="button"
-        class="btn btn-elegant my-0 me-2 d-none d-md-inline-block"
-        container="body"
-        placement="bottom"
-        triggers="hover"
-        aria-controls="stats-header stats-iframe"
-        [openDelay]="150"
-        [ngbTooltip]="'plugins.stats' | translate"
-        [attr.aria-label]="'plugins.stats' | translate"
-        [attr.aria-expanded]="tab() === 'stats'"
-        (click)="showStats()"
-      >
-        <i aria-hidden="true" [class]="`fas fa-sliders${tab() === 'stats' ? ' primary-text' : ''}`"></i>
-      </button>
+      <div class="btn-group me-2 view-toggles" role="group">
+        <button
+          #searchTip="ngbTooltip"
+          type="button"
+          class="btn btn-elegant my-0 plugins-search-button"
+          container="body"
+          placement="bottom"
+          triggers="hover"
+          [attr.aria-controls]="showSearchBar() && tab() === 'main' ? 'plugin-search-region' : null"
+          [class.active]="showSearchBar()"
+          [openDelay]="150"
+          [ngbTooltip]="'form.search' | translate"
+          [attr.aria-label]="'form.search' | translate"
+          [attr.aria-expanded]="showSearchBar()"
+          (click)="searchTip.close(); showSearch()"
+        >
+          <i aria-hidden="true" [class]="`fas fa-search${showSearchBar() ? ' primary-text' : ''}`"></i>
+        </button>
+        <button
+          #statsTip="ngbTooltip"
+          type="button"
+          class="btn btn-elegant my-0 d-none d-md-inline-block plugins-stats-button"
+          container="body"
+          placement="bottom"
+          triggers="hover"
+          [attr.aria-controls]="tab() === 'stats' ? 'stats-header stats-iframe' : null"
+          [class.active]="tab() === 'stats'"
+          [openDelay]="150"
+          [ngbTooltip]="'plugins.stats' | translate"
+          [attr.aria-label]="'plugins.stats' | translate"
+          [attr.aria-expanded]="tab() === 'stats'"
+          (click)="statsTip.close(); showStats()"
+        >
+          <i aria-hidden="true" [class]="`fas fa-chart-simple${tab() === 'stats' ? ' primary-text' : ''}`"></i>
+        </button>
+      </div>
     }
     <button
       type="button"

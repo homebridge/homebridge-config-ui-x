@@ -1,0 +1,54 @@
+<div class="modal-content">
+  <div class="modal-header">
+    <h5 class="modal-title">{{ 'kiosk.tablets.pair_title' | translate: { name: device.name } }}</h5>
+    <button
+      type="button"
+      class="btn-close"
+      [attr.aria-label]="'form.button_close' | translate"
+      (click)="close()"
+    ></button>
+  </div>
+  <div class="modal-body text-center">
+    <p>{{ 'kiosk.tablets.pair_text' | translate }}</p>
+    @if (pairing(); as pairing) {
+      @if (!expired()) {
+        <app-qrcode class="d-block mx-auto mt-3 qr-code-size" [data]="url()" />
+        <p
+          class="kiosk-pair-code mx-auto mt-3 mb-3 font-monospace fs-4"
+          aria-live="off"
+          [attr.aria-label]="'kiosk.tablets.pair_code_label' | translate: { code: pairing.code }"
+        >
+          {{ pairing.code }}
+        </p>
+        <p class="small text-break mb-2">
+          <span class="grey-text">{{ 'kiosk.tablets.pair_link' | translate }}</span>
+          <br />
+          <code>{{ url() }}</code>
+        </p>
+        <p class="grey-text small mb-0" role="timer">
+          {{ 'kiosk.tablets.pair_expires_in' | translate: { time: countdown() } }}
+        </p>
+      } @else {
+        <p class="red-text mb-0" role="alert">{{ 'kiosk.tablets.pair_expired' | translate }}</p>
+      }
+    }
+  </div>
+  <div class="modal-footer justify-content-between">
+    <div class="text-start">
+      <button type="button" class="btn btn-elegant" (click)="close()">{{ 'form.button_close' | translate }}</button>
+    </div>
+    <div class="text-center"></div>
+    <div class="text-end">
+      <button
+        type="button"
+        class="btn"
+        [class.btn-primary]="expired()"
+        [class.btn-elegant]="!expired()"
+        [disabled]="loading()"
+        (click)="newCode()"
+      >
+        <i class="fas fa-rotate me-1" aria-hidden="true"></i>{{ 'kiosk.tablets.pair_new_code' | translate }}
+      </button>
+    </div>
+  </div>
+</div>

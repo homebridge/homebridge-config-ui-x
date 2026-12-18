@@ -215,7 +215,8 @@ describe('UsersEditComponent', () => {
         value: { username: 'administrator' },
       })
 
-      expect(auth.logout).toHaveBeenCalled()
+      // The old username's sessions are gone on every device, not just here
+      expect(auth.logout).toHaveBeenCalledWith({ scope: 'everywhere' })
     })
 
     it('leaves you signed in when you only change your own name', async () => {

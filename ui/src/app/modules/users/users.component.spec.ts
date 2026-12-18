@@ -1,15 +1,16 @@
 import type { FakeApi, FakeModalService, FakeSettings, FakeToastr } from '@/testing'
 
-import { NO_ERRORS_SCHEMA } from '@angular/core'
+import { getDebugNode, NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { ActivatedRoute } from '@angular/router'
-import { TranslatePipe } from '@ngx-translate/core'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
+import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { of } from 'rxjs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ADD_USER_MODAL_DATA, USER_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { UsersComponent } from '@/app/modules/users/users.component'
-import { fakeApi, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
+import { expectOneLineHeader, fakeApi, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -86,7 +87,7 @@ describe('usersComponent', () => {
 
     TestBed.overrideComponent(UsersComponent, {
       set: {
-        imports: [TranslatePipe],
+        imports: [TranslatePipe, NgbTooltip],
         schemas: [NO_ERRORS_SCHEMA],
       },
     })
@@ -107,6 +108,13 @@ describe('usersComponent', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(console.error).mockClear()
+  })
+
+  it('keeps the header buttons on one line, letting the title shrink instead', () => {
+    // On a phone the buttons would otherwise drop onto a second line. The page
+    // is the only one on the document, as TestBed adds it there
+    create()
+    expectOneLineHeader(document.body)
   })
 
   describe('the list', () => {
@@ -140,6 +148,15 @@ describe('usersComponent', () => {
   })
 
   describe('adding a user', () => {
+    it('names the add button in a tooltip, like the other header buttons', async () => {
+      create()
+      await settle()
+
+      const button = document.body.querySelector('.users-add-button')!
+      const tip = getDebugNode(button)!.injector.get(NgbTooltip)
+      expect(tip.ngbTooltip).toBe(TestBed.inject(TranslateService).instant('users.button_add_user'))
+    })
+
     it('tells the modal who already exists, so it can reject a duplicate name', async () => {
       const page = create()
 

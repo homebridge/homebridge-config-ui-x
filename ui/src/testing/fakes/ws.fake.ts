@@ -191,10 +191,14 @@ export function fakeIoNamespace(options: FakeNamespaceOptions = {}): FakeIoNames
 
 export interface FakeWs {
   connectToNamespace: Mock<(name: string) => FakeIoNamespace>
+  connectToOwnedNamespace: Mock<(name: string) => FakeIoNamespace>
   getExistingNamespace: Mock<(name: string) => FakeIoNamespace | undefined>
 
   /** Every namespace created so far. */
   namespaces: Map<string, FakeIoNamespace>
+
+  /** Every connection opened through `connectToOwnedNamespace`, in order, which nothing caches or shares. */
+  owned: FakeIoNamespace[]
 
   /**
    * Get or create a namespace up front, so a spec can arrange responses and
@@ -213,9 +217,15 @@ export interface FakeWs {
  * `getExistingNamespace` returns only what already exists - widgets use the
  * second and assume the status page opened the socket first, so arrange with
  * `ws.namespace('status')` before creating the component.
+ *
+ * `connectToOwnedNamespace` opens a new connection on every call and records
+ * it in `owned`. Each starts unconnected, as a new socket does, so a spec
+ * brings it up with `markConnected`, and its `end` disconnects its socket, as
+ * the real one does.
  */
 export function fakeWs(): FakeWs {
   const namespaces = new Map<string, FakeIoNamespace>()
+  const owned: FakeIoNamespace[] = []
 
   const namespace = (name: string, options?: FakeNamespaceOptions) => {
     if (!namespaces.has(name)) {
@@ -224,10 +234,21 @@ export function fakeWs(): FakeWs {
     return namespaces.get(name)!
   }
 
+  const ownNamespace = () => {
+    const io = fakeIoNamespace({ connected: false })
+    io.end.mockImplementation(() => {
+      io.socket.disconnect()
+    })
+    owned.push(io)
+    return io
+  }
+
   return {
     namespaces,
     namespace,
+    owned,
     connectToNamespace: vi.fn((name: string) => namespace(name)),
+    connectToOwnedNamespace: vi.fn((_name: string) => ownNamespace()),
     getExistingNamespace: vi.fn((name: string) => namespaces.get(name)),
   }
 }

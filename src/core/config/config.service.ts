@@ -46,6 +46,10 @@ export class ConfigService {
   public secretPath = resolve(this.storagePath, '.uix-secrets')
   public authPath = resolve(this.storagePath, 'auth.json')
   public accessoryLayoutPath = resolve(this.storagePath, 'accessories', 'uiAccessoriesLayout.json')
+  public accessoryMetadataPath = resolve(this.storagePath, 'accessory-metadata.json')
+  // Read-only: the pre-release views file, still read for a user's labels and floors until they save
+  public legacyAccessoryViewsPath = resolve(this.storagePath, 'accessory-views.json')
+  public kioskDevicesPath = resolve(this.storagePath, 'kiosk-devices.json')
   public configBackupPath = resolve(this.storagePath, 'backups/config-backups')
   public instanceBackupPath = resolve(this.storagePath, 'backups/instance-backups')
   public homebridgeInsecureMode = Boolean(process.env.UIX_INSECURE_MODE === '1')
@@ -86,7 +90,6 @@ export class ConfigService {
 
   // Docker settings
   public startupScript = resolve(this.storagePath, 'startup.sh')
-  public dockerOfflineUpdate = this.runningInDocker && satisfies(process.env.CONFIG_UI_VERSION, '>=4.6.2 <=4.44.1', { includePrerelease: true })
 
   // package.json
   public package = readJsonSync(resolve(process.env.UIX_BASE_PATH, 'package.json'))
@@ -215,7 +218,6 @@ export class ConfigService {
       env: {
         canShutdownRestartHost: this.canShutdownRestartHost,
         customWallpaperHash: this.customWallpaperHash,
-        dockerOfflineUpdate: this.dockerOfflineUpdate,
         featureFlags: this.getFeatureFlags(),
         homebridgeVersion: this.homebridgeVersion || null,
         homebridgeInstanceName: this.homebridgeConfig.bridge.name,
@@ -254,6 +256,7 @@ export class ConfigService {
         ...toReturn.env,
         disableServerMetricsMonitoring: this.ui.disableServerMetricsMonitoring,
         enableAccessories: this.homebridgeInsecureMode,
+        accessoryCameras: this.ui.accessoryCameras !== false,
         enableTerminalAccess: this.enableTerminalAccess,
         restrictLogsToAdmins: this.restrictLogsToAdmins,
         enableMdnsAdvertise: Boolean(this.ui.enableMdnsAdvertise),

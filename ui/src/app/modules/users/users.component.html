@@ -1,11 +1,16 @@
 <div class="row mb-3">
-  <div class="col-6">
-    <h3 class="primary-text m-0">{{ 'users.title_users' | translate }}</h3>
+  <div class="col text-truncate">
+    <h3 class="primary-text m-0 text-truncate">{{ 'users.title_users' | translate }}</h3>
   </div>
-  <div class="col-6 text-end">
+  <div class="col-auto text-end text-nowrap page-header-buttons">
     <button
       type="button"
-      class="btn btn-elegant waves-effect m-0 me-2"
+      class="btn btn-elegant waves-effect m-0 me-2 users-add-button"
+      container="body"
+      placement="bottom"
+      triggers="hover"
+      [openDelay]="150"
+      [ngbTooltip]="'users.button_add_user' | translate"
       [attr.aria-label]="'users.button_add_user' | translate"
       (click)="openAddNewUser()"
     >
@@ -75,3 +80,7 @@
     </div>
   }
 </div>
+
+@if (showKioskTablets) {
+  <app-users-tablets />
+}

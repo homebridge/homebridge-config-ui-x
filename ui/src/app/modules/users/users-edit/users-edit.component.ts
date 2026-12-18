@@ -117,7 +117,8 @@ export class UsersEditComponent implements OnInit {
       await this.$api.patch(`/users/${this.user.id}`, value)
       this.$activeModal.close()
       if (this.isCurrentUser() && value.username !== this.$auth.user.username) {
-        this.$auth.logout()
+        // The old username's sessions are no longer valid on any device
+        this.$auth.logout({ scope: 'everywhere' })
       }
     } catch (error: any) {
       console.error(error)

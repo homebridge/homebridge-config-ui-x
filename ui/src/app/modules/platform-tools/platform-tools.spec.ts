@@ -1,9 +1,10 @@
 import type { FakeApi, FakeIoNamespace, FakeSettings, FakeWs } from '@/testing'
 
-import { NO_ERRORS_SCHEMA } from '@angular/core'
+import { getDebugNode, NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { ActivatedRoute, provideRouter, Router } from '@angular/router'
-import { TranslatePipe } from '@ngx-translate/core'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
+import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { of } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -13,7 +14,7 @@ import { ContainerRestartComponent } from '@/app/modules/platform-tools/docker/c
 import { StartupScriptComponent } from '@/app/modules/platform-tools/docker/startup-script/startup-script.component'
 import { RestartLinuxComponent } from '@/app/modules/platform-tools/linux/restart-linux/restart-linux.component'
 import { ShutdownLinuxComponent } from '@/app/modules/platform-tools/linux/shutdown-linux/shutdown-linux.component'
-import { fakeApi, fakeWs, makeSettings, toastrStub } from '@/testing'
+import { expectOneLineHeader, fakeApi, fakeWs, makeSettings, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -96,7 +97,7 @@ describe('the platform tools pages', () => {
     // The startup script page renders a Monaco editor; the rest are static
     TestBed.overrideComponent(type as any, {
       set: {
-        imports: [TranslatePipe],
+        imports: [TranslatePipe, NgbTooltip],
         schemas: [NO_ERRORS_SCHEMA],
       },
     })
@@ -336,6 +337,22 @@ describe('the platform tools pages', () => {
   })
 
   describe('editing the container startup script', () => {
+    it('keeps the header buttons on one line, letting the title shrink instead', async () => {
+      // On a phone the Save button would otherwise drop onto a second line. The
+      // page is the only one on the document, as TestBed adds it there
+      await open(StartupScriptComponent)
+      expectOneLineHeader(document.body)
+    })
+
+    it('names the icon-only Save button, for screen readers and in a tooltip', async () => {
+      await open(StartupScriptComponent)
+
+      const save = TestBed.inject(TranslateService).instant('form.button_save')
+      const button = document.body.querySelector('.startup-script-save-button')!
+      expect(button.getAttribute('aria-label')).toBe(save)
+      expect(getDebugNode(button)!.injector.get(NgbTooltip).ngbTooltip).toBe(save)
+    })
+
     let editorValue: string
 
     /**

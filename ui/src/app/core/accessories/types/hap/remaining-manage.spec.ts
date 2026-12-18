@@ -18,6 +18,7 @@ import { FilterMaintenanceManageComponent } from '@/app/core/accessories/types/h
 import { GarageDoorOpenerManageComponent } from '@/app/core/accessories/types/hap/garage-door-opener/garage-door-opener.manage.component'
 import { SecuritySystemManageComponent } from '@/app/core/accessories/types/hap/security-system/security-system.manage.component'
 import { TelevisionManageComponent } from '@/app/core/accessories/types/hap/television/television.manage.component'
+import { SettingsService } from '@/app/core/ui/settings.service'
 import { activeModalStub, characteristic, hapService, makeSettings, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
@@ -521,6 +522,18 @@ describe('the remaining HAP manage modals', () => {
       expect(plain.isDoorbell).toBe(false)
 
       expect(create(CameraManageComponent, camera(motion, doorbell)).isDoorbell).toBe(true)
+    })
+
+    it('shows the live video at the top, unless camera views are turned off', () => {
+      const withVideo = build(CameraManageComponent, camera())
+      const view = withVideo.nativeElement.querySelector('app-camera-live-view')
+      expect(view).not.toBeNull()
+      expect(view.uniqueId).toBe((withVideo.componentInstance as CameraManageComponent).service.uniqueId)
+
+      TestBed.inject(SettingsService).env.accessoryCameras = false
+      const withoutVideo = TestBed.createComponent(CameraManageComponent)
+      withoutVideo.detectChanges()
+      expect(withoutVideo.nativeElement.querySelector('app-camera-live-view')).toBeNull()
     })
 
     it('follows the new parts after an accessory update', () => {

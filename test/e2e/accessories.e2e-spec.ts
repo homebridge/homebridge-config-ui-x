@@ -2,6 +2,8 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify'
 import type { TestingModule } from '@nestjs/testing'
 import type { MockInstance } from 'vitest'
 
+import { Buffer } from 'node:buffer'
+import os from 'node:os'
 import { resolve } from 'node:path'
 import process from 'node:process'
 
@@ -9,7 +11,7 @@ import { ValidationPipe } from '@nestjs/common'
 import { FastifyAdapter } from '@nestjs/platform-fastify'
 import { Test } from '@nestjs/testing'
 import { WsException } from '@nestjs/websockets'
-import { copy, remove } from 'fs-extra'
+import { copy, pathExists, remove, writeJson } from 'fs-extra'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthModule } from '../../src/core/auth/auth.module.js'
@@ -75,6 +77,7 @@ describe('AccessoriesController (e2e)', () => {
   ]
 
   let hapClientMock: MockInstance
+  let idleLoad: MockInstance<typeof os.loadavg>
 
   beforeAll(async () => {
     process.env.UIX_BASE_PATH = resolve(__dirname, '../../')
@@ -120,6 +123,10 @@ describe('AccessoriesController (e2e)', () => {
 
   beforeEach(async () => {
     vi.resetAllMocks()
+
+    // The camera busy check reads the real load average, which is high on a shared CI runner. Every test
+    // starts on an idle machine; one that tests the busy path sets its own load
+    idleLoad = vi.spyOn(os, 'loadavg').mockReturnValue([0, 0, 0])
 
     // Enable insecure mode
     configService.homebridgeInsecureMode = true
@@ -1069,6 +1076,691 @@ describe('AccessoriesController (e2e)', () => {
 
       await new Promise(setImmediate)
       expect(client.emit).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('accessory metadata', () => {
+    const adminClient = {
+      data: {
+        user: { username: 'admin', admin: true },
+      },
+    }
+    const guestClient = {
+      data: {
+        user: { username: 'guest', admin: false },
+      },
+    }
+    const empty = { labels: {}, floors: [] }
+    const sample = {
+      labels: {
+        uid1: ['Kitchen'],
+      },
+      floors: [
+        {
+          name: 'Ground',
+          rooms: ['Kitchen'],
+        },
+      ],
+    }
+
+    beforeEach(async () => {
+      await remove(configService.accessoryMetadataPath)
+      await remove(configService.legacyAccessoryViewsPath)
+    })
+
+    afterEach(() => {
+      idleLoad.mockRestore()
+    })
+
+    afterAll(async () => {
+      await remove(configService.accessoryMetadataPath)
+      await remove(configService.legacyAccessoryViewsPath)
+    })
+
+    it('get-metadata returns an empty default when nothing is saved', async () => {
+      const gateway = app.get(AccessoriesGateway)
+      expect(await gateway.getAccessoryMetadata(adminClient)).toEqual(empty)
+    })
+
+    it('save-metadata saves for the verified user and reads back, dropping unknown properties', async () => {
+      const gateway = app.get(AccessoriesGateway)
+      expect(await gateway.saveAccessoryMetadata(adminClient, {
+        ...sample,
+        views: [
+          { id: 'v' },
+        ],
+      })).toEqual(sample)
+      expect(await gateway.getAccessoryMetadata(adminClient)).toEqual(sample)
+    })
+
+    it('is isolated per user: another user cannot read or overwrite it', async () => {
+      const gateway = app.get(AccessoriesGateway)
+      await gateway.saveAccessoryMetadata(adminClient, sample)
+      expect(await gateway.getAccessoryMetadata(guestClient)).toEqual(empty)
+
+      // A client-supplied user/owner is ignored: the save lands on the verified user
+      const guestData = {
+        labels: {
+          g1: ['Mine'],
+        },
+        floors: [],
+      }
+      await gateway.saveAccessoryMetadata(guestClient, { ...guestData, user: 'admin', owner: 'admin' })
+      expect(await gateway.getAccessoryMetadata(adminClient)).toEqual(sample)
+      expect(await gateway.getAccessoryMetadata(guestClient)).toEqual(guestData)
+    })
+
+    it('save-metadata rejects invalid payloads without writing', async () => {
+      const gateway = app.get(AccessoriesGateway)
+      const invalid: any[] = [
+        {
+          ...empty,
+          labels: ['x'],
+        },
+        { ...empty, labels: 'x' },
+        { labels: {} },
+        { floors: [] },
+        {
+          ...empty,
+          floors: [
+            { name: 'x', rooms: 'kitchen' },
+          ],
+        },
+        {
+          ...empty,
+          floors: [
+            {
+              name: 'x'.repeat(101),
+              rooms: [],
+            },
+          ],
+        },
+        {
+          ...empty,
+          labels: {
+            uid1: Array.from({ length: 51 }).fill('a'),
+          },
+        },
+        {
+          ...empty,
+          labels: {
+            uid1: [
+              'x'.repeat(51),
+            ],
+          },
+        },
+        {
+          ...empty,
+          labels: {
+            uid1: [1],
+          },
+        },
+        {
+          ...empty,
+          floors: Array.from({ length: 51 }, () => ({ name: 'f', rooms: [] })),
+        },
+        undefined,
+      ]
+      for (const payload of invalid) {
+        expect(await gateway.saveAccessoryMetadata(adminClient, payload)).toBeInstanceOf(WsException)
+      }
+      expect(await gateway.getAccessoryMetadata(adminClient)).toEqual(empty)
+      expect(await gateway.saveAccessoryMetadata({}, empty)).toBeInstanceOf(WsException)
+      expect(await gateway.getAccessoryMetadata({})).toBeInstanceOf(WsException)
+    })
+
+    it('GET /accessories/metadata returns the authenticated user\'s metadata', async () => {
+      const gateway = app.get(AccessoriesGateway)
+      await gateway.saveAccessoryMetadata(adminClient, sample)
+
+      const res = await app.inject({
+        method: 'GET',
+        path: '/accessories/metadata',
+        headers: { authorization },
+      })
+      expect(res.statusCode).toBe(200)
+      expect(res.json()).toEqual(sample)
+
+      const anon = await app.inject({ method: 'GET', path: '/accessories/metadata' })
+      expect(anon.statusCode).toBe(401)
+    })
+
+    it('reads labels and floors from a legacy accessory-views.json until the user saves', async () => {
+      const gateway = app.get(AccessoriesGateway)
+      await writeJson(configService.legacyAccessoryViewsPath, {
+        admin: {
+          views: [
+            { id: 'v1', name: 'Night', state: {} },
+          ],
+          ...sample,
+        },
+        guest: {
+          views: [],
+          labels: {
+            g1: ['Guest'],
+          },
+          floors: [],
+        },
+      })
+
+      expect(await gateway.getAccessoryMetadata(adminClient)).toEqual(sample)
+      expect(await pathExists(configService.accessoryMetadataPath)).toBe(false)
+
+      // Once the user has an entry in the new file, the legacy one is no longer consulted for them
+      await gateway.saveAccessoryMetadata(adminClient, empty)
+      expect(await gateway.getAccessoryMetadata(adminClient)).toEqual(empty)
+      expect(await gateway.getAccessoryMetadata(guestClient)).toEqual({
+        labels: {
+          g1: ['Guest'],
+        },
+        floors: [],
+      })
+    })
+  })
+
+  describe('GET /accessories/:uniqueId/snapshot', () => {
+    const jpeg = Buffer.from([0xFF, 0xD8, 0xFF, 0xD9])
+
+    // The busy check reads the real load average, which is high on a shared CI runner
+    let idleLoad: MockInstance<typeof os.loadavg>
+
+    beforeEach(() => {
+      idleLoad = vi.spyOn(os, 'loadavg').mockReturnValue([0, 0, 0])
+    })
+
+    afterEach(() => {
+      idleLoad.mockRestore()
+    })
+
+    function camera(uniqueId: string, getResource: ReturnType<typeof vi.fn>) {
+      return {
+        type: 'CameraRTPStreamManagement',
+        serviceName: 'Camera',
+        uniqueId,
+        serviceCharacteristics: [],
+        getResource,
+      }
+    }
+
+    it('returns a JPEG snapshot from the camera', async () => {
+      const getResource = vi.fn().mockResolvedValue(jpeg)
+      hapClientMock.mockResolvedValue([
+        ...mockedServices,
+        camera('camera-success', getResource),
+      ] as any)
+
+      const res = await app.inject({
+        method: 'GET',
+        path: '/accessories/camera-success/snapshot',
+        headers: { authorization },
+      })
+
+      expect(res.statusCode).toBe(200)
+      expect(res.headers['content-type']).toBe('image/jpeg')
+      expect(res.headers['cache-control']).toBe('no-store')
+      expect(res.rawPayload).toEqual(jpeg)
+      expect(getResource).toHaveBeenCalledWith({ 'resource-type': 'image', 'image-width': 640, 'image-height': 360 })
+    })
+
+    it('shares one camera call between two parallel requests', async () => {
+      const getResource = vi.fn(() => new Promise<Buffer>(resolve => setTimeout(resolve, 20, jpeg)))
+      hapClientMock.mockResolvedValue([
+        ...mockedServices,
+        camera('camera-coalesce', getResource),
+      ] as any)
+
+      const [a, b] = await Promise.all([
+        app.inject({
+          method: 'GET',
+          path: '/accessories/camera-coalesce/snapshot',
+          headers: { authorization },
+        }),
+        app.inject({
+          method: 'GET',
+          path: '/accessories/camera-coalesce/snapshot',
+          headers: { authorization },
+        }),
+      ])
+
+      expect(a.statusCode).toBe(200)
+      expect(b.statusCode).toBe(200)
+      expect(getResource).toHaveBeenCalledTimes(1)
+    })
+
+    it('reuses a snapshot for 10 seconds', async () => {
+      const getResource = vi.fn().mockResolvedValue(jpeg)
+      hapClientMock.mockResolvedValue([
+        ...mockedServices,
+        camera('camera-cache', getResource),
+      ] as any)
+
+      for (let i = 0; i < 2; i++) {
+        const res = await app.inject({
+          method: 'GET',
+          path: '/accessories/camera-cache/snapshot',
+          headers: { authorization },
+        })
+        expect(res.statusCode).toBe(200)
+      }
+
+      expect(getResource).toHaveBeenCalledTimes(1)
+    })
+
+    it('returns 404 for an unknown id', async () => {
+      hapClientMock.mockResolvedValue([...mockedServices] as any)
+
+      const res = await app.inject({
+        method: 'GET',
+        path: '/accessories/no-such-camera/snapshot',
+        headers: { authorization },
+      })
+
+      expect(res.statusCode).toBe(404)
+    })
+
+    it('returns 404 for a service that is not a camera', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        path: `/accessories/${mockedServices[0].uniqueId}/snapshot`,
+        headers: { authorization },
+      })
+
+      expect(res.statusCode).toBe(404)
+    })
+
+    it('returns 204 with X-Snapshot-Reason: no-image when the camera has no image, without a warning', async () => {
+      const logger = (accessoriesService as any).logger
+      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+      const getResource = vi.fn().mockResolvedValue(undefined)
+      hapClientMock.mockResolvedValue([
+        ...mockedServices,
+        camera('camera-none', getResource),
+      ] as any)
+
+      const res = await app.inject({
+        method: 'GET',
+        path: '/accessories/camera-none/snapshot',
+        headers: { authorization },
+      })
+      expect(res.statusCode).toBe(204)
+      expect(res.headers['x-snapshot-reason']).toBe('no-image')
+      expect(res.body).toBe('')
+      expect(warn.mock.calls.map(c => String(c[0])).filter(line => line.includes('(snapshot)'))).toEqual([])
+      warn.mockRestore()
+    })
+
+    it('returns 502 when the camera fails, and does not cache the failure', async () => {
+      const getResource = vi.fn().mockRejectedValue(new Error('offline'))
+      hapClientMock.mockResolvedValue([
+        ...mockedServices,
+        camera('camera-fail', getResource),
+      ] as any)
+
+      for (let i = 0; i < 2; i++) {
+        const res = await app.inject({
+          method: 'GET',
+          path: '/accessories/camera-fail/snapshot',
+          headers: { authorization },
+        })
+        expect(res.statusCode).toBe(502)
+        expect(res.headers['x-snapshot-reason']).toBe('hap-error')
+      }
+
+      expect(getResource).toHaveBeenCalledTimes(2)
+    })
+
+    it('warns once about a failed snapshot in five minutes, and logs repeats at debug', async () => {
+      const logger = (accessoriesService as any).logger
+      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+      const debug = vi.spyOn(logger, 'debug').mockImplementation(() => {})
+      const getResource = vi.fn().mockRejectedValue(Object.assign(new Error('connect ECONNREFUSED 10.0.0.9:51826'), { code: 'ECONNREFUSED' }))
+      hapClientMock.mockResolvedValue([
+        ...mockedServices,
+        camera('camera-warn', getResource),
+      ] as any)
+
+      for (let i = 0; i < 3; i++) {
+        const res = await app.inject({
+          method: 'GET',
+          path: '/accessories/camera-warn/snapshot',
+          headers: { authorization },
+        })
+        expect(res.statusCode).toBe(502)
+        expect(res.headers['x-snapshot-reason']).toBe('unreachable')
+      }
+
+      const failureLines = (spy: typeof warn) => spy.mock.calls.map(c => String(c[0])).filter(line => line.includes('(snapshot) failed'))
+      expect(failureLines(warn)).toEqual([
+        expect.stringMatching(/^\[camera\] Camera \(snapshot\) failed after \d+ ms \(bridge unreachable\): connect ECONNREFUSED/),
+      ])
+      expect(failureLines(debug)).toHaveLength(2)
+      warn.mockRestore()
+      debug.mockRestore()
+    })
+
+    it('asks for at most two snapshots at once, across cameras, and queues the rest', async () => {
+      const load = vi.spyOn(os, 'loadavg').mockReturnValue([0, 0, 0])
+      let inFlight = 0
+      let peak = 0
+      const resolvers: Array<() => void> = []
+      const getResource = vi.fn(() => new Promise((resolve) => {
+        inFlight++
+        peak = Math.max(peak, inFlight)
+        resolvers.push(() => {
+          inFlight--
+          resolve(jpeg)
+        })
+      }))
+      hapClientMock.mockResolvedValue([
+        ...mockedServices,
+        camera('camera-cap-1', getResource),
+        camera('camera-cap-2', getResource),
+        camera('camera-cap-3', getResource),
+      ] as any)
+
+      const requests = ['1', '2', '3'].map(n => app.inject({
+        method: 'GET',
+        path: `/accessories/camera-cap-${n}/snapshot`,
+        headers: { authorization },
+      }))
+      await vi.waitFor(() => expect(resolvers).toHaveLength(2))
+      expect(peak).toBe(2)
+      resolvers.shift()!()
+      await vi.waitFor(() => expect(resolvers).toHaveLength(2))
+      expect(peak).toBe(2)
+      resolvers.splice(0).forEach(release => release())
+      const responses = await Promise.all(requests)
+      expect(responses.map(r => r.statusCode)).toEqual([200, 200, 200])
+      load.mockRestore()
+    })
+
+    it('returns 503 with Retry-After: 60 and does not ask the camera while the machine is busy', async () => {
+      const load = vi.spyOn(os, 'loadavg').mockReturnValue([999, 0, 0])
+      const getResource = vi.fn().mockResolvedValue(jpeg)
+      hapClientMock.mockResolvedValue([
+        ...mockedServices,
+        camera('camera-busy', getResource),
+      ] as any)
+      const res = await app.inject({
+        method: 'GET',
+        path: '/accessories/camera-busy/snapshot',
+        headers: { authorization },
+      })
+      expect(res.statusCode).toBe(503)
+      expect(res.headers['retry-after']).toBe('60')
+      expect(res.headers['x-snapshot-reason']).toBe('busy')
+      expect(getResource).not.toHaveBeenCalled()
+      load.mockRestore()
+    })
+
+    it('returns 403 when camera snapshots are turned off in Settings', async () => {
+      const getResource = vi.fn().mockResolvedValue(jpeg)
+      hapClientMock.mockResolvedValue([
+        ...mockedServices,
+        camera('camera-off', getResource),
+      ] as any)
+      const original = configService.ui.accessoryCameras
+      configService.ui.accessoryCameras = false
+
+      try {
+        const res = await app.inject({
+          method: 'GET',
+          path: '/accessories/camera-off/snapshot',
+          headers: { authorization },
+        })
+
+        expect(res.statusCode).toBe(403)
+        expect(getResource).not.toHaveBeenCalled()
+      } finally {
+        configService.ui.accessoryCameras = original
+      }
+    })
+
+    it('serves snapshots when the option is absent, as it is by default', async () => {
+      const getResource = vi.fn().mockResolvedValue(jpeg)
+      hapClientMock.mockResolvedValue([
+        ...mockedServices,
+        camera('camera-default', getResource),
+      ] as any)
+      const original = configService.ui.accessoryCameras
+      delete configService.ui.accessoryCameras
+
+      try {
+        const res = await app.inject({
+          method: 'GET',
+          path: '/accessories/camera-default/snapshot',
+          headers: { authorization },
+        })
+
+        expect(res.statusCode).toBe(200)
+      } finally {
+        configService.ui.accessoryCameras = original
+      }
+    })
+
+    it('returns 401 without a token', async () => {
+      const res = await app.inject({ method: 'GET', path: '/accessories/camera-success/snapshot' })
+
+      expect(res.statusCode).toBe(401)
+    })
+  })
+
+  describe('camera lookup cache', () => {
+    const jpeg = Buffer.from([0xFF, 0xD8, 0xFF, 0xD9])
+    const cache = () => accessoriesService as unknown as { cameraCache: unknown, snapshotCache: Map<string, unknown> }
+
+    function camera(uniqueId: string, getResource = vi.fn().mockResolvedValue(jpeg)) {
+      return {
+        type: 'CameraRTPStreamManagement',
+        serviceName: uniqueId,
+        uniqueId,
+        serviceCharacteristics: [],
+        getResource,
+      }
+    }
+
+    beforeEach(() => {
+      cache().cameraCache = null
+      cache().snapshotCache.clear()
+    })
+
+    it('loads Homebridge once for snapshots of cameras it already knows, and not for a cached snapshot', async () => {
+      hapClientMock.mockResolvedValue([
+        camera('lookup-a'),
+        camera('lookup-b'),
+      ] as any)
+
+      const get = (id: string) => app.inject({
+        method: 'GET',
+        path: `/accessories/${id}/snapshot`,
+        headers: { authorization },
+      })
+      expect((await get('lookup-a')).statusCode).toBe(200)
+      expect((await get('lookup-b')).statusCode).toBe(200)
+      expect((await get('lookup-a')).statusCode).toBe(200)
+
+      expect(hapClientMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('shares one load between requests that arrive together', async () => {
+      hapClientMock.mockResolvedValue([
+        camera('together-a'),
+        camera('together-b'),
+      ] as any)
+
+      const responses = await Promise.all(['together-a', 'together-b'].map(id => app.inject({
+        method: 'GET',
+        path: `/accessories/${id}/snapshot`,
+        headers: { authorization },
+      })))
+
+      expect(responses.map(r => r.statusCode)).toEqual([200, 200])
+      expect(hapClientMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('answers 502 unreachable when Homebridge cannot be reached, and does not cache that failure', async () => {
+      hapClientMock.mockRejectedValueOnce(new Error('connect ECONNREFUSED 127.0.0.1:8581'))
+      hapClientMock.mockResolvedValueOnce([])
+
+      const down = await app.inject({
+        method: 'GET',
+        path: '/accessories/down-cam/snapshot',
+        headers: { authorization },
+      })
+      expect(down.statusCode).toBe(502)
+      expect(down.headers['x-snapshot-reason']).toBe('unreachable')
+
+      const empty = await app.inject({
+        method: 'GET',
+        path: '/accessories/down-cam/snapshot',
+        headers: { authorization },
+      })
+      expect(empty.statusCode).toBe(502)
+      expect(empty.headers['x-snapshot-reason']).toBe('unreachable')
+
+      hapClientMock.mockResolvedValue([
+        camera('down-cam'),
+      ] as any)
+      const back = await app.inject({
+        method: 'GET',
+        path: '/accessories/down-cam/snapshot',
+        headers: { authorization },
+      })
+      expect(back.statusCode).toBe(200)
+    })
+
+    it('answers 404 only when a load succeeds without that camera', async () => {
+      hapClientMock.mockResolvedValue([
+        camera('other-cam'),
+      ] as any)
+
+      const res = await app.inject({
+        method: 'GET',
+        path: '/accessories/missing-cam/snapshot',
+        headers: { authorization },
+      })
+
+      expect(res.statusCode).toBe(404)
+    })
+  })
+
+  describe('getCameraStreamTarget', () => {
+    const streamCamera = {
+      type: 'CameraRTPStreamManagement',
+      serviceName: 'Stream Cam',
+      uniqueId: 'stream-cam',
+      aid: 7,
+      instance: { ipAddress: '10.0.0.9', port: 51826 },
+      serviceCharacteristics: [
+        { type: 'SetupEndpoints', iid: 11 },
+        { type: 'SelectedRTPStreamConfiguration', iid: 12 },
+      ],
+    }
+
+    beforeEach(() => {
+      const cache = accessoriesService as unknown as { cameraCache: unknown }
+      cache.cameraCache = null
+      hapClientMock.mockResolvedValue([streamCamera] as any)
+    })
+
+    it('uses the PIN hap-client keeps for the camera bridge', async () => {
+      const hap = accessoriesService.hapClient as unknown as { pinFor?: unknown }
+      const saved = hap.pinFor
+      const pinFor = vi.fn(() => '031-45-154')
+      hap.pinFor = pinFor
+      try {
+        const target = await accessoriesService.getCameraStreamTarget('stream-cam')
+
+        expect(pinFor).toHaveBeenCalledWith(streamCamera.instance)
+        expect(target).toMatchObject({
+          host: '10.0.0.9',
+          port: 51826,
+          pin: '031-45-154',
+          name: 'Stream Cam',
+        })
+        expect(target.camera).toMatchObject({ aid: 7, setup: 11, selected: 12 })
+      } finally {
+        hap.pinFor = saved
+      }
+    })
+
+    it('throws a clear error when hap-client does not expose bridge PINs', async () => {
+      const hap = accessoriesService.hapClient as unknown as { pinFor?: unknown }
+      const saved = hap.pinFor
+      hap.pinFor = undefined
+      try {
+        await expect(accessoriesService.getCameraStreamTarget('stream-cam'))
+          .rejects
+          .toThrow('This version of hap-client does not expose bridge PINs; update the Homebridge UI')
+      } finally {
+        hap.pinFor = saved
+      }
+    })
+
+    describe('an iOS 27 camera', () => {
+      const tierStream = (aid: number, uniqueId: string, iid = 40) => ({
+        type: 'CameraMultiTierRTPStreamManagement',
+        serviceName: 'Driveway',
+        uniqueId,
+        aid,
+        iid,
+        instance: { username: 'AA:BB', ipAddress: '10.0.0.9', port: 51826 },
+        serviceCharacteristics: [
+          { type: 'SetupEndpoints', iid: iid + 1 },
+          { type: 'RTPStreamingControl', iid: iid + 2 },
+          { type: 'SupportedVideoStreamTiers', iid: iid + 3 },
+          { type: 'SupportedAudioStreamTiers', iid: iid + 4 },
+          { type: 'StreamingEnabled', iid: iid + 5 },
+        ],
+      })
+      const withPin = async <T>(work: () => Promise<T>): Promise<T> => {
+        const hap = accessoriesService.hapClient as unknown as { pinFor?: unknown }
+        const saved = hap.pinFor
+        hap.pinFor = () => '031-45-154'
+        try {
+          return await work()
+        } finally {
+          hap.pinFor = saved
+        }
+      }
+
+      it('shows its first multi-tier stream service as the camera stream, with a snapshot helper and its stream ids', async () => {
+        const camera = tierStream(24, 'tier-cam')
+        const second = tierStream(24, 'tier-cam-2', 60)
+        hapClientMock.mockResolvedValue([second, camera] as any)
+        const resource = vi.spyOn(accessoriesService.hapClient, 'getResource').mockResolvedValue(Buffer.from([0xFF, 0xD8]))
+
+        const target = await withPin(() => accessoriesService.getCameraStreamTarget('tier-cam'))
+
+        expect(target.camera).toEqual({
+          aid: 24,
+          form: 'tiers',
+          setup: 41,
+          control: 42,
+          videoTiers: 43,
+          audioTiers: 44,
+          active: 45,
+        })
+        expect(camera.type).toBe('CameraRTPStreamManagement')
+        // A second video sensor's service stays as it is, for the UI to hide
+        expect(second.type).toBe('CameraMultiTierRTPStreamManagement')
+        await (camera as any).getResource({ 'resource-type': 'image' })
+        expect(resource).toHaveBeenCalledWith(camera, { 'resource-type': 'image' })
+        resource.mockRestore()
+      })
+
+      it('leaves a multi-tier service alone on a camera that has a classic stream', async () => {
+        const camera = {
+          ...tierStream(7, 'classic-tiers'),
+          instance: streamCamera.instance,
+        }
+        hapClientMock.mockResolvedValue([streamCamera, camera] as any)
+
+        const target = await withPin(() => accessoriesService.getCameraStreamTarget('stream-cam'))
+
+        expect(target.camera).toMatchObject({ aid: 7, setup: 11, selected: 12 })
+        expect(camera.type).toBe('CameraMultiTierRTPStreamManagement')
+      })
     })
   })
 

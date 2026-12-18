@@ -1,0 +1,27 @@
+.accessory-box {
+  position: relative;
+  overflow: hidden;
+}
+.accessory-content {
+  position: relative;
+}
+.accessory-snapshot {
+  // The tile handles taps; a native image drag would swallow the click
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.accessory-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.1) 30%, rgba(0, 0, 0, 0.7) 100%);
+}
+.on-snapshot .accessory-label {
+  color: #fff !important; // beats the global grey-text / red-text colours on photos
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}

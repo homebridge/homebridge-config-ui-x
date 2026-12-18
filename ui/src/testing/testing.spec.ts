@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest'
 import { getStoredToken, setStoredToken } from '@/app/core/auth/token-store'
 import { CONFIRM_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import {
+  expectOneLineHeader,
   fakeApi,
   fakeIoNamespace,
+  fakeTerminals,
   fakeWs,
   locationReload,
   makeAuth,
@@ -89,6 +91,26 @@ describe('testing toolkit', () => {
       expect(fakeWs().getExistingNamespace('status')).toBeUndefined()
     })
 
+    it('opens a new owned namespace on every call, unconnected, and never caches it', () => {
+      const ws = fakeWs()
+
+      const first = ws.connectToOwnedNamespace('log')
+      const second = ws.connectToOwnedNamespace('log')
+
+      expect(second).not.toBe(first)
+      expect(ws.owned).toEqual([first, second])
+      expect(first.socket.connected).toBe(false)
+      expect(ws.getExistingNamespace('log')).toBeUndefined()
+    })
+
+    it('disconnects an owned namespace\'s socket when it ends', () => {
+      const io = fakeWs().connectToOwnedNamespace('log')
+
+      io.end()
+
+      expect(io.socket.disconnect).toHaveBeenCalledOnce()
+    })
+
     it('replays the connected event to a late subscriber', async () => {
       const io = fakeIoNamespace({ connected: false })
       io.markConnected()
@@ -128,6 +150,22 @@ describe('testing toolkit', () => {
       io.socket.respondTo('do-thing', null)
 
       await expect(firstValueFrom(io.request('do-thing'))).resolves.toBeNull()
+    })
+  })
+
+  describe('fakeTerminals', () => {
+    it('opens a terminal as xterm does, with its hidden input inside it, and only once', () => {
+      const xterm = fakeTerminals()
+      xterm.factory.createTerminal({})
+      const terminal = xterm.term()
+      const first = document.createElement('div')
+      const second = document.createElement('div')
+
+      terminal.open(first)
+      terminal.open(second)
+
+      expect(first.querySelector('.xterm .xterm-helper-textarea')).toBe(terminal.textarea)
+      expect(second.childElementCount).toBe(0)
     })
   })
 
@@ -244,6 +282,27 @@ describe('testing toolkit', () => {
 
     it('gives each widget its own event subjects', () => {
       expect(makeWidget().$resizeEvent).not.toBe(makeWidget().$resizeEvent)
+    })
+  })
+
+  describe('expectOneLineHeader', () => {
+    /**
+     * A page title row with these classes.
+     * @param titleColumn - the classes on the title's column
+     * @param buttonColumn - the classes on the button column
+     */
+    function header(titleColumn: string, buttonColumn: string): HTMLElement {
+      const root = document.createElement('div')
+      root.innerHTML = `<div class="row"><div class="${titleColumn}"><h3 class="primary-text text-truncate">Logs</h3></div><div class="${buttonColumn}"><button>A</button></div></div>`
+      return root
+    }
+
+    it('passes a title that shrinks beside buttons that do not wrap', () => {
+      expect(() => expectOneLineHeader(header('col text-truncate', 'col-auto text-end text-nowrap page-header-buttons'))).not.toThrow()
+    })
+
+    it('fails the old half-and-half layout, where the buttons wrapped on a phone', () => {
+      expect(() => expectOneLineHeader(header('col-6', 'col-6 text-end'))).toThrow()
     })
   })
 })

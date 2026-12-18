@@ -26,12 +26,12 @@ import { SettingsService } from '@/app/core/ui/settings.service'
 import { ChildBridgesService } from '@/app/core/utilities/child-bridges.service'
 import { SAVE_AS } from '@/app/core/utilities/file-saver.factory'
 import { HttpErrorService } from '@/app/core/utilities/http-error.service'
+import { toPlainLogText } from '@/app/core/utilities/log-render'
+import { hideXtermInputFromScreenReader } from '@/app/core/utilities/terminal-a11y'
 import { TERMINAL_FACTORY } from '@/app/core/utilities/terminal.factory'
 import { BackupService } from '@/app/modules/settings/backup/backup.service'
 import { HbV2ModalComponent } from '@/app/modules/status/widgets/update-info-widget/hb-v2-modal/hb-v2-modal.component'
 
-// eslint-disable-next-line no-control-regex
-const RE_ANSI = /\x1B\[(\d{1,3}(;\d{1,2})?)?[mGK]/g
 const RE_KOFI = /ko-?fi/i
 const RE_STARTS_WITH_DIGIT = /^\d/
 
@@ -138,12 +138,9 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
   // so each opened modal used to keep its closed terminal (and its error log) receiving every later npm run
   private onStdout = (data: string | Uint8Array) => {
     this.term.write(data)
-    // xterm recreates the textarea/live-region as it renders, so re-patch on every write
+    // The live region is silenced again on every write.
     this.applyXtermA11yPatches()
-    const dataCleaned = data
-      .toString()
-      .replace(RE_ANSI, '')
-      .trimEnd()
+    const dataCleaned = toPlainLogText(data.toString()).trimEnd()
     if (dataCleaned) {
       this.errorLog += `${dataCleaned}\r\n`
     }
@@ -184,20 +181,6 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
       return
     }
 
-    // The xterm textarea is for stdin which this terminal does not use
-    const ta = xtermRoot.querySelector('textarea') as HTMLTextAreaElement | null
-    if (ta) {
-      // Blur before disabling: blur() on an element that is already disabled
-      // is a no-op, so the other way round can leave focus stuck on it
-      if (document.activeElement === ta) {
-        ta.blur()
-      }
-      ta.disabled = true
-      ta.setAttribute('aria-hidden', 'true')
-      ta.setAttribute('tabindex', '-1')
-      ta.setAttribute('readonly', 'true')
-    }
-
     // Silence xterm's per-line live region — speakAction() drives announcements instead
     const lives = Array.from(xtermRoot.querySelectorAll('[aria-live]')) as HTMLElement[]
     for (const el of lives) {
@@ -222,6 +205,7 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
     this.io = this.$ws.connectToNamespace('plugins')
     this.termTarget = document.getElementById('plugin-log-output')!
     this.term.open(this.termTarget)
+    hideXtermInputFromScreenReader(this.termTarget)
     this.fitAddon.fit()
 
     this.io.socket.on('stdout', this.onStdout)

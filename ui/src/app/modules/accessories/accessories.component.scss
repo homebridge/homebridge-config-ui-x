@@ -7,22 +7,37 @@
 
 .services-bag {
   min-height: 170px;
-  justify-content: space-between;
-
-  // Pseudo-element soaks up the leftover space on the last partial row, so
-  // `justify-content: space-between` only stretches full rows (#2790).
-  &::after {
-    content: '';
-    flex: auto;
-  }
 
   @media (max-width: 575px) {
     min-height: initial;
   }
 }
 
+// The tiles spread across the row, with the spare space shared out between
+// them, in manage layout too, so nothing moves when it is switched on. The
+// hidden placeholder boxes after the tiles keep the last row lined up with the
+// rows above.
+.tiles-spread {
+  justify-content: space-between;
+}
+
+// A click on a group's name folds it, the same as its arrow. Comes before
+// `.cursor-move` so the move cursor still wins while the room can be dragged
+.group-name-toggle {
+  cursor: pointer;
+  user-select: none;
+}
+
 .cursor-move {
   cursor: move;
+}
+
+// The room settings button is taller than the room name. Let it overlap the
+// space above and below rather than make the row taller, so the tiles do not
+// move down when manage layout shows it
+.room-edit-btn {
+  margin-top: -7px;
+  margin-bottom: -7px;
 }
 
 .edit-room-hidden {
@@ -34,79 +49,46 @@ a:hover {
   text-decoration: none !important;
 }
 
-.bridge-filter-check {
+.group-chevron {
   display: inline-block;
-  width: 1.25rem;
-  margin-right: 0.5rem;
-  text-align: center;
+  transition: transform 0.15s ease-in-out;
+
+  &.collapsed {
+    transform: rotate(-90deg);
+  }
 }
 
-:host {
-  .dropdown-menu {
-    .dropdown-item {
-      &.d-flex {
-        padding: 0;
+.group-toggle {
+  line-height: 1;
+}
 
-        button.dropdown-item {
-          margin: 0;
-        }
-      }
-    }
+.badge-summary {
+  white-space: nowrap;
+}
 
-    .bridge-filter-header {
-      &:hover {
-        background-color: transparent !important;
-      }
+.accessory-item {
+  position: relative;
+}
 
-      button.dropdown-item {
-        &:hover {
-          background-color: rgba(0, 0, 0, 0.05) !important;
-        }
+.group-placeholder {
+  width: 100%;
+}
 
-        &.active:hover {
-          background-color: rgba(0, 0, 0, 0.05) !important;
-        }
-      }
+.accessory-item.cdk-drag-placeholder {
+  opacity: 0.3;
+}
 
-      .bridge-close-btn {
-        background-color: transparent !important;
-        opacity: 0.6;
-        transition: opacity 0.2s;
-        padding-left: 0.25rem !important;
+// A room being moved in filtered manage-layout mode: its slot is faded while dragged
+.accessory-group.cdk-drag-placeholder {
+  opacity: 0.35;
+}
 
-        &:hover {
-          opacity: 1;
-          background-color: transparent !important;
-        }
+// The room headers are the drag handles, so the pointer shows a move cursor over them while filtered
+.group-header[cdkDragHandle] {
+  cursor: grab;
+}
 
-        &:focus {
-          box-shadow: none !important;
-        }
-      }
-    }
-  }
-
-  [class*='config-ui-x-dark-mode'] & {
-    .dropdown-menu {
-      .bridge-filter-header {
-        button.dropdown-item {
-          &:hover {
-            background-color: #444444 !important;
-          }
-
-          &.active:hover {
-            background-color: #444444 !important;
-          }
-        }
-
-        .bridge-close-btn {
-          color: #9e9e9e !important;
-
-          &:hover {
-            color: #eeeeee !important;
-          }
-        }
-      }
-    }
-  }
+.cdk-drag-preview {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  border-radius: 0.5rem;
 }

@@ -123,15 +123,22 @@
     cursor: pointer;
     float: right;
     position: absolute;
+    // Above the tile, like the status icons: the button comes before the tile,
+    // so a tile that is itself positioned (the camera tile is, for its snapshot)
+    // would otherwise be drawn over it and hide it
+    z-index: 2;
+    // The icon sits as far in from the tile's right edge as from its top. The
+    // line the icon sits on is taller than the icon, which adds 4px above it,
+    // so the button is 4px further from the right than from the top
     top: 25px;
-    right: 15px;
+    right: 19px;
     padding: 10px;
     background: none;
     border: 0;
 
     @media (max-width: 575px) {
       top: 5px !important;
-      right: 5px !important;
+      right: 9px !important;
       padding: 7px;
     }
 
@@ -153,10 +160,12 @@
   .manage-accessory-button {
     opacity: 0;
 
+    // The icons keep Font Awesome's own width of 1.25em. A narrower box lets a
+    // wide icon, such as the battery or the crossed-out eye, spill past its
+    // right side, towards the tile's edge.
     .accessory-hidden-icon,
     .accessory-hidden-hover-icon {
       display: inline-block;
-      width: 1em;
       text-align: center;
     }
 
@@ -176,7 +185,6 @@
 
       i {
         display: inline-block;
-        width: 1em;
         text-align: center;
         animation: accessory-status-icon-in 0.2s ease-out;
 
@@ -193,7 +201,6 @@
 
     .accessory-status-hover-icon {
       display: none;
-      width: 1em;
       text-align: center;
     }
 
@@ -280,6 +287,17 @@
   margin-bottom: 0;
 }
 
+// While the layout is being managed a tile is dragged, not tapped, so it shows
+// the move cursor, like a room name does. Each tile sets a pointer on its own
+// box, which would otherwise cover it. The tile's settings button keeps its
+// pointer, as it still opens on a click
+.accessory-item.cursor-move {
+  .accessory-box,
+  .accessory-box .cursor-pointer {
+    cursor: move;
+  }
+}
+
 .noselect {
   -webkit-touch-callout: none; /* iOS Safari */
   -webkit-user-select: none; /* Safari */
@@ -307,4 +325,11 @@
   .font-monospace {
     color: var(--bs-danger) !important;
   }
+}
+
+// An accessory's control window ends at its own padding, whichever control comes
+// last. Many controls show only for some accessories, so a bottom margin on any
+// of them would add a gap under the window's content when it ended up last
+.accessory-manage .modal-body > :last-child {
+  margin-bottom: 0 !important;
 }

@@ -32,6 +32,7 @@ export interface Plugin {
     npm?: string
     homepage?: string
     bugs?: string
+    author?: string
   }
   multipleInstances?: boolean
   name: string

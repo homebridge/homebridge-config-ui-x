@@ -1,13 +1,14 @@
 # Refresh Homebridge Upstream Dependencies
 # Bumps upstream @homebridge packages on the highest alpha-* / beta-* branch via a PR that
 # auto-merges when the branch's required checks pass; merging publishes a prerelease.
-# Runs daily at 06:00 UTC for all streams; each branch holds its own bot config.
+# Runs daily at 04:17 UTC for all streams; each branch holds its own bot config. An odd minute,
+# as GitHub delays scheduled runs on the hour the most (06:00 runs started 9 to 12 hours late).
 name: Refresh Homebridge Upstream Dependencies
 run-name: Refresh Homebridge Upstream Dependencies (${{ inputs.stream || 'all' }})
 
 on:
   schedule:
-    - cron: '0 6 * * *'
+    - cron: '17 4 * * *'
   workflow_dispatch:
     inputs:
       stream:

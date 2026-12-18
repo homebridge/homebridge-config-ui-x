@@ -49,15 +49,18 @@ describe('PluginController (e2e)', () => {
   let authorization: string
 
   // ⚠️ Two tests below POST /plugins/update/homebridge-config-ui-x, which is
-  // the path that schedules the UI's own restart - a real process.exit(0) five
-  // seconds later. The test that arms it passes and moves on, so the exit lands
-  // mid-suite and kills the whole vitest worker, blamed on whichever unrelated
-  // test happened to be running. Held for the lifetime of this file rather than
-  // per-test, because the fuse outlives the test that lit it.
+  // the path that schedules the UI's own restart - a real SIGTERM to this
+  // process five seconds later. The test that arms it passes and moves on, so
+  // the signal lands mid-suite and kills the whole vitest worker, blamed on
+  // whichever unrelated test happened to be running. Held for the lifetime of
+  // this file rather than per-test, because the fuse outlives the test that lit
+  // it.
   let exitSpy: ReturnType<typeof vi.spyOn>
+  let killSpy: ReturnType<typeof vi.spyOn>
 
   beforeAll(async () => {
     exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
+    killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true)
     process.env.UIX_BASE_PATH = resolve(__dirname, '../../')
     process.env.UIX_STORAGE_PATH = resolve(__dirname, '../', '.homebridge')
     process.env.UIX_CONFIG_PATH = resolve(process.env.UIX_STORAGE_PATH, 'config.json')
@@ -288,11 +291,21 @@ describe('PluginController (e2e)', () => {
       },
     })
 
-    const mockNpm = (hits: ReturnType<typeof searchHit>[], published: Record<string, object> = {}) => {
+    type SearchHits = ReturnType<typeof searchHit>[]
+
+    const mockNpm = (hits: SearchHits, published: Record<string, object> = {}, exactKeywords: Record<string, SearchHits | Error> = {}) => {
       vi.spyOn(httpService, 'get').mockImplementation(((url: string) => {
         if (url.startsWith('https://registry.npmjs.org/-/v1/search')) {
+          const text = new URL(url).searchParams.get('text') ?? ''
+          const keyword = /^keywords:homebridge-plugin,([\w-]+) not:deprecated$/.exec(text)?.[1]
+          const objects = keyword
+            ? exactKeywords[keyword] ?? []
+            : hits
+          if (objects instanceof Error) {
+            return throwError(() => objects)
+          }
           return of({
-            data: { objects: hits },
+            data: { objects },
           })
         }
         const name = decodeURIComponent(url.replace('https://registry.npmjs.org/', ''))
@@ -368,6 +381,55 @@ describe('PluginController (e2e)', () => {
       expect(await search('philips hue')).toEqual(['homebridge-hue', 'homebridge-hue-sync'])
     })
 
+    it.each(['BQ16', 'BE9400'])('finds an exact npm keyword missing from the text results (%s)', async (model) => {
+      mockNpm([], {}, {
+        [model.toLowerCase()]: [
+          searchHit('homebridge-asus-status', 'ASUS router status', ['homebridge-plugin', 'bq16', 'be9400']),
+        ],
+      })
+
+      expect(await search(model)).toEqual(['homebridge-asus-status'])
+    })
+
+    it('merges exact keywords with text results without duplicates', async () => {
+      const shared = searchHit('homebridge-router-status', 'Router status', ['homebridge-plugin', 'asus'])
+      mockNpm([
+        shared,
+        searchHit('homebridge-router-helper', 'ASUS configuration helper'),
+      ], {}, {
+        asus: [
+          shared,
+          searchHit('homebridge-asus-status', 'ASUS router status', ['homebridge-plugin', 'asus']),
+        ],
+      })
+
+      expect((await search('asus')).sort()).toEqual(['homebridge-asus-status', 'homebridge-router-helper', 'homebridge-router-status'])
+    })
+
+    it('keeps the text results if the exact keyword lookup fails, and logs why at debug level', async () => {
+      const debugSpy = vi.spyOn((pluginsService as any).logger, 'debug').mockImplementation(() => {})
+      mockNpm([
+        searchHit('homebridge-router-helper', 'ASUS configuration helper'),
+      ], {}, {
+        asus: new Error('Keyword search unavailable'),
+      })
+
+      expect(await search('asus')).toEqual(['homebridge-router-helper'])
+      expect(debugSpy).toHaveBeenCalledWith('Failed to search the npm registry for the exact keyword asus as Keyword search unavailable.')
+      debugSpy.mockRestore()
+    })
+
+    it('does not make the exact keyword request for a multi-word search', async () => {
+      mockNpm([
+        searchHit('homebridge-philips-hue', 'Philips Hue lights'),
+      ])
+
+      await search('philips hue')
+
+      const isKeywordRequest = (url: string) => new URL(url).searchParams.get('text')?.startsWith('keywords:homebridge-plugin,')
+      expect(vi.mocked(httpService.get).mock.calls.filter(([url]) => isKeywordRequest(url))).toEqual([])
+    })
+
     it('shows the first maintainer as the author, not github actions for a trusted publish (#3146)', async () => {
       mockNpm([
         {
@@ -419,6 +481,184 @@ describe('PluginController (e2e)', () => {
 
       expect(await search('newplug')).toEqual(['homebridge-newplug'])
     })
+
+    it('links each author to their github page, else to their npm profile', async () => {
+      const linkedHit = (name: string, links: Record<string, string>) => ({
+        package: {
+          ...searchHit(name, 'A plugin with an author to link to').package,
+          links,
+          maintainers: [
+            { username: 'npm-user' },
+          ],
+        },
+      }) as ReturnType<typeof searchHit>
+      const pluginAuthors = (pluginsService as any).pluginAuthors
+      ;(pluginsService as any).pluginAuthors = { 'homebridge-author-curated': 'curated-handle' }
+      try {
+        mockNpm([
+          linkedHit('homebridge-author-curated', { repository: 'https://github.com/repo-owner/homebridge-author-curated' }),
+          linkedHit('homebridge-author-repository', {
+            repository: 'https://github.com/repo-owner/homebridge-author-repository',
+            homepage: 'https://github.com/homepage-owner/homebridge-author-repository#readme',
+            bugs: 'https://github.com/bugs-owner/homebridge-author-repository/issues',
+          }),
+          linkedHit('homebridge-author-homepage', {
+            homepage: 'https://github.com/homepage-owner/homebridge-author-homepage#readme',
+            bugs: 'https://github.com/bugs-owner/homebridge-author-homepage/issues',
+          }),
+          linkedHit('homebridge-author-bugs', {
+            homepage: 'https://example.com/homebridge-author-bugs',
+            bugs: 'https://github.com/bugs-owner/homebridge-author-bugs/issues',
+          }),
+          linkedHit('homebridge-author-npm', { homepage: 'https://example.com/homebridge-author-npm' }),
+          searchHit('homebridge-author-none', 'A plugin with nobody to link to'),
+        ])
+
+        const res = await app.inject({
+          method: 'GET',
+          path: '/plugins/search/author',
+          headers: {
+            authorization,
+          },
+        })
+
+        expect(res.statusCode).toBe(200)
+        const plugins = Object.fromEntries(res.json().map((x: HomebridgePlugin) => [x.name, x]))
+        // The curated author is a GitHub handle, so it comes before every URL.
+        expect(plugins['homebridge-author-curated'].links.author).toBe('https://github.com/curated-handle')
+        expect(plugins['homebridge-author-curated'].author).toBe('curated-handle')
+        expect(plugins['homebridge-author-repository'].links.author).toBe('https://github.com/repo-owner')
+        expect(plugins['homebridge-author-homepage'].links.author).toBe('https://github.com/homepage-owner')
+        expect(plugins['homebridge-author-bugs'].links.author).toBe('https://github.com/bugs-owner')
+        expect(plugins['homebridge-author-npm'].links.author).toBe('https://www.npmjs.com/~npm-user')
+        expect(plugins['homebridge-author-npm'].author).toBe('npm-user')
+        expect(plugins['homebridge-author-none'].links).not.toHaveProperty('author')
+        // The links npm sends pass through beside the author link.
+        expect(plugins['homebridge-author-repository'].links.repository).toBe('https://github.com/repo-owner/homebridge-author-repository')
+      } finally {
+        ;(pluginsService as any).pluginAuthors = pluginAuthors
+      }
+    })
+
+    it('links the author of a package found by its name to the owner of its repository', async () => {
+      mockNpm([], {
+        'homebridge-author-lookup': {
+          'name': 'homebridge-author-lookup',
+          'description': 'A plugin looked up by its name',
+          'keywords': ['homebridge-plugin'],
+          'dist-tags': { latest: '1.0.0' },
+          'time': { modified: '2026-01-02T00:00:00.000Z' },
+          'maintainers': [
+            { name: 'npm-user' },
+          ],
+          'repository': { type: 'git', url: 'git+https://github.com/repo-owner/homebridge-author-lookup.git' },
+        },
+      })
+
+      const res = await app.inject({
+        method: 'GET',
+        path: '/plugins/search/homebridge-author-lookup',
+        headers: {
+          authorization,
+        },
+      })
+
+      expect(res.statusCode).toBe(200)
+      expect(res.json()[0].links.author).toBe('https://github.com/repo-owner')
+      expect(res.json()[0].author).toBe('npm-user')
+    })
+
+    it('names and links the curated author of a package found by its name', async () => {
+      const pluginAuthors = (pluginsService as any).pluginAuthors
+      ;(pluginsService as any).pluginAuthors = { 'homebridge-author-lookup-curated': 'curated-handle' }
+      try {
+        mockNpm([], {
+          'homebridge-author-lookup-curated': {
+            'name': 'homebridge-author-lookup-curated',
+            'description': 'A curated plugin looked up by its name',
+            'keywords': ['homebridge-plugin'],
+            'dist-tags': { latest: '1.0.0' },
+            'time': { modified: '2026-01-02T00:00:00.000Z' },
+            'maintainers': [
+              { name: 'npm-user' },
+            ],
+            'repository': { type: 'git', url: 'git+https://github.com/repo-owner/homebridge-author-lookup-curated.git' },
+          },
+        })
+
+        const res = await app.inject({
+          method: 'GET',
+          path: '/plugins/search/homebridge-author-lookup-curated',
+          headers: {
+            authorization,
+          },
+        })
+
+        expect(res.statusCode).toBe(200)
+        expect(res.json()[0].links.author).toBe('https://github.com/curated-handle')
+        expect(res.json()[0].author).toBe('curated-handle')
+      } finally {
+        ;(pluginsService as any).pluginAuthors = pluginAuthors
+      }
+    })
+  })
+
+  it('links the author of an installed plugin to the owner of its repository', async () => {
+    const getSpy = vi.spyOn(httpService, 'get').mockImplementation(((url: string) => url === 'https://registry.npmjs.org/homebridge-author-installed/latest'
+      ? of({
+          data: {
+            name: 'homebridge-author-installed',
+            version: '1.0.0',
+            maintainers: [
+              { name: 'npm-user' },
+            ],
+            repository: { type: 'git', url: 'git+https://github.com/repo-owner/homebridge-author-installed.git' },
+          },
+        })
+      : throwError(() => new Error('not found'))) as any)
+    try {
+      const plugin: HomebridgePlugin = await (pluginsService as any).getPluginFromNpm({
+        name: 'homebridge-author-installed',
+        installedVersion: '1.0.0',
+      }, true)
+
+      expect(plugin.links.author).toBe('https://github.com/repo-owner')
+      expect(plugin.author).toBe('npm-user')
+    } finally {
+      getSpy.mockRestore()
+    }
+  })
+
+  it('names the curated author of an installed plugin, and encodes every author link', async () => {
+    const pluginAuthors = (pluginsService as any).pluginAuthors
+    ;(pluginsService as any).pluginAuthors = { 'homebridge-author-installed-curated': 'curated handle' }
+    const getSpy = vi.spyOn(httpService, 'get').mockImplementation(((url: string) => of({
+      data: {
+        name: url.replace('https://registry.npmjs.org/', '').replace('/latest', ''),
+        version: '1.0.0',
+        maintainers: [
+          { name: 'npm user' },
+        ],
+      },
+    })) as any)
+    try {
+      const curated: HomebridgePlugin = await (pluginsService as any).getPluginFromNpm({
+        name: 'homebridge-author-installed-curated',
+        installedVersion: '1.0.0',
+      }, true)
+      const npmOnly: HomebridgePlugin = await (pluginsService as any).getPluginFromNpm({
+        name: 'homebridge-author-installed-npm',
+        installedVersion: '1.0.0',
+      }, true)
+
+      expect(curated.author).toBe('curated handle')
+      expect(curated.links.author).toBe('https://github.com/curated%20handle')
+      expect(npmOnly.author).toBe('npm user')
+      expect(npmOnly.links.author).toBe('https://www.npmjs.com/~npm%20user')
+    } finally {
+      getSpy.mockRestore()
+      ;(pluginsService as any).pluginAuthors = pluginAuthors
+    }
   })
 
   it('GET /plugins/lookup/:pluginName (non-scoped)', async () => {
@@ -787,6 +1027,61 @@ describe('PluginController (e2e)', () => {
     })
 
     it('reads the root changelog when repository.directory is not set', async () => {
+      mockHttp({
+        'https://registry.npmjs.org/@scope%2Fhomebridge-foo': registryEntry({
+          type: 'git',
+          url: 'git+https://github.com/owner/repo.git',
+        }),
+        'https://raw.githubusercontent.com/owner/repo/HEAD/CHANGELOG.md': '## root',
+      })
+
+      const res = await getRelease()
+
+      expect(res.json().changelog).toBe('## root')
+    })
+
+    it('reads the repository from the homepage before the bugs link when both are on github', async () => {
+      vi.mocked(pluginsService.getInstalledPlugins).mockImplementation(async () => {
+        const plugins = [
+          {
+            name: pluginName,
+            links: {
+              homepage: 'https://github.com/owner/repo#readme',
+              bugs: 'https://github.com/elsewhere/other/issues',
+            },
+          },
+        ] as HomebridgePlugin[]
+        ;(pluginsService as any).installedPlugins = plugins
+        return plugins
+      })
+      mockHttp({
+        'https://registry.npmjs.org/@scope%2Fhomebridge-foo': registryEntry({
+          type: 'git',
+          url: 'git+https://github.com/owner/repo.git',
+        }),
+        'https://raw.githubusercontent.com/owner/repo/HEAD/CHANGELOG.md': '## root',
+        'https://raw.githubusercontent.com/elsewhere/other/HEAD/CHANGELOG.md': '## elsewhere',
+      })
+
+      const res = await getRelease()
+
+      expect(res.json().changelog).toBe('## root')
+    })
+
+    it('finds the repository from the bugs link when the homepage is not on github', async () => {
+      vi.mocked(pluginsService.getInstalledPlugins).mockImplementation(async () => {
+        const plugins = [
+          {
+            name: pluginName,
+            links: {
+              homepage: 'https://example.com/homebridge-foo',
+              bugs: 'https://github.com/owner/repo/issues',
+            },
+          },
+        ] as HomebridgePlugin[]
+        ;(pluginsService as any).installedPlugins = plugins
+        return plugins
+      })
       mockHttp({
         'https://registry.npmjs.org/@scope%2Fhomebridge-foo': registryEntry({
           type: 'git',
@@ -1187,6 +1482,7 @@ describe('PluginController (e2e)', () => {
   it('POST /plugins/update/:pluginName (homebridge-config-ui-x)', async () => {
     const managePluginSpy = vi.spyOn(pluginsService as any, 'managePlugin').mockResolvedValue(true)
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never)
+    const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true)
 
     const res = await app.inject({
       method: 'POST',
@@ -1205,11 +1501,12 @@ describe('PluginController (e2e)', () => {
     await new Promise(resolve => setTimeout(resolve, 200))
 
     // ⚠️ Kill the fuse before releasing the stub - see the note on the other
-    // update test. 5000ms timer, 200ms wait: restoring process.exit here left a
+    // update test. 5000ms timer, 200ms wait: restoring the stub here left a
     // live timer that fired during a later test and killed the worker.
     pluginsService.onModuleDestroy()
     managePluginSpy.mockRestore()
     exitSpy.mockRestore()
+    killSpy.mockRestore()
   })
 
   it('POST /plugins/update/:pluginName (not installed)', async () => {
@@ -1637,6 +1934,7 @@ describe('PluginController (e2e)', () => {
     it('should schedule full restart when updating homebridge-config-ui-x', async () => {
       const managePluginSpy = vi.spyOn(pluginsService as any, 'managePlugin').mockResolvedValue(true)
       const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never)
+      const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true)
       const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
 
       const res = await app.inject({
@@ -1655,12 +1953,13 @@ describe('PluginController (e2e)', () => {
       expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), expectedDelayMs)
 
       // ⚠️ Kill the fuse before releasing the stub. The restart is armed on a
-      // 5000ms timer but this test only waits 200ms, so restoring process.exit
+      // 5000ms timer but this test only waits 200ms, so restoring the stub
       // here used to leave a live timer that fired 4.8s later - during whatever
       // test was running by then - and took the whole worker down with it.
       pluginsService.onModuleDestroy()
       managePluginSpy.mockRestore()
       exitSpy.mockRestore()
+      killSpy.mockRestore()
       setTimeoutSpy.mockRestore()
     })
   })
@@ -2763,5 +3062,6 @@ describe('PluginController (e2e)', () => {
     // pending, so nothing can fire once the spy is gone.
     await app.close()
     exitSpy.mockRestore()
+    killSpy.mockRestore()
   })
 })

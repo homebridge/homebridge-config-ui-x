@@ -11,6 +11,7 @@
     {
       "directory": ".",
       "packages": [
+        { "name": "@homebridge/camera-utils", "tag": ["beta", "latest"] },
         { "name": "@homebridge/hap-client", "tag": ["beta", "latest"] },
         { "name": "@homebridge/node-pty-prebuilt-multiarch", "tag": ["beta", "latest"] }
       ]

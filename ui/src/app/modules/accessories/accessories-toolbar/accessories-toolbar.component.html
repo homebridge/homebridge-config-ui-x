@@ -1,0 +1,380 @@
+@if (variant() === 'search') {
+  <div
+    id="accessories-search-region"
+    class="row"
+    role="search"
+    [attr.aria-label]="'accessories.toolbar.label' | translate"
+  >
+    <div class="col-md-12">
+      <div class="accessories-search-form">
+        <input
+          #searchInput
+          type="text"
+          class="search-bar"
+          [value]="searchText()"
+          [placeholder]="'accessories.toolbar.search' | translate"
+          [attr.aria-label]="'accessories.toolbar.search' | translate"
+          (input)="onSearch(searchInput.value)"
+        />
+        @if (searchText()) {
+          <button
+            type="button"
+            class="search-bar-clear"
+            [attr.aria-label]="'accessories.toolbar.clear_search' | translate"
+            (click)="onSearch('')"
+          >
+            <i class="fas fa-square-xmark" aria-hidden="true"></i>
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+} @else {
+  <!-- Search, Filters and Group and sort all change what the page shows. They
+       tuck away with Add Room while Manage Layout is off -->
+  <div class="btn-group" role="group" [attr.aria-label]="'accessories.toolbar.label' | translate">
+    <button
+      #searchTip="ngbTooltip"
+      type="button"
+      class="btn btn-elegant my-0 reveal-btn accessories-search-button"
+      container="body"
+      placement="bottom"
+      triggers="hover"
+      [class.tucked]="tucked()"
+      [attr.inert]="tucked() ? '' : null"
+      [attr.aria-controls]="searchOpen() ? 'accessories-search-region' : null"
+      [class.active]="searchOpen()"
+      [disableTooltip]="menuOpen()"
+      [openDelay]="150"
+      [ngbTooltip]="'form.search' | translate"
+      [attr.aria-label]="'form.search' | translate"
+      [attr.aria-expanded]="searchOpen()"
+      (click)="searchTip.close(); searchToggle.emit()"
+    >
+      <i aria-hidden="true" [class]="`fas fa-search${searchOpen() ? ' primary-text' : ''}`"></i>
+    </button>
+
+    <div
+      #filtersDropdown="ngbDropdown"
+      ngbDropdown
+      autoClose="outside"
+      placement="bottom-end"
+      class="btn-group accessories-filters"
+      role="group"
+      (openChange)="
+        filtersTip.close(); filtersOpen.set($event); placeMenuUnderHeader($event); menuOpenChange.emit(menuOpen())
+      "
+    >
+      <button
+        #filtersTip="ngbTooltip"
+        type="button"
+        class="btn btn-elegant my-0 reveal-btn accessories-filters-button"
+        ngbDropdownToggle
+        container="body"
+        placement="bottom"
+        triggers="hover"
+        [class.tucked]="tucked()"
+        [attr.inert]="tucked() ? '' : null"
+        [class.active]="filtersOpen()"
+        [disableTooltip]="menuOpen()"
+        [openDelay]="150"
+        [ngbTooltip]="
+          (filterCount() > 0 ? 'accessories.toolbar.filters_summary_active' : 'accessories.toolbar.filters_summary')
+            | translate: { count: filterCount(), shown: shown(), total: total() }
+        "
+        [attr.aria-label]="
+          (filterCount() > 0 ? 'accessories.toolbar.filters_summary_active' : 'accessories.toolbar.filters_summary')
+            | translate: { count: filterCount(), shown: shown(), total: total() }
+        "
+      >
+        <!-- No badge for the filters that are on: the tooltip and label say how many -->
+        <i class="fas fa-filter" aria-hidden="true" [class.primary-text]="filtersOpen()"></i>
+      </button>
+      <div
+        ngbDropdownMenu
+        class="hb-menu accessories-menu accessories-filters-menu accessories-phone-panel p-0"
+        role="dialog"
+        [attr.aria-label]="'accessories.toolbar.filters' | translate"
+      >
+        <!-- Only for what this menu sets: the search has its own clear button -->
+        @if (filterCount() > 0) {
+          <button
+            type="button"
+            class="btn btn-link p-0 accessories-menu-reset"
+            container="body"
+            placement="bottom"
+            triggers="hover"
+            [openDelay]="150"
+            [ngbTooltip]="'accessories.toolbar.clear_all' | translate"
+            [attr.aria-label]="'accessories.toolbar.clear_all' | translate"
+            (click)="clear()"
+          >
+            <i class="fas fa-undo" aria-hidden="true"></i>
+          </button>
+        }
+        <div class="hb-menu-body accessories-menu-body px-2 pt-2 pb-2">
+          @for (facet of orderedFacets(); track facet.key; let first = $first) {
+            @if (!first) {
+              <div class="dropdown-divider m-0"></div>
+            }
+            <section
+              class="hb-menu-section accessories-menu-section"
+              role="group"
+              [attr.aria-labelledby]="`accessories-menu-section-${facet.key}`"
+            >
+              <h6
+                class="hb-menu-section-title accessories-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+                [attr.id]="`accessories-menu-section-${facet.key}`"
+              >
+                {{ facet.labelKey | translate }}
+              </h6>
+              @for (option of visibleOptions(facet); track option.value; let i = $index) {
+                <button
+                  type="button"
+                  ngbDropdownItem
+                  class="hb-menu-option accessories-menu-option"
+                  [attr.aria-pressed]="isSelected(facet, option)"
+                  (click)="toggleValue(facet.key, option.value)"
+                >
+                  <span class="hb-menu-check accessories-check" aria-hidden="true">
+                    @if (isSelected(facet, option)) {
+                      <i class="fas fa-check primary-text"></i>
+                    }
+                  </span>
+                  @let optionLabel = option.translate ? (option.label | translate) : option.label;
+                  <!-- Names like a bridge's can be long, so the full name shows on hover -->
+                  <span class="hb-menu-label accessories-menu-label-text" [attr.title]="optionLabel">{{
+                    optionLabel
+                  }}</span>
+                  <span class="accessories-pill-count">{{ option.count }}</span>
+                </button>
+                @if (subcategoryGroupFor(facet, option); as group) {
+                  <div
+                    class="accessories-subcategories"
+                    role="group"
+                    [attr.aria-labelledby]="`accessories-sub-title-${facet.key}-${i}`"
+                  >
+                    <div
+                      class="small text-secondary accessories-subcategories-title px-2"
+                      [attr.id]="`accessories-sub-title-${facet.key}-${i}`"
+                    >
+                      {{ group.labelKey | translate }}
+                    </div>
+                    @for (sub of group.options; track sub.value) {
+                      <button
+                        type="button"
+                        ngbDropdownItem
+                        class="hb-menu-option accessories-menu-option accessories-suboption"
+                        [attr.aria-pressed]="isSubcategorySelected(sub.value)"
+                        (click)="toggleSubcategory(sub.value)"
+                      >
+                        <span class="hb-menu-check accessories-check" aria-hidden="true">
+                          @if (isSubcategorySelected(sub.value)) {
+                            <i class="fas fa-check primary-text"></i>
+                          }
+                        </span>
+                        @let subLabel = sub.label | translate;
+                        <span class="hb-menu-label accessories-menu-label-text" [attr.title]="subLabel">{{
+                          subLabel
+                        }}</span>
+                        <span class="accessories-pill-count">{{ sub.count }}</span>
+                      </button>
+                    }
+                  </div>
+                }
+              }
+              @if (facet.options.length > 8) {
+                @let expanded = expandedFacets().has(facet.key);
+                <!-- A row like the options above, so it lines up with them and the arrow keys reach it.
+                     The arrow and colour match the other show-more controls in the UI -->
+                <button
+                  type="button"
+                  ngbDropdownItem
+                  class="hb-menu-option accessories-menu-option accessories-menu-more primary-text"
+                  [attr.aria-expanded]="expanded"
+                  (click)="toggleExpanded(facet.key)"
+                >
+                  <span class="hb-menu-check accessories-check" aria-hidden="true">
+                    <i class="fas fa-chevron-down" [class.fa-rotate-180]="expanded"></i>
+                  </span>
+                  <span class="hb-menu-label">{{
+                    (expanded ? 'accessories.toolbar.show_fewer' : 'accessories.toolbar.show_all') | translate
+                  }}</span>
+                </button>
+              }
+            </section>
+          }
+          <!-- Like the sections above, left out when there is nothing to show. Kept while
+               hidden accessories are shown, so that can be switched off again -->
+          @if (hiddenCount() > 0 || filter().showHidden) {
+            @if (orderedFacets().length) {
+              <div class="dropdown-divider m-0"></div>
+            }
+            <section
+              class="hb-menu-section accessories-menu-section"
+              role="group"
+              aria-labelledby="accessories-menu-section-other"
+            >
+              <h6
+                class="hb-menu-section-title accessories-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+                id="accessories-menu-section-other"
+              >
+                {{ 'accessories.toolbar.facet_other' | translate }}
+              </h6>
+              <button
+                type="button"
+                ngbDropdownItem
+                class="hb-menu-option accessories-menu-option"
+                [attr.aria-pressed]="filter().showHidden"
+                (click)="toggleShowHidden()"
+              >
+                <span class="hb-menu-check accessories-check" aria-hidden="true">
+                  @if (filter().showHidden) {
+                    <i class="fas fa-check primary-text"></i>
+                  }
+                </span>
+                <span class="hb-menu-label accessories-menu-label-text">{{
+                  'accessories.toolbar.show_hidden_accessories' | translate
+                }}</span>
+                <span class="accessories-pill-count">{{ hiddenCount() }}</span>
+              </button>
+            </section>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div
+      #sortDropdown="ngbDropdown"
+      ngbDropdown
+      autoClose="outside"
+      placement="bottom-end"
+      class="btn-group"
+      role="group"
+      (openChange)="
+        sortTip.close(); sortOpen.set($event); placeMenuUnderHeader($event); menuOpenChange.emit(menuOpen())
+      "
+    >
+      <button
+        #sortTip="ngbTooltip"
+        type="button"
+        class="btn btn-elegant my-0 reveal-btn accessories-sort-button"
+        ngbDropdownToggle
+        container="body"
+        placement="bottom"
+        triggers="hover"
+        [class.tucked]="tucked()"
+        [attr.inert]="tucked() ? '' : null"
+        [class.active]="sortOpen()"
+        [disableTooltip]="menuOpen()"
+        [openDelay]="150"
+        [ngbTooltip]="'accessories.toolbar.group_sort' | translate"
+        [attr.aria-label]="'accessories.toolbar.group_sort' | translate"
+      >
+        <i class="fas fa-arrow-down-wide-short" aria-hidden="true" [class.primary-text]="sortOpen()"></i>
+      </button>
+      <div
+        ngbDropdownMenu
+        class="hb-menu accessories-menu accessories-sort-menu accessories-phone-panel p-0"
+        role="dialog"
+        [attr.aria-label]="'accessories.toolbar.group_sort' | translate"
+      >
+        @if (groupSortChanged()) {
+          <button
+            type="button"
+            class="btn btn-link p-0 accessories-menu-reset"
+            container="body"
+            placement="bottom"
+            triggers="hover"
+            [openDelay]="150"
+            [ngbTooltip]="'form.button_reset' | translate"
+            [attr.aria-label]="'form.button_reset' | translate"
+            (click)="resetGroupSort()"
+          >
+            <i class="fas fa-undo" aria-hidden="true"></i>
+          </button>
+        }
+        <div class="hb-menu-body accessories-menu-body px-2 pt-2 pb-2">
+          <section
+            class="hb-menu-section accessories-menu-section"
+            role="group"
+            aria-labelledby="accessories-sort-title-group-by"
+          >
+            <h6
+              class="hb-menu-section-title accessories-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+              id="accessories-sort-title-group-by"
+            >
+              {{ 'accessories.toolbar.group_by' | translate }}
+            </h6>
+            @for (option of groupOptions; track option.value) {
+              <button
+                type="button"
+                ngbDropdownItem
+                class="hb-menu-option accessories-menu-option"
+                role="menuitemradio"
+                [attr.data-value]="option.value"
+                [attr.aria-checked]="filter().groupBy === option.value"
+                (click)="onGroupBy(option.value)"
+              >
+                <span class="hb-menu-check accessories-check" aria-hidden="true">
+                  @if (filter().groupBy === option.value) {
+                    <i class="fas fa-check primary-text"></i>
+                  }
+                </span>
+                <span class="hb-menu-label accessories-menu-label-text">{{ option.labelKey | translate }}</span>
+              </button>
+            }
+          </section>
+          <div class="dropdown-divider m-0"></div>
+          <section
+            class="hb-menu-section accessories-menu-section"
+            role="group"
+            aria-labelledby="accessories-sort-title-sort-by"
+          >
+            <h6
+              class="hb-menu-section-title accessories-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+              id="accessories-sort-title-sort-by"
+            >
+              {{ 'accessories.toolbar.sort_by' | translate }}
+            </h6>
+            @for (option of sortOptions; track option.value) {
+              <button
+                type="button"
+                ngbDropdownItem
+                class="hb-menu-option accessories-menu-option"
+                role="menuitemradio"
+                [attr.data-value]="option.value"
+                [attr.aria-checked]="filter().sortBy === option.value"
+                (click)="onSortBy(option.value)"
+              >
+                <span class="hb-menu-check accessories-check" aria-hidden="true">
+                  @if (filter().sortBy === option.value) {
+                    <i class="fas fa-check primary-text"></i>
+                  }
+                </span>
+                <span class="hb-menu-label accessories-menu-label-text">{{ option.labelKey | translate }}</span>
+              </button>
+            }
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  @if (showKioskMode) {
+    <button
+      type="button"
+      class="btn btn-elegant my-0 ms-2 accessories-kiosk-button"
+      container="body"
+      placement="bottom"
+      triggers="hover"
+      [disableTooltip]="menuOpen()"
+      [openDelay]="150"
+      [ngbTooltip]="'kiosk.start.toolbar' | translate"
+      [attr.aria-label]="'kiosk.start.toolbar' | translate"
+      (click)="openKioskMode()"
+    >
+      <i class="fas fa-display" aria-hidden="true"></i>
+    </button>
+  }
+}

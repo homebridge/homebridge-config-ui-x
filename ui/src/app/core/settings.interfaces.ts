@@ -16,6 +16,7 @@ export interface BridgeConfig {
 export interface EnvInterface {
   platform: 'darwin' | 'win32' | 'linux' | 'freebsd'
   enableAccessories: boolean
+  accessoryCameras: boolean
   enableTerminalAccess: boolean
   restrictLogsToAdmins?: boolean
   featureFlags?: FeatureFlags
@@ -33,7 +34,6 @@ export interface EnvInterface {
   runningOnRaspberryPi: boolean
   runningOnRaspbianImage: boolean
   canShutdownRestartHost: boolean
-  dockerOfflineUpdate: boolean
   lang: string | null
   temperatureUnits: 'c' | 'f'
   temp?: string

@@ -1,15 +1,22 @@
 <div class="row mb-3">
-  <div class="col-6">
-    <h3 class="primary-text m-0">{{ 'menu.settings.title' | translate }}</h3>
+  <div class="col text-truncate">
+    <h3 class="primary-text m-0 text-truncate">{{ 'menu.settings.title' | translate }}</h3>
   </div>
-  <div class="col-6 text-end">
+  <div class="col-auto text-end text-nowrap page-header-buttons">
     <button
+      #searchTip="ngbTooltip"
       type="button"
-      class="btn btn-elegant my-0 me-0"
-      aria-controls="settings-search-region"
+      class="btn btn-elegant my-0 me-0 settings-search-button"
+      container="body"
+      placement="bottom"
+      triggers="hover"
+      [attr.aria-controls]="showSearchBar() ? 'settings-search-region' : null"
+      [class.active]="showSearchBar()"
+      [openDelay]="150"
+      [ngbTooltip]="'form.search' | translate"
       [attr.aria-label]="'form.search' | translate"
       [attr.aria-expanded]="showSearchBar()"
-      (click)="toggleSearch()"
+      (click)="searchTip.close(); toggleSearch()"
     >
       <i aria-hidden="true" [class]="`fas fa-search${showSearchBar() ? ' primary-text' : ''}`"></i>
     </button>
@@ -143,6 +150,25 @@
                 </a>
               </div>
             </li>
+            @if (uiAuthFormControl.value) {
+              <li
+                class="setting-row list-group-item"
+                [class.setting-hidden]="isItemHidden('setting-logout-all')"
+                [attr.inert]="isItemHidden('setting-logout-all') || null"
+              >
+                <div class="setting-row-inner d-flex justify-content-between align-items-center">
+                  <span class="pe-2" aria-hidden="true">{{ 'menu.tooltip_logout_all' | translate }}</span>
+                  <button
+                    type="button"
+                    class="btn btn-primary waves-effect m-0 ms-3 py-1 min-w-50"
+                    [attr.aria-label]="'menu.tooltip_logout_all' | translate"
+                    (click)="logoutAllDevices()"
+                  >
+                    <i aria-hidden="true" class="fas fa-arrow-right"></i>
+                  </button>
+                </div>
+              </li>
+            }
           </ul>
         }
       </div>
@@ -307,6 +333,36 @@
                     <option value="f">{{ 'settings.display.temp_units.f' | translate }}</option>
                   </select>
                   @if (uiTempIsSaving()) {
+                    <i
+                      aria-hidden="true"
+                      class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                    ></i>
+                  }
+                </div>
+              </div>
+            </li>
+            <li
+              class="setting-row list-group-item"
+              [class.setting-hidden]="isItemHidden('setting-cameras')"
+              [attr.inert]="isItemHidden('setting-cameras') || null"
+            >
+              <div class="setting-row-inner d-flex justify-content-between align-items-center">
+                <span>
+                  {{ 'settings.display.cameras' | translate }}<br />
+                  <small class="grey-text pe-2">{{ 'settings.display.cameras_desc' | translate }}</small>
+                </span>
+                <div class="d-flex align-items-center">
+                  <div class="order-1 order-md-2">
+                    <input
+                      type="checkbox"
+                      class="rendux-input"
+                      id="accessoryCameras"
+                      [formControl]="uiCamerasFormControl"
+                      [attr.aria-label]="'settings.display.cameras' | translate"
+                    />
+                    <label for="accessoryCameras" class="rendux-label ms-3 min-w-50"></label>
+                  </div>
+                  @if (uiCamerasIsSaving()) {
                     <i
                       aria-hidden="true"
                       class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"

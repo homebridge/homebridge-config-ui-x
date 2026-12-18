@@ -1,0 +1,135 @@
+<div class="row mb-3 mt-4">
+  <div class="col text-truncate">
+    <h3 class="primary-text m-0 text-truncate">{{ 'kiosk.tablets.title' | translate }}</h3>
+  </div>
+  <div class="col-auto text-end text-nowrap page-header-buttons">
+    <button
+      type="button"
+      class="btn btn-elegant waves-effect my-0 me-0"
+      container="body"
+      placement="bottom"
+      triggers="hover"
+      [openDelay]="150"
+      [ngbTooltip]="'kiosk.tablets.add' | translate"
+      [attr.aria-label]="'kiosk.tablets.add' | translate"
+      (click)="addTablet()"
+    >
+      <i class="fas fa-tablet-screen-button" aria-hidden="true"></i>
+    </button>
+  </div>
+</div>
+<p class="small grey-text">{{ 'kiosk.tablets.intro' | translate }}</p>
+
+@if (loading()) {
+  <div class="text-center"><i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i></div>
+} @else if (devices().length) {
+  <div class="row">
+    @for (device of devices(); track device.id) {
+      <div class="col-md-6 mb-4">
+        <div class="card card-body h-100">
+          <div class="d-flex flex-column h-100">
+            <div class="d-flex flex-row mb-3">
+              <span class="me-auto my-0 text-truncate">
+                <h4 class="text-truncate">{{ device.name }}</h4>
+                <h5 class="small text-truncate grey-text mb-0">
+                  <i class="fas fa-user" aria-hidden="true"></i> {{ device.owner }}
+                </h5>
+              </span>
+            </div>
+            <div class="small mb-3">
+              <div>
+                <i
+                  class="fas fa-link me-1"
+                  aria-hidden="true"
+                  [class.green-text]="device.paired"
+                  [class.grey-text]="!device.paired"
+                ></i>
+                {{ (device.paired ? 'kiosk.tablets.paired' : 'kiosk.tablets.not_paired') | translate }}
+              </div>
+              <div>
+                <span class="grey-text">{{ 'kiosk.tablets.scope_label' | translate }}:</span> {{ device.scopeLabel }}
+              </div>
+              <div>
+                <span class="grey-text">{{ 'kiosk.tablets.last_seen' | translate }}:</span> {{ lastSeen(device) }}
+                @if (device.lastSeenIp) {
+                  <span class="grey-text">({{ device.lastSeenIp }})</span>
+                }
+              </div>
+              <div>
+                <span class="grey-text">{{ 'kiosk.tablets.accessories' | translate }}:</span>
+                {{ device.allowedUniqueIds.length }}
+              </div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="text-start me-3">{{ 'kiosk.tablets.allow_sensitive' | translate }}</span>
+              <div class="text-end grey-text d-flex align-items-center">
+                <input
+                  type="checkbox"
+                  class="rendux-input"
+                  [id]="`tablet-sensitive-${device.id}`"
+                  [checked]="device.allowSensitive"
+                  [attr.aria-label]="'kiosk.tablets.allow_sensitive' | translate"
+                  (change)="setAllowSensitive(device, $event)"
+                />
+                <label class="rendux-label ms-3" [for]="`tablet-sensitive-${device.id}`"></label>
+              </div>
+            </div>
+            <div class="d-flex flex-row justify-content-between mt-auto">
+              <button
+                type="button"
+                class="btn m-0"
+                [class.btn-primary]="!device.paired"
+                [class.btn-elegant]="device.paired"
+                (click)="pair(device)"
+              >
+                {{ 'kiosk.tablets.pair' | translate }}
+              </button>
+              <div class="text-nowrap">
+                <button
+                  type="button"
+                  class="btn btn-elegant my-0 ms-0 me-2"
+                  container="body"
+                  placement="top"
+                  triggers="hover"
+                  [openDelay]="150"
+                  [ngbTooltip]="'form.button_edit' | translate"
+                  [attr.aria-label]="'form.button_edit' | translate"
+                  (click)="editTablet(device)"
+                >
+                  <i class="fas fa-pen" aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-elegant my-0 ms-0 me-2"
+                  container="body"
+                  placement="top"
+                  triggers="hover"
+                  [openDelay]="150"
+                  [disabled]="refreshing() === device.id"
+                  [ngbTooltip]="'kiosk.tablets.refresh' | translate"
+                  [attr.aria-label]="'kiosk.tablets.refresh_aria' | translate: { name: device.name }"
+                  (click)="refreshAccessories(device)"
+                >
+                  <i class="fas fa-arrows-rotate" aria-hidden="true" [class.fa-spin]="refreshing() === device.id"></i>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-elegant m-0"
+                  container="body"
+                  placement="top"
+                  triggers="hover"
+                  [openDelay]="150"
+                  [ngbTooltip]="'kiosk.tablets.revoke' | translate"
+                  [attr.aria-label]="'kiosk.tablets.revoke_aria' | translate: { name: device.name }"
+                  (click)="revoke(device)"
+                >
+                  <i class="fas fa-ban" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+}

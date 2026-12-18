@@ -1,0 +1,22 @@
+{
+  "small": [
+    { "os": "ubuntu-24.04", "node_versions": ["22", "24", "26"] },
+    { "os": "ubuntu-24.04-arm", "node_versions": ["24"] },
+    { "os": "macos-26", "node_versions": ["24"] },
+    { "os": "macos-15-intel", "node_versions": ["24"] },
+    { "os": "windows-2025", "node_versions": ["24"] },
+    { "os": "windows-11-arm", "node_versions": ["24"] }
+  ],
+  "full": [
+    { "os": "ubuntu-24.04", "node_versions": ["22", "24", "26"], "coverage": true },
+    { "os": "ubuntu-22.04", "node_versions": ["22", "24", "26"] },
+    { "os": "ubuntu-24.04-arm", "node_versions": ["22", "24", "26"] },
+    { "os": "ubuntu-22.04-arm", "node_versions": ["22", "24", "26"] },
+    { "os": "macos-26", "node_versions": ["22", "24", "26"] },
+    { "os": "macos-15", "node_versions": ["22", "24", "26"] },
+    { "os": "macos-15-intel", "node_versions": ["22", "24", "26"] },
+    { "os": "windows-2025", "node_versions": ["22", "24", "26"] },
+    { "os": "windows-2022", "node_versions": ["22", "24", "26"] },
+    { "os": "windows-11-arm", "node_versions": ["22", "24", "26"] }
+  ]
+}

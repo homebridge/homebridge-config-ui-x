@@ -1,0 +1,105 @@
+// The stop button sits over the video
+.camera-live-frame {
+  position: relative;
+}
+
+// The latest snapshot in the video's place until it is tapped, with a play button over it
+.camera-live-poster {
+  position: relative;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    -webkit-user-drag: none;
+    user-select: none;
+  }
+}
+
+.camera-live-poster-icon {
+  color: #7f7f7f;
+}
+
+.camera-live-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 24px;
+
+  .fa-play {
+    margin-left: 4px; // the triangle looks centred a little right of the middle
+  }
+}
+
+// Covers the playing video, so a tap on it stops it. The stop button shows only with a
+// mouse over the video, or the keyboard on it: a touch screen has no hover to show it on.
+.camera-live-stop {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+
+  .camera-live-play {
+    opacity: 0;
+    transition: opacity 0.15s ease-in-out;
+  }
+
+  &:focus-visible .camera-live-play {
+    opacity: 1;
+  }
+
+  @media (hover: hover) {
+    &:hover .camera-live-play {
+      opacity: 1;
+    }
+  }
+}
+
+// Full screen for an iPhone web app opened from the home screen: the video fills
+// the page, above the camera window, and follows the phone when it turns.
+.camera-live-filled {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 0 !important;
+  }
+}
+
+// Clear of the notch and the rounded corners of the screen
+.camera-live-close {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  right: calc(env(safe-area-inset-right, 0px) + 12px);
+}

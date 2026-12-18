@@ -23,8 +23,29 @@ export class FakeTerminal {
   public resizeHandlers: Array<(size: { cols: number, rows: number }) => void> = []
   public dataDisposed = false
 
+  /** The terminal's own element, and the input inside it, once `open` has built them. */
+  public element: HTMLElement | undefined
+  public textarea: HTMLTextAreaElement | undefined
+
   public loadAddon = vi.fn()
-  public open = vi.fn()
+
+  /**
+   * Builds what xterm's own `open` builds: the terminal's element, holding the
+   * hidden input xterm types into, in the parent. Like xterm, it builds them
+   * once, and a later call changes nothing.
+   */
+  public open = vi.fn((parent: HTMLElement) => {
+    if (this.element) {
+      return
+    }
+    this.element = document.createElement('div')
+    this.element.className = 'xterm'
+    this.textarea = document.createElement('textarea')
+    this.textarea.className = 'xterm-helper-textarea'
+    this.element.append(this.textarea)
+    parent.append(this.element)
+  })
+
   public reset = vi.fn()
   public clear = vi.fn()
   public focus = vi.fn()

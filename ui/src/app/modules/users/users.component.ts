@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, createEnvironmentInjector, DestroyR
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { ActivatedRoute } from '@angular/router'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { ToastrService } from 'ngx-toastr'
 
@@ -15,12 +16,18 @@ import { Users2faEnableComponent } from '@/app/modules/users/users-2fa-enable/us
 import { UsersAddComponent } from '@/app/modules/users/users-add/users-add.component'
 import { UsersEditComponent } from '@/app/modules/users/users-edit/users-edit.component'
 import { UsersSupportComponent } from '@/app/modules/users/users-support/users-support.component'
+import { UsersTabletsComponent } from '@/app/modules/users/users-tablets/users-tablets.component'
 import { User } from '@/app/modules/users/users.interface'
+
+// Paired kiosk tablets are built but not released yet; flip to show Users > Tablets
+const SHOW_KIOSK_TABLETS = false
 
 @Component({
   selector: 'app-users',
   imports: [
+    NgbTooltip,
     TranslatePipe,
+    UsersTabletsComponent,
   ],
   standalone: true,
   templateUrl: './users.component.html',
@@ -45,6 +52,7 @@ export class UsersComponent implements OnInit {
   // Other properties
   public username = this.$auth.user.username
   public isAdmin = this.$auth.user.admin
+  public readonly showKioskTablets = SHOW_KIOSK_TABLETS
 
   public ngOnInit(): void {
     // Set page title

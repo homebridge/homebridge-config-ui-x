@@ -1,0 +1,48 @@
+// The view builds its rows itself, outside its template, so its styles are not scoped to the template and name the
+// view's own element instead. The host paints the background behind the log, as it does for a terminal, and the view's
+// element carries its colors from the terminal settings as `--log-view-background`, `--log-view-foreground` and
+// `--log-view-selection`.
+app-log-view {
+  display: block;
+  height: 100%;
+
+  &.log-view-dark {
+    color-scheme: dark;
+  }
+
+  &.log-view-light {
+    color-scheme: light;
+  }
+
+  // Native scrolling: the browser's own scrollbar, momentum, and a swipe past either end carrying on to the page.
+  .log-view-scroller {
+    height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    color: var(--log-view-foreground);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    tab-size: 8;
+  }
+
+  // A blank line still takes its line.
+  .log-view-row {
+    min-height: 1lh;
+  }
+
+  // A link keeps the color of its text and is underlined under the pointer, as a terminal shows one. Naming the scroller
+  // outranks the color each dark theme gives every link, and the underline has to be important to outrank the app's own
+  // important rule that takes it off every link.
+  .log-view-scroller a {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline !important;
+    }
+  }
+
+  ::selection {
+    background-color: var(--log-view-selection);
+  }
+}

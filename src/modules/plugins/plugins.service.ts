@@ -39,7 +39,7 @@ import { HttpService } from '@nestjs/axios'
 import { BadRequestException, Inject, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common'
 import axios from 'axios'
 import { cyan, green, red, yellow } from 'bash-color'
-import { createFile, ensureDir, pathExists, pathExistsSync, readJson, remove } from 'fs-extra/esm'
+import { ensureDir, pathExists, pathExistsSync, readJson, remove } from 'fs-extra/esm'
 import NodeCache from 'node-cache'
 import pLimit from 'p-limit'
 import { firstValueFrom } from 'rxjs'
@@ -126,7 +126,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   /**
    * Arm the delayed self-restart after the UI has updated itself.
    *
-   * ⚠️ This calls `process.exit`, so it must not outlive the module that armed
+   * ⚠️ This ends the process, so it must not outlive the module that armed
    * it. It previously ran as a bare `setTimeout`, which meant an e2e test that
    * exercised `POST /plugins/update/homebridge-config-ui-x` left a five second
    * fuse burning: the test passed, then the timer killed the test runner
@@ -164,8 +164,8 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   }
 
   /**
-   * Exit for the self-restart only once no package operation is running or
-   * queued. Exiting kills this process's npm children, and an npm install
+   * End the process for the self-restart only once no package operation is
+   * running or queued. Exiting kills this process's npm children, and an npm install
    * killed mid-extraction leaves the package half-unpacked on disk - a
    * homebridge caught like that cannot start again (updater#278: an
    * auto-updater posted homebridge + ui + plugin updates in one pass, the
@@ -180,7 +180,15 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     if (!this.uiRestartTimer) {
       return
     }
-    process.exit(0)
+    // SIGTERM, the same as the Restart button (server.service), never a plain
+    // process.exit. Under hb-service the UI runs inside the hb-service process,
+    // and its SIGTERM handler stops Homebridge (which stops its child bridges)
+    // before it exits 0. process.exit skipped that handler and left them all
+    // running: on the apt package (KillMode=process) systemd then started a new
+    // Homebridge next to the old one, its child bridges failed with EADDRINUSE,
+    // and the old one kept running the old plugin versions. Standalone, main.ts
+    // has its own SIGTERM handler that closes the app and exits 0.
+    process.kill(process.pid, 'SIGTERM')
   }
 
   /**
@@ -596,16 +604,39 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
 
     // There seems to be a new 64-character limit on the text query (which allows for 15 characters of a query)
     // Get the top 99 plugins now, later we filter down to the top 30
+    const searchUrl = 'https://registry.npmjs.org/-/v1/search'
     const q = `${normalizedQuery.substring(0, 15)}+keywords:homebridge-plugin+not:deprecated&size=99`
     let searchResults: INpmSearchResults
+    let keywordHits: INpmSearchResults['objects']
     try {
-      searchResults = (await firstValueFrom(this.httpService.get(`https://registry.npmjs.org/-/v1/search?text=${q}`))).data
+      // An exact keyword filter can find a model or brand omitted from the broad result page.
+      const keywordQuery = new URLSearchParams({ text: `keywords:homebridge-plugin,${normalizedQuery} not:deprecated`, size: '99' })
+      const keywordSearch = searchTerms.length === 1 && /^[a-z0-9][a-z0-9-]{0,14}$/.test(normalizedQuery)
+        ? firstValueFrom(this.httpService.get<INpmSearchResults>(`${searchUrl}?${keywordQuery}`, { timeout: 5000 }))
+            .then(response => response.data.objects, (e) => {
+              this.logger.debug(`Failed to search the npm registry for the exact keyword ${normalizedQuery} as ${e.message}.`)
+              return []
+            })
+        : []
+      ;[searchResults, keywordHits] = await Promise.all([
+        firstValueFrom(this.httpService.get<INpmSearchResults>(`${searchUrl}?text=${q}`)).then(response => response.data),
+        keywordSearch,
+      ])
     } catch (e) {
       this.logger.error(`Failed to search the npm registry (see https://homebridge.io/w/JJSz6 for help) as ${e.message}.`)
       throw new InternalServerErrorException(`Failed to search the npm registry as ${e.message}, see logs.`)
     }
 
-    const plugins: HomebridgePlugin[] = searchResults.objects
+    const candidates = new Map(searchResults.objects.map(hit => [hit.package.name, hit]))
+    for (const hit of keywordHits) {
+      if (!candidates.has(hit.package.name)) {
+        candidates.set(hit.package.name, hit)
+      }
+    }
+
+    const plugins: HomebridgePlugin[] = [
+      ...candidates.values(),
+    ]
       .filter(x =>
         (x.package.name.startsWith('homebridge-') || this.isScopedPlugin(x.package.name))
         && !this.isHiddenPlugin(x.package.name),
@@ -622,6 +653,13 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           }
         }
 
+        // The first maintainer, as for an installed plugin. With npm trusted publishing the publisher is
+        // 'GitHub Actions', not a person (#3146)
+        const npmUsername = pkg.package.maintainers?.[0]?.username
+          || pkg.package.publisher?.username
+          || null
+        const { links } = pkg.package
+
         // It's not installed; finish building the response
         return {
           name: pkg.package.name,
@@ -633,13 +671,17 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           lastUpdated: pkg.package.date,
           description: (pkg.package.description || pkg.package.name).replace(RE_URL_WITH_OPTIONAL_PAREN, '').trim(),
           keywords: pkg.package.keywords || [],
-          links: pkg.package.links,
-          // The first maintainer, as for an installed plugin. With npm trusted publishing the publisher is
-          // 'GitHub Actions', not a person (#3146)
-          author: this.pluginAuthors[pkg.package.name]
-            || pkg.package.maintainers?.[0]?.username
-            || pkg.package.publisher?.username
-            || null,
+          links: {
+            ...links,
+            author: this.getAuthorLink({
+              bugs: links.bugs,
+              homepage: links.homepage,
+              name: pkg.package.name,
+              npmUsername,
+              repository: links.repository,
+            }),
+          },
+          author: this.pluginAuthors[pkg.package.name] || npmUsername,
           verifiedPlugin: this.verifiedPlugins.includes(pkg.package.name),
           verifiedPlusPlugin: this.verifiedPlusPlugins.includes(pkg.package.name),
           supportsMatter: this.supportsMatter(pkg.package.keywords),
@@ -796,10 +838,17 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           ? pkg.bugs.url
           : null,
       }
-      plugin.author = this.pluginAuthors[pkg.name]
-        || ((pkg.maintainers && pkg.maintainers.length)
-          ? pkg.maintainers[0].name
-          : null)
+      const npmUsername = (pkg.maintainers && pkg.maintainers.length)
+        ? pkg.maintainers[0].name
+        : null
+      plugin.links.author = this.getAuthorLink({
+        bugs: plugin.links.bugs,
+        homepage: plugin.links.homepage,
+        name: pkg.name,
+        npmUsername,
+        repository: pkg.repository,
+      })
+      plugin.author = this.pluginAuthors[pkg.name] || npmUsername
       plugin.verifiedPlugin = this.verifiedPlugins.includes(pkg.name)
       plugin.verifiedPlusPlugin = this.verifiedPlusPlugins.includes(pkg.name)
       plugin.supportsMatter = this.supportsMatter(pkg.keywords)
@@ -832,12 +881,6 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     // Prevent uninstalling self
     if (action === 'uninstall') {
       throw new Error('Cannot uninstall the Homebridge UI.')
-    }
-
-    // Legacy support for offline docker updates
-    if (this.configService.dockerOfflineUpdate && pluginAction.version === 'latest') {
-      await this.updateSelfOffline(client)
-      return true
     }
 
     // Convert 'latest' into a real version
@@ -1633,27 +1676,6 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   }
 
   /**
-   * Sets a flag telling the system to update the package next time the UI is restarted
-   * Dependent on OS support - currently only supported by the homebridge/homebridge docker image
-   */
-  public async updateSelfOffline(client: EventEmitter) {
-    client.emit('stdout', yellow(`${this.configService.name} has been scheduled to update on the next container restart.\n\r\n\r`))
-    await new Promise(res => setTimeout(res, 800))
-
-    client.emit('stdout', yellow('The Docker container will now try and restart.\n\r\n\r'))
-    await new Promise(res => setTimeout(res, 800))
-
-    client.emit('stdout', yellow('If you have not started the Docker container with ')
-    + red('--restart=always') + yellow(' you may\n\rneed to manually start the container again.\n\r\n\r'))
-    await new Promise(res => setTimeout(res, 800))
-
-    client.emit('stdout', yellow('This process may take several minutes. Please be patient.\n\r'))
-    await new Promise(res => setTimeout(res, 10000))
-
-    await createFile('/homebridge/.uix-upgrade-on-restart')
-  }
-
-  /**
    * Returns the config.schema.json for the plugin
    * @param pluginName
    */
@@ -1941,21 +1963,11 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           throw new NotFoundException()
         }
 
-        // Plugin must have a homepage to work out Git Repo
-        // Some plugins have a custom homepage, so often we can also use the bugs link too
-        if (!plugin.links.homepage && !plugin.links.bugs) {
+        // The release and changelog are read from the plugin's GitHub repository, worked out from its homepage,
+        // or from its bugs link for a plugin with a custom homepage.
+        const github = this.findGitHubRepo([plugin.links.homepage, plugin.links.bugs])
+        if (!github) {
           throw new NotFoundException()
-        }
-
-        // Make sure the repo is GitHub
-        const repoMatch = plugin.links.homepage?.match(RE_GITHUB_REPO)
-        const bugsMatch = plugin.links.bugs?.match(RE_GITHUB_REPO)
-        let match: RegExpMatchArray | null = repoMatch
-        if (!repoMatch) {
-          if (!bugsMatch) {
-            throw new NotFoundException()
-          }
-          match = bugsMatch
         }
 
         // The plugin may have a custom changelog path from this.pluginChangelogs[pkg.package.name]
@@ -1974,7 +1986,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           for (const changelogPath of changelogPaths) {
             for (const filename of ['CHANGELOG.md', 'changelog.md']) {
               try {
-                const changelog = await firstValueFrom(this.httpService.get(`https://raw.githubusercontent.com/${match[1]}/${match[2]}/${ref}/${changelogPath}${filename}`))
+                const changelog = await firstValueFrom(this.httpService.get(`https://raw.githubusercontent.com/${github.owner}/${github.repo}/${ref}/${changelogPath}${filename}`))
                 return changelog.data
               } catch { }
             }
@@ -1984,7 +1996,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
 
         try {
           const release = resolvedVersion
-            ? await fetchReleaseByVersion(match[1], match[2], resolvedVersion)
+            ? await fetchReleaseByVersion(github.owner, github.repo, resolvedVersion)
             : null
 
           const releaseTag = release?.tag_name
@@ -1992,7 +2004,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           // For prerelease versions, try the matching branch first for the changelog
           let changelogData: string | null = null
           if (prereleaseType) {
-            const branch = await findPrereleaseBranch(match[1], match[2], prereleaseType)
+            const branch = await findPrereleaseBranch(github.owner, github.repo, prereleaseType)
             if (branch) {
               changelogData = await fetchChangelog(`refs/heads/${branch}`)
             }
@@ -2014,7 +2026,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           // No releases found — try prerelease branch, then fall back to default branch
           let changelogData: string | null = null
           if (prereleaseType) {
-            const branch = await findPrereleaseBranch(match[1], match[2], prereleaseType)
+            const branch = await findPrereleaseBranch(github.owner, github.repo, prereleaseType)
             if (branch) {
               changelogData = await fetchChangelog(`refs/heads/${branch}`)
             }
@@ -2671,10 +2683,17 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           ? pkg.bugs.url
           : null,
       }
-      plugin.author = this.pluginAuthors[pkg.name]
-        || ((pkg.maintainers && pkg.maintainers.length)
-          ? pkg.maintainers[0].name
-          : null)
+      const npmUsername = (pkg.maintainers && pkg.maintainers.length)
+        ? pkg.maintainers[0].name
+        : null
+      plugin.links.author = this.getAuthorLink({
+        bugs: plugin.links.bugs,
+        homepage: plugin.links.homepage,
+        name: pkg.name,
+        npmUsername,
+        repository: pkg.repository,
+      })
+      plugin.author = this.pluginAuthors[pkg.name] || npmUsername
     } catch (e) {
       if (e.response?.status !== 404) {
         this.logger.log(`[${plugin.name}] failed to check registry.npmjs.org for updates (see https://homebridge.io/w/JJSz6 for help) as ${e.message}.`)
@@ -2686,6 +2705,47 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       plugin.links = {}
     }
     return plugin
+  }
+
+  /**
+   * The page a plugin's author links to on its tile. The plugin list's curated
+   * author is a GitHub handle, so it links to that GitHub profile; otherwise the
+   * owner of the first GitHub repository among the repository, homepage and bugs
+   * links stands in for the author, and failing that, the npm user the tile names
+   * links to their npm profile. An npm username is not reliably a GitHub handle,
+   * so it never becomes a GitHub link.
+   */
+  private getAuthorLink({ bugs, homepage, name, npmUsername, repository }: {
+    bugs?: string
+    homepage?: string
+    name: string
+    npmUsername?: string
+    repository?: string | { url?: string }
+  }): string | undefined {
+    const repositoryUrl = typeof repository === 'object'
+      ? repository?.url
+      : repository
+    const githubUser = this.pluginAuthors[name] || this.findGitHubRepo([repositoryUrl, homepage, bugs])?.owner
+    if (githubUser) {
+      return `https://github.com/${encodeURIComponent(githubUser)}`
+    }
+    return npmUsername
+      ? `https://www.npmjs.com/~${encodeURIComponent(npmUsername)}`
+      : undefined
+  }
+
+  /**
+   * The GitHub repository of the first GitHub URL among the candidates, read in
+   * the order given, or null when none of them points to GitHub.
+   */
+  private findGitHubRepo(urls: Array<string | undefined>): { owner: string, repo: string } | null {
+    for (const url of urls) {
+      const match = url?.match(RE_GITHUB_REPO)
+      if (match) {
+        return { owner: match[1], repo: match[2] }
+      }
+    }
+    return null
   }
 
   /**

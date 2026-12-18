@@ -33,6 +33,7 @@ export interface HomebridgePlugin {
     npm?: string
     homepage?: string
     bugs?: string
+    author?: string
   }
   author?: string
   engines?: {

@@ -1,0 +1,124 @@
+// The look of the menus (sections, titles, ticks) is shared in scss/components/menus.scss.
+
+// The menus have no title row and no close button: a click outside, Escape or
+// the menu's own button closes them. Once something is set, a reset button sits
+// in the top right corner, over the first section's title line, and stays there
+// while the list scrolls
+.accessories-menu-reset {
+  position: absolute;
+  // Level with the first section title, and in line with the counts below
+  top: 1rem;
+  right: 1rem;
+  z-index: 1;
+  font-size: 0.875rem;
+  line-height: 1;
+  color: var(--bs-secondary);
+
+  &:hover,
+  &:focus-visible {
+    color: inherit;
+  }
+}
+
+// On phones both menus span the viewport, starting under the top bar (set when
+// they open). Left to place itself, a menu can stick out past the right edge
+// while it opens, which widens the page and makes the phone zoom out
+@media (max-width: 575.98px) {
+  .accessories-phone-panel {
+    position: fixed !important;
+    top: var(--accessories-menu-top, 0px) !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw;
+    max-height: calc(100vh - var(--accessories-menu-top, 0px));
+    margin: 0 !important;
+    transform: none !important;
+    border-radius: 0;
+  }
+}
+
+.accessories-suboption {
+  padding-left: 1rem;
+}
+
+.accessories-subcategories {
+  margin-top: 0.125rem;
+}
+
+.accessories-subcategories-title {
+  padding-left: 0.5rem;
+}
+
+.accessories-pill-count {
+  flex: 0 0 auto;
+  margin-left: auto;
+  // A clear gap after a long name, which is cut short before it reaches here
+  padding-left: 1rem;
+  // The same grey as the section titles. Bootstrap's secondary text colour is
+  // a see-through dark grey, which disappears on the dark mode menu
+  color: var(--bs-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+:host {
+  display: block;
+}
+
+:host(.accessories-toolbar-actions) {
+  display: inline-block;
+  // Line up with the button groups beside it in the page header
+  vertical-align: middle;
+}
+
+// The page joins Add Room and Manage Layout on after these buttons, so the last
+// one has square right corners where they meet
+:host(.accessories-toolbar-actions) .accessories-sort-button {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+// The search bar, the same as on the Plugins and Settings pages
+.accessories-search-form {
+  position: relative;
+}
+
+.search-bar {
+  outline: none;
+  box-sizing: inherit !important;
+  background-color: inherit;
+  height: 50px !important;
+  width: 100%;
+  border-width: 0.5px;
+  padding: 10px 45px 10px 10px;
+  margin-bottom: 15px;
+
+  @media (hover: hover) {
+    &:hover {
+      border: 1px solid #000000;
+    }
+  }
+  &:focus {
+    border: 1px solid #000000;
+    box-shadow: 0 1px 0 0 #000000;
+  }
+}
+
+.search-bar-clear {
+  position: absolute;
+  right: 8px;
+  top: 25px;
+  height: 50px;
+  background: transparent;
+  border: none;
+  font-size: 20px;
+  color: #d0d0d0;
+  cursor: pointer;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+
+  &:hover {
+    color: #a0a0a0;
+  }
+}

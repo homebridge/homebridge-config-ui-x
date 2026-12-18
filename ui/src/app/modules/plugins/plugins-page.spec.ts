@@ -4,7 +4,9 @@ import type { ComponentFixture } from '@angular/core/testing'
 
 import { NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
+import { By } from '@angular/platform-browser'
 import { provideRouter, Router } from '@angular/router'
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe } from '@ngx-translate/core'
 import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,7 +18,7 @@ import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
 import { UpdateAllModalComponent } from '@/app/core/update-all/update-all-modal.component'
 import { PluginSupportComponent } from '@/app/modules/plugins/plugin-support/plugin-support.component'
 import { PluginsComponent } from '@/app/modules/plugins/plugins.component'
-import { cacheStub, fakeApi, fakeWs, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
+import { cacheStub, expectOneLineHeader, fakeApi, fakeWs, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -128,7 +130,7 @@ describe('the plugins page', () => {
 
     TestBed.overrideComponent(PluginsComponent, {
       set: {
-        imports: [TranslatePipe],
+        imports: [TranslatePipe, NgbTooltip],
         schemas: [NO_ERRORS_SCHEMA],
       },
     })
@@ -937,6 +939,50 @@ describe('the plugins page', () => {
       expect(page.showSearchBar()).toBe(true)
     })
 
+    it('points the search and stats buttons at their panels only while they show', () => {
+      // Pointing at a bar that is not on the page would confuse a screen reader
+      const page = create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+      const searchButton = () => fixture.nativeElement.querySelector('.plugins-search-button') as HTMLButtonElement
+      const statsButton = () => fixture.nativeElement.querySelector('.plugins-stats-button') as HTMLButtonElement
+      expect(searchButton().hasAttribute('aria-controls')).toBe(false)
+      expect(statsButton().hasAttribute('aria-controls')).toBe(false)
+
+      page.showSearch()
+      fixture.detectChanges()
+      expect(searchButton().getAttribute('aria-controls')).toBe('plugin-search-region')
+      expect(fixture.nativeElement.querySelector('#plugin-search-region')).not.toBeNull()
+
+      page.tab.set('stats')
+      fixture.detectChanges()
+      expect(searchButton().hasAttribute('aria-controls')).toBe(false)
+      expect(statsButton().getAttribute('aria-controls')).toBe('stats-header stats-iframe')
+    })
+
+    it('closes the search and stats tooltips when clicked, so they do not cover what opens under them', () => {
+      create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+      for (const selector of ['.plugins-search-button', '.plugins-stats-button']) {
+        const button = fixture.debugElement.query(By.css(selector))
+        const tip = button.injector.get(NgbTooltip)
+        // Shown by the hover just before the click. No fade, so it closes at once
+        tip.animation = false
+        tip.open()
+        expect(tip.isOpen()).toBe(true)
+
+        ;(button.nativeElement as HTMLButtonElement).click()
+        fixture.detectChanges()
+
+        expect(tip.isOpen()).toBe(false)
+      }
+    })
+
     it('leaves the stats tab when it opens', () => {
       const page = create({
         installed: [
@@ -1217,6 +1263,95 @@ describe('the plugins page', () => {
       await settle()
 
       expect(page.showSearchBar()).toBe(false)
+    })
+  })
+
+  describe('the header toggles', () => {
+    /**
+     * The header button with this aria label.
+     * @param label - the translation key used as its label
+     */
+    function headerButton(label: string): HTMLButtonElement {
+      return [
+        ...fixture.nativeElement.querySelectorAll('.col-auto.text-end button'),
+      ]
+        .find((button: HTMLButtonElement) => button.getAttribute('aria-label') === label) as HTMLButtonElement
+    }
+
+    /** Re-render after a change to a signal. */
+    function render() {
+      fixture.changeDetectorRef.markForCheck()
+      fixture.detectChanges()
+    }
+
+    it('shows search as switched on while the search bar is open', () => {
+      // The same on look as Manage Layout on the status page
+      const page = create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+      page.showSearchBar.set(false)
+      render()
+      expect(headerButton('form.search').classList).not.toContain('active')
+
+      page.showSearchBar.set(true)
+      render()
+      expect(headerButton('form.search').classList).toContain('active')
+      expect(headerButton('form.search').getAttribute('aria-expanded')).toBe('true')
+    })
+
+    it('shows statistics as switched on while the stats tab is open', () => {
+      const page = create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+      expect(headerButton('plugins.stats').classList).not.toContain('active')
+
+      page.showStats()
+      render()
+      expect(headerButton('plugins.stats').classList).toContain('active')
+      expect(headerButton('plugins.stats').getAttribute('aria-expanded')).toBe('true')
+    })
+
+    it('draws statistics as a chart, not the sliders used for manage layout', () => {
+      create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+
+      const icon = headerButton('plugins.stats').querySelector('i')!
+      expect(icon.classList).toContain('fa-chart-simple')
+      expect(icon.classList).not.toContain('fa-sliders')
+    })
+
+    it('joins search and statistics, and keeps help on its own', () => {
+      // Both change what the page shows, so they sit together as one group
+      create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+
+      const group = headerButton('form.search').closest('.btn-group')
+      expect(group).not.toBeNull()
+      expect(group!.getAttribute('role')).toBe('group')
+      expect(headerButton('plugins.stats').closest('.btn-group')).toBe(group)
+      expect(group!.querySelectorAll('button').length).toBe(2)
+      expect(headerButton('support.title').closest('.btn-group')).toBeNull()
+    })
+
+    it('keeps the header buttons on one line, letting the title shrink instead', () => {
+      // On a phone the buttons would otherwise drop onto a second line
+      create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+
+      expectOneLineHeader(fixture.nativeElement)
     })
   })
 
