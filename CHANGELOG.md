@@ -2,11 +2,16 @@
 
 All notable changes to `homebridge-config-ui-x` will be documented in this file. This project tries to adhere to [Semantic Versioning](http://semver.org/).
 
-## v5.31.0 (Pending Release)
+## v5.31.0 (2026-12-20)
 
 ### Highlights
 
-- feat(accessories): renovate the accessories tab: search, filters, grouping, room picker, labels and floors
+- 🔎 A renovated accessories tab: search, filters, grouping, a room picker, labels and floors
+- 📷 Camera snapshots on tiles, and a live view over WebRTC, including iOS 27 cameras
+- 📜 Log text can be selected, with a filter by plugin
+- 🔐 Logging out affects only this browser, with a new option to log out of all devices
+- 🧭 Page buttons, menus and the status page layout now look and work the same way across the UI
+- 🌍 Every language is fully translated
 
 ### UI Changes
 
@@ -54,6 +59,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(accessories): tap the camera video to start or stop it, and show icon-only video buttons
 - fix(i18n): use taiwan wording and consistent punctuation in the zh-tw strings (#3203) (@tasict)
 - fix(plugins): stop repeated settings clicks opening two settings windows (#3200) (@tasict)
+- fix(i18n): use sentence case for the Report an Issue link text (#3204) (@dnicolson)
 - fix(support): correct the hap-nodejs api link on the support page
 
 ### Other Changes
@@ -70,8 +76,8 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 ### Homebridge Dependencies
 
-- `@homebridge/camera-utils` @ `v4.0.0-beta`
-- `@homebridge/hap-client` @ `v5.5.1-beta`
+- `@homebridge/camera-utils` @ `v4.0.0`
+- `@homebridge/hap-client` @ `v5.6.0`
 - `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
 - `@homebridge/plugin-ui-utils` @ `v2.3.1`
 
@@ -198,7 +204,6 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(settings): bind homebridge to a network interface by its ip address, not only its name (#3126) (@stalinCCCP415)
 - feat(accessories): show a low battery icon on accessory tiles (#3149)
 - fix(auth): accept only HS256 tokens (#3154) (@ofri-peretz)
-- fix(i18n): use sentence case for the Report an Issue link text
 
 ### Other Changes
 
