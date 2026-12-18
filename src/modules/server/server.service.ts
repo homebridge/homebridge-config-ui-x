@@ -1,5 +1,5 @@
 import type { MultipartFile } from '@fastify/multipart'
-import type { Systeminformation } from 'systeminformation'
+import type { NetworkInterfaceData } from 'systeminformation/common/types'
 
 import type { ResolvedBindEntry } from '../../core/bridge-bind.js'
 import type { AccessoryConfig, HomebridgeConfig, PlatformConfig } from '../../core/config/config.interfaces.js'
@@ -1357,8 +1357,8 @@ export class ServerService {
   /**
    * Returns a list of network adapters on the current host
    */
-  public async getSystemNetworkInterfaces(): Promise<Systeminformation.NetworkInterfacesData[]> {
-    const fromCache: Systeminformation.NetworkInterfacesData[] = this.serverServiceCache.get('network-interfaces')
+  public async getSystemNetworkInterfaces(): Promise<NetworkInterfaceData[]> {
+    const fromCache: NetworkInterfaceData[] = this.serverServiceCache.get('network-interfaces')
 
     const interfaces = fromCache || (await networkInterfaces()).filter((adapter: any) => {
       return !adapter.internal
