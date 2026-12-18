@@ -66,10 +66,12 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - chore(i18n): sync the language files and remove unused strings
 - fix(hb-service): stop update-node and rebuild running as the wrong user on the apt package
 - ci: replace the wiki discord notification action, which crashed on an edit summary
+- chore(deps): dependency updates
 
 ### Homebridge Dependencies
 
-- `@homebridge/hap-client` @ `v5.5.1-beta.0`
+- `@homebridge/camera-utils` @ `v4.0.0-beta`
+- `@homebridge/hap-client` @ `v5.5.1-beta`
 - `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
 - `@homebridge/plugin-ui-utils` @ `v2.3.1`
 

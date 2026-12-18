@@ -10,13 +10,19 @@ import { LinuxInstaller } from '../../src/bin/platforms/linux.js'
 import { getSignedByKeyring, parseDpkgOwner, setNodesourceMajorVersion } from '../../src/bin/platforms/nodesource.js'
 
 // In-memory apt config, so these tests never touch the real system
-const { files, owners, execSync, execFileSync } = vi.hoisted(() => ({
+const { files, owners, execSync, execFileSync, osInfo } = vi.hoisted(() => ({
   files: new Map<string, string>(),
   // Owner uid of a folder, so the apt runtime owner check needs no real folder. Keys are made
   // with join(), like the code under test, so they match on Windows too (\opt\homebridge\lib)
   owners: new Map<string, number>(),
   execSync: vi.fn(),
   execFileSync: vi.fn(),
+  osInfo: vi.fn(),
+}))
+
+vi.mock('systeminformation', async importOriginal => ({
+  ...await importOriginal<typeof import('systeminformation')>(),
+  osInfo,
 }))
 
 const isAptPath = (path: unknown) => typeof path === 'string' && (path.startsWith('/etc/apt/') || path.startsWith('/usr/share/keyrings/') || path.startsWith('/etc/systemd/'))
@@ -154,6 +160,43 @@ describe('LinuxInstaller update-node', () => {
       await installer.updateNodejs({ target: '22.22.2', rebuild: false })
 
       expect(tarball).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('the raspberry pi groups for a new service user', () => {
+    const groupCommands = () => execSync.mock.calls.map(([command]) => String(command)).filter(command => command.startsWith('usermod'))
+
+    beforeEach(() => {
+      execSync.mockReset()
+      osInfo.mockReset()
+      ;(installer as any).hbService.asUser = 'homebridge'
+    })
+
+    it('adds the user to the hardware groups on 32-bit raspbian', async () => {
+      osInfo.mockResolvedValue({ distro: 'Raspbian GNU/Linux' })
+
+      await (installer as any).checkUser()
+
+      expect(groupCommands()).toHaveLength(2)
+      expect(groupCommands()[0]).toContain('gpio')
+    })
+
+    it('adds the user to the hardware groups on 64-bit raspberry pi os', async () => {
+      // systeminformation 6 names it; version 5 reported plain "Debian GNU/Linux"
+      osInfo.mockResolvedValue({ distro: 'Raspberry Pi OS' })
+
+      await (installer as any).checkUser()
+
+      expect(groupCommands()).toHaveLength(2)
+      expect(groupCommands()[1]).toContain('i2c')
+    })
+
+    it('leaves the groups alone on other systems', async () => {
+      osInfo.mockResolvedValue({ distro: 'Debian GNU/Linux' })
+
+      await (installer as any).checkUser()
+
+      expect(groupCommands()).toEqual([])
     })
   })
 
