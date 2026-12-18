@@ -460,6 +460,7 @@ describe('StatusGateway (e2e)', () => {
       expect(result).toHaveProperty('nodeVersion')
       expect(result).toHaveProperty('os')
       expect(result).toHaveProperty('time')
+      expect(typeof (result as any).time.uptime).toBe('number')
       expect(result).toHaveProperty('network')
     }, 30000)
 
@@ -513,6 +514,7 @@ describe('StatusGateway (e2e)', () => {
     it('should return uptime info', async () => {
       const result = await statusGateway.getServerUptimeInfo()
       expect(result).toHaveProperty('time')
+      expect(typeof (result as any).time.uptime).toBe('number')
       expect(result).toHaveProperty('processUptime')
       expect(typeof (result as any).processUptime).toBe('number')
     })
