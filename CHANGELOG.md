@@ -55,6 +55,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(i18n): use taiwan wording and consistent punctuation in the zh-tw strings (#3203) (@tasict)
 - fix(plugins): stop repeated settings clicks opening two settings windows (#3200) (@tasict)
 - fix(i18n): use sentence case for the Report an Issue link text (#3204) (@dnicolson)
+- fix(support): correct the hap-nodejs api link on the support page
 
 ### Other Changes
 
