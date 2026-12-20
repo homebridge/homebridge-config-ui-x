@@ -75,7 +75,7 @@
     "monaco-editor": "^0.58.0",
     "patch-package": "^8.0.1",
     "ts-node": "^10.9.2",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
   "overrides": {
