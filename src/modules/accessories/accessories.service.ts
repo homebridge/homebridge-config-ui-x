@@ -949,6 +949,10 @@ export class AccessoriesService {
    * @param uniqueId
    */
   private async getMatterAccessory(uniqueId: string): Promise<MatterService> {
+    if (!this.configService.homebridgeInsecureMode) {
+      throw new BadRequestException('Homebridge must be running in insecure mode to access accessories.')
+    }
+
     try {
       const { uuid, partId } = this.parseMatterUniqueId(uniqueId)
 
@@ -961,6 +965,11 @@ export class AccessoriesService {
 
       if (response.error) {
         throw new BadRequestException(response.error)
+      }
+
+      // Match the list, which leaves out bridges in `instanceBlacklist`
+      if (this.isBridgeBlocked(response.bridge?.username)) {
+        throw new BadRequestException(`Accessory with uniqueId of '${uniqueId}' not found.`)
       }
 
       // If asking for a part, find it
@@ -1499,16 +1508,13 @@ export class AccessoriesService {
       this.logger.debug(`Transformed ${matterServices.length} Matter services (including parts)`)
 
       // Apply instanceBlacklist filtering to Matter accessories
-      const blacklist = this.configService.ui.accessoryControl?.instanceBlacklist || []
-      const filteredServices = blacklist.length > 0
-        ? matterServices.filter((s) => {
-            if (blacklist.some(b => s.instance.username.toLowerCase() === b.toLowerCase())) {
-              this.logger.debug(`Matter accessory '${s.displayName}' filtered by instanceBlacklist (bridge: ${s.instance.username})`)
-              return false
-            }
-            return true
-          })
-        : matterServices
+      const filteredServices = matterServices.filter((s) => {
+        if (this.isBridgeBlocked(s.instance.username)) {
+          this.logger.debug(`Matter accessory '${s.displayName}' filtered by instanceBlacklist (bridge: ${s.instance.username})`)
+          return false
+        }
+        return true
+      })
 
       this.logger.debug(`${filteredServices.length} Matter services after blacklist filtering`)
       this.matterAccessories = filteredServices
@@ -1571,6 +1577,19 @@ export class AccessoriesService {
   }
 
   /**
+   * Whether a bridge is hidden from accessory control by `instanceBlacklist`. Shared by the list, read and control
+   * paths of Matter accessories so they cannot disagree
+   * @param username - the bridge username
+   */
+  private isBridgeBlocked(username?: string): boolean {
+    if (!username) {
+      return false
+    }
+    const blacklist = this.configService.ui.accessoryControl?.instanceBlacklist || []
+    return blacklist.some(b => typeof b === 'string' && b.toLowerCase() === username.toLowerCase())
+  }
+
+  /**
    * Handle Matter state updates from IPC
    */
   private handleMatterStateUpdate(data: MatterStateUpdate): void {
@@ -1608,6 +1627,12 @@ export class AccessoriesService {
       // device share its uuid, and the uuid alone finds the main accessory, whose tile would then be changed
       const accessory = this.matterAccessories.find(acc => acc.uniqueId === control.uniqueId)
       const bridgeUsername = accessory?.bridge?.username
+
+      // Control only the accessories in the list, and always name their bridge
+      if (!accessory || !bridgeUsername || this.isBridgeBlocked(bridgeUsername)) {
+        client.emit('accessory-control-failure', 'Accessory not found')
+        return
+      }
 
       // Send control command via IPC using unified Matter event channel. Sent once, with no retry: a reply that
       // comes late does not mean the command was lost, and a second send would carry it out twice
