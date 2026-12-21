@@ -26,6 +26,69 @@
   </div>
 </ng-template>
 
+<!-- In selection mode a tile is one big checkbox: the overlay takes the click, so nothing on the tile turns on or off -->
+<ng-template #selectOverlay let-service>
+  @if (selectionMode()) {
+    <button
+      type="button"
+      class="accessory-select-overlay no-drag"
+      [class.primary-text]="isSelected(service)"
+      [attr.aria-pressed]="isSelected(service)"
+      [attr.aria-label]="`${('accessories.selection.select_one' | translate)}: ${displayName(service)}`"
+      (click)="toggleSelected(service)"
+    >
+      <i aria-hidden="true" [class]="isSelected(service) ? 'fas fa-square-check primary-text' : 'far fa-square'"></i>
+    </button>
+  }
+</ng-template>
+
+<!-- One accessory in the list view: name, type and bridge, its state, and a button for its settings -->
+<ng-template #listRow let-service>
+  @if (selectionMode()) {
+    <input
+      type="checkbox"
+      class="form-check-input mt-0 me-3 flex-shrink-0"
+      [checked]="isSelected(service)"
+      [attr.aria-label]="`${('accessories.selection.select_one' | translate)}: ${displayName(service)}`"
+      (change)="toggleSelected(service)"
+    />
+  }
+  <div class="flex-grow-1 text-truncate">
+    <span>{{ displayName(service) }}</span>
+    <br />
+    <small class="text-secondary">
+      {{ categoryKey(service) | translate }}
+      @if (bridgeNameOf(service)) {
+        · {{ bridgeNameOf(service) }}
+      }
+    </small>
+  </div>
+  <span class="d-flex flex-wrap justify-content-end ms-2 accessory-list-badges">
+    @if (isOn(service)) {
+      <span class="badge bg-success">{{ 'accessories.toolbar.state_on' | translate }}</span>
+    }
+    @if (service.hidden) {
+      <span class="badge bg-secondary">
+        <i class="fas fa-eye-slash me-1" aria-hidden="true"></i>{{ 'accessories.list.hidden' | translate }}
+      </span>
+    }
+    @if (lowBattery(service)) {
+      <span class="badge bg-warning text-dark">{{ 'accessories.toolbar.state_low_battery' | translate }}</span>
+    }
+    @if (notResponding(service)) {
+      <span class="badge bg-danger">{{ 'accessories.toolbar.state_not_responding' | translate }}</span>
+    }
+  </span>
+  <button
+    type="button"
+    class="btn btn-elegant btn-sm my-0 ms-2 me-0 no-drag"
+    [attr.aria-label]="`${('accessories.list.settings' | translate)}: ${displayName(service)}`"
+    (click)="openInfo(service)"
+  >
+    <i class="fas fa-bars" aria-hidden="true"></i>
+  </button>
+</ng-template>
+
 <ng-template #supportButton>
   <button
     type="button"
@@ -59,10 +122,30 @@
             [total]="totalCount()"
             [labels]="labels()"
             [searchOpen]="showSearchBar()"
+            [viewMode]="viewMode()"
+            (viewModeChange)="setViewMode($event)"
             (filterChange)="onFilterChange($event)"
             (searchToggle)="toggleSearch()"
             (menuOpenChange)="toolbarMenuOpen.set($event)"
           />
+          <button
+            type="button"
+            class="btn btn-elegant my-0 reveal-btn accessories-select-button"
+            container="body"
+            placement="bottom"
+            triggers="hover"
+            [class.tucked]="layoutLocked()"
+            [class.active]="selectionMode()"
+            [attr.inert]="layoutLocked() ? '' : null"
+            [attr.aria-pressed]="selectionMode()"
+            [disableTooltip]="toolbarMenuOpen()"
+            [openDelay]="150"
+            [ngbTooltip]="'accessories.selection.select' | translate"
+            [attr.aria-label]="'accessories.selection.select' | translate"
+            (click)="toggleSelectionMode()"
+          >
+            <i class="fas fa-list-check" aria-hidden="true" [class.primary-text]="selectionMode()"></i>
+          </button>
           <button
             type="button"
             class="btn btn-elegant my-0 reveal-btn"
@@ -114,6 +197,63 @@
       [labels]="labels()"
       (filterChange)="onFilterChange($event)"
     />
+  }
+  @if (hasPlugins() && selectionMode()) {
+    <div
+      class="accessory-selection-bar d-flex flex-wrap align-items-center mb-3"
+      role="toolbar"
+      [attr.aria-label]="'accessories.selection.select' | translate"
+    >
+      <strong class="me-1" aria-live="polite">
+        {{ 'accessories.selection.count' | translate: { count: selectedIds().size } }}
+      </strong>
+      <button type="button" class="btn btn-link my-0 px-1" (click)="selectAllShown()">
+        {{ 'accessories.selection.select_all_shown' | translate }}
+      </button>
+      <button type="button" class="btn btn-link my-0 px-1" [disabled]="!selectedIds().size" (click)="clearSelection()">
+        {{ 'accessories.selection.clear' | translate }}
+      </button>
+      <div class="input-group accessory-move">
+        <select
+          class="form-select"
+          [attr.aria-label]="'accessories.selection.move_to' | translate"
+          [value]="moveTarget()"
+          (change)="onMoveTargetChange($event)"
+        >
+          <option value="">{{ 'accessories.selection.move_to' | translate }}</option>
+          @for (room of rooms; track room.name) {
+            <option [value]="room.name">{{ room.name }}</option>
+          }
+        </select>
+        <button
+          type="button"
+          class="btn btn-elegant my-0"
+          [disabled]="!selectedIds().size || !moveTarget()"
+          (click)="moveSelected()"
+        >
+          {{ 'accessories.selection.move' | translate }}
+        </button>
+      </div>
+      <button
+        type="button"
+        class="btn btn-elegant my-0"
+        [disabled]="!selectedIds().size"
+        (click)="setSelectedHidden(true)"
+      >
+        <i class="fas fa-eye-slash me-1" aria-hidden="true"></i>{{ 'accessories.selection.hide' | translate }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-elegant my-0"
+        [disabled]="!selectedIds().size"
+        (click)="setSelectedHidden(false)"
+      >
+        <i class="fas fa-eye me-1" aria-hidden="true"></i>{{ 'accessories.selection.unhide' | translate }}
+      </button>
+      <button type="button" class="btn btn-primary my-0 ms-auto me-0" (click)="endSelection()">
+        {{ 'accessories.selection.done' | translate }}
+      </button>
+    </div>
   }
   @if (hasPlugins()) {
     @if (usesDragula()) {
@@ -169,7 +309,26 @@
             </div>
             <div class="row mb-4">
               @if (!isCollapsed(roomGroup(room))) {
-                @if (room.services.length) {
+                @if (viewMode() === 'list' && room.services.length) {
+                  <div class="col-md-12">
+                    <ul
+                      class="list-group list-group-box accessory-list noselect"
+                      dragula="services-list-bag"
+                      [dragulaModel]="room.services"
+                      (dragulaModelChange)="onServicesReorder(room, $event)"
+                    >
+                      @for (service of room.services; track service.uniqueId) {
+                        <li
+                          class="list-group-item d-flex align-items-center"
+                          [class.cursor-move]="!selectionMode()"
+                          [class.accessory-list-selected]="isSelected(service)"
+                        >
+                          <ng-container *ngTemplateOutlet="listRow; context: { $implicit: service }" />
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                } @else if (room.services.length) {
                   <div
                     class="col-md-12 d-flex flex-wrap noselect services-bag tiles-spread"
                     dragula="services-bag"
@@ -177,8 +336,14 @@
                     (dragulaModelChange)="onServicesReorder(room, $event)"
                   >
                     @for (service of room.services; track service.uniqueId) {
-                      <div class="accessory-item accessory-tab cursor-move">
+                      <div
+                        class="accessory-item accessory-tab"
+                        [class.cursor-move]="!selectionMode()"
+                        [class.accessory-selectable]="selectionMode()"
+                        [class.accessory-selected]="isSelected(service)"
+                      >
                         <app-accessory-tile [service]="service" />
+                        <ng-container *ngTemplateOutlet="selectOverlay; context: { $implicit: service }" />
                       </div>
                     }
                     @for (placeholder of placeholders; track $index) {
@@ -269,38 +434,67 @@
                   @if (manageFiltered() && !group.services.length && hiddenCountFor(group) > 0) {
                     <p class="small text-secondary mb-1">{{ 'accessories.manage_no_matches' | translate }}</p>
                   }
-                  @defer (on viewport) {
-                    <div
-                      class="d-flex flex-wrap noselect group-tiles tiles-spread"
+                  @if (viewMode() === 'list' && group.services.length) {
+                    <ul
+                      class="list-group list-group-box accessory-list noselect"
                       cdkDropList
-                      cdkDropListOrientation="mixed"
+                      cdkDropListOrientation="vertical"
                       [cdkDropListData]="group.key"
                       [cdkDropListDisabled]="!tilesDraggable()"
                       [cdkDropListSortingDisabled]="!manageFiltered()"
                       (cdkDropListDropped)="onRoomDrop($event)"
                     >
                       @for (service of group.services; track service.uniqueId) {
-                        <div
-                          class="accessory-item accessory-tab"
+                        <li
+                          class="list-group-item d-flex align-items-center"
                           cdkDrag
                           [class.cursor-move]="tilesDraggable()"
+                          [class.accessory-list-selected]="isSelected(service)"
                           [cdkDragData]="service.uniqueId"
                           [cdkDragDisabled]="!tilesDraggable()"
                           [cdkDragStartDelay]="{ touch: 200, mouse: 0 }"
                         >
-                          <app-accessory-tile [service]="service" />
-                        </div>
+                          <ng-container *ngTemplateOutlet="listRow; context: { $implicit: service }" />
+                        </li>
                       }
-                      @if (!group.services.length && manageRoomRows()) {
-                        <app-drag-here-placeholder class="no-drag" />
-                      } @else {
-                        @for (placeholder of placeholders; track $index) {
-                          <div class="accessory-box accessory-box-placeholder no-drag"></div>
+                    </ul>
+                  } @else {
+                    @defer (on viewport) {
+                      <div
+                        class="d-flex flex-wrap noselect group-tiles tiles-spread"
+                        cdkDropList
+                        cdkDropListOrientation="mixed"
+                        [cdkDropListData]="group.key"
+                        [cdkDropListDisabled]="!tilesDraggable()"
+                        [cdkDropListSortingDisabled]="!manageFiltered()"
+                        (cdkDropListDropped)="onRoomDrop($event)"
+                      >
+                        @for (service of group.services; track service.uniqueId) {
+                          <div
+                            class="accessory-item accessory-tab"
+                            cdkDrag
+                            [class.cursor-move]="tilesDraggable()"
+                            [cdkDragData]="service.uniqueId"
+                            [cdkDragDisabled]="!tilesDraggable()"
+                            [cdkDragStartDelay]="{ touch: 200, mouse: 0 }"
+                            [class.accessory-selectable]="selectionMode()"
+                            [class.accessory-selected]="isSelected(service)"
+                          >
+                            <app-accessory-tile [service]="service" />
+                            <ng-container *ngTemplateOutlet="selectOverlay; context: { $implicit: service }" />
+                          </div>
                         }
-                      }
-                    </div>
-                  } @placeholder (minimum 0ms) {
-                    <div class="group-placeholder" [style.min-height.px]="group.services.length ? 120 : 0"></div>
+                        @if (!group.services.length && manageRoomRows()) {
+                          <app-drag-here-placeholder class="no-drag" />
+                        } @else {
+                          @for (placeholder of placeholders; track $index) {
+                            <div class="accessory-box accessory-box-placeholder no-drag"></div>
+                          }
+                        }
+                      </div>
+                    } @placeholder (minimum 0ms) {
+                      <div class="group-placeholder" [style.min-height.px]="group.services.length ? 120 : 0"></div>
+                    }
                   }
                 }
               </section>

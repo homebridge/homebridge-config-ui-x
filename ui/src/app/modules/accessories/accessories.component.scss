@@ -92,3 +92,66 @@ a:hover {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
   border-radius: 0.5rem;
 }
+
+// Bulk selection: the bar stays in reach while scrolling a long house
+.accessory-selection-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 5px;
+  background-color: var(--bs-body-bg, #ffffff);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+
+  .btn {
+    margin: 0;
+  }
+}
+
+.accessory-move {
+  width: auto;
+  flex: 0 1 18rem;
+}
+
+.accessory-selectable {
+  position: relative;
+}
+
+.accessory-select-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 26px 18px;
+  border: 0;
+  background: transparent;
+  font-size: 1.4rem;
+  cursor: pointer;
+
+  @media (max-width: 575px) {
+    padding: 10px;
+  }
+}
+
+// The theme sets its colour through .primary-text, so the outline follows it in every theme
+.accessory-selected .accessory-select-overlay {
+  outline: 3px solid currentColor;
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+
+// The compact list view
+.accessory-list .list-group-item {
+  min-height: 3.5rem;
+}
+
+.accessory-list-selected {
+  background-color: rgba(127, 127, 127, 0.12);
+}
+
+.accessory-list-badges {
+  gap: 0.25rem;
+}

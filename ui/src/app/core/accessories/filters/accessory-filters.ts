@@ -23,6 +23,8 @@ export type AccessoryProtocol = 'hap' | 'matter'
 export type AccessoryStateFilter = 'on' | 'notResponding' | 'lowBattery'
 export type AccessoryGroupBy = 'room' | 'category' | 'bridge' | 'floor' | 'none'
 export type AccessorySortBy = 'manual' | 'name' | 'category'
+/** How the accessories page shows its accessories: tiles, or a compact list of rows */
+export type AccessoryViewMode = 'tiles' | 'list'
 
 export interface AccessoryFilterState {
   search: string
@@ -113,7 +115,7 @@ function matchesSearch(service: ServiceTypeX, query: string): boolean {
 }
 
 /** A low battery: the device reports low, or its level is under 20 percent */
-function isLowBattery(info: BatteryInfo | undefined): boolean {
+export function isLowBattery(info: BatteryInfo | undefined): boolean {
   return info !== undefined && (info.low || (info.level !== undefined && info.level < 20))
 }
 
