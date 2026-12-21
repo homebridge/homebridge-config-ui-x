@@ -68,6 +68,7 @@ export class UsersAddComponent implements OnInit {
       validators: [Validators.required],
     }),
     admin: new FormControl(true, { nonNullable: true }),
+    sessionNeverExpires: new FormControl(false, { nonNullable: true }),
   }, this.matchPassword)
 
   public ngOnInit(): void {

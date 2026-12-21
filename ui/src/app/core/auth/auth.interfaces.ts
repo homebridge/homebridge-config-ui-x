@@ -4,6 +4,8 @@ export interface UserInterface {
   admin?: boolean
   instanceId?: string
   otpLegacySecret?: boolean
+  /** Set by the server for a user who stays signed in until they sign out or the session is revoked */
+  sessionNeverExpires?: boolean
 }
 
 export interface TokenCacheEntry {

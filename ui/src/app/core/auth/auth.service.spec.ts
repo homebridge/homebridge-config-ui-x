@@ -527,4 +527,60 @@ describe('AuthService', () => {
       await expect(service.checkAndRefreshIfNeeded()).resolves.toBeUndefined()
     })
   })
+
+  describe('a user who never signs out', () => {
+    const HUNDRED_YEARS = 100 * 365 * 24 * 60 * 60
+    const neverExpiring = () => makeJwt({ sessionNeverExpires: true }, HUNDRED_YEARS)
+
+    it('is not signed out by the session timer', async () => {
+      vi.useFakeTimers()
+      api.respond('post', '/auth/session', {
+        access_token: neverExpiring(),
+      })
+      const service = await create({ formAuth: true, sessionTimeout: 60 })
+
+      await vi.advanceTimersByTimeAsync(2 * 24 * 60 * 60 * 1000)
+
+      expect(service.token).not.toBeNull()
+      expect(api.callsTo('post', '/auth/logout')).toHaveLength(0)
+    })
+
+    it('renews once a day even with inactivity sessions off, so the browser\'s cookie never runs out', async () => {
+      vi.useFakeTimers()
+      api.respond('post', '/auth/session', {
+        access_token: neverExpiring(),
+      })
+      const service = await create({ formAuth: true, sessionTimeoutInactivityBased: false, sessionTimeout: 600 })
+      api.respond('post', '/auth/refresh', {
+        access_token: neverExpiring(),
+      })
+
+      await vi.advanceTimersByTimeAsync(23 * 60 * 60 * 1000)
+      await service.checkAndRefreshIfNeeded()
+      expect(api.callsTo('post', '/auth/refresh')).toHaveLength(0)
+
+      await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000)
+      await service.checkAndRefreshIfNeeded()
+      expect(api.callsTo('post', '/auth/refresh')).toHaveLength(1)
+
+      // and not again straight away
+      await service.checkAndRefreshIfNeeded()
+      expect(api.callsTo('post', '/auth/refresh')).toHaveLength(1)
+    })
+
+    it('is signed out when the server refuses the session, such as after the option is turned off', async () => {
+      vi.useFakeTimers()
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      api.respond('post', '/auth/session', {
+        access_token: neverExpiring(),
+      })
+      const service = await create({ formAuth: true })
+      api.fail('post', '/auth/refresh', { status: 401 })
+
+      await vi.advanceTimersByTimeAsync(25 * 60 * 60 * 1000)
+      await service.checkAndRefreshIfNeeded()
+
+      expect(service.token).toBeNull()
+    })
+  })
 })

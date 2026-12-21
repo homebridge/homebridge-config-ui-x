@@ -179,6 +179,7 @@ describe('UsersController (e2e)', () => {
       admin: false,
       otpActive: false,
       otpLegacySecret: false,
+      sessionNeverExpires: false,
     })
 
     // check the user was saved to the auth.json file
@@ -210,6 +211,7 @@ describe('UsersController (e2e)', () => {
       admin: true,
       otpActive: false,
       otpLegacySecret: false,
+      sessionNeverExpires: false,
     })
 
     expect((await readJson(authFilePath))[0].name).toBe('New Name')
@@ -283,6 +285,7 @@ describe('UsersController (e2e)', () => {
       admin: true,
       otpActive: false,
       otpLegacySecret: false,
+      sessionNeverExpires: false,
     })
 
     expect((await readJson(authFilePath))[0].name).toBe('New Name')
@@ -655,6 +658,120 @@ describe('UsersController (e2e)', () => {
       payload,
     })
     expect(res.statusCode).toBe(400)
+  })
+
+  describe('never signing out', () => {
+    it('can be set when a user is added, and is listed', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        path: '/users',
+        headers: { authorization },
+        payload: {
+          name: 'Hall Tablet',
+          username: 'hall',
+          password: 'tablet-password',
+          admin: false,
+          sessionNeverExpires: true,
+        },
+      })
+
+      expect(res.statusCode).toBe(201)
+      expect(res.json().sessionNeverExpires).toBe(true)
+      expect((await readJson(authFilePath)).find((user: any) => user.username === 'hall').sessionNeverExpires).toBe(true)
+
+      const list = await app.inject({
+        method: 'GET',
+        path: '/users',
+        headers: { authorization },
+      })
+      expect(list.json().find((user: any) => user.username === 'hall').sessionNeverExpires).toBe(true)
+    })
+
+    it('is off unless asked for, and leaves nothing in the file', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        path: '/users',
+        headers: { authorization },
+        payload: {
+          name: 'Guest',
+          username: 'guest',
+          password: 'guest-password',
+          admin: false,
+        },
+      })
+
+      expect(res.json().sessionNeverExpires).toBe(false)
+      expect((await readJson(authFilePath)).find((user: any) => user.username === 'guest')).not.toHaveProperty('sessionNeverExpires')
+    })
+
+    it('can be turned on and off for an admin too', async () => {
+      const on = await app.inject({
+        method: 'PATCH',
+        path: '/users/1',
+        headers: { authorization },
+        payload: {
+          name: 'Administrator',
+          username: 'admin',
+          admin: true,
+          sessionNeverExpires: true,
+        },
+      })
+      expect(on.statusCode).toBe(200)
+      expect((await readJson(authFilePath))[0].sessionNeverExpires).toBe(true)
+
+      const off = await app.inject({
+        method: 'PATCH',
+        path: '/users/1',
+        headers: { authorization },
+        payload: {
+          name: 'Administrator',
+          username: 'admin',
+          admin: true,
+          sessionNeverExpires: false,
+        },
+      })
+      expect(off.statusCode).toBe(200)
+      expect((await readJson(authFilePath))[0]).not.toHaveProperty('sessionNeverExpires')
+    })
+
+    it('is left alone by an edit that does not mention it', async () => {
+      await app.inject({
+        method: 'PATCH',
+        path: '/users/1',
+        headers: { authorization },
+        payload: {
+          name: 'Administrator',
+          username: 'admin',
+          admin: true,
+          sessionNeverExpires: true,
+        },
+      })
+
+      await app.inject({
+        method: 'PATCH',
+        path: '/users/1',
+        headers: { authorization },
+        payload: { name: 'Renamed', username: 'admin', admin: true },
+      })
+
+      expect((await readJson(authFilePath))[0].sessionNeverExpires).toBe(true)
+    })
+
+    it('must be true or false', async () => {
+      const res = await app.inject({
+        method: 'PATCH',
+        path: '/users/1',
+        headers: { authorization },
+        payload: {
+          name: 'Administrator',
+          username: 'admin',
+          admin: true,
+          sessionNeverExpires: 'forever',
+        },
+      })
+
+      expect(res.statusCode).toBe(400)
+    })
   })
 
   afterAll(async () => {
