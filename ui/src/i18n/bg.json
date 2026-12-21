@@ -231,6 +231,8 @@
   "accessories.live_view.stop": "Стоп",
   "accessories.live_view.transcoded": "HEVC, конвертирано",
   "accessories.live_view.unsupported": "Видео на живо не се поддържа в този браузър.",
+  "accessories.live_view.use_webrtc": "Play over WebRTC",
+  "accessories.live_view.webcodecs": "Decoded in this browser",
   "accessories.low_battery": "Изтощена батерия",
   "accessories.manage_filtered_hint": "Филтрирано: скритите аксесоари запазват местата си.",
   "accessories.manage_layout": "Управление на подредбата",

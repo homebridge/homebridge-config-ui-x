@@ -231,6 +231,8 @@
   "accessories.live_view.stop": "停止",
   "accessories.live_view.transcoded": "HEVC，已轉換",
   "accessories.live_view.unsupported": "此瀏覽器不支援即時影像。",
+  "accessories.live_view.use_webrtc": "Play over WebRTC",
+  "accessories.live_view.webcodecs": "Decoded in this browser",
   "accessories.low_battery": "電池電量低",
   "accessories.manage_filtered_hint": "已篩選：隱藏的配件會保留原本的位置。",
   "accessories.manage_layout": "管理版面配置",

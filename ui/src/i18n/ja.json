@@ -231,6 +231,8 @@
   "accessories.live_view.stop": "停止",
   "accessories.live_view.transcoded": "HEVC、変換済み",
   "accessories.live_view.unsupported": "このブラウザではライブ映像はサポートされていません。",
+  "accessories.live_view.use_webrtc": "Play over WebRTC",
+  "accessories.live_view.webcodecs": "Decoded in this browser",
   "accessories.low_battery": "バッテリー残量低",
   "accessories.manage_filtered_hint": "絞り込み中: 非表示のアクセサリは位置が保持されます。",
   "accessories.manage_layout": "レイアウトを管理",

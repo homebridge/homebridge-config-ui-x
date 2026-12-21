@@ -23,8 +23,10 @@ function makeStream() {
     transcoded: signal(false),
     direct: signal<{ mid: string, width: number, height: number } | undefined>(undefined),
     details: signal<string | undefined>(undefined),
+    framed: signal(false),
     start: vi.fn(async () => {}),
     stop: vi.fn(async () => {}),
+    soundOn: vi.fn(),
   }
 }
 
@@ -342,6 +344,69 @@ describe('CameraLiveViewComponent', () => {
     transcoded.set(true)
     fixture.detectChanges()
     expect(fixture.nativeElement.textContent).toContain('accessories.live_view.transcoded')
+  })
+
+  it('turns the sound of the stream on within the tap that unmutes it', () => {
+    pressStart()
+    audio.set(true)
+    fixture.detectChanges()
+    soundButton()!.click()
+    expect(stream.soundOn).toHaveBeenCalledTimes(1)
+    soundButton()!.click()
+    expect(stream.soundOn).toHaveBeenCalledTimes(1)
+  })
+
+  it('notes a view decoded in this browser only when it plays one', () => {
+    pressStart()
+    expect(fixture.nativeElement.textContent).not.toContain('accessories.live_view.webcodecs')
+
+    stream.framed.set(true)
+    fixture.detectChanges()
+    expect(fixture.nativeElement.textContent).toContain('accessories.live_view.webcodecs')
+  })
+
+  describe('the choice of WebRTC', () => {
+    /** A page that can decode frames: secure, with WebCodecs and a canvas it can play as a stream */
+    function canPlayFrames() {
+      vi.stubGlobal('isSecureContext', true)
+      vi.stubGlobal('VideoDecoder', class {})
+      vi.stubGlobal('EncodedVideoChunk', class {})
+      vi.stubGlobal('MediaStream', class {})
+      HTMLCanvasElement.prototype.captureStream = vi.fn() as any
+      fixture.destroy()
+      createFixture()
+    }
+
+    afterEach(() => {
+      delete (HTMLCanvasElement.prototype as any).captureStream
+      localStorage.removeItem('uix-camera-live-path')
+    })
+
+    it('is not offered where the page can not decode frames, as it would change nothing', () => {
+      expect(button('accessories.live_view.use_webrtc')).toBeUndefined()
+    })
+
+    it('is kept on this browser, and restarts a playing view with it', () => {
+      canPlayFrames()
+      const choice = button('accessories.live_view.use_webrtc')!
+      expect(choice.getAttribute('aria-pressed')).toBe('false')
+
+      choice.click()
+      fixture.detectChanges()
+      expect(localStorage.getItem('uix-camera-live-path')).toBe('webrtc')
+      expect(choice.getAttribute('aria-pressed')).toBe('true')
+      // Nothing played, so nothing started
+      expect(newStream).not.toHaveBeenCalled()
+
+      pressStart()
+      expect(streams).toHaveLength(1)
+      choice.click()
+      fixture.detectChanges()
+      expect(localStorage.getItem('uix-camera-live-path')).toBeNull()
+      expect(streams[0].stop).toHaveBeenCalled()
+      expect(streams).toHaveLength(2)
+      expect(streams[1].start).toHaveBeenCalledWith('camera-1', video())
+    })
   })
 
   it('notes a view straight from the camera only when it plays one', () => {

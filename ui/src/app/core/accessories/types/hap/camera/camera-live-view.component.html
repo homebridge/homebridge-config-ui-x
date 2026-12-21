@@ -63,6 +63,9 @@
 @if (playing() && transcoded()) {
   <p class="grey-text small mt-1 mb-0">{{ 'accessories.live_view.transcoded' | translate }}</p>
 }
+@if (playing() && framed()) {
+  <p class="grey-text small mt-1 mb-0">{{ 'accessories.live_view.webcodecs' | translate }}</p>
+}
 @if (playing() && direct(); as tier) {
   <p class="grey-text small mt-1 mb-0">
     {{ 'accessories.live_view.direct' | translate: { size: `${tier.width}×${tier.height}` } }}
@@ -88,6 +91,21 @@
     >
       <i class="fas" aria-hidden="true" [class.fa-volume-high]="unmuted()" [class.fa-volume-xmark]="!unmuted()"></i>
     </button>
+    @if (framesOffered) {
+      <button
+        type="button"
+        class="btn btn-elegant m-0"
+        triggers="hover"
+        [ngbTooltip]="'accessories.live_view.use_webrtc' | translate"
+        [openDelay]="150"
+        [attr.aria-label]="'accessories.live_view.use_webrtc' | translate"
+        [attr.aria-pressed]="webrtcChosen()"
+        [class.active]="webrtcChosen()"
+        (click)="toggleWebrtc()"
+      >
+        <i class="fas fa-tower-broadcast" aria-hidden="true"></i>
+      </button>
+    }
     @if (canFullscreen()) {
       <button
         type="button"

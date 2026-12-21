@@ -231,6 +231,8 @@
   "accessories.live_view.stop": "Atura",
   "accessories.live_view.transcoded": "HEVC, convertit",
   "accessories.live_view.unsupported": "Aquest navegador no admet vídeo en directe.",
+  "accessories.live_view.use_webrtc": "Play over WebRTC",
+  "accessories.live_view.webcodecs": "Decoded in this browser",
   "accessories.low_battery": "Bateria baixa",
   "accessories.manage_filtered_hint": "Filtrat: els accessoris amagats mantenen la seva posició.",
   "accessories.manage_layout": "Gestionar disposició",

@@ -231,6 +231,8 @@
   "accessories.live_view.stop": "Zatrzymaj",
   "accessories.live_view.transcoded": "HEVC, przekonwertowany",
   "accessories.live_view.unsupported": "Wideo na żywo nie jest obsługiwane w tej przeglądarce.",
+  "accessories.live_view.use_webrtc": "Play over WebRTC",
+  "accessories.live_view.webcodecs": "Decoded in this browser",
   "accessories.low_battery": "Niski poziom baterii",
   "accessories.manage_filtered_hint": "Filtrowanie włączone: ukryte akcesoria zachowują swoje miejsca.",
   "accessories.manage_layout": "Zarządzaj układem",

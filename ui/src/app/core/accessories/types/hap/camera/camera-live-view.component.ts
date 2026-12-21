@@ -20,12 +20,14 @@ import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe } from '@ngx-translate/core'
 import { isStandalonePWA } from 'is-standalone-pwa'
 
+import { framesSupported, readLivePath, writeLivePath } from '@/app/core/accessories/camera-frames'
 import { CAMERA_STREAM_FACTORY, cameraStreamSupported } from '@/app/core/accessories/camera-stream.service'
 import { ApiService } from '@/app/core/communication/api.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
 
 /**
- * The live video at the top of a camera's control window, played over WebRTC. It plays only
+ * The live video at the top of a camera's control window, played over WebRTC, or as frames decoded in the browser
+ * where the page can (a secure page, with WebCodecs) and the user has not chosen WebRTC. It plays only
  * once the user taps the snapshot, and a tap on the video stops it. Until then, and after it
  * stops, the camera's latest snapshot is shown in its place. The stream belongs to this view, so it also stops
  * when the window closes.
@@ -72,6 +74,13 @@ export class CameraLiveViewComponent implements OnInit, OnDestroy {
   public readonly audio = computed(() => !!this.stream()?.audio())
   public readonly transcoded = computed(() => !!this.stream()?.transcoded())
   public readonly direct = computed(() => this.stream()?.direct())
+  public readonly framed = computed(() => !!this.stream()?.framed())
+
+  /** Whether this page can play frames, so the choice of WebRTC instead means something */
+  public readonly framesOffered = framesSupported()
+
+  /** Whether the user chose WebRTC on this browser, over frames */
+  public readonly webrtcChosen = signal(readLivePath() === 'webrtc')
   public readonly details = computed(() => this.stream()?.details())
 
   /** Video starts muted so that it can autoplay; the user turns the sound on */
@@ -167,6 +176,23 @@ export class CameraLiveViewComponent implements OnInit, OnDestroy {
     const video = this.video()
     if (video) {
       video.nativeElement.muted = !unmuted
+    }
+    if (unmuted) {
+      // Within this tap, the only time a browser lets sound start
+      this.stream()?.soundOn()
+    }
+  }
+
+  /** Play over WebRTC on this browser from now on, or go back to frames where the page can; a playing view restarts */
+  public toggleWebrtc(): void {
+    const chosen = !this.webrtcChosen()
+    this.webrtcChosen.set(chosen)
+    writeLivePath(chosen
+      ? 'webrtc'
+      : 'auto')
+    if (this.playing()) {
+      this.stop()
+      this.start()
     }
   }
 

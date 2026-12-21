@@ -231,6 +231,8 @@
   "accessories.live_view.stop": "停止",
   "accessories.live_view.transcoded": "HEVC，已转码",
   "accessories.live_view.unsupported": "此浏览器不支持实时视频。",
+  "accessories.live_view.use_webrtc": "Play over WebRTC",
+  "accessories.live_view.webcodecs": "Decoded in this browser",
   "accessories.low_battery": "电量低",
   "accessories.manage_filtered_hint": "已筛选：隐藏的配件会保留原来的位置。",
   "accessories.manage_layout": "管理布局",

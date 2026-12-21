@@ -231,6 +231,8 @@
   "accessories.live_view.stop": "Stoppa",
   "accessories.live_view.transcoded": "HEVC, konverterad",
   "accessories.live_view.unsupported": "Livevideo stöds inte i den här webbläsaren.",
+  "accessories.live_view.use_webrtc": "Play over WebRTC",
+  "accessories.live_view.webcodecs": "Decoded in this browser",
   "accessories.low_battery": "Låg batterinivå",
   "accessories.manage_filtered_hint": "Filtrerat: dolda tillbehör behåller sina platser.",
   "accessories.manage_layout": "Hantera layout",

@@ -231,6 +231,8 @@
   "accessories.live_view.stop": "หยุด",
   "accessories.live_view.transcoded": "HEVC, แปลงแล้ว",
   "accessories.live_view.unsupported": "เบราว์เซอร์นี้ไม่รองรับวิดีโอสด",
+  "accessories.live_view.use_webrtc": "Play over WebRTC",
+  "accessories.live_view.webcodecs": "Decoded in this browser",
   "accessories.low_battery": "แบตเตอรี่ใกล้หมด",
   "accessories.manage_filtered_hint": "กรองอยู่: อุปกรณ์เสริมที่ถูกซ่อนจะยังคงอยู่ในตำแหน่งเดิม",
   "accessories.manage_layout": "จัดการเลย์เอาท์",

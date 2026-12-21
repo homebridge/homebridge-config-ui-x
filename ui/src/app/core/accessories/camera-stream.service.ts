@@ -1,9 +1,11 @@
 import type { DirectTier } from '@/app/core/accessories/camera-direct'
+import type { FrameHead } from '@/app/core/accessories/camera-frames'
 
 import { inject, Injectable, InjectionToken, Injector, OnDestroy, runInInjectionContext, signal } from '@angular/core'
 import { firstValueFrom } from 'rxjs'
 
 import { browserOffer, canPlayDirect, offerTiers, readTierLimit, rememberFailedTier, TIER_LIMIT_MS, tierKey, underLimit } from '@/app/core/accessories/camera-direct'
+import { decodableCodecs, FramesPlayer, framesSupported, readLivePath } from '@/app/core/accessories/camera-frames'
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 
 /** How long to wait for ICE gathering before sending the offer anyway */
@@ -11,6 +13,21 @@ const ICE_GATHERING_TIMEOUT_MS = 3000
 
 /** How long a view straight from the camera has to show its first picture before a smaller tier, then the relay, is tried */
 const DIRECT_FIRST_PICTURE_MS = 6000
+
+/**
+ * How long a view of frames has to show its first picture before the relay is tried: the camera has started by then,
+ * and the server has asked it for a keyframe
+ */
+const FRAMES_FIRST_PICTURE_MS = 8000
+
+/**
+ * How far, in microseconds of media, the frames of a view move on between two of the browser's notes to the server of
+ * how far it has got. Sent as frames arrive, not on a timer, which a browser slows down in a hidden tab.
+ */
+const FRAMES_ACK_US = 250_000
+
+/** Frames kept that arrive before the server's answer names their session */
+const MAX_EARLY_FRAMES = 120
 
 /** How often the debug details are read from the connection */
 const DEBUG_INTERVAL_MS = 2000
@@ -65,6 +82,9 @@ export class CameraStreamService implements OnDestroy {
   /** The size of the tier playing, when the view comes straight from the camera */
   public readonly direct = signal<DirectTier | undefined>(undefined)
 
+  /** Whether the view comes as frames over the page's own connection, decoded in this browser */
+  public readonly framed = signal(false)
+
   /** One line of stream details (codec, frame rate, bitrate, loss, tiers), kept only while debug is on */
   public readonly details = signal<string | undefined>(undefined)
 
@@ -80,6 +100,9 @@ export class CameraStreamService implements OnDestroy {
 
   private io?: IoNamespace
   private pc?: RTCPeerConnection
+  private player?: FramesPlayer
+  private onFrame?: (head: FrameHead, data: ArrayBuffer) => void
+  private frameStats?: { decoded: number, bytes: number, at: number }
   private sessionId?: string
   private stopped = false
   private onEnded?: (payload: { sessionId?: string, reason?: string }) => void
@@ -108,8 +131,12 @@ export class CameraStreamService implements OnDestroy {
     }
     io.socket.on('camera-ended', this.onEnded)
 
-    // An iOS 27 camera can stream to this browser itself; any other camera, or a failure, uses the relay
+    // An iOS 27 camera can stream to this browser itself; any other camera, or a failure, uses frames where this page
+    // can decode them and the user has not chosen WebRTC, then the relay
     if (canPlayDirect() && await this.startDirect(uniqueId, video)) {
+      return
+    }
+    if (!this.stopped && readLivePath() === 'auto' && framesSupported() && this.onWebSocket() && await this.startFrames(uniqueId, video)) {
       return
     }
     if (!this.stopped) {
@@ -215,8 +242,8 @@ export class CameraStreamService implements OnDestroy {
           attempt = 3
         }
       } catch (error) {
-        // The camera has no direct stream, or its bridge can not leave SFrame off: use the relay
-        this.log(`no direct stream (${this.errorMessage(error)}), using the relay`)
+        // The camera has no direct stream, or its bridge can not leave SFrame off: use frames or the relay
+        this.log(`no direct stream (${this.errorMessage(error)})`)
         attempt = 3
       }
       this.sendStop()
@@ -229,6 +256,145 @@ export class CameraStreamService implements OnDestroy {
     return false
   }
 
+  /** Whether the socket runs over a WebSocket: frames over HTTP long polling would come late and in base64 */
+  private onWebSocket(): boolean {
+    try {
+      return (this.io?.socket as any)?.io?.engine?.transport?.name === 'websocket'
+    } catch {
+      return false
+    }
+  }
+
+  /**
+   * Play the camera as whole frames sent over this page's socket, decoded here. Resolves false, with the view stopped
+   * on the server, when the relay should be used instead: the camera's video is one this browser can not decode, or
+   * no picture comes in time.
+   */
+  private async startFrames(uniqueId: string, video: HTMLVideoElement): Promise<boolean> {
+    const decodes = await decodableCodecs()
+    if (!decodes.length || this.stopped) {
+      return false
+    }
+    const io = this.io!
+    const started = performance.now()
+    const ms = () => Math.round(performance.now() - started)
+    // Frames can come before the answer that names their session: keep a few until it does
+    let sessionId: string | undefined
+    let acked: number | undefined
+    const early: Array<[FrameHead, ArrayBuffer]> = []
+    const onFrame = (head: FrameHead, data: ArrayBuffer): void => {
+      if (!head || typeof head !== 'object') {
+        return
+      }
+      if (sessionId === undefined) {
+        if (early.length < MAX_EARLY_FRAMES) {
+          early.push([head, data])
+        }
+        return
+      }
+      if (head.sessionId === sessionId) {
+        this.player?.push(head, data)
+        // Tell the server how far this page has got, so it sends no faster than the connection takes
+        if (acked === undefined || head.timestamp - acked >= FRAMES_ACK_US) {
+          acked = head.timestamp
+          io.socket.emit('camera-frames-ack', { sessionId, timestamp: head.timestamp })
+        }
+      }
+    }
+    this.onFrame = onFrame
+    io.socket.on('camera-frame', onFrame)
+    let failed: string | undefined
+    try {
+      const response = await firstValueFrom(io.request('camera-frames-start', { uniqueId, decodes }))
+      sessionId = response.sessionId as string
+      this.sessionId = sessionId
+      if (this.stopped) {
+        this.sendStop()
+        return true
+      }
+      this.log(`frames ${sessionId.slice(0, 8)} after ${ms()} ms`, { codec: response.codec, audio: !!response.audio, decodes })
+      const id = sessionId
+      this.player = new FramesPlayer(video, !!response.audio, {
+        keyframeNeeded: () => {
+          this.log('decoder needs a keyframe')
+          io.socket.emit('camera-frames-keyframe', { sessionId: id })
+        },
+        failed: (message) => {
+          failed = message
+          if (this.state().status === 'live') {
+            this.sendStop()
+            this.end({ status: 'error', message: `This browser could not decode the camera's video (${message}).` })
+          }
+        },
+      })
+      for (const [head, data] of early.splice(0)) {
+        onFrame(head, data)
+      }
+
+      if (await this.firstFramesPicture(video, () => failed !== undefined)) {
+        if (this.stopped) {
+          return true
+        }
+        this.audio.set(!!response.audio)
+        this.transcoded.set(false)
+        this.framed.set(true)
+        this.state.set({ status: 'live' })
+        this.log(`playing frames, first picture after ${ms()} ms`, { ...this.player?.stats })
+        this.watchDetails()
+        return true
+      }
+      this.log(`no picture from the frames after ${ms()} ms${failed
+        ? ` (${failed})`
+        : ''}, using the relay`, { ...this.player?.stats })
+    } catch (error) {
+      // The camera's video is one this browser can not decode, or the server can not send frames: use the relay
+      this.log(`no frames (${this.errorMessage(error)}), using the relay`)
+    }
+    if (this.stopped) {
+      return true
+    }
+    this.sendStop()
+    this.closeFrames()
+    video.srcObject = null
+    return false
+  }
+
+  /** Resolve true once the player shows a picture, or the view is stopped; false when none comes in time or the decoder fails */
+  private firstFramesPicture(video: HTMLVideoElement, failed: () => boolean): Promise<boolean> {
+    return new Promise((resolve) => {
+      const begun = Date.now()
+      const poll = setInterval(() => {
+        if (this.stopped || video.videoWidth > 0) {
+          done(true)
+        } else if (failed() || Date.now() - begun >= FRAMES_FIRST_PICTURE_MS) {
+          done(false)
+        }
+      }, 100)
+      function done(shown: boolean): void {
+        clearInterval(poll)
+        resolve(shown)
+      }
+    })
+  }
+
+  /** Release the frames: the player, and the socket listener */
+  private closeFrames(): void {
+    this.player?.close()
+    this.player = undefined
+    if (this.onFrame) {
+      this.io?.socket.off('camera-frame', this.onFrame)
+      this.onFrame = undefined
+    }
+  }
+
+  /**
+   * Let the sound play, from the tap that turns it on: the sound of a view of frames goes through Web Audio, which a
+   * browser starts only in a tap
+   */
+  public soundOn(): void {
+    this.player?.soundOn()
+  }
+
   /** While debug is on, read the connection's numbers into one line of details */
   private watchDetails(): void {
     if (!this.debug || this.debugTimer) {
@@ -238,6 +404,10 @@ export class CameraStreamService implements OnDestroy {
   }
 
   private async readDetails(): Promise<void> {
+    if (this.player) {
+      this.readFramesDetails(this.player)
+      return
+    }
     const stats = await this.pc?.getStats().catch(() => undefined)
     const tier = this.direct()
     if (!stats) {
@@ -267,6 +437,25 @@ export class CameraStreamService implements OnDestroy {
     this.details.set(line)
     if (++this.debugTicks % DEBUG_LOG_EVERY === 0 && this.pc) {
       this.log('stats', await this.snapshot(this.pc))
+    }
+  }
+
+  /** The details of a view of frames, from the player's own counts */
+  private readFramesDetails(player: FramesPlayer): void {
+    const stats = player.stats
+    const now = Date.now()
+    const last = this.frameStats
+    const seconds = last && (now - last.at) / 1000
+    const fps = last && seconds
+      ? Math.round((stats.decoded - last.decoded) / seconds)
+      : 0
+    const rate = last && seconds && stats.bytes >= last.bytes
+      ? `${((stats.bytes - last.bytes) * 8 / seconds / 1e6).toFixed(1)} Mbps`
+      : '… Mbps'
+    this.frameStats = { decoded: stats.decoded, bytes: stats.bytes, at: now }
+    this.details.set(`webcodecs via ui (camera srtp) · ${stats.width || '?'}×${stats.height || '?'} · ${stats.codec ?? '?'} · ${fps} fps · ${rate} · ${stats.skipped} skipped · ${stats.errors} errors`)
+    if (++this.debugTicks % DEBUG_LOG_EVERY === 0) {
+      this.log('stats', { ...stats })
     }
   }
 
@@ -419,6 +608,7 @@ export class CameraStreamService implements OnDestroy {
     this.sendStop()
     this.pc?.close()
     this.pc = undefined
+    this.closeFrames()
   }
 
   public ngOnDestroy(): void {
@@ -431,6 +621,7 @@ export class CameraStreamService implements OnDestroy {
     this.state.set(state)
     this.pc?.close()
     this.pc = undefined
+    this.closeFrames()
     window.removeEventListener('pagehide', this.onPageHide)
     if (this.onEnded) {
       this.io?.socket.off('camera-ended', this.onEnded)

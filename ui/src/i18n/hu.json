@@ -231,6 +231,8 @@
   "accessories.live_view.stop": "Leállítás",
   "accessories.live_view.transcoded": "HEVC, átkódolva",
   "accessories.live_view.unsupported": "Ez a böngésző nem támogatja az élő videót.",
+  "accessories.live_view.use_webrtc": "Play over WebRTC",
+  "accessories.live_view.webcodecs": "Decoded in this browser",
   "accessories.low_battery": "Alacsony töltöttség",
   "accessories.manage_filtered_hint": "Szűrve: a rejtett kiegészítők megtartják a helyüket.",
   "accessories.manage_layout": "Elrendezés kezelése",
