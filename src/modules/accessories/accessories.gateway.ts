@@ -55,6 +55,25 @@ export class AccessoriesGateway implements OnGatewayDisconnect {
     return await this.cameraStreamsService.answerDirect(client, payload).catch(cameraRefusal)
   }
 
+  // Answers { sessionId, codec, audio } for a view sent as whole frames (`camera-frame` events), or throws a WsException
+  @SubscribeMessage('camera-frames-start')
+  async startCameraFrames(client: any, payload: { uniqueId: string, decodes: string[] }) {
+    // A refusal is returned, not thrown: a thrown one never answers the request, so the browser would wait for good
+    return await this.cameraStreamsService.startFrames(client, payload).catch(cameraRefusal)
+  }
+
+  // How far the browser has got with the frames of a view; sent without an answer
+  @SubscribeMessage('camera-frames-ack')
+  ackCameraFrames(client: any, payload: { sessionId: string, timestamp: number }) {
+    this.cameraStreamsService.ackFrames(client, payload)
+  }
+
+  // The browser's decoder failed: send the frames again from the camera's next keyframe; sent without an answer
+  @SubscribeMessage('camera-frames-keyframe')
+  cameraFramesKeyframe(client: any, payload: { sessionId: string }) {
+    this.cameraStreamsService.frameKeyframe(client, payload)
+  }
+
   @SubscribeMessage('camera-stop')
   async stopCamera(client: any, payload: { sessionId: string }) {
     // A refusal is returned, not thrown: a thrown one never answers the request, so the browser would wait for good

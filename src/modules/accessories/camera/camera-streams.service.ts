@@ -1,9 +1,12 @@
-import type { CameraBridge, CameraCapacity, CameraIids, CameraStreamLike, ConnectionState, TierCameraIids, WebRTCCameraIids } from '@homebridge/camera-utils/webrtc'
+import type { CameraBridge, CameraCapacity, CameraIids, CameraStreamLike, ConnectionState, FrameBridgeStats, MediaFrame, TierCameraIids, VideoCodecName, WebRTCCameraIids } from '@homebridge/camera-utils/webrtc'
 /**
  * Tracks the live camera views: each one pairs a HAP camera stream with a media bridge that serves a browser.
  *
  * Ported from homebridge-alexa (https://github.com/NorthernMan54/homebridge-alexa, src/lib/camera/sessions.js),
  * by the same author, and used with the owner's permission.
+ *
+ * A view is played one of three ways: relayed over WebRTC (start), straight from an iOS 27 camera (startDirect), or as
+ * whole frames sent over the socket for the browser to decode with WebCodecs (startFrames).
  *
  * Every line about a view starts `[camera] <camera name> (<session id, 8 characters>)`, so one view can be followed
  * through a log. Nothing logged here carries keys, salts, PINs, or SDP.
@@ -12,7 +15,7 @@ import type { CameraBridge, CameraCapacity, CameraIids, CameraStreamLike, Connec
 import crypto from 'node:crypto'
 import os from 'node:os'
 
-import { CameraError, canConvertVideo, capacityFor, DirectWebRTCSession, findFfmpeg, findVideoEncoder, HapCameraStream, isOverloaded, MEDIA_TIMEOUT, TierCameraStream, WebRTCBridge } from '@homebridge/camera-utils/webrtc'
+import { CameraError, canConvertVideo, capacityFor, DirectWebRTCSession, findFfmpeg, findVideoEncoder, FrameBridge, HapCameraStream, isOverloaded, MEDIA_TIMEOUT, TierCameraStream, WebRTCBridge } from '@homebridge/camera-utils/webrtc'
 import { Inject, Injectable } from '@nestjs/common'
 import { WsException } from '@nestjs/websockets'
 
@@ -33,6 +36,12 @@ const MAX_UNIQUE_ID_LENGTH = 512
 const SEALED_BRIDGE_MS = 10 * 60_000
 /** At most one failure warning per camera in this time; more are debug */
 const WARN_GAP_MS = 10_000
+/**
+ * How far, in microseconds of media, the frames sent may run ahead of the last one the browser says it has. Past it
+ * the socket is backed up, and video is dropped up to the next keyframe rather than queued behind the rest.
+ */
+export const MAX_FRAMES_AHEAD_US = 1_500_000
+const VIDEO_CODECS: readonly VideoCodecName[] = ['h264', 'h265']
 
 /** What an owner (a socket) needs to be: something the end of a stream can be reported to */
 export interface CameraSessionOwner {
@@ -41,6 +50,30 @@ export interface CameraSessionOwner {
 
 export interface StreamStopper extends CameraStreamLike {
   stop: () => Promise<void>
+}
+
+/** A view sent as whole frames: the bridge, and how far the browser has caught up */
+export interface CameraFrameBridge {
+  /** Start the camera; frames follow through onFrame. Resolves with the video codec and whether there is sound. */
+  start: () => Promise<{ codec: VideoCodecName, audio: boolean }>
+  /** The browser's decoder failed: drop to the next keyframe, and ask the camera for one */
+  keyframeNeeded: () => void
+  /** 'connected' at the first keyframe sent, 'stalled' when the video stops */
+  onConnectionState: (listener: (state: ConnectionState) => void) => void
+  readonly step?: string
+  readonly stats?: FrameBridgeStats
+  close: () => Promise<void>
+}
+
+interface FrameView {
+  bridge?: CameraFrameBridge
+  /** The time of the first frame sent and of the latest, in microseconds of media */
+  first?: number
+  sent: number
+  /** The time of the latest frame the browser says it has */
+  acked?: number
+  /** What stopped the video, and why, when the bridge says */
+  stall?: { what: string, why: string }
 }
 
 interface CameraSession {
@@ -56,6 +89,8 @@ interface CameraSession {
   timer?: ReturnType<typeof setTimeout>
   /** A view the browser plays straight from the camera; only its signalling runs here */
   direct?: DirectWebRTCSession
+  /** A view sent as whole frames over the owner's socket */
+  frames?: FrameView
 }
 
 export interface CameraTarget {
@@ -105,6 +140,22 @@ export class CameraStreamsService {
   public createBridge = (context: { sessionId: string, stream: StreamStopper, hevcAllowed?: boolean }): CameraBridge => {
     const tag = `[camera] ${context.stream.name} (${context.sessionId.slice(0, 8)})`
     return new WebRTCBridge({
+      ...context,
+      debug: message => this.logger.debug(`${tag} ${message}`),
+      warn: message => this.logger.warn(`${tag} ${message}`),
+    })
+  }
+
+  public createFrameBridge = (context: {
+    sessionId: string
+    stream: StreamStopper
+    decodes: VideoCodecName[]
+    onFrame: (frame: MediaFrame) => void
+    congested: () => boolean
+    onStall: (what: string, why: string) => void
+  }): CameraFrameBridge => {
+    const tag = `[camera] ${context.stream.name} (${context.sessionId.slice(0, 8)})`
+    return new FrameBridge({
       ...context,
       debug: message => this.logger.debug(`${tag} ${message}`),
       warn: message => this.logger.warn(`${tag} ${message}`),
@@ -348,6 +399,148 @@ export class CameraStreamsService {
   }
 
   /**
+   * Start a view sent as whole frames, which the browser decodes itself with WebCodecs. The camera's H.264 or H.265
+   * goes through as it is, so nothing is converted here; a camera whose video the browser can not decode is refused,
+   * and the browser falls back to start(). Frames go to the owner as `camera-frame` events, which name the session; the
+   * owner says how far it has got with ackFrames(), and asks for a keyframe with frameKeyframe().
+   * Resolves with the id of the session, the video codec, and whether there is sound; throws a WsException whose
+   * message can be shown.
+   */
+  public async startFrames(owner: CameraSessionOwner, payload: { uniqueId?: unknown, decodes?: unknown }): Promise<{ sessionId: string, codec: VideoCodecName, audio: boolean }> {
+    const refuse = (message: string, fault = false): WsException => {
+      const line = `[camera] frames start refused: ${message}`
+      if (fault) {
+        this.logger.warn(line)
+      } else {
+        this.logger.debug(line)
+      }
+      return new WsException(message)
+    }
+    const uniqueId = this.checkCanStart(owner, payload?.uniqueId, refuse)
+    const decodes = Array.isArray(payload?.decodes)
+      ? VIDEO_CODECS.filter(codec => (payload.decodes as unknown[]).includes(codec))
+      : []
+    if (!decodes.length) {
+      throw refuse('The video codecs this browser decodes are required.')
+    }
+    if (isOverloaded()) {
+      throw refuse('This machine is busy right now, so it cannot start a live view. Try again in a minute.')
+    }
+    const capacity = await this.capacity()
+    this.checkCanStart(owner, uniqueId, refuse)
+    // Nothing is converted, but the camera's media still comes through here, as for a relayed view
+    const relayed = [
+      ...this.sessions.values(),
+    ].filter(x => !x.direct).length
+    if (relayed >= capacity.maxStreams) {
+      throw refuse(`This machine is already showing the most live streams it can (${capacity.maxStreams}). Close another live view and try again.`)
+    }
+
+    const view: FrameView = { sent: 0 }
+    const session: CameraSession = {
+      sessionId: crypto.randomUUID(),
+      owner,
+      uniqueId,
+      name: 'Camera',
+      ended: false,
+      startedAt: Date.now(),
+      connected: false,
+      frames: view,
+    }
+    this.sessions.set(session.sessionId, session)
+
+    try {
+      const started = await withTimeout((async () => {
+        const target = await this.getTarget(uniqueId)
+        this.checkLive(session)
+        session.name = target.name
+        this.logger.debug(`${this.tag(session)} starting frames (${decodes.join(', ')}): bridge ${target.host}:${target.port}, camera aid ${target.camera.aid}`)
+        const stream = this.createStream(target)
+        session.stream = stream
+        const bridge = this.createFrameBridge({
+          sessionId: session.sessionId,
+          stream,
+          decodes,
+          onFrame: frame => this.sendFrame(session, frame),
+          congested: () => view.sent - (view.acked ?? view.first ?? view.sent) > MAX_FRAMES_AHEAD_US,
+          onStall: (what, why) => {
+            view.stall = { what, why }
+          },
+        })
+        view.bridge = bridge
+        bridge.onConnectionState(state => this.onConnectionState(session, state))
+        return bridge.start()
+      })(), this.answerTimeout, 'the camera did not start in time')
+      this.checkLive(session)
+      this.logger.debug(`${this.tag(session)} frames started after ${Date.now() - session.startedAt} ms (${started.codec}, audio ${started.audio
+        ? 'on'
+        : 'off'})`)
+      if (!session.connected) {
+        session.timer = setTimeout(() => {
+          this.warnLimited(session.name, `${this.tag(session)} no picture was sent to the browser within ${Math.round(this.connectTimeout / 1000)} s; enable debug logging for details`)
+          void this.end(session.sessionId, 'the camera sent no picture in time', 'timeout')
+        }, this.connectTimeout)
+        session.timer.unref()
+      }
+      return { sessionId: session.sessionId, codec: started.codec, audio: started.audio }
+    } catch (e) {
+      // Not a failure worth a warning: the browser falls back to the relayed view, which says what went wrong
+      this.logger.debug(`${this.tag(session)} frames start failed at ${view.bridge?.step ?? 'camera lookup'} after ${Date.now() - session.startedAt} ms: ${describeError(e)}`)
+      await this.end(session.sessionId, undefined, 'error')
+      throw this.toWsException(e, session.name)
+    }
+  }
+
+  /**
+   * The browser has the frames of a view up to this time, in microseconds of media. Only the owner can say so; a
+   * view that is gone is ignored.
+   */
+  public ackFrames(owner: CameraSessionOwner, payload: { sessionId?: unknown, timestamp?: unknown }): void {
+    const view = this.ownFrames(owner, payload?.sessionId)
+    const timestamp = payload?.timestamp
+    if (view && typeof timestamp === 'number' && Number.isFinite(timestamp)) {
+      // Never past what was sent, so a wrong count can not hide a backed-up socket
+      view.acked = Math.min(view.sent, Math.max(view.acked ?? -Infinity, timestamp))
+    }
+  }
+
+  /**
+   * The browser's decoder of a view failed: the frames up to the next keyframe are not sent, and the camera is asked
+   * for one. Only the owner can ask.
+   */
+  public frameKeyframe(owner: CameraSessionOwner, payload: { sessionId?: unknown }): void {
+    this.ownFrames(owner, payload?.sessionId)?.bridge?.keyframeNeeded()
+  }
+
+  private ownFrames(owner: CameraSessionOwner, sessionId: unknown): FrameView | undefined {
+    const session = typeof sessionId === 'string'
+      ? this.sessions.get(sessionId)
+      : undefined
+    return session && session.owner === owner && !session.ended
+      ? session.frames
+      : undefined
+  }
+
+  /** Send a frame of a view to its owner: its details, then its bytes as a binary attachment */
+  private sendFrame(session: CameraSession, frame: MediaFrame): void {
+    const view = session.frames
+    if (session.ended || !view) {
+      return
+    }
+    view.first ??= frame.timestamp
+    view.sent = Math.max(view.sent, frame.timestamp)
+    try {
+      session.owner.emit('camera-frame', {
+        sessionId: session.sessionId,
+        kind: frame.kind,
+        key: frame.key,
+        timestamp: frame.timestamp,
+        codec: frame.codec,
+      }, frame.data)
+    } catch { /* the socket is gone; its disconnect ends the view */ }
+  }
+
+  /**
    * The checks every start makes: the setting, the id, insecure mode, the number of views, and one view per camera.
    * Returns the uniqueId.
    */
@@ -417,16 +610,20 @@ export class CameraStreamsService {
     clearTimeout(session.timer)
     this.sessions.delete(sessionId)
     const stats = session.bridge?.stats
+    const frames = session.frames?.bridge?.stats
     this.logger.debug(`${this.tag(session)} ended (${cause}) after ${((Date.now() - session.startedAt) / 1000).toFixed(1)} s${
       stats
         ? `; video ${stats.videoPackets} packets, ${stats.videoBytes} bytes; audio ${stats.audioPackets} packets; decrypt failures ${stats.decryptFailures}; keyframe requests ${stats.keyframeRequests}`
+        : ''}${
+      frames
+        ? `; frames: video ${frames.videoFrames} (${frames.keyframes} key), ${frames.videoBytes} bytes; audio ${frames.audioFrames}; lost packets ${frames.packetsLost}; dropped ${frames.framesBroken} broken, ${frames.framesDropped + frames.framesSkipped} behind; decrypt failures ${frames.decryptFailures}; keyframe requests ${frames.keyframeRequests} (browser ${frames.viewerKeyframeRequests})`
         : ''}`)
     if (reason) {
       try {
         session.owner.emit('camera-ended', { sessionId, reason })
       } catch { /* the socket is gone */ }
     }
-    await session.bridge?.close().catch(e => this.logger.debug(`${this.tag(session)} closing the media failed: ${e.message}`))
+    await (session.frames?.bridge ?? session.bridge)?.close().catch(e => this.logger.debug(`${this.tag(session)} closing the media failed: ${e.message}`))
     await session.stream?.stop().catch(e => this.logger.debug(`${this.tag(session)} stopping the stream failed: ${e.message}`))
   }
 
@@ -462,7 +659,9 @@ export class CameraStreamsService {
     }
     clearTimeout(session.timer)
     if (state === 'connected') {
-      this.logger.debug(`${this.tag(session)} browser connected to the video after ${Date.now() - session.startedAt} ms`)
+      this.logger.debug(`${this.tag(session)} ${session.frames
+        ? 'first picture sent to the browser'
+        : 'browser connected to the video'} after ${Date.now() - session.startedAt} ms`)
       session.connected = true
     } else if (state === 'failed') {
       this.warnLimited(session.name, `${this.tag(session)} ICE failed: the browser ${session.connected ? 'lost' : 'could not make'} the video connection; enable debug logging for details`)
@@ -470,8 +669,9 @@ export class CameraStreamsService {
     } else if (state === 'closed') {
       void this.end(session.sessionId, 'the video connection closed', 'closed by user')
     } else if (state === 'stalled') {
-      this.warnLimited(session.name, `${this.tag(session)} no video from the camera for ${Math.round(MEDIA_TIMEOUT / 1000)} s; enable debug logging for details`)
-      void this.end(session.sessionId, 'the camera stopped sending video', 'camera stopped')
+      const stall = session.frames?.stall
+      this.warnLimited(session.name, `${this.tag(session)} ${stall?.what ?? `no video from the camera for ${Math.round(MEDIA_TIMEOUT / 1000)} s`}; enable debug logging for details`)
+      void this.end(session.sessionId, stall?.why ?? 'the camera stopped sending video', 'camera stopped')
     } else if (state === 'disconnected') {
       // ICE may recover; if not, nothing else ends the view
       this.logger.debug(`${this.tag(session)} ICE disconnected; the view ends if it does not recover within ${Math.round(this.disconnectGrace / 1000)} s`)
