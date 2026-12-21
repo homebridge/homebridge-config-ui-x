@@ -33,7 +33,7 @@
       [max]="targetPosition.max"
       [step]="targetPosition.step"
       [(ngModel)]="targetPosition.value"
-      (ngModelChange)="onTargetPositionChange()"
+      (change)="onTargetPositionChange($event)"
     />
     <div class="d-flex justify-content-between align-items-center mt-0 mb-1">
       <span class="grey-text small">{{ 'accessories.control.closed' | translate }}</span>

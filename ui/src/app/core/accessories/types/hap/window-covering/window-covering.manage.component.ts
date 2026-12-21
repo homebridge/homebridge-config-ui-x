@@ -27,7 +27,7 @@ interface TiltControl {
 })
 export class WindowCoveringManageComponent extends BaseManageComponent {
   public targetMode!: boolean
-  public targetPositionChanged: Subject<string> = new Subject<string>()
+  public targetPositionChanged: Subject<number> = new Subject<number>()
   public targetPosition!: {
     value: any
     min: number
@@ -47,14 +47,14 @@ export class WindowCoveringManageComponent extends BaseManageComponent {
   public targetVerticalTiltChanged: Subject<number> = new Subject<number>()
 
   protected setupComponent() {
-    this.createDebouncedSubscription(this.targetPositionChanged, () => {
+    this.createDebouncedSubscription(this.targetPositionChanged, (position) => {
       const currentPosition = asNumber(this.service.getCharacteristic?.('CurrentPosition')?.value)
-      if (currentPosition !== undefined && currentPosition < this.targetPosition.value) {
+      if (currentPosition !== undefined && currentPosition < position) {
         this.service.values.PositionState = 1
-      } else if (currentPosition !== undefined && currentPosition > this.targetPosition.value) {
+      } else if (currentPosition !== undefined && currentPosition > position) {
         this.service.values.PositionState = 0
       }
-      void this.service.getCharacteristic?.('TargetPosition')?.setValue?.(this.targetPosition.value)
+      void this.service.getCharacteristic?.('TargetPosition')?.setValue?.(position)
     })
 
     this.createDebouncedSubscription(this.targetHorizontalTiltChanged, () => {
@@ -84,8 +84,12 @@ export class WindowCoveringManageComponent extends BaseManageComponent {
     }
   }
 
-  public onTargetPositionChange() {
-    this.targetPositionChanged.next(this.targetPosition.value)
+  // Model updates can come from the accessory while a user request is pending.
+  // Only a slider change should enqueue a write, with its own immutable value.
+  public onTargetPositionChange(position: unknown) {
+    if (typeof position === 'number' && Number.isFinite(position) && position >= 0 && position <= 100) {
+      this.targetPositionChanged.next(position)
+    }
   }
 
   public onTargetHorizontalTiltChange() {
