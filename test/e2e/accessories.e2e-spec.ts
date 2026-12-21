@@ -648,6 +648,33 @@ describe('AccessoriesController (e2e)', () => {
         spy.mockRestore()
       }
     }, 5000)
+
+    it('matches the list when its bridge is in instanceBlacklist', async () => {
+      const spy = answerWith(true)
+      const savedControl = configService.ui.accessoryControl
+      configService.ui.accessoryControl = {
+        ...savedControl,
+        instanceBlacklist: ['0e:00:00:00:00:01'],
+      }
+      try {
+        await expect(accessoriesService.getAccessory('matter:abc')).rejects.toThrow('not found')
+      } finally {
+        configService.ui.accessoryControl = savedControl
+        spy.mockRestore()
+      }
+    }, 5000)
+
+    it('needs accessory control to be enabled', async () => {
+      const spy = answerWith(true)
+      configService.homebridgeInsecureMode = false
+      try {
+        await expect(accessoriesService.getAccessory('matter:abc')).rejects.toThrow('insecure mode')
+        expect(spy.mock.calls.filter(([type]) => type === 'getMatterAccessoryInfo')).toHaveLength(0)
+      } finally {
+        configService.homebridgeInsecureMode = true
+        spy.mockRestore()
+      }
+    }, 5000)
   })
 
   describe('a matter control', () => {
@@ -710,6 +737,15 @@ describe('AccessoriesController (e2e)', () => {
       const client = {
         emit: vi.fn(),
       } as any
+      const saved = (accessoriesService as any).matterAccessories
+      ;(accessoriesService as any).matterAccessories = [
+        {
+          uniqueId: 'matter:abc',
+          uuid: 'abc',
+          clusters: {},
+          bridge: { name: 'Main', username: '0E:00:00:00:00:01' },
+        },
+      ]
       vi.useFakeTimers()
       try {
         const done = (accessoriesService as any).handleMatterControl(client, {
@@ -724,6 +760,66 @@ describe('AccessoriesController (e2e)', () => {
         expect(client.emit).toHaveBeenCalledWith('accessory-control-failure', 'The Homebridge service did not respond')
       } finally {
         vi.useRealTimers()
+        ;(accessoriesService as any).matterAccessories = saved
+        spy.mockRestore()
+      }
+    })
+
+    it('is only sent for an accessory in the list', async () => {
+      const ipc = app.get(HomebridgeIpcService)
+      const spy = vi.spyOn(ipc, 'sendMessage').mockImplementation(() => undefined)
+      const client = {
+        emit: vi.fn(),
+      } as any
+      const saved = (accessoriesService as any).matterAccessories
+      ;(accessoriesService as any).matterAccessories = []
+      try {
+        await (accessoriesService as any).handleMatterControl(client, {
+          uniqueId: 'matter:unknown',
+          cluster: 'onOff',
+          attributes: { onOff: true },
+        })
+
+        expect(spy.mock.calls.filter(([type]) => type === 'matterAccessoryControl')).toHaveLength(0)
+        expect(client.emit).toHaveBeenCalledWith('accessory-control-failure', 'Accessory not found')
+      } finally {
+        ;(accessoriesService as any).matterAccessories = saved
+        spy.mockRestore()
+      }
+    })
+
+    it('is not sent when the accessory\'s bridge is in instanceBlacklist', async () => {
+      const ipc = app.get(HomebridgeIpcService)
+      const spy = vi.spyOn(ipc, 'sendMessage').mockImplementation(() => undefined)
+      const client = {
+        emit: vi.fn(),
+      } as any
+      const saved = (accessoriesService as any).matterAccessories
+      const savedControl = configService.ui.accessoryControl
+      ;(accessoriesService as any).matterAccessories = [
+        {
+          uniqueId: 'matter:abc',
+          uuid: 'abc',
+          clusters: {},
+          bridge: { name: 'Child', username: '0E:AA:AA:AA:AA:AA' },
+        },
+      ]
+      configService.ui.accessoryControl = {
+        ...savedControl,
+        instanceBlacklist: ['0e:aa:aa:aa:aa:aa'],
+      }
+      try {
+        await (accessoriesService as any).handleMatterControl(client, {
+          uniqueId: 'matter:abc',
+          cluster: 'onOff',
+          attributes: { onOff: true },
+        })
+
+        expect(spy.mock.calls.filter(([type]) => type === 'matterAccessoryControl')).toHaveLength(0)
+        expect(client.emit).toHaveBeenCalledWith('accessory-control-failure', 'Accessory not found')
+      } finally {
+        configService.ui.accessoryControl = savedControl
+        ;(accessoriesService as any).matterAccessories = saved
         spy.mockRestore()
       }
     })
