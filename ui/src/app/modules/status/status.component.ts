@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, createEnvironmentInjector, DestroyRef, effect, EnvironmentInjector, inject, OnDestroy, OnInit, signal, untracked } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
+import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap/dropdown'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
@@ -12,12 +13,14 @@ import { NotificationService } from '@/app/core/communication/notification.servi
 import { listenUntilDestroyed } from '@/app/core/communication/socket-listener'
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 import { SpinnerComponent } from '@/app/core/components/spinner/spinner.component'
-import { WIDGET_CONTROL_MODAL_DATA, WIDGET_REORDER_MODAL_DATA, WIDGET_VISIBILITY_MODAL_DATA } from '@/app/core/modal-data-tokens'
+import { DASHBOARD_MANAGER_MODAL_DATA, WIDGET_CONTROL_MODAL_DATA, WIDGET_REORDER_MODAL_DATA, WIDGET_VISIBILITY_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { HomebridgeStatusResponse } from '@/app/core/server.interfaces'
 import { DirectionService } from '@/app/core/ui/direction.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { TerminalNavigationGuardService } from '@/app/core/utilities/terminal-navigation-guard.service'
 import { CreditsComponent } from '@/app/modules/status/credits/credits.component'
+import { DashboardManagerComponent } from '@/app/modules/status/dashboard-manager/dashboard-manager.component'
+import { DashboardRef, DashboardsOverview, DashboardSummary, DEFAULT_DASHBOARD_ID } from '@/app/modules/status/dashboards.interfaces'
 import { WidgetControlComponent } from '@/app/modules/status/widget-control/widget-control.component'
 import { WidgetReorderComponent } from '@/app/modules/status/widget-reorder/widget-reorder.component'
 import { WidgetVisibilityComponent, WidgetVisibilityEntry } from '@/app/modules/status/widget-visibility/widget-visibility.component'
@@ -27,6 +30,10 @@ import { Widget } from '@/app/modules/status/widgets/widgets.interfaces'
 @Component({
   selector: 'app-status',
   imports: [
+    NgbDropdown,
+    NgbDropdownItem,
+    NgbDropdownMenu,
+    NgbDropdownToggle,
     NgbTooltip,
     SpinnerComponent,
     Gridster,
@@ -63,6 +70,11 @@ export class StatusComponent implements OnInit, OnDestroy {
   private initialLayoutLoaded = false
 
   public isAdmin = this.$auth.user.admin
+  // The dashboard on screen, which is the one an admin's edits are saved to. Every user starts on the dashboard
+  // assigned to them; an admin can switch to any other to edit it.
+  public readonly currentDashboard = signal<DashboardRef>({ id: DEFAULT_DASHBOARD_ID, name: '' })
+  // Every dashboard, for an admin's switcher (left empty for other users)
+  public readonly dashboards = signal<DashboardSummary[]>([])
   public isMatterSupported = this.$settings.isFeatureEnabled('matterSupport')
   public saveWidgetsEvent = new Subject()
   public options!: GridsterConfig
@@ -305,6 +317,68 @@ export class StatusComponent implements OnInit, OnDestroy {
     }
   }
 
+  public dashboardName(dashboard: DashboardRef): string {
+    return dashboard.id === DEFAULT_DASHBOARD_ID
+      ? this.$translate.instant('status.dashboards.default_name')
+      : dashboard.name
+  }
+
+  /**
+   * Show another dashboard (admin only), so its widgets can be edited. Edits made while it is on screen are saved
+   * to it, not to the admin's own dashboard.
+   */
+  public switchDashboard(id: string): void {
+    if (id === this.currentDashboard().id) {
+      return
+    }
+    this.io.request('get-dashboard', { id }).subscribe({
+      next: (response: { id: string, name: string, layout: GridsterItemConfig[] }) => {
+        this.currentDashboard.set({ id: response.id, name: response.name })
+        this.applyDashboardLayout(response.layout ?? [])
+      },
+      error: () => {
+        this.$toastr.error(
+          this.$translate.instant('toast.api_error_generic'),
+          this.$translate.instant('toast.title_error'),
+        )
+      },
+    })
+  }
+
+  public async manageDashboards(): Promise<void> {
+    const injector = createEnvironmentInjector([
+      {
+        provide: DASHBOARD_MANAGER_MODAL_DATA,
+        useValue: { io: this.io },
+      },
+    ], this.injector)
+
+    const ref = this.$modal.open(DashboardManagerComponent, {
+      size: 'lg',
+      backdrop: 'static',
+      injector,
+    })
+
+    try {
+      await ref.result
+    } catch {
+      // Dismissed: changes may still have been made, so refresh either way
+    }
+
+    const list = await this.loadDashboardList()
+    if (!list) {
+      return
+    }
+    const current = list.find(d => d.id === this.currentDashboard().id)
+    if (current) {
+      // It may have been renamed
+      this.currentDashboard.set({ id: current.id, name: current.name })
+    } else {
+      // The dashboard on screen was deleted
+      this.switchDashboard(DEFAULT_DASHBOARD_ID)
+    }
+  }
+
   public openCreditsModal() {
     this.$modal.open(CreditsComponent, {
       size: 'lg',
@@ -431,7 +505,14 @@ export class StatusComponent implements OnInit, OnDestroy {
         if (response?.rpiThrottled) {
           this.$notification.raspberryPiThrottled.set(response.rpiThrottled)
         }
+        this.currentDashboard.set({
+          id: response?.dashboard?.id ?? DEFAULT_DASHBOARD_ID,
+          name: response?.dashboard?.name ?? '',
+        })
         this.applyDashboardLayout(response?.layout ?? [])
+        if (this.isAdmin) {
+          void this.loadDashboardList()
+        }
         // Only mark loaded once the layout is actually applied. If the first
         // connect's ack is dropped (socket reconnect) or errors, this stays
         // false so the next (re)connect retries instead of leaving the
@@ -446,6 +527,22 @@ export class StatusComponent implements OnInit, OnDestroy {
         )
       },
     })
+  }
+
+  /**
+   * Fetch every dashboard for the admin's switcher. Resolves to undefined when it fails, which only leaves the
+   * switcher out of date.
+   */
+  private async loadDashboardList(): Promise<DashboardSummary[] | undefined> {
+    try {
+      const overview: DashboardsOverview = await firstValueFrom(this.io.request('get-dashboards'))
+      this.dashboards.set(overview.dashboards)
+      return overview.dashboards
+    } catch (e) {
+      console.error('Failed to load the list of dashboards')
+      console.error(e)
+      return undefined
+    }
   }
 
   private refreshRpiThrottledStatus() {
@@ -563,15 +660,15 @@ export class StatusComponent implements OnInit, OnDestroy {
       return cleanItem
     })
 
-    // The layout is shared by every user and only an admin may change it. A non-admin's copy has the widgets they
-    // may not use (the terminal) taken out, so saving it would take them off every admin's dashboard as well.
+    // A dashboard can be shared by several users and only an admin may change it. A non-admin's copy has the
+    // widgets they may not use (the terminal) taken out, so saving it would take them off for everyone else too.
     if (!this.isAdmin) {
       return
     }
 
-    // Save to server
+    // Save to the dashboard on screen
     try {
-      await firstValueFrom(this.io.request('set-dashboard-layout', layout))
+      await firstValueFrom(this.io.request('set-dashboard-layout', { id: this.currentDashboard().id, layout }))
     } catch (e) {
       console.error('Failed to save dashboard layout')
       console.error(e)

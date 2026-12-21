@@ -1,0 +1,169 @@
+<div class="modal-content">
+  <div class="modal-header">
+    <h5 class="modal-title">{{ 'status.dashboards.manage' | translate }}</h5>
+    <button
+      type="button"
+      class="btn-close"
+      [attr.aria-label]="'form.button_close' | translate"
+      (click)="close()"
+    ></button>
+  </div>
+  <div class="modal-body">
+    @if (loading()) {
+      <div class="text-center py-4">
+        <i class="fas fa-spinner fa-pulse fa-lg" aria-hidden="true"></i>
+      </div>
+    } @else {
+      <p class="grey-text small">{{ 'status.dashboards.intro' | translate }}</p>
+
+      <h6 class="primary-text">{{ 'status.dashboards.title_dashboards' | translate }}</h6>
+      <ul class="list-group list-group-box mb-3">
+        @for (dashboard of dashboards(); track dashboard.id) {
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            @if (renamingId() === dashboard.id) {
+              <form class="d-flex flex-grow-1 align-items-center" (ngSubmit)="saveRename()">
+                <input
+                  type="text"
+                  name="renameValue"
+                  class="form-control me-2"
+                  maxlength="50"
+                  [attr.aria-label]="'status.dashboards.label_name' | translate"
+                  [ngModel]="renameValue()"
+                  (ngModelChange)="renameValue.set($event)"
+                />
+                <button type="submit" class="btn btn-primary m-0 py-1" [disabled]="busy() || !renameValue().trim()">
+                  {{ 'form.button_save' | translate }}
+                </button>
+                <button type="button" class="btn btn-elegant m-0 ms-2 py-1" (click)="cancelRename()">
+                  {{ 'form.button_cancel' | translate }}
+                </button>
+              </form>
+            } @else {
+              <div>
+                <span>{{ dashboardName(dashboard) }}</span>
+                <br />
+                <small class="grey-text">
+                  {{
+                    'status.dashboards.summary'
+                      | translate: { widgets: dashboard.widgets, users: usersOf(dashboard.id) }
+                  }}
+                </small>
+              </div>
+              @if (dashboard.id !== defaultId) {
+                <span class="text-nowrap">
+                  <button
+                    type="button"
+                    class="btn btn-elegant m-0 py-1"
+                    [disabled]="busy()"
+                    [attr.aria-label]="`${('status.dashboards.rename' | translate)}: ${dashboard.name}`"
+                    (click)="startRename(dashboard)"
+                  >
+                    <i class="fas fa-pen" aria-hidden="true"></i>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-danger m-0 ms-2 py-1"
+                    [disabled]="busy()"
+                    [attr.aria-label]="`${('form.button_delete' | translate)}: ${dashboard.name}`"
+                    (click)="deleteDashboard(dashboard)"
+                  >
+                    <i class="fas fa-trash-can" aria-hidden="true"></i>
+                  </button>
+                </span>
+              } @else {
+                <small class="grey-text text-end ms-3">{{ 'status.dashboards.default_hint' | translate }}</small>
+              }
+            }
+          </li>
+        }
+      </ul>
+
+      <form class="mb-4" (ngSubmit)="createDashboard()">
+        <div class="row g-2 align-items-end">
+          <div class="col-12 col-md-5">
+            <label class="form-label small" for="new-dashboard-name">{{
+              'status.dashboards.label_name' | translate
+            }}</label>
+            <input
+              id="new-dashboard-name"
+              type="text"
+              name="newName"
+              class="form-control"
+              maxlength="50"
+              [placeholder]="'status.dashboards.name_placeholder' | translate"
+              [ngModel]="newName()"
+              (ngModelChange)="newName.set($event)"
+            />
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label small" for="new-dashboard-source">{{
+              'status.dashboards.label_start_from' | translate
+            }}</label>
+            <select
+              id="new-dashboard-source"
+              name="newCopyFrom"
+              class="form-select"
+              [ngModel]="newCopyFrom()"
+              (ngModelChange)="newCopyFrom.set($event)"
+            >
+              <option value="">{{ 'status.dashboards.start_standard' | translate }}</option>
+              @for (dashboard of dashboards(); track dashboard.id) {
+                <option [value]="dashboard.id">
+                  {{ 'status.dashboards.start_copy' | translate: { name: dashboardName(dashboard) } }}
+                </option>
+              }
+            </select>
+          </div>
+          <div class="col-12 col-md-3 d-grid">
+            <button type="submit" class="btn btn-primary m-0" [disabled]="busy() || !newName().trim()">
+              <i class="fas fa-plus me-1" aria-hidden="true"></i>{{ 'status.dashboards.create' | translate }}
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <h6 class="primary-text">{{ 'status.dashboards.title_users' | translate }}</h6>
+      <ul class="list-group list-group-box mb-0">
+        @for (user of users(); track user.username) {
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <div>
+              <span>{{ user.name }}</span>
+              @if (user.admin) {
+                <span class="badge bg-secondary ms-2">{{ 'status.dashboards.admin_badge' | translate }}</span>
+              }
+              <br />
+              <small class="grey-text">{{ user.username }}</small>
+            </div>
+            <select
+              class="form-select w-auto ms-3"
+              [attr.aria-label]="'status.dashboards.label_dashboard_for' | translate: { name: user.name }"
+              [ngModel]="assignmentFor(user.username)"
+              (ngModelChange)="setAssignment(user.username, $event)"
+            >
+              @for (dashboard of dashboards(); track dashboard.id) {
+                <option [value]="dashboard.id">{{ dashboardName(dashboard) }}</option>
+              }
+            </select>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+  <div class="modal-footer justify-content-between">
+    <div class="text-start">
+      <button type="button" class="btn btn-elegant" (click)="close()">
+        {{ 'form.button_close' | translate }}
+      </button>
+    </div>
+    <div class="text-end">
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="busy() || !assignmentsChanged()"
+        (click)="saveAssignments()"
+      >
+        {{ 'status.dashboards.save_assignments' | translate }}
+      </button>
+    </div>
+  </div>
+</div>

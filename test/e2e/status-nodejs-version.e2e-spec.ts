@@ -8,6 +8,7 @@ import { of } from 'rxjs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ConfigService } from '../../src/core/config/config.service.js'
+import { JsonFileStoreService } from '../../src/core/fs/json-file-store.service.js'
 import { HomebridgeIpcService } from '../../src/core/homebridge-ipc/homebridge-ipc.service.js'
 import { Logger } from '../../src/core/logger/logger.service.js'
 import { isNodeV24SupportedArchitecture } from '../../src/core/node-version.constants.js'
@@ -81,6 +82,7 @@ describe('StatusService - getNodeVersionInfo', () => {
       serverService,
       homebridgeIpcService,
       {} as AptPackageService,
+      {} as JsonFileStoreService,
     )
 
     // Clear cache before each test
@@ -546,6 +548,7 @@ describe('StatusService - getNodeVersionInfo', () => {
         serverService,
         homebridgeIpcService,
         {} as AptPackageService,
+        {} as JsonFileStoreService,
       )
 
       vi.spyOn(httpService, 'get').mockReturnValue(of(mockHttpResponse(mockNodeVersions)) as any)
@@ -599,6 +602,7 @@ describe('StatusService - getNodeVersionInfo', () => {
         serverService,
         homebridgeIpcService,
         {} as AptPackageService,
+        {} as JsonFileStoreService,
       )
 
       vi.spyOn(httpService, 'get').mockReturnValue(of(mockHttpResponse(mockNodeVersions)) as any)
@@ -653,6 +657,7 @@ describe('StatusService - getNodeVersionInfo', () => {
         serverService,
         homebridgeIpcService,
         {} as AptPackageService,
+        {} as JsonFileStoreService,
       )
 
       vi.spyOn(httpService, 'get').mockReturnValue(of(mockHttpResponse(mockNodeVersions)) as any)

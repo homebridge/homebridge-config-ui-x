@@ -144,8 +144,8 @@ describe('the dashboard widget modals', () => {
       await openVisibility()
 
       const body = visibilityElement.querySelector('.modal-body')!.textContent
-      expect(body).toContain('status.widget.account_1')
-      expect(body).toContain('status.widget.account_2')
+      expect(body).toContain('status.dashboards.visibility_note_1')
+      expect(body).toContain('status.dashboards.visibility_note_2')
     })
 
     it('offers every widget the install supports', async () => {

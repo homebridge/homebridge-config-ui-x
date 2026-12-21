@@ -8,10 +8,11 @@ import { TranslatePipe } from '@ngx-translate/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { NotificationService } from '@/app/core/communication/notification.service'
-import { WIDGET_CONTROL_MODAL_DATA, WIDGET_REORDER_MODAL_DATA, WIDGET_VISIBILITY_MODAL_DATA } from '@/app/core/modal-data-tokens'
+import { DASHBOARD_MANAGER_MODAL_DATA, WIDGET_CONTROL_MODAL_DATA, WIDGET_REORDER_MODAL_DATA, WIDGET_VISIBILITY_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { DirectionService } from '@/app/core/ui/direction.service'
 import { TerminalNavigationGuardService } from '@/app/core/utilities/terminal-navigation-guard.service'
 import { CreditsComponent } from '@/app/modules/status/credits/credits.component'
+import { DashboardManagerComponent } from '@/app/modules/status/dashboard-manager/dashboard-manager.component'
 import { StatusComponent } from '@/app/modules/status/status.component'
 import { WidgetControlComponent } from '@/app/modules/status/widget-control/widget-control.component'
 import { WidgetReorderComponent } from '@/app/modules/status/widget-reorder/widget-reorder.component'
@@ -67,6 +68,10 @@ describe('statusComponent', () => {
    * @param options.admin - whether the signed-in user is an admin
    * @param options.matterSupport - whether the running homebridge speaks matter
    * @param options.enableAccessories - whether accessory control is switched on
+   * @param options.dashboard - the dashboard the server says the layout belongs to
+   * @param options.dashboard.id - its id
+   * @param options.dashboard.name - its name
+   * @param options.dashboards - every dashboard, for an admin's switcher
    */
   async function open(options: {
     layout?: any[]
@@ -76,6 +81,8 @@ describe('statusComponent', () => {
     admin?: boolean
     matterSupport?: boolean
     enableAccessories?: boolean
+    dashboard?: { id: string, name: string }
+    dashboards?: Array<{ id: string, name: string, widgets: number }>
   } = {}) {
     TestBed.resetTestingModule()
     settings = makeSettings({
@@ -95,8 +102,15 @@ describe('statusComponent', () => {
 
     io.socket.respondTo('get-dashboard-init', options.failLoad
       ? { error: 'no layout' }
-      : { layout: options.layout ?? [], rpiThrottled: options.rpiThrottled })
+      : { layout: options.layout ?? [], rpiThrottled: options.rpiThrottled, dashboard: options.dashboard })
     io.socket.respondTo('set-dashboard-layout', {})
+    io.socket.respondTo('get-dashboards', {
+      defaultId: 'default',
+      dashboards: options.dashboards ?? [
+        { id: 'default', name: '', widgets: 0 },
+      ],
+      assignments: {},
+    })
 
     TestBed.configureTestingModule({
       providers: [
@@ -140,6 +154,11 @@ describe('statusComponent', () => {
 
   /** The layout most recently sent to the server. */
   function savedLayout(): any[] {
+    return lastSave()?.layout as any[]
+  }
+
+  /** The most recent save: `{ id, layout }`. */
+  function lastSave(): { id: string, layout: any[] } | undefined {
     return io.requests.filter(request => request.resource === 'set-dashboard-layout').at(-1)?.payload
   }
 
@@ -581,6 +600,159 @@ describe('statusComponent', () => {
       // Logged rather than shown: the user has not asked for anything, this is a
       // background write
       expect(toastr.at('error')).toHaveLength(0)
+    })
+  })
+
+  describe('a dashboard for each user', () => {
+    const kiosk = { id: 'kiosk-id', name: 'Kiosk' }
+    const dashboards = [
+      { id: 'default', name: '', widgets: 1 },
+      { ...kiosk, widgets: 1 },
+    ]
+
+    it('shows the dashboard the server picked for the user, and saves an admin\'s edits to it', async () => {
+      const page = await open({
+        layout: [
+          widget('ClockWidgetComponent'),
+        ],
+        dashboard: kiosk,
+      })
+
+      expect(page.currentDashboard()).toEqual(kiosk)
+      page.saveWidgetsEvent.next(undefined)
+      await Promise.resolve()
+
+      expect(lastSave()?.id).toBe('kiosk-id')
+      expect(savedLayout().map((item: any) => item.component)).toEqual(['ClockWidgetComponent'])
+    })
+
+    it('treats a reply without a dashboard as the default one', async () => {
+      const page = await open({
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+      })
+      expect(page.currentDashboard().id).toBe('default')
+    })
+
+    it('lists every dashboard for an admin', async () => {
+      const page = await open({
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+        dashboards,
+      })
+      expect(page.dashboards().map(d => d.id)).toEqual(['default', 'kiosk-id'])
+    })
+
+    it('does not ask for the list of dashboards for other users', async () => {
+      await open({
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+        admin: false,
+      })
+      expect(io.requests.some(request => request.resource === 'get-dashboards')).toBe(false)
+    })
+
+    it('lets an admin switch to another dashboard, and saves edits to that one', async () => {
+      const page = await open({
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+        dashboards,
+      })
+      io.socket.respondTo('get-dashboard', ({ id }: { id: string }) => ({
+        ...kiosk,
+        id,
+        layout: [
+          widget('ClockWidgetComponent'),
+        ],
+      }))
+
+      page.switchDashboard('kiosk-id')
+      await Promise.resolve()
+
+      expect(page.currentDashboard()).toEqual(kiosk)
+      expect(page.dashboard().map(item => item.component)).toEqual(['ClockWidgetComponent'])
+
+      page.saveWidgetsEvent.next(undefined)
+      await Promise.resolve()
+      expect(lastSave()?.id).toBe('kiosk-id')
+    })
+
+    it('fills a new, empty dashboard with the standard widgets and saves them to it', async () => {
+      const page = await open({
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+        dashboards,
+      })
+      io.socket.respondTo('get-dashboard', { ...kiosk, layout: [] })
+
+      page.switchDashboard('kiosk-id')
+      await Promise.resolve()
+
+      expect(page.dashboard().length).toBeGreaterThan(1)
+      expect(lastSave()?.id).toBe('kiosk-id')
+    })
+
+    it('goes back to the default dashboard when the one on screen is deleted', async () => {
+      const page = await open({
+        layout: [
+          widget('ClockWidgetComponent'),
+        ],
+        dashboard: kiosk,
+        dashboards,
+      })
+      io.socket.respondTo('get-dashboards', {
+        defaultId: 'default',
+        dashboards: [
+          { id: 'default', name: '', widgets: 1 },
+        ],
+        assignments: {},
+      })
+      io.socket.respondTo('get-dashboard', {
+        id: 'default',
+        name: '',
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+      })
+
+      const done = page.manageDashboards()
+      expect(modal.lastOpened()?.content).toBe(DashboardManagerComponent)
+      expect(modal.dataFor(DASHBOARD_MANAGER_MODAL_DATA)?.io).toBe(io)
+      modal.lastOpened()!.ref.close(true)
+      await done
+      await Promise.resolve()
+
+      expect(page.currentDashboard().id).toBe('default')
+      expect(page.dashboard().map(item => item.component)).toEqual(['CpuWidgetComponent'])
+    })
+
+    it('picks up a new name for the dashboard on screen', async () => {
+      const page = await open({
+        layout: [
+          widget('ClockWidgetComponent'),
+        ],
+        dashboard: kiosk,
+        dashboards,
+      })
+      io.socket.respondTo('get-dashboards', {
+        defaultId: 'default',
+        dashboards: [
+          { id: 'default', name: '', widgets: 1 },
+          { id: 'kiosk-id', name: 'Hallway', widgets: 1 },
+        ],
+        assignments: {},
+      })
+
+      const done = page.manageDashboards()
+      modal.lastOpened()!.ref.close(true)
+      await done
+
+      expect(page.currentDashboard()).toEqual({ id: 'kiosk-id', name: 'Hallway' })
     })
   })
 

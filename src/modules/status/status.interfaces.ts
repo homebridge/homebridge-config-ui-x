@@ -33,3 +33,38 @@ export interface HomebridgeStatsResponse {
   hap?: HomebridgeStatusHapUpdate
   matter?: HomebridgeStatusMatterUpdate
 }
+
+/**
+ * Dashboards
+ *
+ * The "default" dashboard is the one in `.uix-dashboard.json` (a plain list of widgets, as before), so an older UI
+ * still reads it after a downgrade. The other dashboards, and which user sees which, live in
+ * `.uix-dashboard-profiles.json`. A user with no assignment, or one whose dashboard was deleted, sees the default.
+ */
+export const DEFAULT_DASHBOARD_ID = 'default'
+
+export type DashboardLayout = Record<string, unknown>[]
+
+export interface DashboardProfile {
+  id: string
+  name: string
+  layout: DashboardLayout
+}
+
+export interface DashboardProfilesFile {
+  dashboards: DashboardProfile[]
+  /** username → dashboard id */
+  assignments: Record<string, string>
+}
+
+export interface DashboardSummary {
+  id: string
+  name: string
+  widgets: number
+}
+
+export interface DashboardsOverview {
+  defaultId: string
+  dashboards: DashboardSummary[]
+  assignments: Record<string, string>
+}
