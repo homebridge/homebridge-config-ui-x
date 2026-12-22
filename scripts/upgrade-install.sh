@@ -42,7 +42,7 @@ BUNDLE_URL="https://github.com/homebridge/homebridge-config-ui-x/releases/downlo
 check_space() {
   free_mb=$(df -Pk "$1" | awk 'NR == 2 { printf "%.0f", $4 / 1024 }')
   if [ -n "$free_mb" ] && [ "$free_mb" -lt "$2" ]; then
-    echo "Not enough disk space in $1: $2 MB needed, $free_mb MB free"
+    printf '\n\033[33mNot enough disk space in %s: %s MB needed, %s MB free\033[0m\n\n' "$1" "$2" "$free_mb"
     exit 1
   fi
 }
@@ -51,7 +51,7 @@ check_space() {
 # its size, which also covers the bundle when both are on the same disk.
 bundle_mb=$(curl -fsSLI "$BUNDLE_URL" | awk 'tolower($1) == "content-length:" { size = $2 } END { printf "%.0f", size / 1048576 }')
 if [ "${bundle_mb:-0}" -gt 0 ]; then
-  check_space "$tmp_dir" "$bundle_mb"
+  check_space "$(dirname "$tmp_dir")" "$bundle_mb"
   check_space "$TARGET_PATH" "$((bundle_mb * 3))"
 fi
 
