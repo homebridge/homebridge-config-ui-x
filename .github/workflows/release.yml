@@ -316,6 +316,12 @@ jobs:
         run: |
           rm -rf $(pwd)/package/lib/node_modules/homebridge-config-ui-x/node_modules/@homebridge/node-pty-prebuilt-multiarch/build
 
+      # Its install script fetched the ffmpeg for this runner (linux x64), but the bundle is used on every platform
+      - name: Remove runner-specific ffmpeg v${{ needs.publish.outputs.npm_version }}
+        run: |
+          cd package/lib/node_modules/homebridge-config-ui-x/node_modules/ffmpeg-for-homebridge
+          rm -rf ffmpeg .build
+
       - name: Create Bundle v${{ needs.publish.outputs.npm_version }}
         run: |
           # Fix for https://github.com/homebridge/homebridge-apt-pkg/issues/718
