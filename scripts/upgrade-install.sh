@@ -106,13 +106,14 @@ if ! npm rebuild --foreground-scripts @homebridge/node-pty-prebuilt-multiarch; t
 fi
 echo ""
 
-# The bundle has no ffmpeg, as it differs by platform. It is only used by the
-# camera live view, so carry on without it if it cannot be downloaded.
+# The bundle has an ffmpeg archive for each platform, and this unpacks the
+# matching one (or downloads it, if there is none). It is only used by the
+# camera live view, so carry on without it if that fails.
 npm rebuild --foreground-scripts ffmpeg-for-homebridge
 if [ ! -f node_modules/ffmpeg-for-homebridge/ffmpeg ]; then
   echo "Failed to install ffmpeg, continuing without it."
 fi
-# The downloaded archive is not needed once it is extracted
+# The archives are not needed once ffmpeg is unpacked
 rm -rf node_modules/ffmpeg-for-homebridge/.build
 echo ""
 

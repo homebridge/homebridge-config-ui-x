@@ -316,11 +316,18 @@ jobs:
         run: |
           rm -rf $(pwd)/package/lib/node_modules/homebridge-config-ui-x/node_modules/@homebridge/node-pty-prebuilt-multiarch/build
 
-      # Its install script fetched the ffmpeg for this runner (linux x64), but the bundle is used on every platform
-      - name: Remove runner-specific ffmpeg v${{ needs.publish.outputs.npm_version }}
+      # The bundle is used on every platform, so include each one's ffmpeg archive, named as the ffmpeg-for-homebridge
+      # installer caches them. upgrade-install.sh rebuilds the package, which unpacks the matching one without a download
+      - name: Include ffmpeg for every platform v${{ needs.publish.outputs.npm_version }}
         run: |
           cd package/lib/node_modules/homebridge-config-ui-x/node_modules/ffmpeg-for-homebridge
+          version="v$(node -p "require('./package.json').version")"
           rm -rf ffmpeg .build
+          mkdir .build
+          for platform in alpine-x86_64 alpine-aarch64 alpine-arm32v7 darwin-x86_64 darwin-arm64; do
+            curl -fsSL --retry 3 -o ".build/$version-ffmpeg-$platform.tar.gz" \
+              "https://github.com/homebridge/ffmpeg-for-homebridge/releases/download/$version/ffmpeg-$platform.tar.gz"
+          done
 
       - name: Create Bundle v${{ needs.publish.outputs.npm_version }}
         run: |
