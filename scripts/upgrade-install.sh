@@ -28,6 +28,33 @@ if ! [ "$tmp_dir" ]; then
   exit 1
 fi
 
+# Remove the temporary directory however this script ends
+trap 'rm -rf "$tmp_dir"' EXIT
+trap 'exit 1' HUP INT TERM
+
+if [ ! -d "$TARGET_PATH" ]; then
+  mkdir -p "$TARGET_PATH"
+fi
+
+BUNDLE_URL="https://github.com/homebridge/homebridge-config-ui-x/releases/download/${GITHUB_RELEASE_NAME}/homebridge-config-ui-x-${TARGET_VERSION}.tar.gz"
+
+# Stop if a folder has less free space than needed. Carry on if it can't be read.
+check_space() {
+  free_mb=$(df -Pk "$1" | awk 'NR == 2 { printf "%.0f", $4 / 1024 }')
+  if [ -n "$free_mb" ] && [ "$free_mb" -lt "$2" ]; then
+    printf '\n\033[33mNot enough disk space in %s: %s MB needed, %s MB free\033[0m\n\n' "$1" "$2" "$free_mb"
+    exit 1
+  fi
+}
+
+# The temporary directory holds the bundle. The install needs about three times
+# its size, which also covers the bundle when both are on the same disk.
+bundle_mb=$(curl -fsSLI "$BUNDLE_URL" | awk 'tolower($1) == "content-length:" { size = $2 } END { printf "%.0f", size / 1048576 }')
+if [ "${bundle_mb:-0}" -gt 0 ]; then
+  check_space "$(dirname "$tmp_dir")" "$bundle_mb"
+  check_space "$TARGET_PATH" "$((bundle_mb * 3))"
+fi
+
 echo "Downloading SHASUMS256.txt..."
 if ! curl -fsSL# -o "$tmp_dir/SHASUMS256.txt" \
    https://github.com/homebridge/homebridge-config-ui-x/releases/download/"${GITHUB_RELEASE_NAME}"/SHASUMS256.txt; then
@@ -37,7 +64,7 @@ fi
 
 echo "Downloading homebridge-config-ui-x-${TARGET_VERSION}.tar.gz..."
 if ! curl -fL# -o "$tmp_dir/homebridge-config-ui-x-${TARGET_VERSION}.tar.gz" \
-  https://github.com/homebridge/homebridge-config-ui-x/releases/download/"${GITHUB_RELEASE_NAME}"/homebridge-config-ui-x-"${TARGET_VERSION}".tar.gz; then
+  "$BUNDLE_URL"; then
   echo "Failed to download homebridge-config-ui-x-${TARGET_VERSION}.tar.gz"
   exit 1
 fi
@@ -54,10 +81,6 @@ if ! $SHASUM_COMMAND -c SHASUMS256.txt; then
   exit 1
 fi
 echo ""
-
-if [ ! -d "$TARGET_PATH" ]; then
-  mkdir -p "$TARGET_PATH"
-fi
 
 # Restore the backed-up install after a failed extract/rebuild. The new
 # (broken) directory must be removed BEFORE the mv: `mv` onto an existing
@@ -89,6 +112,8 @@ if ! tar --no-same-owner -xvmf "$tmp_dir/homebridge-config-ui-x-${TARGET_VERSION
   echo "Failed to extract."
   revert_to_backup
 fi
+# Free the space before the rebuild steps
+rm -f "$tmp_dir/homebridge-config-ui-x-${TARGET_VERSION}.tar.gz"
 echo ""
 
 echo "Running post-install scripts..."
@@ -104,6 +129,17 @@ if ! npm rebuild --foreground-scripts @homebridge/node-pty-prebuilt-multiarch; t
   cd "$TARGET_PATH" || true
   revert_to_backup
 fi
+echo ""
+
+# The bundle has an ffmpeg archive for each platform, and this unpacks the
+# matching one (or downloads it, if there is none). It is only used by the
+# camera live view, so carry on without it if that fails.
+npm rebuild --foreground-scripts ffmpeg-for-homebridge
+if [ ! -f node_modules/ffmpeg-for-homebridge/ffmpeg ]; then
+  echo "Failed to install ffmpeg, continuing without it."
+fi
+# The archives are not needed once ffmpeg is unpacked
+rm -rf node_modules/ffmpeg-for-homebridge/.build
 echo ""
 
 echo "Cleaning up..."
