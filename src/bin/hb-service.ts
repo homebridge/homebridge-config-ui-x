@@ -1185,9 +1185,14 @@ export class HomebridgeServiceHelper {
         }
       }
     } catch (e) {
-      // The saved choice is not known, so do not fall back to the default of a new install
+      // The saved options are not known, so use the safe choices and not the defaults of a new install: insecure
+      // mode off, and cached accessories kept even when their plugin is not loaded
       this.disableInsecureMode()
-      this.logger.warn(`Failed to load startup options as ${e.message}. Accessory control is off until they can be read.`)
+      if (!this.homebridgeOpts.includes('-K')) {
+        this.homebridgeOpts.push('-K')
+      }
+      this.logger.error(`Could not read the Homebridge startup options in ${this.homebridgeStartupOptionsPath}: ${e.message}`)
+      this.logger.warn('Using safe startup options: insecure mode (accessory control) is off and orphaned accessories are kept. Fix the file, then restart hb-service.')
     }
   }
 
