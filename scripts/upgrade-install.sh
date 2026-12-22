@@ -107,17 +107,13 @@ fi
 echo ""
 
 # The bundle has no ffmpeg, as it differs by platform. It is only used by the
-# camera live view, so carry on without it if it cannot be downloaded. Its
-# installer is run directly, as allowScripts in package.json makes npm skip it.
-FFMPEG_DIR="node_modules/ffmpeg-for-homebridge"
-if [ -f "$FFMPEG_DIR/install.js" ]; then
-  npm_package_version="$(node -p "require('./$FFMPEG_DIR/package.json').version")" node "$FFMPEG_DIR/install.js"
-  # The downloaded archive is not needed once it is extracted
-  rm -rf "$FFMPEG_DIR/.build"
-  if [ ! -f "$FFMPEG_DIR/ffmpeg" ]; then
-    echo "Failed to install ffmpeg, continuing without it."
-  fi
+# camera live view, so carry on without it if it cannot be downloaded.
+npm rebuild --foreground-scripts ffmpeg-for-homebridge
+if [ ! -f node_modules/ffmpeg-for-homebridge/ffmpeg ]; then
+  echo "Failed to install ffmpeg, continuing without it."
 fi
+# The downloaded archive is not needed once it is extracted
+rm -rf node_modules/ffmpeg-for-homebridge/.build
 echo ""
 
 echo "Cleaning up..."

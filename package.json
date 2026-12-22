@@ -189,7 +189,7 @@
     "@scarf/scarf": false,
     "@swc/core": true,
     "esbuild": true,
-    "ffmpeg-for-homebridge": false,
+    "ffmpeg-for-homebridge": true,
     "fsevents": true,
     "macos-smc": true,
     "osx-temperature-sensor": true
