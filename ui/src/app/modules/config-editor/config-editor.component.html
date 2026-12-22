@@ -2,6 +2,12 @@
   <div class="row">
     <div class="col text-truncate">
       <h3 class="primary-text m-0 text-truncate">{{ 'menu.config_json_editor' | translate }}</h3>
+      @if (loadedBackupTimestamp(); as timestamp) {
+        <div class="grey-text small text-truncate">
+          {{ 'config.title_backup_loaded' | translate }}: {{ timestamp | date: 'mediumDate' }}
+          {{ timestamp | date: 'shortTime' }}
+        </div>
+      }
     </div>
     <div class="col-auto text-end text-nowrap page-header-buttons">
       <!-- Only the lock shows until it is unlocked; the editing buttons then slide out of it -->

@@ -2,6 +2,12 @@
 
 All notable changes to `homebridge-config-ui-x` will be documented in this file. This project tries to adhere to [Semantic Versioning](http://semver.org/).
 
+## v5.31.1 (Pending Release)
+
+### UI Changes
+
+- feat(config-editor): show the loaded backup date and time
+
 ## v5.31.0 (2026-12-20)
 
 ### Highlights

@@ -524,13 +524,13 @@ describe('the bridge and backup modals', () => {
       expect(activeModal.dismiss).toHaveBeenCalledWith('Dismiss')
     })
 
-    it('hands the chosen backup id back to the caller', async () => {
+    it('hands the chosen backup and timestamp back to the caller', async () => {
       // The config editor is what actually applies it
       const modal = await openModal()
 
-      modal.restore('1700000000000')
+      modal.restore(backups[0])
 
-      expect(activeModal.close).toHaveBeenCalledWith('1700000000000')
+      expect(activeModal.close).toHaveBeenCalledWith(backups[0])
     })
 
     it('downloads one backup as formatted json', async () => {
