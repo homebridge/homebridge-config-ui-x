@@ -2,6 +2,21 @@
 
 All notable changes to `homebridge-config-ui-x` will be documented in this file. This project tries to adhere to [Semantic Versioning](http://semver.org/).
 
+## v5.31.1 (Pending Release)
+
+### UI Changes
+
+- fix(accessories): look up matter accessories consistently with the list (#3218)
+- fix(accessories): fix problems with the camera live view on some platforms (#3222)
+- feat(update): check for enough disk space before downloading a ui update, and say which folder is short (#3222)
+
+### Homebridge Dependencies
+
+- `@homebridge/camera-utils` @ `v4.0.0`
+- `@homebridge/hap-client` @ `v5.6.0`
+- `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
+- `@homebridge/plugin-ui-utils` @ `v2.3.1`
+
 ## v5.31.0 (2026-12-20)
 
 ### Highlights

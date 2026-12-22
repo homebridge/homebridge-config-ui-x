@@ -316,6 +316,20 @@ jobs:
         run: |
           rm -rf $(pwd)/package/lib/node_modules/homebridge-config-ui-x/node_modules/@homebridge/node-pty-prebuilt-multiarch/build
 
+      # The bundle is used on every platform, so include each one's ffmpeg archive, named as the ffmpeg-for-homebridge
+      # installer caches them. upgrade-install.sh rebuilds the package, which unpacks the matching one without a download
+      - name: Include ffmpeg for every platform v${{ needs.publish.outputs.npm_version }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd package/lib/node_modules/homebridge-config-ui-x/node_modules/ffmpeg-for-homebridge
+          version="v$(node -p "require('./package.json').version")"
+          rm -rf ffmpeg .build
+          gh release download "$version" -R homebridge/ffmpeg-for-homebridge -p 'ffmpeg-*.tar.gz' -D .build
+          for archive in .build/*; do
+            mv "$archive" ".build/$version-${archive##*/}"
+          done
+
       - name: Create Bundle v${{ needs.publish.outputs.npm_version }}
         run: |
           # Fix for https://github.com/homebridge/homebridge-apt-pkg/issues/718
