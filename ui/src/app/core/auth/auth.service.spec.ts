@@ -582,5 +582,33 @@ describe('AuthService', () => {
 
       expect(service.token).toBeNull()
     })
+
+    it('is signed out at once when the server closes its connection after a log out of all devices', async () => {
+      api.respond('post', '/auth/session', {
+        access_token: neverExpiring(),
+      })
+      const service = await create({ formAuth: true })
+      api.fail('post', '/auth/refresh', { status: 401 })
+
+      expect(await service.verifySessionAfterDisconnect()).toBe(false)
+
+      expect(service.token).toBeNull()
+      // Only this browser: the server already ended every other one
+      expect(api.callsTo('post', '/auth/logout')[0]?.body).toEqual({ scope: 'local' })
+    })
+
+    it('stays signed in when the server closed the connection for another reason', async () => {
+      api.respond('post', '/auth/session', {
+        access_token: neverExpiring(),
+      })
+      const service = await create({ formAuth: true })
+      api.respond('post', '/auth/refresh', {
+        access_token: neverExpiring(),
+      })
+
+      expect(await service.verifySessionAfterDisconnect()).toBe(true)
+
+      expect(service.token).not.toBeNull()
+    })
   })
 })

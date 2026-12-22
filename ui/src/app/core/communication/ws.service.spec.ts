@@ -42,6 +42,52 @@ describe('WsService', () => {
     service = TestBed.inject(WsService)
   })
 
+  /**
+   * The server closes a socket when the account's sessions end (log out of all devices, a new password). socket.io
+   * does not reconnect a socket the server closed, so a wall tablet set to never sign out would sit on stale data.
+   */
+  describe('when the server closes the connection', () => {
+    const settle = async () => {
+      for (let tick = 0; tick < 5; tick += 1) {
+        await Promise.resolve()
+      }
+    }
+
+    it('checks the session, and connects again when it still stands', async () => {
+      service.connectToNamespace('status')
+      const socket = sockets[0]
+
+      socket.fire('disconnect', 'io server disconnect')
+      await settle()
+
+      expect(auth.verifySessionAfterDisconnect).toHaveBeenCalledTimes(1)
+      expect((socket as any).connect).toHaveBeenCalledTimes(1)
+    })
+
+    it('stays closed when the session has ended, as the browser is signed out', async () => {
+      vi.mocked(auth.verifySessionAfterDisconnect).mockResolvedValue(false)
+      service.connectToNamespace('status')
+      const socket = sockets[0]
+
+      socket.fire('disconnect', 'io server disconnect')
+      await settle()
+
+      expect((socket as any).connect).not.toHaveBeenCalled()
+    })
+
+    it('leaves a dropped connection to socket.io, which reconnects it by itself', async () => {
+      service.connectToNamespace('status')
+      const socket = sockets[0]
+
+      socket.fire('disconnect', 'transport close')
+      socket.fire('disconnect', 'io client disconnect')
+      await settle()
+
+      expect(auth.verifySessionAfterDisconnect).not.toHaveBeenCalled()
+      expect((socket as any).connect).not.toHaveBeenCalled()
+    })
+  })
+
   describe('connecting', () => {
     it('opens the namespace with the app reconnection settings', () => {
       service.connectToNamespace('status')

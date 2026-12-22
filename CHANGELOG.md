@@ -71,6 +71,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(plugins): ask before closing a plugin's settings page with unsaved changes (#3230) (@n0rt0nthec4t)
 - fix(accessories): show the name of a matter part once when it repeats the accessory name (#3260)
 - feat(users): let a user stay signed in until they sign out or the session is revoked
+- fix(auth): sign a browser out as soon as the server ends its sessions, such as after log out of all devices
 
 ### Other Changes
 

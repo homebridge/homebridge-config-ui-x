@@ -2171,6 +2171,45 @@ describe('AuthController (e2e)', () => {
       expect(await check(token)).toBe(401)
     })
 
+    it('ends on every device, cookie included, when the user logs out of all devices', async () => {
+      await setNeverExpires(true)
+      const tablet = await login()
+      const phone = (await login()).json().access_token
+      expect(await check(tablet.json().access_token)).toBe(200)
+
+      const logout = await app.inject({
+        method: 'POST',
+        path: '/auth/logout',
+        headers: { authorization: `bearer ${phone}` },
+      })
+      expect(logout.statusCode).toBe(201)
+
+      expect(await check(tablet.json().access_token)).toBe(401)
+      // Nor can the tablet sign itself back in with its long-lived refresh cookie
+      const restored = await app.inject({
+        method: 'POST',
+        path: '/auth/session',
+        headers: { cookie: refreshCookieOf(tablet).split(';')[0] },
+      })
+      expect(restored.statusCode).toBe(401)
+    })
+
+    it('ends only that browser on a normal log out, leaving the user\'s other devices signed in', async () => {
+      await setNeverExpires(true)
+      const tablet = (await login()).json().access_token
+      const phone = (await login()).json().access_token
+
+      const logout = await app.inject({
+        method: 'POST',
+        path: '/auth/logout',
+        headers: { authorization: `bearer ${phone}` },
+        payload: { scope: 'local' },
+      })
+      expect(logout.statusCode).toBe(201)
+
+      expect(await check(tablet)).toBe(200)
+    })
+
     it('refuses a never-expiring token for a user without the option', async () => {
       const claims = resignable((await login()).json().access_token)
       const forged = jwt.sign({ ...claims, sessionNeverExpires: true }, configService.secrets.secretKey, { expiresIn: '1m' })
