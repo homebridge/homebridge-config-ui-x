@@ -6,7 +6,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 ### UI Changes
 
-- fix(accessories): look up matter accessories consistently with the list
+- fix(accessories): look up matter accessories consistently with the list (#3218)
 - fix(update): include ffmpeg for every platform in the update bundle, not only linux x64 (#3222)
 
 ### Homebridge Dependencies
