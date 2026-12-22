@@ -6,12 +6,8 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 ### UI Changes
 
+- fix(accessories): look up matter accessories consistently with the list
 - fix(update): include ffmpeg for every platform in the update bundle, not only linux x64 (#3222)
-- fix(update): allow the ffmpeg-for-homebridge install script, so npm 12 runs it in a ui update (#3222)
-
-### Other Changes
-
-- ci(release): take the bundled ffmpeg platforms from the ffmpeg release (#3222)
 
 ### Homebridge Dependencies
 
