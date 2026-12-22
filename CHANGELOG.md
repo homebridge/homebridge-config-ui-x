@@ -2,6 +2,24 @@
 
 All notable changes to `homebridge-config-ui-x` will be documented in this file. This project tries to adhere to [Semantic Versioning](http://semver.org/).
 
+## v5.31.1 (Pending Release)
+
+### UI Changes
+
+- fix(update): include ffmpeg for every platform in the update bundle, not only linux x64 (#3222)
+- fix(update): allow the ffmpeg-for-homebridge install script, so npm 12 runs it in a ui update (#3222)
+
+### Other Changes
+
+- ci(release): take the bundled ffmpeg platforms from the ffmpeg release (#3222)
+
+### Homebridge Dependencies
+
+- `@homebridge/camera-utils` @ `v4.0.0`
+- `@homebridge/hap-client` @ `v5.6.0`
+- `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
+- `@homebridge/plugin-ui-utils` @ `v2.3.1`
+
 ## v5.31.0 (2026-12-20)
 
 ### Highlights
