@@ -2,8 +2,10 @@ import { Inject, UseGuards } from '@nestjs/common'
 import { SubscribeMessage, WebSocketGateway, WsException } from '@nestjs/websockets'
 
 import { WsAdminGuard } from '../../core/auth/guards/ws-admin-guard.js'
+import { getWsUser } from '../../core/auth/guards/ws-token.js'
 import { WsGuard } from '../../core/auth/guards/ws.guard.js'
 import { devServerCorsConfig } from '../../core/cors.config.js'
+import { bridgeStatusFor } from '../../core/pairing-fields.js'
 import { PluginsService } from '../plugins/plugins.service.js'
 import { StatusService } from './status.service.js'
 
@@ -168,18 +170,18 @@ export class StatusGateway {
   }
 
   @SubscribeMessage('get-homebridge-pairing-pin')
-  async getHomebridgePairingPin() {
+  async getHomebridgePairingPin(client) {
     try {
-      return await this.statusService.getHomebridgePairingPin()
+      return bridgeStatusFor(getWsUser(client), await this.statusService.getHomebridgePairingPin())
     } catch (e) {
       return new WsException(e.message)
     }
   }
 
   @SubscribeMessage('get-homebridge-status')
-  async getHomebridgeStatus() {
+  async getHomebridgeStatus(client) {
     try {
-      return await this.statusService.getHomebridgeStatus()
+      return bridgeStatusFor(getWsUser(client), await this.statusService.getHomebridgeStatus())
     } catch (e) {
       return new WsException(e.message)
     }

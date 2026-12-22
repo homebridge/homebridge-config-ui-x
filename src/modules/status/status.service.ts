@@ -31,10 +31,12 @@ import {
   time,
 } from 'systeminformation'
 
+import { getWsUser } from '../../core/auth/guards/ws-token.js'
 import { ConfigService } from '../../core/config/config.service.js'
 import { HomebridgeIpcService } from '../../core/homebridge-ipc/homebridge-ipc.service.js'
 import { Logger } from '../../core/logger/logger.service.js'
 import { isNodeMajorSupported } from '../../core/node-version.constants.js'
+import { bridgeStatusFor } from '../../core/pairing-fields.js'
 import { RE_BETA_DATE, RE_STABLE_DATE, RE_TEST_DATE, RE_TRAILING_DATE } from '../../core/regex.constants.js'
 import { PluginsService } from '../plugins/plugins.service.js'
 import { ServerService } from '../server/server.service.js'
@@ -389,14 +391,14 @@ export class StatusService {
     // socket was reused by another component).
     let disposed = false
 
-    client.emit('homebridge-status', await this.getHomebridgeStats())
+    client.emit('homebridge-status', bridgeStatusFor(getWsUser(client), await this.getHomebridgeStats()))
 
     const homebridgeStatusChangeSub: Subscription = this.homebridgeStatusChange.subscribe(async () => {
       const stats = await this.getHomebridgeStats()
       if (disposed) {
         return
       }
-      client.emit('homebridge-status', stats)
+      client.emit('homebridge-status', bridgeStatusFor(getWsUser(client), stats))
     })
 
     // Cleanup on disconnect

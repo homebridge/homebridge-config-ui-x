@@ -2,8 +2,10 @@ import { Inject, UseGuards } from '@nestjs/common'
 import { SubscribeMessage, WebSocketGateway, WsException } from '@nestjs/websockets'
 
 import { WsAdminGuard } from '../../core/auth/guards/ws-admin-guard.js'
+import { getWsUser } from '../../core/auth/guards/ws-token.js'
 import { WsGuard } from '../../core/auth/guards/ws.guard.js'
 import { devServerCorsConfig } from '../../core/cors.config.js'
+import { bridgeStatusFor } from '../../core/pairing-fields.js'
 import { ChildBridgesService } from './child-bridges.service.js'
 
 // Class-level guard requires any authenticated user, so the read-only status
@@ -24,9 +26,10 @@ export class ChildBridgesGateway {
   ) {}
 
   @SubscribeMessage('get-homebridge-child-bridge-status')
-  async getChildBridges() {
+  async getChildBridges(client) {
     try {
-      return await this.childBridgesService.getChildBridges()
+      const user = getWsUser(client)
+      return (await this.childBridgesService.getChildBridges()).map(bridge => bridgeStatusFor(user, bridge))
     } catch (e) {
       return new WsException(e.message)
     }

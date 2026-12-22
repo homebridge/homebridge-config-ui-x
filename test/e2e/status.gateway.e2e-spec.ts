@@ -29,6 +29,17 @@ const NETWORK_TEST_TIMEOUT
     ? 60_000
     : 30_000
 
+const admin = {
+  data: {
+    user: { username: 'admin', admin: true },
+  },
+}
+const guest = {
+  data: {
+    user: { username: 'guest', admin: false },
+  },
+}
+
 describe('StatusGateway (e2e)', () => {
   let app: NestFastifyApplication
 
@@ -522,7 +533,7 @@ describe('StatusGateway (e2e)', () => {
 
   describe('Homebridge Status', () => {
     it('should return homebridge pairing pin', async () => {
-      const result = await statusGateway.getHomebridgePairingPin()
+      const result = await statusGateway.getHomebridgePairingPin(admin)
       expect(result).toHaveProperty('pin')
       expect(result).toHaveProperty('paired')
       expect(result).toHaveProperty('matter')
@@ -532,12 +543,12 @@ describe('StatusGateway (e2e)', () => {
     it('should return WsException when pairing pin fails', async () => {
       vi.spyOn(statusService, 'getHomebridgePairingPin').mockRejectedValue(new Error('pin error'))
 
-      const result = await statusGateway.getHomebridgePairingPin()
+      const result = await statusGateway.getHomebridgePairingPin(admin)
       expect((result as any).message).toBe('pin error')
     })
 
     it('should return homebridge status', async () => {
-      const result = await statusGateway.getHomebridgeStatus()
+      const result = await statusGateway.getHomebridgeStatus(admin)
       expect(result).toHaveProperty('status')
       expect(result).toHaveProperty('consolePort')
       expect(result).toHaveProperty('name')
@@ -549,13 +560,14 @@ describe('StatusGateway (e2e)', () => {
     it('should return WsException when homebridge status fails', async () => {
       vi.spyOn(statusService, 'getHomebridgeStatus').mockRejectedValue(new Error('status error'))
 
-      const result = await statusGateway.getHomebridgeStatus()
+      const result = await statusGateway.getHomebridgeStatus(admin)
       expect((result as any).message).toBe('status error')
     })
   })
 
   describe('Monitor Server Status', () => {
     it('should start watching stats and emit initial status', async () => {
+      client.data = admin.data
       await statusGateway.serverStatus(client)
 
       // watchStats is async internally - wait for it to emit
@@ -582,6 +594,48 @@ describe('StatusGateway (e2e)', () => {
       expect(client.emit).toHaveBeenCalledWith('homebridge-status', expect.objectContaining({
         status: 'up',
       }))
+    })
+
+    it('should only include the pairing fields for an admin', async () => {
+      ipcService.emit('serverStatusUpdate', {
+        status: 'ok',
+        setupUri: 'X-HM://TEST',
+        paired: false,
+        matter: {
+          enabled: true,
+          pin: '1234-567-8901',
+          setupUri: 'MT:TEST',
+          deviceCount: 2,
+        },
+      })
+
+      const forAdmin: any[] = [await statusGateway.getHomebridgePairingPin(admin), await statusGateway.getHomebridgeStatus(admin)]
+      const forGuest: any[] = [await statusGateway.getHomebridgePairingPin(guest), await statusGateway.getHomebridgeStatus(guest)]
+
+      client.data = guest.data
+      await statusGateway.serverStatus(client)
+      await new Promise(res => setTimeout(res, 100))
+      ipcService.emit('serverStatusUpdate', { status: 'ok' })
+      await new Promise(res => setTimeout(res, 100))
+      const pushed = vi.mocked(client.emit).mock.calls.filter(([event]) => event === 'homebridge-status').map(([, data]) => data)
+      expect(pushed).toHaveLength(2)
+
+      for (const data of forAdmin) {
+        expect(data).toMatchObject({
+          pin: configService.homebridgeConfig.bridge.pin,
+          setupUri: 'X-HM://TEST',
+          matter: { pin: '1234-567-8901', setupUri: 'MT:TEST' },
+        })
+      }
+      for (const data of [
+        ...forGuest,
+        ...pushed,
+      ]) {
+        expect(data).not.toHaveProperty('pin')
+        expect(data).not.toHaveProperty('setupUri')
+        expect(data.matter).toEqual({ enabled: true, deviceCount: 2 })
+      }
+      client.emit('end')
     })
 
     it('should clean up on client disconnect', async () => {

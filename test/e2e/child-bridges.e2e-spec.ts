@@ -16,6 +16,30 @@ import { ChildBridgesGateway } from '../../src/modules/child-bridges/child-bridg
 import { ChildBridgesModule } from '../../src/modules/child-bridges/child-bridges.module.js'
 import { ChildBridgesService } from '../../src/modules/child-bridges/child-bridges.service.js'
 
+const admin = {
+  data: {
+    user: { username: 'admin', admin: true },
+  },
+}
+const guest = {
+  data: {
+    user: { username: 'guest', admin: false },
+  },
+}
+
+const pairingBridge = {
+  status: 'ok',
+  username: '0E:AA:BB:CC:DD:EE',
+  name: 'Test Bridge',
+  plugin: 'test-plugin',
+  paired: false,
+  matterCommissioned: false,
+  pin: '123-45-678',
+  setupUri: 'X-HM://TEST',
+  matterPin: '1234-567-8901',
+  matterSetupUri: 'MT:TEST',
+}
+
 describe('ChildBridges (e2e)', () => {
   let app: NestFastifyApplication
 
@@ -83,21 +107,38 @@ describe('ChildBridges (e2e)', () => {
       vi.spyOn(homebridgeIpcService, 'sendMessage').mockImplementation(() => {})
       vi.spyOn(childBridgesService, 'getChildBridges').mockResolvedValue(mockMetadata as any)
 
-      const result = await childBridgesGateway.getChildBridges()
+      const result = await childBridgesGateway.getChildBridges(admin)
       expect(result).toEqual(mockMetadata)
+    })
+
+    it('should only include the pairing fields for an admin', async () => {
+      const { pin, setupUri, matterPin, matterSetupUri, ...rest } = pairingBridge
+      vi.spyOn(childBridgesService, 'getChildBridges').mockResolvedValue([pairingBridge] as any)
+
+      expect(await childBridgesGateway.getChildBridges(admin)).toEqual([
+        {
+          ...rest,
+          pin,
+          setupUri,
+          matterPin,
+          matterSetupUri,
+        },
+      ])
+      expect(await childBridgesGateway.getChildBridges(guest)).toEqual([rest])
+      expect(await childBridgesGateway.getChildBridges({})).toEqual([rest])
     })
 
     it('should return empty array when IPC times out', async () => {
       vi.spyOn(childBridgesService, 'getChildBridges').mockResolvedValue([])
 
-      const result = await childBridgesGateway.getChildBridges()
+      const result = await childBridgesGateway.getChildBridges(admin)
       expect(result).toEqual([])
     })
 
     it('should return WsException when getChildBridges throws', async () => {
       vi.spyOn(childBridgesService, 'getChildBridges').mockRejectedValue(new Error('IPC error'))
 
-      const result = await childBridgesGateway.getChildBridges()
+      const result = await childBridgesGateway.getChildBridges(admin)
       expect(result).toBeDefined()
       expect((result as any).message).toBe('IPC error')
     })
@@ -245,6 +286,29 @@ describe('ChildBridges (e2e)', () => {
       homebridgeIpcService.emit('childBridgeStatusUpdate', statusData)
 
       expect(client.emit).toHaveBeenCalledWith('child-bridge-status-update', statusData)
+    })
+
+    it('should only include the pairing fields in an update for an admin', async () => {
+      const { pin, setupUri, matterPin, matterSetupUri, ...rest } = pairingBridge
+      const adminClient: any = Object.assign(new EventEmitter(), admin)
+      const guestClient: any = Object.assign(new EventEmitter(), guest)
+      vi.spyOn(adminClient, 'emit')
+      vi.spyOn(guestClient, 'emit')
+      await childBridgesService.watchChildBridgeStatus(adminClient)
+      await childBridgesService.watchChildBridgeStatus(guestClient)
+
+      homebridgeIpcService.emit('childBridgeStatusUpdate', pairingBridge)
+
+      expect(adminClient.emit).toHaveBeenCalledWith('child-bridge-status-update', {
+        ...rest,
+        pin,
+        setupUri,
+        matterPin,
+        matterSetupUri,
+      })
+      expect(guestClient.emit).toHaveBeenCalledWith('child-bridge-status-update', rest)
+      adminClient.emit('end')
+      guestClient.emit('end')
     })
 
     it('should clean up listeners on client disconnect', async () => {
