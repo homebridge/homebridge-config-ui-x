@@ -5,7 +5,7 @@ import { WsAdminGuard } from '../../core/auth/guards/ws-admin-guard.js'
 import { getWsUser } from '../../core/auth/guards/ws-token.js'
 import { WsGuard } from '../../core/auth/guards/ws.guard.js'
 import { devServerCorsConfig } from '../../core/cors.config.js'
-import { bridgeStatusFor } from '../../core/pairing-fields.js'
+import { bridgeStatusFor, serverInfoFor } from '../../core/response-fields.js'
 import { PluginsService } from '../plugins/plugins.service.js'
 import { StatusService } from './status.service.js'
 
@@ -116,18 +116,22 @@ export class StatusGateway {
   }
 
   @SubscribeMessage('get-version-overview')
-  async getVersionOverview() {
+  async getVersionOverview(client) {
     try {
-      return await this.statusService.getVersionOverview()
+      const overview = await this.statusService.getVersionOverview()
+      return {
+        ...overview,
+        serverInfo: serverInfoFor(getWsUser(client), overview.serverInfo),
+      }
     } catch (e) {
       return new WsException(e.message)
     }
   }
 
   @SubscribeMessage('get-homebridge-server-info')
-  async getHomebridgeServerInfo() {
+  async getHomebridgeServerInfo(client) {
     try {
-      return await this.statusService.getHomebridgeServerInfo()
+      return serverInfoFor(getWsUser(client), await this.statusService.getHomebridgeServerInfo())
     } catch (e) {
       return new WsException(e.message)
     }

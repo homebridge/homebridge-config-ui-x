@@ -51,7 +51,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Return settings required to load the UI before authentication.' })
   @UseGuards(CustomGuard)
   getSettings(@Request() req: any) {
-    const settings: any = this.configService.uiSettings(req.user)
+    const settings: any = this.configService.uiSettings(Boolean(req.user), req.user?.admin === true)
     // Inline a flag the accessories page uses to gate its "no plugins" empty state,
     // so it doesn't need a separate GET /plugins call on every mount.
     //

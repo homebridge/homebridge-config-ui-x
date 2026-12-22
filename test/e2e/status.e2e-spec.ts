@@ -251,6 +251,45 @@ describe('StatusController (e2e)', () => {
     expect(Array.isArray(res.json())).toBe(true)
   })
 
+  it('GET /status/server-information leaves out the host details for a non-admin', async () => {
+    await app.get(AuthService).addUser({
+      name: 'Guest',
+      username: 'info-guest',
+      password: 'info-guest',
+      admin: false,
+    } as any)
+    const guestToken = (await app.inject({
+      method: 'POST',
+      path: '/auth/login',
+      payload: { username: 'info-guest', password: 'info-guest' },
+    })).json().access_token
+
+    const info = (await app.inject({
+      method: 'GET',
+      path: '/status/server-information',
+      headers: { authorization: `bearer ${guestToken}` },
+    })).json()
+
+    for (const key of [
+      'serviceUser',
+      'homebridgeConfigJsonPath',
+      'homebridgeStoragePath',
+      'homebridgeCustomPluginPath',
+      'homebridgePluginPath',
+    ]) {
+      expect(info).not.toHaveProperty(key)
+    }
+    expect(info.network).toEqual({})
+    expect(info.nodeVersion).toBe(process.version)
+    expect(Object.keys(info.os).sort()).toEqual([
+      'arch',
+      'codename',
+      'distro',
+      'platform',
+      'release',
+    ])
+  }, 30000)
+
   it('GET /status/homebridge/child-bridges only includes the pairing fields for an admin', async () => {
     const bridge = { username: '0E:AA:BB:CC:DD:EE', name: 'Test Bridge', status: 'ok' }
     const pairing = {

@@ -5,7 +5,7 @@ import { WsAdminGuard } from '../../core/auth/guards/ws-admin-guard.js'
 import { getWsUser } from '../../core/auth/guards/ws-token.js'
 import { WsGuard } from '../../core/auth/guards/ws.guard.js'
 import { devServerCorsConfig } from '../../core/cors.config.js'
-import { bridgeStatusFor } from '../../core/pairing-fields.js'
+import { bridgeStatusFor } from '../../core/response-fields.js'
 import { ChildBridgesService } from './child-bridges.service.js'
 
 // Class-level guard requires any authenticated user, so the read-only status

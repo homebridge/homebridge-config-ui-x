@@ -365,7 +365,7 @@ describe('StatusGateway (e2e)', () => {
     it('should return all version fields on happy path', async () => {
       mockAllForHappyPath()
 
-      const result = await statusGateway.getVersionOverview() as any
+      const result = await statusGateway.getVersionOverview(admin) as any
       expect(result.serverInfo).toEqual(mockServerInfo)
       expect(result.node).toEqual(mockNode)
       expect(result.homebridge).toEqual(mockHomebridge)
@@ -373,6 +373,30 @@ describe('StatusGateway (e2e)', () => {
       expect(result.outOfDatePlugins).toEqual(mockOutOfDatePlugins)
       expect(result.docker).toBeNull()
       expect(result.hbV2Ready).toBe(true)
+    })
+
+    it('should leave the host details out of the server info for a non-admin', async () => {
+      mockAllForHappyPath()
+      vi.spyOn(statusService, 'getHomebridgeServerInfo').mockResolvedValue({
+        ...mockServerInfo,
+        serviceUser: 'homebridge',
+        homebridgeStoragePath: '/var/lib/homebridge',
+        network: { ip4: '192.0.2.1' },
+        os: { platform: 'linux', hostname: 'pi', serial: 'abc' },
+      } as any)
+
+      const overview = await statusGateway.getVersionOverview(guest) as any
+      const info = await statusGateway.getHomebridgeServerInfo(guest) as any
+
+      expect(overview.node).toEqual(mockNode)
+      for (const serverInfo of [overview.serverInfo, info]) {
+        expect(serverInfo).not.toHaveProperty('serviceUser')
+        expect(serverInfo).not.toHaveProperty('homebridgeStoragePath')
+        expect(serverInfo.network).toEqual({})
+        expect(serverInfo.os.platform).toBe('linux')
+        expect(serverInfo.os).not.toHaveProperty('hostname')
+        expect(serverInfo.os).not.toHaveProperty('serial')
+      }
     })
 
     it('should return docker details when running in docker', async () => {
@@ -390,7 +414,7 @@ describe('StatusGateway (e2e)', () => {
       vi.spyOn(pluginsService, 'getInstalledPlugins').mockResolvedValue(mockHbV2ReadyPlugins)
       vi.spyOn(statusService, 'getDockerDetails').mockResolvedValue(mockDocker as any)
 
-      const result = await statusGateway.getVersionOverview() as any
+      const result = await statusGateway.getVersionOverview(admin) as any
       expect(result.docker).toEqual(mockDocker)
     })
 
@@ -402,7 +426,7 @@ describe('StatusGateway (e2e)', () => {
       vi.spyOn(pluginsService, 'getOutOfDatePlugins').mockRejectedValue(new Error('outdated down'))
       vi.spyOn(pluginsService, 'getInstalledPlugins').mockResolvedValue(mockHbV2ReadyPlugins)
 
-      const result = await statusGateway.getVersionOverview() as any
+      const result = await statusGateway.getVersionOverview(admin) as any
       expect(result.node).toBeNull()
       expect(result.homebridgeUi).toBeNull()
       expect(result.outOfDatePlugins).toEqual([])
@@ -429,7 +453,7 @@ describe('StatusGateway (e2e)', () => {
         },
       ] as any)
 
-      const result = await statusGateway.getVersionOverview() as any
+      const result = await statusGateway.getVersionOverview(admin) as any
       expect(result.hbV2Ready).toBe(false)
     })
 
@@ -451,21 +475,21 @@ describe('StatusGateway (e2e)', () => {
         },
       ] as any)
 
-      const result = await statusGateway.getVersionOverview() as any
+      const result = await statusGateway.getVersionOverview(admin) as any
       expect(result.hbV2Ready).toBe(true)
     })
 
     it('should return WsException when the aggregator itself throws', async () => {
       vi.spyOn(statusService, 'getVersionOverview').mockRejectedValue(new Error('overview error'))
 
-      const result = await statusGateway.getVersionOverview()
+      const result = await statusGateway.getVersionOverview(admin)
       expect((result as any).message).toBe('overview error')
     })
   })
 
   describe('Server Info', () => {
     it('should return homebridge server info', async () => {
-      const result = await statusGateway.getHomebridgeServerInfo()
+      const result = await statusGateway.getHomebridgeServerInfo(admin)
       expect(result).toHaveProperty('serviceUser')
       expect(result).toHaveProperty('homebridgeStoragePath')
       expect(result).toHaveProperty('nodeVersion')
@@ -478,7 +502,7 @@ describe('StatusGateway (e2e)', () => {
     it('should return WsException when server info fails', async () => {
       vi.spyOn(statusService, 'getHomebridgeServerInfo').mockRejectedValue(new Error('server error'))
 
-      const result = await statusGateway.getHomebridgeServerInfo()
+      const result = await statusGateway.getHomebridgeServerInfo(admin)
       expect((result as any).message).toBe('server error')
     })
 
