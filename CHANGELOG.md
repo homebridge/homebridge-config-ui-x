@@ -7,7 +7,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 ### UI Changes
 
 - fix(accessories): look up matter accessories consistently with the list (#3218)
-- fix(accessories): include ffmpeg for every platform in the update bundle, for sound and hevc video in the camera live view (#3222)
+- fix(accessories): fix problems with the camera live view on some platforms (#3222)
 
 ### Homebridge Dependencies
 
