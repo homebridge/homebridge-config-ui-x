@@ -49,7 +49,7 @@ describe('StatusGateway (e2e)', () => {
   let configService: ConfigService
   let httpService: HttpService
   let ipcService: HomebridgeIpcService
-  let client: EventEmitter
+  let client: EventEmitter & { data?: unknown }
 
   // `test/.homebridge` is also the storage path `npm run watch` runs against,
   // so the dashboard tests below write over the developer's own saved layout.
