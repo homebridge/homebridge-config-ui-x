@@ -14,6 +14,7 @@ import { of } from 'rxjs'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthModule } from '../../src/core/auth/auth.module.js'
+import { AuthService } from '../../src/core/auth/auth.service.js'
 import { HomebridgeIpcService } from '../../src/core/homebridge-ipc/homebridge-ipc.service.js'
 import { ChildBridgesService } from '../../src/modules/child-bridges/child-bridges.service.js'
 import { PluginsService } from '../../src/modules/plugins/plugins.service.js'
@@ -248,6 +249,86 @@ describe('StatusController (e2e)', () => {
 
     expect(res.statusCode).toBe(200)
     expect(Array.isArray(res.json())).toBe(true)
+  })
+
+  it('GET /status/server-information leaves out the host details for a non-admin', async () => {
+    await app.get(AuthService).addUser({
+      name: 'Guest',
+      username: 'info-guest',
+      password: 'info-guest',
+      admin: false,
+    } as any)
+    const guestToken = (await app.inject({
+      method: 'POST',
+      path: '/auth/login',
+      payload: { username: 'info-guest', password: 'info-guest' },
+    })).json().access_token
+
+    const info = (await app.inject({
+      method: 'GET',
+      path: '/status/server-information',
+      headers: { authorization: `bearer ${guestToken}` },
+    })).json()
+
+    for (const key of [
+      'serviceUser',
+      'homebridgeConfigJsonPath',
+      'homebridgeStoragePath',
+      'homebridgeCustomPluginPath',
+      'homebridgePluginPath',
+    ]) {
+      expect(info).not.toHaveProperty(key)
+    }
+    expect(info.network).toEqual({})
+    expect(info.nodeVersion).toBe(process.version)
+    expect(Object.keys(info.os).sort()).toEqual([
+      'arch',
+      'codename',
+      'distro',
+      'platform',
+      'release',
+    ])
+  }, 30000)
+
+  it('GET /status/homebridge/child-bridges only includes the pairing fields for an admin', async () => {
+    const bridge = { username: '0E:AA:BB:CC:DD:EE', name: 'Test Bridge', status: 'ok' }
+    const pairing = {
+      pin: '123-45-678',
+      setupUri: 'X-HM://TEST',
+      matterPin: '1234-567-8901',
+      matterSetupUri: 'MT:TEST',
+    }
+    vi.spyOn(app.get(ChildBridgesService), 'getChildBridges').mockResolvedValue([
+      {
+        ...bridge,
+        ...pairing,
+      },
+    ] as any)
+    await app.get(AuthService).addUser({
+      name: 'Guest',
+      username: 'status-guest',
+      password: 'status-guest',
+      admin: false,
+    } as any)
+    const guestToken = (await app.inject({
+      method: 'POST',
+      path: '/auth/login',
+      payload: { username: 'status-guest', password: 'status-guest' },
+    })).json().access_token
+
+    const get = async (auth: string) => (await app.inject({
+      method: 'GET',
+      path: '/status/homebridge/child-bridges',
+      headers: { authorization: auth },
+    })).json()
+
+    expect(await get(authorization)).toEqual([
+      {
+        ...bridge,
+        ...pairing,
+      },
+    ])
+    expect(await get(`bearer ${guestToken}`)).toEqual([bridge])
   })
 
   it('GET /status/homebridge-version', async () => {
