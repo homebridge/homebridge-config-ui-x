@@ -43,6 +43,7 @@ import { FreeBSDInstaller } from './platforms/freebsd.js'
 import { LinuxInstaller } from './platforms/linux.js'
 import { Win32Installer } from './platforms/win32.js'
 import { gracefulShutdown } from './shutdown.js'
+import { readStartupOptions } from './startup-options.js'
 
 process.title = 'hb-service'
 
@@ -1153,9 +1154,8 @@ export class HomebridgeServiceHelper {
    */
   private async loadHomebridgeStartupOptions() {
     try {
-      if (await pathExists(this.homebridgeStartupOptionsPath)) {
-        const homebridgeStartupOptions = await readJson(this.homebridgeStartupOptionsPath)
-
+      const homebridgeStartupOptions = await readStartupOptions(this.homebridgeStartupOptionsPath)
+      if (homebridgeStartupOptions) {
         // Check if debug should be enabled
         if (homebridgeStartupOptions.debugMode && !this.homebridgeOpts.includes('-D')) {
           this.homebridgeOpts.push('-D')
@@ -1167,9 +1167,8 @@ export class HomebridgeServiceHelper {
         }
 
         // Insecure mode is enabled by default, allow it to be removed if set to false
-        if (homebridgeStartupOptions.insecureMode === false && this.homebridgeOpts.includes('-I')) {
-          this.homebridgeOpts.splice(this.homebridgeOpts.findIndex(x => x === '-I'), 1)
-          process.env.UIX_INSECURE_MODE = '0'
+        if (homebridgeStartupOptions.insecureMode === false) {
+          this.disableInsecureMode()
         }
 
         // Copy any custom env vars in
@@ -1181,14 +1180,28 @@ export class HomebridgeServiceHelper {
         }
 
         // Check old docker flag for insecure mode
-        if (process.env.HOMEBRIDGE_INSECURE !== '1' && this.homebridgeOpts.includes('-I')) {
-          this.homebridgeOpts.splice(this.homebridgeOpts.findIndex(x => x === '-I'), 1)
-          process.env.UIX_INSECURE_MODE = '0'
+        if (process.env.HOMEBRIDGE_INSECURE !== '1') {
+          this.disableInsecureMode()
         }
       }
     } catch (e) {
-      this.logger.log(`Failed to load startup options as ${e.message}.`)
+      // The saved options are not known, so use the safe choices and not the defaults of a new install: insecure
+      // mode off, and cached accessories kept even when their plugin is not loaded
+      this.disableInsecureMode()
+      if (!this.homebridgeOpts.includes('-K')) {
+        this.homebridgeOpts.push('-K')
+      }
+      this.logger.error(`Could not read the Homebridge startup options in ${this.homebridgeStartupOptionsPath}: ${e.message}`)
+      this.logger.warn('Using safe startup options: insecure mode (accessory control) is off and orphaned accessories are kept. Fix the file, then restart hb-service.')
     }
+  }
+
+  /**
+   * Start Homebridge without insecure mode, which is on by default
+   */
+  private disableInsecureMode() {
+    this.homebridgeOpts = this.homebridgeOpts.filter(x => x !== '-I')
+    process.env.UIX_INSECURE_MODE = '0'
   }
 
   /**
