@@ -1543,6 +1543,31 @@ describe('the custom plugin ui', () => {
         vi.useRealTimers()
       })
 
+      it('uses the same page handshake when saving from the close prompt', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+        await post({
+          action: 'config.update',
+          pluginConfig: [
+            { name: 'Changed' },
+          ],
+        })
+
+        fixture.nativeElement.querySelector('.btn-close').click()
+        modal.lastOpened()!.ref.close('save')
+        await settle()
+        expect(questions()).toHaveLength(1)
+        expect(saves).toHaveLength(0)
+
+        await answer()
+        expect(saves).toEqual([
+          [
+            { platform: 'Example', name: 'Changed' },
+          ],
+        ])
+        expect(activeModal.close).toHaveBeenCalled()
+      })
+
       it('asks the page, and saves nothing until it answers', async () => {
         await open({ arrange: acceptSaves })
         await ready()
@@ -1921,6 +1946,95 @@ describe('the custom plugin ui', () => {
         expect(vi.getTimerCount()).toBe(0)
         expect(checks()).toHaveLength(1)
         expect(saves).toHaveLength(1)
+      })
+    })
+
+    describe('closing with unsaved settings', () => {
+      it('keeps the session on cancel and discards only on request', async () => {
+        await open()
+        await ready()
+        await post({
+          action: 'config.update',
+          pluginConfig: [
+            { name: 'Changed' },
+          ],
+        })
+
+        fixture.nativeElement.querySelector('.btn-close').click()
+        modal.lastOpened()!.ref.dismiss()
+        await settle()
+        expect(activeModal.dismiss).not.toHaveBeenCalled()
+        expect(api.lastCall('post', /session\/revoke$/)).toBeUndefined()
+        expect(component.pluginConfig[0].name).toBe('Changed')
+
+        fixture.nativeElement.querySelector('.modal-footer .btn-elegant').click()
+        modal.lastOpened()!.ref.close('discard')
+        await settle()
+        expect(activeModal.dismiss).toHaveBeenCalled()
+        expect(api.callsTo('post', /session\/revoke$/)).toHaveLength(1)
+        expect(api.callsTo('post', /config-editor\/plugin/)).toHaveLength(0)
+      })
+
+      it('respects a plugin disabling Save while the prompt is open', async () => {
+        await open()
+        await ready()
+        await post({
+          action: 'config.update',
+          pluginConfig: [
+            { name: 'Changed' },
+          ],
+        })
+        const closing = component.dismissModal()
+        await post({ action: 'button.save.disabled' })
+        modal.lastOpened()!.ref.close('save')
+        await closing
+        expect(api.callsTo('post', /config-editor\/plugin/)).toHaveLength(0)
+        expect(activeModal.dismiss).not.toHaveBeenCalled()
+        expect(activeModal.close).not.toHaveBeenCalled()
+      })
+
+      it('closes immediately after reverting an edit', async () => {
+        await open()
+        await ready()
+        await post({
+          action: 'config.update',
+          pluginConfig: [
+            { name: 'Changed' },
+          ],
+        })
+        await post({
+          action: 'config.update',
+          pluginConfig: [
+            { name: 'Example' },
+          ],
+        })
+        await component.dismissModal()
+        expect(modal.open).not.toHaveBeenCalled()
+        expect(activeModal.dismiss).toHaveBeenCalled()
+      })
+
+      it('only clears pending edits after a successful iframe save', async () => {
+        await open({
+          arrange: () => api.fail('post', /config-editor\/plugin/, new Error('disk full')),
+        })
+        await ready()
+        await post({
+          action: 'config.update',
+          pluginConfig: [
+            { name: 'Changed' },
+          ],
+        })
+        await post({ action: 'config.save', requestId: 'failed' })
+        const closing = component.dismissModal()
+        modal.lastOpened()!.ref.dismiss()
+        await closing
+        expect(activeModal.dismiss).not.toHaveBeenCalled()
+
+        api.respond('post', /config-editor\/plugin/, { config: [], affectedBridges: [] })
+        await post({ action: 'config.save', requestId: 'retry' })
+        await component.dismissModal()
+        expect(modal.open).toHaveBeenCalledTimes(1)
+        expect(activeModal.dismiss).toHaveBeenCalled()
       })
     })
 

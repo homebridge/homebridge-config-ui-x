@@ -116,3 +116,28 @@
     </div>
   </div>
 </div>
+
+<ng-template #unsavedChanges let-modal>
+  <div class="modal-header">
+    <h5 class="modal-title" id="unsaved-changes-title">{{ 'config.label_unsaved_changes' | translate }}</h5>
+  </div>
+  <div class="modal-body text-center">{{ plugin.displayName || plugin.name }}</div>
+  <div class="modal-footer justify-content-between">
+    <button type="button" class="btn btn-elegant" ngbAutofocus (click)="modal.dismiss()">
+      {{ 'form.button_cancel' | translate }}
+    </button>
+    <div class="text-end">
+      <button type="button" class="btn btn-danger" (click)="modal.close('discard')">
+        {{ 'form.button_discard' | translate }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="saveInProgress() || saveButtonDisabled()"
+        (click)="modal.close('save')"
+      >
+        {{ 'form.button_save' | translate }}
+      </button>
+    </div>
+  </div>
+</ng-template>
