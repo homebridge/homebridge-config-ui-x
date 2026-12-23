@@ -6,6 +6,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 ### UI Changes
 
+- feat(plugins): prompt before closing custom plugin settings with unsaved changes (#3227)
 - fix(accessories): look up matter accessories consistently with the list (#3218)
 - fix(accessories): fix problems with the camera live view on some platforms (#3222)
 - feat(update): check for enough disk space before downloading a ui update, and say which folder is short (#3222)
