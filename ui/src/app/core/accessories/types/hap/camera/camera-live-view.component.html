@@ -71,6 +71,9 @@
 @if (playing() && details(); as info) {
   <p class="grey-text small mt-1 mb-0 font-monospace">{{ info }}</p>
 }
+@if (playing() && talkProblem(); as problem) {
+  <p class="red-text small mt-1 mb-0" role="alert">{{ `accessories.live_view.talk_${problem}` | translate }}</p>
+}
 @if (supported()) {
   <!-- Icons only; their names are for screen readers, and show on hover with a mouse -->
   <div class="d-flex justify-content-center flex-wrap gap-2 mt-3">
@@ -88,6 +91,28 @@
     >
       <i class="fas" aria-hidden="true" [class.fa-volume-high]="unmuted()" [class.fa-volume-xmark]="!unmuted()"></i>
     </button>
+    @if (playing() && talkback()) {
+      <!-- Only for a camera with a speaker. Red while the microphone is on -->
+      <button
+        type="button"
+        class="btn m-0"
+        triggers="hover"
+        [class.btn-danger]="talking()"
+        [class.btn-elegant]="!talking()"
+        [ngbTooltip]="'accessories.live_view.talk' | translate"
+        [openDelay]="150"
+        [attr.aria-label]="'accessories.live_view.talk' | translate"
+        [attr.aria-pressed]="talking()"
+        (click)="toggleTalk()"
+      >
+        <i
+          class="fas"
+          aria-hidden="true"
+          [class.fa-microphone]="talking()"
+          [class.fa-microphone-slash]="!talking()"
+        ></i>
+      </button>
+    }
     @if (canFullscreen()) {
       <button
         type="button"

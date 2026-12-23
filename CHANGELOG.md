@@ -13,6 +13,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(plugins): Save on a plugin's custom UI keeps the value just typed.
 - feat(accessories): add outlet designs for more countries, including the us, europe and ireland
 - fix(plugins): Save on a plugin's settings keeps a value just typed into a form the UI draws.
+- feat(accessories): talk through an iOS 27 camera that has a speaker from its live view (needs HTTPS)
 
 ### Other Changes
 
