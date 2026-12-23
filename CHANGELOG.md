@@ -9,6 +9,10 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(accessories): look up matter accessories consistently with the list (#3218) (@beitoshi)
 - fix(accessories): fix problems with the camera live view on some platforms (#3222)
 
+### Other Changes
+
+- fix(hb-service): read the saved startup options more reliably (#3224)
+
 ### Homebridge Dependencies
 
 - `@homebridge/camera-utils` @ `v4.0.0`
