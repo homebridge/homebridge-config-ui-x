@@ -211,7 +211,7 @@ export class PluginsSettingsUiService {
           <script>
           window._homebridge = {
             plugin: ${JSON.stringify(pluginUi.plugin).replace(/</g, '\\u003c')},
-            serverEnv: ${JSON.stringify(this.configService.uiSettings(true)).replace(/</g, '\\u003c')},
+            serverEnv: ${JSON.stringify(this.configService.uiSettings(true, true)).replace(/</g, '\\u003c')},
           };
           </script>
           <script src="${safeOrigin}${this.configService.webRoot}/assets/plugin-ui-utils/ui.js?v=${this.configService.package.version}"></script>

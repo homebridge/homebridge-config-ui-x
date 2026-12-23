@@ -2,8 +2,10 @@ import type { ChildBridgeMetadata } from './child-bridges.interfaces.js'
 
 import { Inject, Injectable } from '@nestjs/common'
 
+import { getWsUser } from '../../core/auth/guards/ws-token.js'
 import { HomebridgeIpcService } from '../../core/homebridge-ipc/homebridge-ipc.service.js'
 import { RE_CHAR_PAIRS } from '../../core/regex.constants.js'
+import { bridgeStatusFor } from '../../core/response-fields.js'
 import { AccessoriesService } from '../accessories/accessories.service.js'
 
 @Injectable()
@@ -41,7 +43,7 @@ export class ChildBridgesService {
     this.watchedClients.add(client)
 
     const listener = (data) => {
-      client.emit('child-bridge-status-update', data)
+      client.emit('child-bridge-status-update', bridgeStatusFor(getWsUser(client), data))
     }
 
     this.homebridgeIpcService.setMaxListeners(this.homebridgeIpcService.getMaxListeners() + 1)

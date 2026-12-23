@@ -212,8 +212,9 @@ export class ConfigService {
   /**
    * Settings that are sent to the UI
    * @param {boolean} authorized - return more settings if the user is authorized
+   * @param {boolean} admin - also return the settings only the admin pages use
    */
-  public uiSettings(authorized: boolean = false) {
+  public uiSettings(authorized: boolean = false, admin: boolean = false) {
     const toReturn = {
       env: {
         canShutdownRestartHost: this.canShutdownRestartHost,
@@ -231,7 +232,6 @@ export class ConfigService {
         port: this.ui.port,
         setupWizardComplete: this.setupWizardComplete,
         scheduledBackupDisable: Boolean(this.ui.scheduledBackupDisable),
-        scheduledBackupPath: this.ui.scheduledBackupPath || this.instanceBackupPath,
         // Deliberately in the unauthenticated block: a per-instance display
         // preference (not personal data) that plugins may read without a
         // session to match the UI's temperature unit
@@ -260,7 +260,6 @@ export class ConfigService {
         enableTerminalAccess: this.enableTerminalAccess,
         restrictLogsToAdmins: this.restrictLogsToAdmins,
         enableMdnsAdvertise: Boolean(this.ui.enableMdnsAdvertise),
-        homebridgePackagePath: this.ui.homebridgePackagePath,
         nodeVersion: process.version,
         recommendChildBridges: this.recommendChildBridges,
         runningInDocker: this.runningInDocker,
@@ -270,22 +269,13 @@ export class ConfigService {
         runningInFreeBSD: this.runningInFreeBSD,
         runningOnRaspberryPi: this.runningOnRaspberryPi,
         runningOnRaspbianImage: this.runningOnRaspbianImage,
-        temp: this.ui.temp,
         log: {
           maxSize: this.ui.log?.maxSize,
           truncateSize: this.ui.log?.truncateSize,
         },
-        ssl: {
-          key: this.ui.ssl?.key,
-          cert: this.ui.ssl?.cert,
-          pfx: this.ui.ssl?.pfx,
-          hasPassphrase: Boolean(this.ui.ssl?.passphrase),
-          selfSigned: this.ui.ssl?.selfSigned,
-          selfSignedHostnames: this.ui.ssl?.selfSignedHostnames,
-        },
         accessoryControl: {
           debug: this.ui.accessoryControl?.debug,
-          instanceBlacklist: this.ui.accessoryControl?.instanceBlacklist || [],
+          ...(admin && { instanceBlacklist: this.ui.accessoryControl?.instanceBlacklist || [] }),
         },
         plugins: {
           hideUpdatesFor: this.ui.plugins?.hideUpdatesFor || [],
@@ -297,10 +287,23 @@ export class ConfigService {
         homebridgeUiUpdatePolicy: this.ui.homebridgeUiUpdatePolicy || 'all',
         scheduledRestartCron: this.ui.scheduledRestartCron || null,
         bridges: this.ui.bridges || [],
-        linux: {
-          shutdown: this.ui.linux?.shutdown,
-          restart: this.ui.linux?.restart,
-        },
+        ...(admin && {
+          scheduledBackupPath: this.ui.scheduledBackupPath || this.instanceBackupPath,
+          homebridgePackagePath: this.ui.homebridgePackagePath,
+          temp: this.ui.temp,
+          ssl: {
+            key: this.ui.ssl?.key,
+            cert: this.ui.ssl?.cert,
+            pfx: this.ui.ssl?.pfx,
+            hasPassphrase: Boolean(this.ui.ssl?.passphrase),
+            selfSigned: this.ui.ssl?.selfSigned,
+            selfSignedHostnames: this.ui.ssl?.selfSignedHostnames,
+          },
+          linux: {
+            shutdown: this.ui.linux?.shutdown,
+            restart: this.ui.linux?.restart,
+          },
+        }),
         terminal: {
           persistence: this.ui.terminal?.persistence,
           hideWarning: this.ui.terminal?.hideWarning,
@@ -311,9 +314,11 @@ export class ConfigService {
         },
       },
       menuMode: this.ui.menuMode || 'default',
-      wallpaper: this.ui.wallpaper,
-      host: this.ui.host || '',
-      proxyHost: this.ui.proxyHost || '',
+      ...(admin && {
+        wallpaper: this.ui.wallpaper,
+        host: this.ui.host || '',
+        proxyHost: this.ui.proxyHost || '',
+      }),
       webRoot: this.ui.webRoot || '',
       keepOrphans: this.hbStartupSettings?.keepOrphans || false,
     }

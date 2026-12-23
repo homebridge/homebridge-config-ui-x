@@ -8,6 +8,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 - fix(accessories): look up matter accessories consistently with the list (#3218) (@beitoshi)
 - fix(accessories): fix problems with the camera live view on some platforms (#3222)
+- fix(status): align the bridge status fields with the user's role (#3223)
 
 ### Other Changes
 

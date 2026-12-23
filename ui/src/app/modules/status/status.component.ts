@@ -455,6 +455,11 @@ export class StatusComponent implements OnInit, OnDestroy {
         return null
       }
 
+      // Hide the pairing code widgets for non-admin users
+      if (['HapQrcodeWidgetComponent', 'MatterQrcodeWidgetComponent'].includes(item.component) && !this.isAdmin) {
+        return null
+      }
+
       // Hide matter qr code if not supported
       if (item.component === 'MatterQrcodeWidgetComponent' && !this.isMatterSupported) {
         return null
