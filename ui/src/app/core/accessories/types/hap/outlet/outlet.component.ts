@@ -1,15 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core'
+import { ChangeDetectionStrategy, Component, input } from '@angular/core'
 import { TranslatePipe } from '@ngx-translate/core'
 
 import { ServiceTypeX } from '@/app/core/accessories/accessories.interfaces'
 import { isOneOf, numberValue } from '@/app/core/accessories/types/hap/hap-values'
+import { OutletHolesComponent } from '@/app/core/accessories/types/outlet-holes/outlet-holes.component'
 import { LongClickDirective } from '@/app/core/directives/long-click.directive'
-import { SettingsService } from '@/app/core/ui/settings.service'
 
 @Component({
   selector: 'app-outlet',
   imports: [
     LongClickDirective,
+    OutletHolesComponent,
     TranslatePipe,
   ],
   standalone: true,
@@ -18,12 +19,8 @@ import { SettingsService } from '@/app/core/ui/settings.service'
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OutletComponent {
-  private $settings = inject(SettingsService)
-
   public readonly service = input.required<ServiceTypeX>()
   public readonly readyForControl = input<boolean>(false)
-
-  public browserLang = this.$settings.browserLang
 
   public isOn(): boolean {
     const values = this.service().values
