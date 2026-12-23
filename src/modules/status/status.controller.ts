@@ -1,7 +1,8 @@
-import { Controller, Get, Inject, UseGuards } from '@nestjs/common'
+import { Controller, Get, Inject, Request, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger'
 
 import { JwtAuthGuard } from '../../core/auth/guards/jwt-auth.guard.js'
+import { bridgeStatusFor, serverInfoFor } from '../../core/response-fields.js'
 import { ChildBridgesService } from '../child-bridges/child-bridges.service.js'
 import { StatusService } from './status.service.js'
 
@@ -52,10 +53,11 @@ export class StatusController {
 
   @ApiOperation({
     summary: 'Return an array of the active child bridges and their status.',
+    description: 'The pairing fields are only included for an admin.',
   })
   @Get('/homebridge/child-bridges')
-  async getChildBridges() {
-    return this.childBridgesService.getChildBridges()
+  async getChildBridges(@Request() req) {
+    return (await this.childBridgesService.getChildBridges()).map(bridge => bridgeStatusFor(req.user, bridge))
   }
 
   @ApiOperation({ summary: 'Return the current Homebridge version and package information.' })
@@ -64,10 +66,13 @@ export class StatusController {
     return this.statusService.getHomebridgeVersion()
   }
 
-  @ApiOperation({ summary: 'Return general information about the host environment.' })
+  @ApiOperation({
+    summary: 'Return general information about the host environment.',
+    description: 'The paths, network and service user are only included for an admin.',
+  })
   @Get('/server-information')
-  async getHomebridgeServerInfo() {
-    return this.statusService.getHomebridgeServerInfo()
+  async getHomebridgeServerInfo(@Request() req) {
+    return serverInfoFor(req.user, await this.statusService.getHomebridgeServerInfo())
   }
 
   @ApiOperation({ summary: 'Return current Node.js version and update availability information.' })

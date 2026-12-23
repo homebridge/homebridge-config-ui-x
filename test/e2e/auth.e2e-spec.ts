@@ -918,6 +918,50 @@ describe('AuthController (e2e)', () => {
     }
   })
 
+  it('GET /auth/settings (admin page settings are only sent to an admin)', async () => {
+    await authService.addUser({
+      name: 'Settings',
+      username: 'settings-guest',
+      password: 'settings-guest',
+      admin: false,
+    } as any)
+    const settingsFor = async (username?: string) => {
+      const headers = username
+        ? { authorization: `bearer ${(await app.inject({
+            method: 'POST',
+            path: '/auth/login',
+            payload: { username, password: username },
+          })).json().access_token}` }
+        : {}
+      return (await app.inject({ method: 'GET', path: '/auth/settings', headers })).json()
+    }
+
+    const [admin, guest, anonymous] = [await settingsFor('admin'), await settingsFor('settings-guest'), await settingsFor()]
+
+    for (const key of ['scheduledBackupPath', 'ssl', 'linux']) {
+      expect(admin.env).toHaveProperty(key)
+      expect(guest.env).not.toHaveProperty(key)
+      expect(anonymous.env).not.toHaveProperty(key)
+    }
+    for (const key of ['host', 'proxyHost']) {
+      expect(admin).toHaveProperty(key)
+      expect(guest).not.toHaveProperty(key)
+      expect(anonymous).not.toHaveProperty(key)
+    }
+    expect(admin.env.accessoryControl).toHaveProperty('instanceBlacklist')
+    expect(guest.env.accessoryControl).not.toHaveProperty('instanceBlacklist')
+
+    // what the pages open to every user need is still there
+    for (const key of [
+      'enableAccessories',
+      'restrictLogsToAdmins',
+      'plugins',
+      'terminal',
+    ]) {
+      expect(guest.env).toHaveProperty(key)
+    }
+  })
+
   it('GET /auth/settings (authenticated - exposes hasInstalledPlugins)', async () => {
     const accessToken = (await app.inject({
       method: 'POST',
