@@ -13,9 +13,13 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(plugins): Save on a plugin's custom UI keeps the value just typed.
 - feat(accessories): add outlet designs for more countries, including the us, europe and ireland
 
+### Other Changes
+
+- chore(deps): dependency updates
+
 ### Homebridge Dependencies
 
-- `@homebridge/camera-utils` @ `v4.0.0`
+- `@homebridge/camera-utils` @ `v4.0.1-beta`
 - `@homebridge/hap-client` @ `v5.6.0`
 - `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
 - `@homebridge/plugin-ui-utils` @ `v2.3.1`
