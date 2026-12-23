@@ -10,6 +10,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(accessories): fix problems with the camera live view on some platforms (#3222)
 - feat(update): check for enough disk space before downloading a ui update, and say which folder is short (#3222)
 - fix(accessories): ask again soon when a camera has no snapshot for its tile yet
+- fix(plugins): Save on a plugin's custom UI keeps the value just typed.
 
 ### Homebridge Dependencies
 

@@ -24,6 +24,18 @@ import { SettingsService } from '@/app/core/ui/settings.service'
 import { ChildBridgesService } from '@/app/core/utilities/child-bridges.service'
 import { environment } from '@/environments/environment'
 
+// The event that tells a plugin's page Save was pressed, and the action every answer comes back under. The server writes the script that answers, in
+// plugins-settings-ui.service.ts, and it spells this name and the check's the same.
+const CONFIG_SAVING = 'configSaving'
+
+// The event Save asks under when it asks the page again. The script answers it, and no page is told of it...a page that writes whenever it hears that
+// Save was pressed would write again at every check, and would never go quiet.
+const CONFIG_SAVING_CHECK = 'configSaving.check'
+
+// How long Save waits for the page in all, however often it asks. A page that failed to load, or that has moved on from the document the server wrote,
+// never answers, and one that keeps asking us for something never goes quiet. The save must not wait on such a page for good.
+const CONFIG_SAVING_TIMEOUT_MS = 1000
+
 @Component({
   selector: 'app-custom-plugins',
   imports: [
@@ -85,6 +97,11 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
   private iframeLoadInProgress = false
   private schemaFormRecentlyRefreshed = false
   private assetSessionRevoked = false
+  private lastQuestionId = 0
+  // These settle the questions the plugin's page has yet to answer, each under its question's id. Each is told whether the page answered.
+  private pendingQuestions = new Map<number, (answered: boolean) => void>()
+  // How many replies the plugin's page has been sent, by us and by the plugin's own server. An event pushed to it is not one...the page asked for nothing.
+  private repliesSent = 0
   private destroyRef = inject(DestroyRef)
   public schemaFormUpdatedSubject = new Subject<unknown>()
   private schemaFormRefreshSubject = new Subject<unknown>()
@@ -154,6 +171,12 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
 
     window.removeEventListener('message', this.handleMessage)
 
+    // No answer can arrive without the listener. Save was already pressed, and the save goes ahead with what the page handed over, unless the page
+    // has turned Save off.
+    for (const settle of this.pendingQuestions.values()) {
+      settle(false)
+    }
+
     // Remove socket event listeners before ending the connection. The socket
     // is cached by WsService and outlives this modal — any listener left
     // behind would post to this instance's destroyed iframe the next time
@@ -184,6 +207,29 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
    */
   public formValidEvent(isValid: boolean): void {
     this.formValid.set(isValid)
+  }
+
+  /**
+   * The footer's Save. It asks the plugin's page before it saves, because a page hands a field's value over in a message as the field loses focus,
+   * and a tap on Save can reach us ahead of that message.
+   */
+  public async save(): Promise<void> {
+    // A second press can land before the button is drawn disabled.
+    if (this.saveInProgress()) {
+      return
+    }
+
+    this.saveInProgress.set(true)
+    await this.askPageBeforeSaving()
+
+    // A page turns Save off for a value it rejects, and a tap can reach us ahead of that message too. A press held until the message arrives finds the
+    // button disabled and saves nothing...a quick tap has to end the same way.
+    if (this.saveButtonDisabled()) {
+      this.saveInProgress.set(false)
+      return
+    }
+
+    await this.savePluginConfig(true)
   }
 
   public async savePluginConfig(exit = false): Promise<boolean> {
@@ -255,6 +301,7 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
     this.io.socket.on('response', (data) => {
       data.action = 'response'
       this.iframe?.contentWindow?.postMessage(data, environment.api.origin)
+      this.repliesSent += 1
     })
 
     this.io.socket.on('stream', (data) => {
@@ -303,6 +350,54 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * Tell the plugin's page that its config is about to be saved, and wait for it to hand over what it holds. A page's messages arrive in the order it
+   * posted them...once an answer is here, everything the page handed over ahead of it has been taken in.
+   *
+   * A reply we sent while we waited can reach the page after it has answered, and lead it to write once more: a page that reads its config before it
+   * writes does that. We check again after such a reply, and stop at the first answer with no reply sent since we asked. A reply we still owe the page
+   * at that moment, such as its cached accessories, is not waited for.
+   */
+  private async askPageBeforeSaving(): Promise<void> {
+    const page = this.iframe?.contentWindow
+    if (!page) {
+      return
+    }
+
+    const deadline = performance.now() + CONFIG_SAVING_TIMEOUT_MS
+    let event = CONFIG_SAVING
+    for (let timeLeft = CONFIG_SAVING_TIMEOUT_MS; timeLeft > 0; timeLeft = deadline - performance.now()) {
+      const repliesBefore = this.repliesSent
+      const answered = await this.askPage(page, event, timeLeft)
+      if (!answered || this.repliesSent === repliesBefore) {
+        return
+      }
+      event = CONFIG_SAVING_CHECK
+    }
+  }
+
+  /**
+   * Ask the plugin's page one question, and say whether it answered in the time given. A modal that goes while the page is being asked counts as no answer.
+   */
+  private async askPage(page: Window, event: string, timeLeft: number): Promise<boolean> {
+    this.lastQuestionId += 1
+    const requestId = this.lastQuestionId
+    const { promise, resolve } = Promise.withResolvers<boolean>()
+    const timer = setTimeout(resolve, timeLeft, false)
+    this.pendingQuestions.set(requestId, resolve)
+
+    page.postMessage({
+      action: 'stream',
+      event,
+      requestId,
+    }, environment.api.origin)
+
+    const answered = await promise
+    clearTimeout(timer)
+    this.pendingQuestions.delete(requestId)
+    return answered
+  }
+
   private handleMessage = (e: MessageEvent): void => {
     if (e.source === this.iframe?.contentWindow
       && (e.origin === environment.api.origin || e.origin === window.origin)) {
@@ -340,6 +435,10 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
         }
         case 'config.update': {
           this.handleUpdateConfig(e, e.data.pluginConfig)
+          break
+        }
+        case CONFIG_SAVING: {
+          this.pendingQuestions.get(e.data.requestId)?.(true)
           break
         }
         case 'config.schema': {
@@ -509,6 +608,7 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
       success,
       data,
     }, event.origin)
+    this.repliesSent += 1
   }
 
   private async injectDefaultStyles(event: MessageEvent): Promise<void> {
