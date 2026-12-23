@@ -1478,6 +1478,452 @@ describe('the custom plugin ui', () => {
       })
     })
 
+    /**
+     * What the footer's Save asks before it saves.
+     *
+     * A page hands a field's value over as the field loses focus. On a touch tap
+     * that message can reach this window after the tap itself, and a save made at
+     * the tap would miss it. Save asks the page and waits for the answer instead:
+     * the page's messages arrive in the order it posted them.
+     *
+     * A reply this window sends while it waits can lead the page to write once
+     * more, after its answer. Save checks again after such a reply, under an
+     * event the page is not told of, and saves on the first answer with no reply
+     * sent since it asked.
+     */
+    describe('asking the page before saving', () => {
+      /** The config each save posted to the server, copied as it was posted because the modal goes on writing to the same blocks. */
+      let saves: any[]
+
+      /** Answer every save from here on, and record what it held. */
+      function acceptSaves() {
+        api.respond('post', /config-editor\/plugin/, (call: { body?: any }) => {
+          saves.push(structuredClone(call.body))
+          return { config: call.body, affectedBridges: [] }
+        })
+      }
+
+      function saveButton() {
+        return fixture.nativeElement.querySelector('.modal-footer .btn-primary') as HTMLButtonElement
+      }
+
+      /** Press the footer's Save as it is drawn at this moment. */
+      async function pressSave() {
+        fixture.detectChanges()
+        saveButton().click()
+        await settle()
+      }
+
+      /** Every question put to the page, with the origin each was addressed to. */
+      function questions() {
+        return pluginWindow.postMessage.mock.calls.filter(([message]) => message?.event === 'configSaving')
+      }
+
+      /** Every check that followed a question, with the origin each was addressed to. */
+      function checks() {
+        return pluginWindow.postMessage.mock.calls.filter(([message]) => message?.event === 'configSaving.check')
+      }
+
+      /** The id of the question or check put to the page last. */
+      function lastAsked() {
+        return replies().filter(message => ['configSaving', 'configSaving.check'].includes(message?.event)).at(-1)?.requestId
+      }
+
+      /** Answer a question or a check the way the script around the plugin's page does. */
+      async function answer(requestId = lastAsked()) {
+        await post({ action: 'configSaving', requestId })
+      }
+
+      beforeEach(() => {
+        saves = []
+        vi.useFakeTimers()
+      })
+
+      afterEach(() => {
+        vi.useRealTimers()
+      })
+
+      it('asks the page, and saves nothing until it answers', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        await pressSave()
+
+        expect(questions()).toEqual([
+          [
+            {
+              action: 'stream',
+              event: 'configSaving',
+              requestId: expect.any(Number),
+            },
+            environment.api.origin,
+          ],
+        ])
+        expect(component.saveInProgress()).toBe(true)
+        expect(saves).toEqual([])
+
+        await answer()
+
+        expect(saves).toHaveLength(1)
+        expect(activeModal.close).toHaveBeenCalled()
+      })
+
+      it('saves what the page handed over before its answer', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        await pressSave()
+        await post({
+          action: 'config.update',
+          requestId: 'r1',
+          pluginConfig: [
+            { name: 'Typed last' },
+          ],
+        })
+        expect(saves).toEqual([])
+        await answer()
+        // The page was sent a reply to its update, and a check follows.
+        await answer()
+
+        expect(saves).toEqual([
+          [
+            { platform: 'Example', name: 'Typed last' },
+          ],
+        ])
+      })
+
+      it('checks the page again when it sent a reply while it waited, and saves nothing until the check is answered', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        await pressSave()
+        const question = questions()[0][0].requestId
+        await post({ action: 'config.get', requestId: 'r1' })
+        expect(checks()).toEqual([])
+        await answer()
+
+        expect(checks()).toEqual([
+          [
+            {
+              action: 'stream',
+              event: 'configSaving.check',
+              requestId: expect.any(Number),
+            },
+            environment.api.origin,
+          ],
+        ])
+        expect(component.saveInProgress()).toBe(true)
+        expect(saves).toEqual([])
+        // The question's own answer, sent again, is not the check's.
+        await answer(question)
+        expect(saves).toEqual([])
+
+        await answer()
+
+        expect(checks()).toHaveLength(1)
+        expect(saves).toHaveLength(1)
+        expect(activeModal.close).toHaveBeenCalled()
+      })
+
+      it('goes on checking while replies go out, and saves the last value handed over', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        // The page writes in steps, each once the one before it is answered.
+        await pressSave()
+        await post({
+          action: 'config.update',
+          requestId: 'r1',
+          pluginConfig: [
+            { name: 'First step' },
+          ],
+        })
+        await answer()
+        await post({
+          action: 'config.update',
+          requestId: 'r2',
+          pluginConfig: [
+            { name: 'Second step' },
+          ],
+        })
+        await answer()
+        expect(checks()).toHaveLength(2)
+        expect(saves).toEqual([])
+        await answer()
+
+        expect(saves).toEqual([
+          [
+            { platform: 'Example', name: 'Second step' },
+          ],
+        ])
+      })
+
+      it('tells the page that Save was pressed once, however many checks follow', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        await pressSave()
+        for (const requestId of ['r1', 'r2', 'r3']) {
+          await post({ action: 'config.get', requestId })
+          await answer()
+        }
+        await answer()
+
+        expect(saves).toHaveLength(1)
+        expect(questions()).toHaveLength(1)
+        expect(checks()).toHaveLength(3)
+      })
+
+      it('checks the page again after a reply from the plugin\'s own server', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        await pressSave()
+        io.socket.fire('response', { requestId: 'r1', data: 'hello' })
+        await answer()
+        expect(checks()).toHaveLength(1)
+        expect(saves).toEqual([])
+
+        await answer()
+        expect(saves).toHaveLength(1)
+      })
+
+      it('checks the page again after a reply that refused what the page handed over', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        await pressSave()
+        await post({ action: 'config.update', requestId: 'r1', pluginConfig: 'not a list' })
+        await answer()
+        expect(checks()).toHaveLength(1)
+        expect(saves).toEqual([])
+
+        await answer()
+        expect(saves).toHaveLength(1)
+      })
+
+      it('posts no check when it sent no reply while it waited', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        // A reply sent ahead of the question reaches the page ahead of it too, and an event pushed to the page answers nothing.
+        await post({ action: 'config.get', requestId: 'r1' })
+        await pressSave()
+        io.socket.fire('stream', { event: 'progress', data: 42 })
+        await answer()
+
+        expect(checks()).toEqual([])
+        expect(saves).toHaveLength(1)
+      })
+
+      it('saves nothing when the page has turned Save off by its answer', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        await pressSave()
+        await post({
+          action: 'config.update',
+          requestId: 'r1',
+          pluginConfig: [
+            { name: 'Rejected' },
+          ],
+        })
+        await post({ action: 'button.save.disabled' })
+        await answer()
+        // The page was sent a reply to its update, and a check follows.
+        await answer()
+
+        expect(saves).toEqual([])
+        expect(component.saveInProgress()).toBe(false)
+        expect(activeModal.close).not.toHaveBeenCalled()
+        fixture.detectChanges()
+        expect(saveButton().disabled).toBe(true)
+      })
+
+      it('saves nothing when the page turns Save off during a check', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        await pressSave()
+        await post({ action: 'config.get', requestId: 'r1' })
+        await answer()
+        expect(checks()).toHaveLength(1)
+        await post({ action: 'button.save.disabled' })
+        await answer()
+
+        expect(saves).toEqual([])
+        expect(component.saveInProgress()).toBe(false)
+      })
+
+      it('saves once when the page has turned Save off and on again by its answer', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        await pressSave()
+        await post({ action: 'button.save.disabled' })
+        await post({ action: 'button.save.enabled' })
+        await answer()
+
+        expect(saves).toHaveLength(1)
+      })
+
+      it('waits one second for a page that does not answer, and then saves', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        await pressSave()
+        await vi.advanceTimersByTimeAsync(999)
+        await settle()
+        expect(saves).toEqual([])
+
+        await vi.advanceTimersByTimeAsync(1)
+        await settle()
+        expect(saves).toHaveLength(1)
+      })
+
+      it('waits one second in all, counted from the press, when a check goes unanswered', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        await pressSave()
+        await post({ action: 'config.get', requestId: 'r1' })
+        await vi.advanceTimersByTimeAsync(600)
+        await answer()
+        expect(checks()).toHaveLength(1)
+        await vi.advanceTimersByTimeAsync(399)
+        await settle()
+        expect(saves).toEqual([])
+
+        await vi.advanceTimersByTimeAsync(1)
+        await settle()
+        expect(saves).toHaveLength(1)
+      })
+
+      it('posts no check once its second is up', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        // A window that was busy as the second ended can read an answer ahead of its own timer.
+        await pressSave()
+        await post({ action: 'config.get', requestId: 'r1' })
+        vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 1000)
+        await answer()
+
+        expect(checks()).toEqual([])
+        expect(saves).toHaveLength(1)
+      })
+
+      it('does not take a late answer to an earlier question for an answer to this one', async () => {
+        // The first question goes unanswered and its save fails, which leaves the modal open for a second press.
+        await open({
+          arrange: () => api.fail('post', /config-editor\/plugin/, new Error('disk full')),
+        })
+        await ready()
+        await pressSave()
+        const earlier = questions()[0][0].requestId
+        await vi.advanceTimersByTimeAsync(1000)
+        await settle()
+        expect(component.saveInProgress()).toBe(false)
+
+        acceptSaves()
+        await pressSave()
+        expect(questions()).toHaveLength(2)
+        await answer(earlier)
+        expect(saves).toEqual([])
+
+        await answer()
+        expect(saves).toHaveLength(1)
+      })
+
+      it('does not take an answer from another window', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+        const foreign = {
+          postMessage: vi.fn(),
+        }
+
+        await pressSave()
+        await post({ action: 'configSaving', requestId: questions()[0][0].requestId }, { source: foreign })
+        expect(saves).toEqual([])
+
+        await answer()
+        expect(saves).toHaveLength(1)
+      })
+
+      it('does nothing on a second press while the page is being asked', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        // The second press lands before the button is drawn disabled.
+        saveButton().click()
+        saveButton().click()
+        await settle()
+        expect(questions()).toHaveLength(1)
+
+        await answer()
+        await vi.advanceTimersByTimeAsync(1000)
+        await settle()
+        expect(saves).toHaveLength(1)
+      })
+
+      it('saves at once when the page has not been loaded', async () => {
+        // The frame is only given its page once the socket reports ready.
+        await open({ arrange: acceptSaves })
+
+        await pressSave()
+
+        expect(questions()).toEqual([])
+        expect(saves).toHaveLength(1)
+      })
+
+      it('asks nothing when the page itself asks for the save', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+
+        await post({ action: 'config.save', requestId: 'r1' })
+
+        expect(questions()).toEqual([])
+        expect(saves).toHaveLength(1)
+      })
+
+      it('leaves no timer behind when the modal goes while the page is being asked', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+        await pressSave()
+        // Angular's own redraw is a timer too, and a moment is enough to let it run.
+        await vi.advanceTimersByTimeAsync(100)
+        expect(vi.getTimerCount()).toBe(1)
+
+        fixture.destroy()
+        await settle()
+        await vi.advanceTimersByTimeAsync(100)
+
+        expect(vi.getTimerCount()).toBe(0)
+        // Save was pressed, and a page that is gone cannot answer.
+        expect(saves).toHaveLength(1)
+      })
+
+      it('leaves no timer behind when the modal goes during a check', async () => {
+        await open({ arrange: acceptSaves })
+        await ready()
+        await pressSave()
+        await post({ action: 'config.get', requestId: 'r1' })
+        await answer()
+        // One more reply goes out during the check, and only a page that answered is checked again after it.
+        await post({ action: 'config.get', requestId: 'r2' })
+        await vi.advanceTimersByTimeAsync(100)
+        expect(vi.getTimerCount()).toBe(1)
+
+        fixture.destroy()
+        await settle()
+        await vi.advanceTimersByTimeAsync(100)
+
+        expect(vi.getTimerCount()).toBe(0)
+        expect(checks()).toHaveLength(1)
+        expect(saves).toHaveLength(1)
+      })
+    })
+
     describe('tearing down', () => {
       it('revokes the asset session when dismissed', async () => {
         await open()

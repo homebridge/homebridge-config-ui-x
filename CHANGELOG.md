@@ -10,6 +10,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(accessories): fix problems with the camera live view on some platforms (#3222)
 - fix(status): align the bridge status fields with the user's role (#3223)
 - fix(accessories): ask again soon when a camera has no snapshot for its tile yet
+- fix(plugins): Save on a plugin's custom UI keeps the value just typed. (#3229)
 
 ### Other Changes
 
