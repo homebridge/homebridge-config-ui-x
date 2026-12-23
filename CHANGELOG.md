@@ -10,9 +10,13 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(accessories): fix problems with the camera live view on some platforms (#3222)
 - feat(update): check for enough disk space before downloading a ui update, and say which folder is short (#3222)
 
+### Other Changes
+
+- chore(deps): dependency updates
+
 ### Homebridge Dependencies
 
-- `@homebridge/camera-utils` @ `v4.0.0`
+- `@homebridge/camera-utils` @ `v4.0.1-beta`
 - `@homebridge/hap-client` @ `v5.6.0`
 - `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
 - `@homebridge/plugin-ui-utils` @ `v2.3.1`
