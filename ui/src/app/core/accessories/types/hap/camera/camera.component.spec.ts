@@ -237,7 +237,7 @@ describe('CameraComponent snapshot', () => {
       expect(api.callsTo('get', CAMERA_URL)).toHaveLength(3)
     })
 
-    it('keeps the icon and asks again after five minutes when the camera has no snapshot (204)', async () => {
+    it('shows the snapshot soon after a first reply with none (204)', async () => {
       outcome = () => null as unknown as Blob
       const el = render()
       intersect([
@@ -245,12 +245,48 @@ describe('CameraComponent snapshot', () => {
       ])
       await flush()
       expect(el.querySelector('img.accessory-snapshot')).toBeNull()
-      expect(api.callsTo('get', CAMERA_URL)).toHaveLength(1)
+      expect(el.querySelector('.accessory-svg')).not.toBeNull()
 
-      await vi.advanceTimersByTimeAsync(299_000)
-      expect(api.callsTo('get', CAMERA_URL)).toHaveLength(1)
-      await vi.advanceTimersByTimeAsync(1_000)
-      expect(api.callsTo('get', CAMERA_URL)).toHaveLength(2)
+      // The first request made the camera fetch one
+      outcome = () => new Blob(['jpeg'])
+      await vi.advanceTimersByTimeAsync(5_000)
+      fixture.detectChanges()
+      expect(el.querySelector('img.accessory-snapshot')).not.toBeNull()
+    })
+
+    it('doubles the wait for each 204 in a row, up to five minutes, and starts again after a snapshot', async () => {
+      outcome = () => null as unknown as Blob
+      render()
+      intersect([
+        { isIntersecting: true },
+      ])
+      await flush()
+
+      let calls = 1
+      for (const wait of [
+        5_000,
+        10_000,
+        20_000,
+        40_000,
+        80_000,
+        160_000,
+        300_000,
+        300_000,
+      ]) {
+        await vi.advanceTimersByTimeAsync(wait - 1)
+        expect(api.callsTo('get', CAMERA_URL)).toHaveLength(calls)
+        await vi.advanceTimersByTimeAsync(1)
+        calls += 1
+        expect(api.callsTo('get', CAMERA_URL)).toHaveLength(calls)
+      }
+
+      outcome = () => new Blob(['jpeg'])
+      await vi.advanceTimersByTimeAsync(300_000)
+      outcome = () => null as unknown as Blob
+      await vi.advanceTimersByTimeAsync(15_000)
+      calls = api.callsTo('get', CAMERA_URL).length
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(api.callsTo('get', CAMERA_URL)).toHaveLength(calls + 1)
     })
   })
 })

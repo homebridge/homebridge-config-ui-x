@@ -34,8 +34,13 @@ const SNAPSHOT_MAX_REFRESH_MS = 120_000
 const SNAPSHOT_SLOW_MS = 3_000
 /** How long to wait after a busy (503) reply when the server gives no Retry-After */
 const SNAPSHOT_BUSY_FALLBACK_MS = 60_000
-/** How long to wait before asking again when the camera has no snapshot (204); the error back-off is not changed */
-const SNAPSHOT_NONE_MS = 300_000
+/**
+ * How long to wait before asking again when the camera has no snapshot (204); the error back-off is not changed.
+ * Some cameras have none for the first request, which makes them fetch one, so the first retry is soon. Each 204 in
+ * a row doubles the wait, up to the longest, for a camera that never has one.
+ */
+const SNAPSHOT_NONE_MS = 5_000
+const SNAPSHOT_MAX_NONE_MS = 300_000
 
 /**
  * A camera or video doorbell, shown as one tile. It is built on the camera's video stream
@@ -71,6 +76,7 @@ export class CameraComponent implements OnInit, AfterViewInit {
   private refreshing = false
   private running = false
   private refreshDelay = SNAPSHOT_REFRESH_MS
+  private noneDelay = SNAPSHOT_NONE_MS
   private destroyed = false
   private observer?: IntersectionObserver
 
@@ -183,9 +189,11 @@ export class CameraComponent implements OnInit, AfterViewInit {
       }
       if (!blob || blob.size === 0) {
         // 204: the camera has no snapshot. Keep the icon and ask again later, without touching the back-off
-        delay = SNAPSHOT_NONE_MS
+        delay = this.noneDelay
+        this.noneDelay = Math.min(this.noneDelay * 2, SNAPSHOT_MAX_NONE_MS)
         return
       }
+      this.noneDelay = SNAPSHOT_NONE_MS
       this.replaceSnapshot(URL.createObjectURL(blob))
       this.refreshDelay = Date.now() - started > SNAPSHOT_SLOW_MS
         ? Math.min(this.refreshDelay * 2, SNAPSHOT_MAX_REFRESH_MS)
