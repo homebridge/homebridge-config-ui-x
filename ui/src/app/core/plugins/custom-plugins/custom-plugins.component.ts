@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, OnDestroy, OnInit, signal, viewChild, viewChildren } from '@angular/core'
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, OnDestroy, OnInit, signal, TemplateRef, viewChild, viewChildren } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
-import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
+import { NgbActiveModal, NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { Bootstrap5FrameworkModule } from '@ng-formworks/bootstrap5'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
+import { isEqual } from 'lodash-es'
 import { ToastrService } from 'ngx-toastr'
 import { merge, Observable, race, Subject, timer } from 'rxjs'
 import { debounce, debounceTime, skip } from 'rxjs/operators'
@@ -57,6 +58,7 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
   private $accessoryCache = inject(CachedAccessoriesCacheService)
   private $api = inject(ApiService)
   private $cb = inject(ChildBridgesService)
+  private $modal = inject(NgbModal)
   private $plugin = inject(ManagePluginsService)
   private $settings = inject(SettingsService)
   private $toastr = inject(ToastrService)
@@ -65,6 +67,7 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
   private modalData = inject(CUSTOM_PLUGINS_MODAL_DATA)
 
   // 2. ViewChild queries
+  private readonly unsavedChanges = viewChild.required<TemplateRef<unknown>>('unsavedChanges')
   readonly customPluginUiElementTarget = viewChild<ElementRef>('custompluginui')
   private readonly schemaForms = viewChildren(SchemaFormComponent)
 
@@ -93,6 +96,8 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
   public readonly strictValidation = signal(false)
 
   // 5. Other Properties
+  // Config updates mutate the existing blocks, including nested settings.
+  private savedConfig = structuredClone(this.pluginConfig)
   private io!: IoNamespace
   private basePath = ''
   private iframe!: HTMLIFrameElement
@@ -250,10 +255,13 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
 
     this.saveInProgress.set(true)
     try {
+      // An iframe can stage another edit while its save is in flight.
+      const submitted = structuredClone(this.pluginConfig)
       const response = await this.$api.post<ConfigSaveResponse>(
         `/config-editor/plugin/${encodeURIComponent(plugin.name)}?include=restart-info`,
-        this.pluginConfig,
+        submitted,
       )
+      this.savedConfig = submitted
       const newConfig = response.config
       this.saveInProgress.set(false)
 
@@ -283,6 +291,34 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
   }
 
   public async dismissModal(): Promise<void> {
+    if (this.saveInProgress()) {
+      return
+    }
+
+    if (!isEqual(this.pluginConfig, this.savedConfig)) {
+      const prompt = this.$modal.open(this.unsavedChanges(), {
+        ariaLabelledBy: 'unsaved-changes-title',
+        centered: true,
+      })
+      // A plugin can close its own settings while the prompt is open.
+      const unregister = this.destroyRef.onDestroy(() => prompt.dismiss())
+      const choice = await prompt.result.catch(() => undefined)
+      if (this.destroyRef.destroyed) {
+        return
+      }
+      unregister()
+      if (this.saveInProgress()) {
+        return
+      }
+      if (choice === 'save' && !this.saveButtonDisabled()) {
+        await this.save()
+        return
+      }
+      if (choice !== 'discard') {
+        return
+      }
+    }
+
     await this.revokeAssetSession()
     this.$activeModal.dismiss('Dismiss')
   }
