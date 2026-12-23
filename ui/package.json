@@ -33,7 +33,7 @@
     "@xterm/addon-web-links": "0.13.0-beta.334",
     "@xterm/xterm": "6.1.0-beta.340",
     "ajv-keywords": "5.1.0",
-    "angular-gridster2": "22.0.0",
+    "angular-gridster2": "22.1.1",
     "bootstrap": "5.3.9",
     "chart.js": "4.6.3",
     "dayjs": "1.11.23",
@@ -75,7 +75,7 @@
     "monaco-editor": "^0.58.0",
     "patch-package": "^8.0.1",
     "ts-node": "^10.9.2",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
   "overrides": {
