@@ -152,11 +152,12 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - ci: stop and remove the homebridge service at the end of the hb-service check on macos
 - refactor(plugins): remove the old fixArrays repair of lists inside lists in plugin settings
 - test(backup): copy the sample plugins in the backup spec itself, so it also passes on its own
+- chore(deps): dependency updates
 
 ### Homebridge Dependencies
 
-- `@homebridge/camera-utils` @ `v4.0.1-beta`
-- `@homebridge/hap-client` @ `v5.6.0`
+- `@homebridge/camera-utils` @ `v4.0.2-beta`
+- `@homebridge/hap-client` @ `v5.6.1-beta`
 - `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
 - `@homebridge/plugin-ui-utils` @ `v2.3.1`
 

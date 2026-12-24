@@ -96,8 +96,7 @@ export class UpdateInfoWidgetComponent implements OnInit {
       : 0)
     + (this.homebridgeUiPkg().updateAvailable
       ? 1
-      : 0),
-  )
+      : 0))
 
   /** Whether to show the updates of the system itself. On until the user turns it off, and only for those who can do something with it. */
   public readonly showSystemUpdates = computed(() =>

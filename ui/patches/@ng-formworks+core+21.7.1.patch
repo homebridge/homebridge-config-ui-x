@@ -1,34 +1,8 @@
 diff --git a/node_modules/@ng-formworks/core/fesm2022/ng-formworks-core.mjs b/node_modules/@ng-formworks/core/fesm2022/ng-formworks-core.mjs
-index 33dd350..448bd70 100644
+index b42213f..62cce44 100644
 --- a/node_modules/@ng-formworks/core/fesm2022/ng-formworks-core.mjs
 +++ b/node_modules/@ng-formworks/core/fesm2022/ng-formworks-core.mjs
-@@ -7,22 +7,29 @@ import addFormats from 'ajv-formats';
- import Ajv2019 from 'ajv/dist/2019';
- import jsonDraft6 from 'ajv/lib/refs/json-schema-draft-06.json';
- import jsonDraft7 from 'ajv/lib/refs/json-schema-draft-07.json';
--import cloneDeep from 'lodash/cloneDeep';
--import _isArray from 'lodash/isArray';
--import _template from 'lodash/template';
-+import cloneDeep from 'lodash-es/cloneDeep';
-+import _isArray from 'lodash-es/isArray';
-+import _template from 'lodash-es/template';
- import { from, Observable, forkJoin, Subject, BehaviorSubject, debounceTime, distinctUntilChanged, of, lastValueFrom } from 'rxjs';
--import { some, isNil, isEmpty as isEmpty$1, pick, isObject as isObject$1, isEqual as isEqual$2, memoize } from 'lodash';
--import isEqual$1 from 'lodash/isEqual';
-+import { some, isNil, isEmpty as isEmpty$1, pick, isObject as isObject$1, isEqual as isEqual$2, memoize } from 'lodash-es';
-+import isEqual$1 from 'lodash-es/isEqual';
- import { map, takeUntil } from 'rxjs/operators';
--import omit from 'lodash/omit';
--import filter from 'lodash/filter';
--import map$1 from 'lodash/map';
--import _isPlainObject from 'lodash/isPlainObject';
--import uniqueId from 'lodash/uniqueId';
-+import omit from 'lodash-es/omit';
-+import filter from 'lodash-es/filter';
-+import map$1 from 'lodash-es/map';
-+import _isPlainObject from 'lodash-es/isPlainObject';
-+import uniqueId from 'lodash-es/uniqueId';
- import { Eta } from 'eta/core';
+@@ -23,6 +23,26 @@ import { Eta } from 'eta/core';
  import * as i1$1 from '@angular/cdk/drag-drop';
  import { DragDropModule } from '@angular/cdk/drag-drop';
  import { HttpClient } from '@angular/common/http';
@@ -39,36 +13,38 @@ index 33dd350..448bd70 100644
 +// DEFAULTS entries are factories that return the generator function
 +// (see ajv-keywords' own: `timestamp: () => () => Date.now()`)
 +def.DEFAULTS.uuid = () => v4;
++
++// Some legacy patterns are only valid without the 'u' flag (Annex-B escapes
++// like \- outside a character class). Without this, one such pattern in a
++// schema stops the whole form from being drawn.
++function compilePattern(pattern, flags) {
++    try {
++        return new RegExp(pattern, flags);
++    }
++    catch {
++        return new RegExp(pattern);
++    }
++}
++compilePattern.code = 'new RegExp';
  
  class Framework {
      constructor() {
-@@ -3024,7 +3031,19 @@ class JsonValidators {
+@@ -3026,7 +3046,7 @@ class JsonValidators {
              let requiredPattern;
              if (typeof pattern === 'string') {
-                 requiredPattern = (wholeString) ? `^${pattern}$` : pattern;
--                regex = new RegExp(requiredPattern);
-+                try {
-+                    // Compile with the 'u' flag to match how AJV validates JSON
-+                    // Schema 'pattern' (ajv's unicodeRegExp defaults to true), so
-+                    // \p{...} unicode property escapes behave identically in this
-+                    // live field validator and the schema-level check (#2904).
-+                    regex = new RegExp(requiredPattern, 'u');
-+                }
-+                catch {
-+                    // Some legacy patterns are only valid without 'u' (Annex-B
-+                    // escapes like \- outside a character class). Keep them
-+                    // working as before.
-+                    regex = new RegExp(requiredPattern);
-+                }
+                 requiredPattern = wholeString ? `^${pattern}$` : pattern;
+-                regex = new RegExp(requiredPattern, 'u');
++                regex = compilePattern(requiredPattern, 'u');
              }
              else {
-                 requiredPattern = pattern.toString();
-@@ -7324,7 +7343,15 @@ class JsonSchemaFormService {
+                 // Add 'u' unless 'u' or 'v' (unicodeSets) is already present
+@@ -7330,7 +7350,16 @@ class JsonSchemaFormService {
          this.draggableStateSubject.next(value); // Update the draggable value
      }
      createAjvInstance(ajvOptions) {
 -        let ajvInstance = new Ajv2019(ajvOptions);
 +        let ajvInstance = new Ajv2019({
++            code: { regExp: compilePattern },
 +            ...this.ajvOptions,
 +            ...this.activeAjvOptions,
 +            ...ajvOptions
@@ -80,7 +56,7 @@ index 33dd350..448bd70 100644
          ajvInstance.addMetaSchema(jsonDraft6);
          ajvInstance.addMetaSchema(jsonDraft7);
          addFormats(ajvInstance);
-@@ -7335,6 +7362,9 @@ class JsonSchemaFormService {
+@@ -7341,6 +7370,9 @@ class JsonSchemaFormService {
          if (this.ajvRegistry[intanceName]) {
              throw new Error(`ajv instance with name:'${intanceName}' has already been registered`);
          }
@@ -90,7 +66,7 @@ index 33dd350..448bd70 100644
          const ajvInstance = this.createAjvInstance(ajvOptions);
          this.ajvRegistry[intanceName] = {
              name: intanceName,
-@@ -7365,7 +7395,8 @@ class JsonSchemaFormService {
+@@ -7371,7 +7403,8 @@ class JsonSchemaFormService {
              //validateFormats:false,
              strict: false
          };
@@ -100,7 +76,7 @@ index 33dd350..448bd70 100644
          //Being replaced by getAjvValidator()
          this.validateFormData = null; // Compiled AJV function to validate active form's schema
          this.formValues = {}; // Internal form data (may not have correct types)
-@@ -7466,9 +7497,6 @@ class JsonSchemaFormService {
+@@ -7472,9 +7505,6 @@ class JsonSchemaFormService {
          this.draggableState$ = this.draggableStateSubject.asObservable();
          this.ajvRegistry = {};
          this.setLanguage(this.language);
@@ -110,7 +86,7 @@ index 33dd350..448bd70 100644
          this.ajvRegistry['default'] = { name: 'default', ajvInstance: this.ajv, ajvValidator: null };
          // Add custom 'duration' format using a regex
          /*
-@@ -7541,6 +7569,7 @@ class JsonSchemaFormService {
+@@ -7547,6 +7577,7 @@ class JsonSchemaFormService {
          this.schemaRefLibrary = {};
          this.templateRefLibrary = {};
          this.formOptions = cloneDeep(this.defaultFormOptions);
@@ -118,7 +94,7 @@ index 33dd350..448bd70 100644
          this.ajvRegistry = {};
          this.ajvRegistry['default'] = { name: 'default', ajvInstance: this.ajv, ajvValidator: null };
          this.templateCache.clear();
-@@ -7685,6 +7714,67 @@ class JsonSchemaFormService {
+@@ -7691,6 +7722,67 @@ class JsonSchemaFormService {
              this.ajvRegistry[ajvInstanceName].ajvValidator = ajvValidator;
          }
      }
@@ -186,32 +162,26 @@ index 33dd350..448bd70 100644
      buildSchemaFromData(data, requireAllFields = false) {
          if (data) {
              return buildSchemaFromData(data, requireAllFields);
-@@ -7825,6 +7915,9 @@ class JsonSchemaFormService {
+@@ -7831,6 +7923,9 @@ class JsonSchemaFormService {
              }
          };
          const parentNode = parentCtxAsSignals.layoutNode();
-+        if (parentNode.options.buttonText) {
++        if (childNode?.type === '$ref' && parentNode.options.buttonText) {
 +            return parentNode.options.buttonText;
 +        }
          const parentValues = this.getFormControlValue(parentCtxAsSignals);
          const isArrayItem = (parentNode.type || '').slice(-5) === 'array' && isArray(parentValues);
          const text = JsonPointer.getFirst(isArrayItem && childNode.type !== '$ref'
-@@ -7890,10 +7983,10 @@ class JsonSchemaFormService {
-             const condition_nullChecks = {
-                 functionBody: condition.functionBodyRaw ||
-                     condition.functionBody
--                        .replace(/\[/g, ".[").split('.')
--                        .join("?.")
--                        .replace(/\?\?\./g, "?")
--                        .replace(/(\?)(\.\[)/g, '[')
-+                        // Add ?. before [ when preceded by letter/underscore/$ (not digits)
-+                        .replace(/([a-zA-Z_$])(\[)/g, '$1?.[')
-+                        // Add ?. before . when preceded by letter/underscore/$/] and followed by valid identifier start
+@@ -7899,7 +7994,7 @@ class JsonSchemaFormService {
+                         // Add ?. before [ when preceded by letter/underscore/$ (not digits)
+                         .replace(/([a-zA-Z_$])(\[)/g, '$1?.[')
+                         // Add ?. before . when preceded by letter/underscore/$/] and followed by valid identifier start
+-                        .replace(/([a-zA-Z_$\]])(\.)(?=[a-zA-Z_$])/g, '$1?.')
 +                        .replace(/([a-zA-Z_$\]])(\.)(?=[a-zA-Z_$\[])/g, '$1?.')
              };
              return this.evaluateFunctionBodyCondition(condition_nullChecks, dataIndex);
          }
-@@ -8217,6 +8310,9 @@ class JsonSchemaFormService {
+@@ -8233,6 +8328,9 @@ class JsonSchemaFormService {
          }
          // Create a new Angular form control from a template in templateRefLibrary
          const newFormGroup = buildFormGroup(this.templateRefLibrary[ctx.layoutNode().$ref]);
@@ -221,30 +191,19 @@ index 33dd350..448bd70 100644
          // Add the new form control to the parent formArray or formGroup
          if (ctx.layoutNode().arrayItem) {
              // Add new array item to formArray
-@@ -8268,6 +8364,9 @@ class JsonSchemaFormService {
-             const layoutArray = this.getLayoutArray(ctx);
-             layoutArray.splice(newIndex, 0, layoutArray.splice(oldIndex, 1)[0]);
+@@ -8695,7 +8793,9 @@ class CheckboxComponent {
+         if (this.controlValue === null || this.controlValue === undefined) {
+             this.controlValue = false;
+             //commented out-to test fix for https://github.com/zahmo/ng-formworks/issues/38
+-            //this.jsf.updateValue(this, this.falseValue);
++            // Plugin layouts hide and show fields with 'x === false', also for
++            // a tick box that nobody has touched yet
++            this.jsf.updateValue(this, this.falseValue);
          }
-+        // Synchronously update this.data so that condition evaluations
-+        // during the next change detection cycle use consistent data.
-+        this.data = formatFormData(this.formGroup.getRawValue(), this.dataMap, this.dataRecursiveRefMap, this.arrayMap, this.formOptions.returnEmptyFields);
-         return true;
      }
-     removeItem(ctx) {
-@@ -8288,6 +8387,11 @@ class JsonSchemaFormService {
-         }
-         // Remove layoutNode from layout
-         JsonPointer.remove(this.layout, this.getLayoutPointer(ctx));
-+        // Synchronously update this.data so that condition evaluations
-+        // during the next change detection cycle use consistent data.
-+        // Without this, the debounced valueChanges leaves this.data stale,
-+        // causing conditions that reference array indices to see wrong items.
-+        this.data = formatFormData(this.formGroup.getRawValue(), this.dataMap, this.dataRecursiveRefMap, this.arrayMap, this.formOptions.returnEmptyFields);
-         return true;
-     }
-     //TODO fix-doesnt seem to work for nested array
-@@ -8683,7 +8787,7 @@ class CheckboxComponent {
-     static { this.ɵcmp = i0.ɵɵngDeclareComponent({ minVersion: "17.0.0", version: "21.0.2", type: CheckboxComponent, isStandalone: false, selector: "checkbox-widget", inputs: { layoutNode: { classPropertyName: "layoutNode", publicName: "layoutNode", isSignal: true, isRequired: false, transformFunction: null }, layoutIndex: { classPropertyName: "layoutIndex", publicName: "layoutIndex", isSignal: true, isRequired: false, transformFunction: null }, dataIndex: { classPropertyName: "dataIndex", publicName: "dataIndex", isSignal: true, isRequired: false, transformFunction: null } }, ngImport: i0, template: `
+     updateValue(event) {
+@@ -8712,7 +8812,7 @@ class CheckboxComponent {
+     static { this.ɵcmp = i0.ɵɵngDeclareComponent({ minVersion: "17.0.0", version: "21.2.28", type: CheckboxComponent, isStandalone: false, selector: "checkbox-widget", inputs: { layoutNode: { classPropertyName: "layoutNode", publicName: "layoutNode", isSignal: true, isRequired: false, transformFunction: null }, layoutIndex: { classPropertyName: "layoutIndex", publicName: "layoutIndex", isSignal: true, isRequired: false, transformFunction: null }, dataIndex: { classPropertyName: "dataIndex", publicName: "dataIndex", isSignal: true, isRequired: false, transformFunction: null } }, ngImport: i0, template: `
      <label
        [attr.for]="'control' + layoutNode()?._id"
 -      [class]="options?.itemLabelHtmlClass || ''">
@@ -252,15 +211,15 @@ index 33dd350..448bd70 100644
        @if (boundControl) {
          <input
            [formControl]="formControl"
-@@ -8716,6 +8820,7 @@ class CheckboxComponent {
-           [style.display]="options?.notitle ? 'none' : ''"
-         [innerHTML]="options?.title"></span>
+@@ -8725,6 +8825,7 @@ class CheckboxComponent {
+           [readonly]="options?.readonly ? 'readonly' : null"
+           type="checkbox">
        }
 +      <span class="hb-uix-slider hb-uix-round"></span>
-     </label>`, isInline: true, dependencies: [{ kind: "directive", type: i1.CheckboxControlValueAccessor, selector: "input[type=checkbox][formControlName],input[type=checkbox][formControl],input[type=checkbox][ngModel]" }, { kind: "directive", type: i1.NgControlStatus, selector: "[formControlName],[ngModel],[formControl]" }, { kind: "directive", type: i1.FormControlDirective, selector: "[formControl]", inputs: ["formControl", "disabled", "ngModel"], outputs: ["ngModelChange"], exportAs: ["ngForm"] }] }); }
- }
- i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImport: i0, type: CheckboxComponent, decorators: [{
-@@ -8726,7 +8831,7 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImpor
+       @if (!boundControl) {
+         <input
+           [attr.aria-describedby]="'control' + layoutNode()?._id + 'Status'"
+@@ -8755,7 +8856,7 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.2.28", ngImpo
                      template: `
      <label
        [attr.for]="'control' + layoutNode()?._id"
@@ -269,15 +228,15 @@ index 33dd350..448bd70 100644
        @if (boundControl) {
          <input
            [formControl]="formControl"
-@@ -8759,6 +8864,7 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImpor
-           [style.display]="options?.notitle ? 'none' : ''"
-         [innerHTML]="options?.title"></span>
+@@ -8768,6 +8869,7 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.2.28", ngImpo
+           [readonly]="options?.readonly ? 'readonly' : null"
+           type="checkbox">
        }
 +      <span class="hb-uix-slider hb-uix-round"></span>
-     </label>`,
-                     standalone: false
-                 }]
-@@ -8818,9 +8924,9 @@ class CheckboxesComponent {
+       @if (!boundControl) {
+         <input
+           [attr.aria-describedby]="'control' + layoutNode()?._id + 'Status'"
+@@ -8847,9 +8949,9 @@ class CheckboxesComponent {
          @for (checkboxItem of checkboxList; track checkboxItem) {
            <label
              [attr.for]="'control' + layoutNode()?._id + '/' + checkboxItem.value"
@@ -289,7 +248,7 @@ index 33dd350..448bd70 100644
              <input type="checkbox"
                [attr.required]="options?.required"
                [checked]="checkboxItem.checked"
-@@ -8832,6 +8938,7 @@ class CheckboxesComponent {
+@@ -8861,6 +8963,7 @@ class CheckboxesComponent {
                [value]="checkboxItem.value"
                (change)="updateValue($event)">
                <span [innerHTML]="checkboxItem.name"></span>
@@ -297,7 +256,7 @@ index 33dd350..448bd70 100644
              </label>
            }
          </div>
-@@ -8844,20 +8951,21 @@ class CheckboxesComponent {
+@@ -8873,20 +8976,21 @@ class CheckboxesComponent {
              <div [class]="options?.htmlClass || ''">
                <label
                  [attr.for]="'control' + layoutNode()?._id + '/' + checkboxItem.value"
@@ -322,7 +281,7 @@ index 33dd350..448bd70 100644
                  </label>
                </div>
              }
-@@ -8883,9 +8991,9 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImpor
+@@ -8912,9 +9016,9 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.2.28", ngImpo
          @for (checkboxItem of checkboxList; track checkboxItem) {
            <label
              [attr.for]="'control' + layoutNode()?._id + '/' + checkboxItem.value"
@@ -334,7 +293,7 @@ index 33dd350..448bd70 100644
              <input type="checkbox"
                [attr.required]="options?.required"
                [checked]="checkboxItem.checked"
-@@ -8897,6 +9005,7 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImpor
+@@ -8926,6 +9030,7 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.2.28", ngImpo
                [value]="checkboxItem.value"
                (change)="updateValue($event)">
                <span [innerHTML]="checkboxItem.name"></span>
@@ -342,7 +301,7 @@ index 33dd350..448bd70 100644
              </label>
            }
          </div>
-@@ -8909,20 +9018,21 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImpor
+@@ -8938,20 +9043,21 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.2.28", ngImpo
              <div [class]="options?.htmlClass || ''">
                <label
                  [attr.for]="'control' + layoutNode()?._id + '/' + checkboxItem.value"
@@ -367,43 +326,7 @@ index 33dd350..448bd70 100644
                  </label>
                </div>
              }
-@@ -9816,7 +9926,7 @@ class RadiosComponent {
-         [class]="(options?.itemLabelHtmlClass || '') +
-           ((controlValue + '' === radioItem?.value + '') ?
-           (' ' + (options?.activeClass || '') + ' ' + (options?.style?.selected || '')) :
--          (' ' + (options?.style?.unselected || '')))">
-+          (' ' + (options?.style?.unselected || 'hb-uix-switch')))">
-             <input type="radio"
-               [attr.aria-describedby]="'control' + layoutNode()?._id + 'Status'"
-               [attr.readonly]="options?.readonly ? 'readonly' : null"
-@@ -9845,7 +9955,7 @@ class RadiosComponent {
-           [class]="(options?.itemLabelHtmlClass || '') +
-             ((controlValue + '' === radioItem?.value + '') ?
-             (' ' + (options?.activeClass || '') + ' ' + (options?.style?.selected || '')) :
--            (' ' + (options?.style?.unselected || '')))">
-+            (' ' + (options?.style?.unselected || 'hb-uix-switch')))">
-                 <input type="radio"
-                   [attr.aria-describedby]="'control' + layoutNode()?._id + 'Status'"
-                   [attr.readonly]="options?.readonly ? 'readonly' : null"
-@@ -9888,7 +9998,7 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImpor
-         [class]="(options?.itemLabelHtmlClass || '') +
-           ((controlValue + '' === radioItem?.value + '') ?
-           (' ' + (options?.activeClass || '') + ' ' + (options?.style?.selected || '')) :
--          (' ' + (options?.style?.unselected || '')))">
-+          (' ' + (options?.style?.unselected || 'hb-uix-switch')))">
-             <input type="radio"
-               [attr.aria-describedby]="'control' + layoutNode()?._id + 'Status'"
-               [attr.readonly]="options?.readonly ? 'readonly' : null"
-@@ -9917,7 +10027,7 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImpor
-           [class]="(options?.itemLabelHtmlClass || '') +
-             ((controlValue + '' === radioItem?.value + '') ?
-             (' ' + (options?.activeClass || '') + ' ' + (options?.style?.selected || '')) :
--            (' ' + (options?.style?.unselected || '')))">
-+            (' ' + (options?.style?.unselected || 'hb-uix-switch')))">
-                 <input type="radio"
-                   [attr.aria-describedby]="'control' + layoutNode()?._id + 'Status'"
-                   [attr.readonly]="options?.readonly ? 'readonly' : null"
-@@ -10366,7 +10476,7 @@ class SectionComponent {
+@@ -10426,7 +10532,7 @@ class SectionComponent {
            <div>
              @if (options?.description) {
                <p
@@ -412,7 +335,7 @@ index 33dd350..448bd70 100644
                  [class]="options?.labelHelpBlockClass || ''"
                [innerHTML]="options?.description"></p>
              }
-@@ -10390,14 +10500,14 @@ class SectionComponent {
+@@ -10450,14 +10556,14 @@ class SectionComponent {
            <div>
              @if (options?.description) {
                <p
@@ -427,9 +350,9 @@ index 33dd350..448bd70 100644
 -    }`, isInline: true, styles: [".legend{font-weight:700}.expandable>legend:before,.expandable>label:before{content:\"\\25b6\";padding-right:.3em;font-family:auto}.expanded>legend:before,.expanded>label:before{content:\"\\25bc\";padding-right:.2em}\n"], dependencies: [{ kind: "component", type: RootComponent, selector: "root-widget", inputs: ["dataIndex", "layoutIndex", "layout", "isOrderable", "isFlexItem", "memoizationEnabled"] }, { kind: "pipe", type: TextTemplatePipe, name: "textTemplate" }] }); }
 +    }`, isInline: true, styles: [".legend{font-weight:700}.expandable>legend,.expandable>label,.expanded>legend,.expanded>label{cursor:pointer;}.expandable>legend:before,.expandable>label:before{font-weight:900;font-family:'Font Awesome 7 Free';content:'\\f054';padding-right:.3em;}.expanded>legend:before,.expanded>label:before{font-weight:900;font-family:'Font Awesome 7 Free';content:'\\f078';padding-right:.2em;}\n"], dependencies: [{ kind: "component", type: RootComponent, selector: "root-widget", inputs: ["dataIndex", "layoutIndex", "layout", "isOrderable", "isFlexItem", "memoizationEnabled"] }, { kind: "pipe", type: TextTemplatePipe, name: "textTemplate" }] }); }
  }
- i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImport: i0, type: SectionComponent, decorators: [{
+ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.2.28", ngImport: i0, type: SectionComponent, decorators: [{
              type: Component,
-@@ -10447,7 +10557,7 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImpor
+@@ -10507,7 +10613,7 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.2.28", ngImpo
            <div>
              @if (options?.description) {
                <p
@@ -438,7 +361,7 @@ index 33dd350..448bd70 100644
                  [class]="options?.labelHelpBlockClass || ''"
                [innerHTML]="options?.description"></p>
              }
-@@ -10471,14 +10581,14 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImpor
+@@ -10531,14 +10637,14 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.2.28", ngImpo
            <div>
              @if (options?.description) {
                <p
@@ -455,24 +378,7 @@ index 33dd350..448bd70 100644
          }], propDecorators: { layoutNode: [{ type: i0.Input, args: [{ isSignal: true, alias: "layoutNode", required: false }] }], layoutIndex: [{ type: i0.Input, args: [{ isSignal: true, alias: "layoutIndex", required: false }] }], dataIndex: [{ type: i0.Input, args: [{ isSignal: true, alias: "dataIndex", required: false }] }] } });
  
  class SelectComponent {
-@@ -10501,6 +10611,16 @@ class SelectComponent {
-         //as either a grouped select or a flat select
-         this.selectListFlatGroup = buildTitleMap(this.options.titleMap || this.options.enumNames, this.options.enum, !!this.options.required, true);
-         this.jsf.initializeControl(this);
-+        this.valueChanges = this.formControl.valueChanges.subscribe((change) => {
-+            if (change === 'null') {
-+                this.formControl.setValue(null);
-+            }
-+        });
-+    }
-+    ngOnDestroy() {
-+        if (this.valueChanges) {
-+            this.valueChanges.unsubscribe();
-+        }
-     }
-     deselectAll() {
-         this.selectListFlatGroup.forEach(selItem => {
-@@ -12149,6 +12269,9 @@ class JsonSchemaFormComponent {
+@@ -12209,6 +12315,9 @@ class JsonSchemaFormComponent {
          if (ajvOptions) {
              this.ajvInstanceName = this.jsf.createAndRegisterAjvInstance(ajvOptions).name;
          }
@@ -482,7 +388,7 @@ index 33dd350..448bd70 100644
      }
      /**
       * 'initializeOptions' function
-@@ -12480,6 +12603,9 @@ class JsonSchemaFormComponent {
+@@ -12540,6 +12649,9 @@ class JsonSchemaFormComponent {
              // If not already initialized, initialize ajv and compile schema
              //this.jsf.compileAjvSchema();
              //moved to initializeAjv()
