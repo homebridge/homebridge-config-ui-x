@@ -14,6 +14,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(accessories): add outlet designs for more countries, including the us, europe and ireland
 - fix(plugins): Save on a plugin's settings keeps a value just typed into a form the UI draws.
 - feat(accessories): talk through a camera from its live view (#3234)
+- feat(config-editor): show the loaded backup date and time (#3219) (@mrclmrvn)
 
 ### Homebridge Dependencies
 

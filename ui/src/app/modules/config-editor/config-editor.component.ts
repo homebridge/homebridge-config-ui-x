@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common'
 import { AfterViewInit, ChangeDetectionStrategy, Component, computed, createEnvironmentInjector, effect, ElementRef, EnvironmentInjector, inject, OnDestroy, OnInit, Renderer2, signal, viewChild } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { ActivatedRoute, Router } from '@angular/router'
@@ -29,6 +30,7 @@ import { MobileDetectService } from '@/app/core/utilities/mobile-detect.service'
 import {
   AccessoryConfig,
   ChildBridgeToRestart,
+  ConfigRestoreBackup,
   HomebridgeConfig,
   PlatformConfig,
   PluginChildBridge,
@@ -63,6 +65,7 @@ function readStoredFlag(key: string): boolean {
 @Component({
   selector: 'app-config-editor',
   imports: [
+    DatePipe,
     NgbDropdown,
     NgbDropdownToggle,
     NgbDropdownMenu,
@@ -116,6 +119,7 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   public readonly previewInMonaco = computed(() => !this.isMobile() && !this.preferPlainTextEditor())
   public readonly originalConfig = signal<string>('')
+  public readonly loadedBackupTimestamp = signal<string | null>(null)
   public readonly saveInProgress = signal(false)
   public readonly isMobile = signal<boolean>(false)
   // Lets screen-reader users opt into a plain <textarea> instead of the Monaco
@@ -476,8 +480,10 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       ) {
         // Handled in validator function
       } else {
-        await this.saveConfig(config)
-        this.originalConfig.set('')
+        if (await this.saveConfig(config)) {
+          this.originalConfig.set('')
+          this.loadedBackupTimestamp.set(null)
+        }
       }
     } catch (error) {
       console.error(error)
@@ -504,20 +510,21 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     })
 
     try {
-      const backupId: string = await ref.result
+      const backup: ConfigRestoreBackup = await ref.result
       try {
+        const json = await this.$api.get(`/config-editor/backups/${backup.id}`)
         if (!this.originalConfig()) {
           this.originalConfig.set(this.homebridgeConfig())
           this.updateDiffModels()
         }
 
-        const json = await this.$api.get(`/config-editor/backups/${backupId}`)
         this.$toastr.info(
           this.$translate.instant('config.restore.confirm'),
           this.$translate.instant('config.title_backup_loaded'),
         )
 
         this.homebridgeConfig.set(JSON.stringify(json, null, 4))
+        this.loadedBackupTimestamp.set(backup.timestamp)
         this.updateDiffModels()
 
         // Update the editor
@@ -566,6 +573,7 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.homebridgeConfig.set(this.originalConfig())
     this.originalConfig.set('')
+    this.loadedBackupTimestamp.set(null)
     if (this.renderSideBySide()) {
       this.toggleSideBySide() // reset to default
     }
@@ -1800,9 +1808,11 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       // need a follow-up /status/homebridge/child-bridges call to compute
       // child-bridge restart targets.
       await this.detectSavesChangesForRestart(response.affectedBridges)
+      return true
     } catch (error) {
       console.error(error)
       this.$toastr.error(this.$translate.instant('config.failed_to_save_config'), this.$translate.instant('toast.title_error'))
+      return false
     }
   }
 
