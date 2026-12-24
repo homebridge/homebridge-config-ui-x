@@ -1,9 +1,10 @@
 import type { FakeApi, FakeIoNamespace, FakeModalService, FakeSettings, FakeToastr, FakeWs } from '@/testing'
 import type { ComponentFixture } from '@angular/core/testing'
 
-import { NO_ERRORS_SCHEMA, signal } from '@angular/core'
+import { importProvidersFrom, NO_ERRORS_SCHEMA, signal } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
+import { Bootstrap5FrameworkModule } from '@ng-formworks/bootstrap5'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { hap } from '@/app/core/accessories/filters/accessory-filter.fixture'
 import { CachedAccessoriesCacheService } from '@/app/core/caching/cached-accessories-cache.service'
+import { SchemaFormComponent } from '@/app/core/components/schema-form/schema-form.component'
 import { CUSTOM_PLUGINS_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { CustomPluginsComponent } from '@/app/core/plugins/custom-plugins/custom-plugins.component'
 import { CustomPluginsService } from '@/app/core/plugins/custom-plugins/custom-plugins.service'
@@ -1490,6 +1492,13 @@ describe('the custom plugin ui', () => {
      * more, after its answer. Save checks again after such a reply, under an
      * event the page is not told of, and saves on the first answer with no reply
      * sent since it asked.
+     *
+     * A form this window draws for the page holds an edit back until the typing
+     * pauses, and this window then holds the change it reports back from the
+     * page. Save asks the form for the edit and sends the change ahead of the
+     * question, because the page can only answer for what it has heard. A submit
+     * of a form the page made, and a save the page asks for, take a held edit as
+     * well.
      */
     describe('asking the page before saving', () => {
       /** The config each save posted to the server, copied as it was posted because the modal goes on writing to the same blocks. */
@@ -1532,6 +1541,152 @@ describe('the custom plugin ui', () => {
       /** Answer a question or a check the way the script around the plugin's page does. */
       async function answer(requestId = lastAsked()) {
         await post({ action: 'configSaving', requestId })
+      }
+
+      /**
+       * The forms this window draws for the page: the message that puts each up, how long it holds a change back, how it reports what it holds, and the
+       * change the page then hears of.
+       */
+      const forms = [
+        {
+          form: 'a form the page made',
+          show: {
+            action: 'form.create',
+            formId: 'pairing',
+            schema: { type: 'object' },
+            data: { code: '' },
+          },
+          pause: 100,
+          report: () => component.formUpdatedSubject.next({ code: '1234' }),
+          change: {
+            action: 'stream',
+            event: 'pairing',
+            data: {
+              formEvent: 'change',
+              formData: { code: '1234' },
+            },
+          },
+        },
+        {
+          form: 'the generated form',
+          show: { action: 'schema.show' },
+          pause: 250,
+          report: () => component.schemaFormUpdatedSubject.next({}),
+          change: {
+            action: 'stream',
+            event: 'configChanged',
+            data: [
+              { platform: 'Example', name: 'Example' },
+            ],
+          },
+        },
+      ]
+
+      /**
+       * The same forms with the real `@ng-formworks/core` in them, which waits for a pause in the typing before it reports an edit: the message that puts
+       * each up, the change the page hears of once its field is typed in, and the config a save then posts. The page writes nothing here, and typing into
+       * the form it made leaves the config as it was.
+       */
+      const realForms = [
+        {
+          form: 'a form the page made',
+          show: {
+            action: 'form.create',
+            formId: 'pairing',
+            schema: {
+              schema: {
+                type: 'object',
+                properties: {
+                  code: { type: 'string' },
+                },
+              },
+            },
+            data: { code: '' },
+          },
+          change: {
+            action: 'stream',
+            event: 'pairing',
+            data: {
+              formEvent: 'change',
+              formData: { code: 'Typed last' },
+            },
+          },
+          saved: { platform: 'Example', name: 'Example' },
+        },
+        {
+          form: 'the generated form',
+          show: { action: 'schema.show' },
+          change: {
+            action: 'stream',
+            event: 'configChanged',
+            data: [
+              { name: 'Typed last' },
+            ],
+          },
+          saved: { name: 'Typed last' },
+        },
+      ]
+
+      /** The question Save puts to the page, under whichever id it carries. */
+      const question = {
+        action: 'stream',
+        event: 'configSaving',
+        requestId: expect.any(Number),
+      }
+
+      /** Open the window with the real form component in it, send the messages that put a form up, and let the reports of its drawing go by. */
+      async function drawForReal(...messages: Record<string, unknown>[]) {
+        await open({
+          schema: makeSchema({
+            singular: true,
+            schema: {
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+              },
+            },
+          }),
+          arrange: () => {
+            acceptSaves()
+            TestBed.configureTestingModule({
+              providers: [
+                importProvidersFrom(Bootstrap5FrameworkModule),
+              ],
+            })
+            TestBed.overrideComponent(CustomPluginsComponent, {
+              add: {
+                imports: [SchemaFormComponent],
+              },
+            })
+          },
+        })
+        await ready()
+        // The generated form is only drawn once the page has given its height.
+        await post({ action: 'scrollHeight', scrollHeight: 100 })
+        for (const message of messages) {
+          // A message arrives as a copy, and a form writes into the data it was given.
+          await post(structuredClone(message))
+        }
+        fixture.detectChanges()
+        await vi.advanceTimersByTimeAsync(500)
+        pluginWindow.postMessage.mockClear()
+      }
+
+      /** Type into a form's field the way a browser reports it. */
+      function typeInto(selector: string) {
+        const field = fixture.nativeElement.querySelector(selector) as HTMLInputElement
+        field.value = 'Typed last'
+        field.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+
+      /** Put a form up, and let the report it makes as it is drawn go by. That one is no edit, and the page never hears of it. */
+      async function draw({ show, pause, report }: typeof forms[number]) {
+        await open({ arrange: acceptSaves })
+        await ready()
+        await post(show)
+        report()
+        await vi.advanceTimersByTimeAsync(pause)
+        pluginWindow.postMessage.mockClear()
       }
 
       beforeEach(() => {
@@ -1884,6 +2039,214 @@ describe('the custom plugin ui', () => {
 
         expect(questions()).toEqual([])
         expect(saves).toHaveLength(1)
+      })
+
+      it.each(forms)('sends the page a change held by $form, then asks the question', async (form) => {
+        await draw(form)
+
+        form.report()
+        await vi.advanceTimersByTimeAsync(form.pause - 1)
+        expect(replies()).toEqual([])
+        await pressSave()
+
+        expect(pluginWindow.postMessage.mock.calls).toEqual([
+          [form.change, environment.api.origin],
+          [
+            {
+              action: 'stream',
+              event: 'configSaving',
+              requestId: expect.any(Number),
+            },
+            environment.api.origin,
+          ],
+        ])
+        await answer()
+        expect(saves).toHaveLength(1)
+      })
+
+      it.each(forms)('asks the question alone when $form holds no change', async (form) => {
+        await draw(form)
+
+        // The change goes out as its pause ends, and none is left to send.
+        form.report()
+        await vi.advanceTimersByTimeAsync(form.pause)
+        expect(replies()).toEqual([form.change])
+        pluginWindow.postMessage.mockClear()
+        await pressSave()
+
+        expect(replies().map(message => message.event)).toEqual(['configSaving'])
+      })
+
+      it.each(forms)('sends the page a change held by $form once, though its pause ends after the press', async (form) => {
+        await draw(form)
+
+        form.report()
+        await pressSave()
+        await vi.advanceTimersByTimeAsync(form.pause * 2)
+        await settle()
+
+        expect(replies().map(message => message.event)).toEqual([form.change.event, 'configSaving'])
+      })
+
+      it.each(realForms)('asks $form for an edit it has yet to report, and sends it once, ahead of the question', async ({ show, change, saved }) => {
+        await drawForReal(show)
+
+        typeInto('app-schema-form input')
+        // One millisecond short of the wait's end.
+        await vi.advanceTimersByTimeAsync(49)
+        expect(replies()).toEqual([])
+        await pressSave()
+
+        const asked = [change, question]
+        expect(replies()).toEqual(asked)
+        await answer()
+        expect(saves).toEqual([
+          [saved],
+        ])
+        // ng-formworks reports the edit in its own time, and the page has heard of it already.
+        await vi.advanceTimersByTimeAsync(500)
+        expect(replies()).toEqual(asked)
+      })
+
+      it('asks every form when more than one is up', async () => {
+        const [made, generated] = realForms
+        // A form that takes another's place waits a moment for it to go, and a page can ask for the generated form inside that moment.
+        await drawForReal(made.show, made.show, generated.show)
+
+        typeInto('app-schema-form input[name="name"]')
+        typeInto('app-schema-form input[name="code"]')
+        await pressSave()
+
+        expect(replies()).toEqual([generated.change, made.change, question])
+      })
+
+      it.each([
+        { holder: 'the form', wait: 49 },
+        { holder: 'this window', wait: 149 },
+      ])('sends the page the change $holder still holds as a form is submitted, once and ahead of the submit', async ({ wait }) => {
+        const [made] = realForms
+        await drawForReal({ ...made.show, submitButton: 'Pair' })
+
+        typeInto('app-schema-form input')
+        // One millisecond short of the end of what holds it: the form reports the edit after 50, and this window sends the change on after 100 more.
+        await vi.advanceTimersByTimeAsync(wait)
+        expect(replies()).toEqual([])
+        fixture.nativeElement.querySelector('.custom-form-action-buttons .btn-primary').click()
+
+        const heard = [
+          made.change,
+          {
+            action: 'stream',
+            event: 'pairing',
+            data: {
+              formEvent: 'submit',
+              formData: { code: 'Typed last' },
+            },
+          },
+        ]
+        expect(replies()).toEqual(heard)
+        // Nothing of it is left to arrive later.
+        await vi.advanceTimersByTimeAsync(500)
+        expect(replies()).toEqual(heard)
+      })
+
+      it('asks the form for nothing when it is canceled, and leaves its change to arrive in its own time', async () => {
+        const [made] = realForms
+        await drawForReal({ ...made.show, cancelButton: 'Back' })
+
+        typeInto('app-schema-form input')
+        await vi.advanceTimersByTimeAsync(49)
+        fixture.nativeElement.querySelector('.custom-form-action-buttons .btn-elegant').click()
+
+        expect(replies()).toEqual([
+          {
+            action: 'stream',
+            event: 'pairing',
+            data: {
+              formEvent: 'cancel',
+              formData: {},
+            },
+          },
+        ])
+        pluginWindow.postMessage.mockClear()
+        await vi.advanceTimersByTimeAsync(500)
+        expect(replies()).toEqual([made.change])
+      })
+
+      it('saves an edit the generated form has yet to report when the page asks for the save, and asks the page nothing', async () => {
+        const [, generated] = realForms
+        await drawForReal(generated.show)
+
+        typeInto('app-schema-form input')
+        await vi.advanceTimersByTimeAsync(49)
+        await post({ action: 'config.save', requestId: 'r1' })
+
+        expect(saves).toEqual([
+          [generated.saved],
+        ])
+        // The page is answered, and hears of the change in its own time.
+        await vi.advanceTimersByTimeAsync(500)
+        expect(replies()).toEqual([
+          {
+            action: 'response',
+            requestId: 'r1',
+            success: true,
+            data: [generated.saved],
+          },
+          generated.change,
+        ])
+      })
+
+      it('saves what the page wrote whole when the page asks for the save straight after', async () => {
+        const [, generated] = realForms
+        await drawForReal(generated.show)
+
+        // The spinner has the window drawn again, and the generated form takes in what the page wrote. Its schema names no such list.
+        await post({ action: 'spinner.show' })
+        await post({
+          action: 'config.update',
+          requestId: 'r1',
+          pluginConfig: [
+            {
+              name: 'Written',
+              devices: ['Lamp'],
+            },
+          ],
+        })
+        await vi.advanceTimersByTimeAsync(40)
+        await post({ action: 'config.save', requestId: 'r2' })
+
+        expect(saves).toEqual([
+          [
+            {
+              platform: 'Example',
+              name: 'Written',
+              devices: ['Lamp'],
+            },
+          ],
+        ])
+      })
+
+      it('saves when a form the page made has no control to draw', async () => {
+        // ng-formworks throws as it starts to draw a schema with no property. The form is left empty, and the rest of the window as it was.
+        await drawForReal({
+          action: 'form.create',
+          formId: 'pairing',
+          schema: {
+            schema: { type: 'object' },
+          },
+          data: { code: 'Kept' },
+        }).catch(() => {})
+        expect(fixture.nativeElement.querySelector('app-schema-form')).not.toBeNull()
+        expect(fixture.nativeElement.querySelector('app-schema-form input')).toBeNull()
+        pluginWindow.postMessage.mockClear()
+
+        await pressSave()
+        expect(replies()).toEqual([question])
+        await answer()
+
+        expect(saves).toHaveLength(1)
+        expect(component.formData()).toEqual({ code: 'Kept' })
       })
 
       it('leaves no timer behind when the modal goes while the page is being asked', async () => {
