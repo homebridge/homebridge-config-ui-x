@@ -93,13 +93,11 @@ export class UpdateInfoWidgetComponent implements OnInit {
       : 0)
     + (this.homebridgeUiPkg().updateAvailable
       ? 1
-      : 0),
-  )
+      : 0))
 
   /** Whether to show the Docker image or apt package around the versions that come with it. Off until the user turns it on. */
   public readonly showPackage = computed(() =>
-    Boolean((this.runningInDocker || this.runningInAptPackage) && this.widget().showPackage),
-  )
+    Boolean((this.runningInDocker || this.runningInAptPackage) && this.widget().showPackage))
 
   // Other properties
   private io!: IoNamespace

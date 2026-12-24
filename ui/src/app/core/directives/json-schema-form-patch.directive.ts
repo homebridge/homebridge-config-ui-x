@@ -339,7 +339,7 @@ export class JsonSchemaFormPatchDirective implements AfterViewInit, OnDestroy {
       }
     }
 
-    return (fieldset.querySelector(':scope .collapse') as HTMLElement | null)
+    return fieldset.querySelector(':scope .collapse') as HTMLElement | null
   }
 
   private getExpandedState(fieldset: HTMLElement, collapseBody: HTMLElement | null, realToggle: HTMLElement | null) {

@@ -544,8 +544,7 @@ export class AccessoriesService {
           return
         }
         this.logger.error(`Failed to refresh characteristics for service ${service.uniqueId}: ${error.message}`)
-      }),
-    )).catch((error) => {
+      }))).catch((error) => {
       this.logger.warn(`Failed to refresh characteristics: ${error.message}`)
     })
   }
