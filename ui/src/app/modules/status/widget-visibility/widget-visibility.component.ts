@@ -216,8 +216,7 @@ export class WidgetVisibilityComponent implements OnInit {
     const current = this.availableWidgets()
     return current.every((w, i) =>
       w.showOnDesktop === this.originalState[i].showOnDesktop
-      && w.showOnMobile === this.originalState[i].showOnMobile,
-    )
+      && w.showOnMobile === this.originalState[i].showOnMobile)
   })
 
   public saveModal(): void {

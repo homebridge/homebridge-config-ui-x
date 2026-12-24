@@ -23,10 +23,10 @@ import { toPlainLogText } from '@/app/core/utilities/log-render'
  * null while a filter is set, since a filter reads only whole lines. An append is `live` once the server has sent the
  * tail of the log it opens the connection with, so its lines are new to the log.
  */
-export type LogUpdate
-  = | { readonly kind: 'append', readonly lines: readonly LogLine[], readonly live: boolean, readonly tail: string | null }
-    | { readonly kind: 'notice', readonly text: string }
-    | { readonly kind: 'redraw', readonly lines: readonly LogLine[], readonly tail: string | null }
+export type LogUpdate =
+  | { readonly kind: 'append', readonly lines: readonly LogLine[], readonly live: boolean, readonly tail: string | null }
+  | { readonly kind: 'notice', readonly text: string }
+  | { readonly kind: 'redraw', readonly lines: readonly LogLine[], readonly tail: string | null }
 
 /**
  * The most lines kept. The bound keeps a log page that is left open from growing without end, and a filter still finds

@@ -200,8 +200,7 @@ export class SidebarComponent implements OnInit, OnDestroy {
           title: this.$translate.instant('rpi.throttled.undervoltage_title'),
           message: this.$translate.instant(this.rPiCurrentlyUnderVoltage()
             ? 'rpi.throttled.currently_message'
-            : 'rpi.throttled.previously_message',
-          ),
+            : 'rpi.throttled.previously_message'),
           ctaButtonLabel: this.$translate.instant('form.button_more_info'),
           faIconClass: 'fas fa-bolt yellow-text',
           ctaButtonLink: 'https://pimylifeup.com/raspberry-pi-low-voltage-warning',

@@ -55,11 +55,12 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - chore: only warn about a missing icon in the build when font awesome does not have it
 - fix(hb-service): on synology, always point update-node to package center, without a version
 - fix(hb-service): rebuild the plugins in the storage folder too with `rebuild --all`
+- chore(deps): dependency updates
 
 ### Homebridge Dependencies
 
-- `@homebridge/camera-utils` @ `v4.0.1-beta`
-- `@homebridge/hap-client` @ `v5.6.0`
+- `@homebridge/camera-utils` @ `v4.0.2-beta`
+- `@homebridge/hap-client` @ `v5.6.1-beta`
 - `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
 - `@homebridge/plugin-ui-utils` @ `v2.3.1`
 

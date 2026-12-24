@@ -1861,8 +1861,7 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     const originalUsername = original._bridge?.username?.toUpperCase()
     if (originalUsername) {
       const byUsername = updated.findIndex((entry, index) =>
-        !claimed.has(index) && entry._bridge?.username?.toUpperCase() === originalUsername,
-      )
+        !claimed.has(index) && entry._bridge?.username?.toUpperCase() === originalUsername)
       if (byUsername !== -1) {
         claimed.add(byUsername)
         return updated[byUsername]
@@ -1871,16 +1870,14 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const originalType = original[typeKey]
     const byTypeAndName = updated.findIndex((entry, index) =>
-      !claimed.has(index) && entry[typeKey] === originalType && entry.name === original.name,
-    )
+      !claimed.has(index) && entry[typeKey] === originalType && entry.name === original.name)
     if (byTypeAndName !== -1) {
       claimed.add(byTypeAndName)
       return updated[byTypeAndName]
     }
 
     const byType = updated.findIndex((entry, index) =>
-      !claimed.has(index) && entry[typeKey] === originalType,
-    )
+      !claimed.has(index) && entry[typeKey] === originalType)
     if (byType !== -1) {
       claimed.add(byType)
       return updated[byType]

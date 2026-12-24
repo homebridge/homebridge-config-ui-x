@@ -67,15 +67,15 @@ export interface BridgeHapConfig {
 /**
  * Represents a Matter event from the IPC service
  */
-export type MatterEvent
-  = | { type: 'accessoriesData', correlationId?: string, data: MatterAccessoriesResponse }
-    | { type: 'accessoryUpdate', correlationId?: string, data: MatterStateUpdate }
-    | { type: 'accessoryAdded', correlationId?: string, data: MatterAccessoryInfo }
-    | { type: 'accessoryRemoved', correlationId?: string, data: MatterAccessoryInfo }
-    | { type: 'accessoryControlResponse', correlationId?: string, data: MatterControlResponse }
-    | { type: 'accessoryInfoData', correlationId?: string, data: MatterAccessoryInfo }
-    | { type: 'monitoringStarted', correlationId?: string, data: MatterMonitoringAck }
-    | { type: 'monitoringStopped', correlationId?: string, data: MatterMonitoringAck }
+export type MatterEvent =
+  | { type: 'accessoriesData', correlationId?: string, data: MatterAccessoriesResponse }
+  | { type: 'accessoryUpdate', correlationId?: string, data: MatterStateUpdate }
+  | { type: 'accessoryAdded', correlationId?: string, data: MatterAccessoryInfo }
+  | { type: 'accessoryRemoved', correlationId?: string, data: MatterAccessoryInfo }
+  | { type: 'accessoryControlResponse', correlationId?: string, data: MatterControlResponse }
+  | { type: 'accessoryInfoData', correlationId?: string, data: MatterAccessoryInfo }
+  | { type: 'monitoringStarted', correlationId?: string, data: MatterMonitoringAck }
+  | { type: 'monitoringStopped', correlationId?: string, data: MatterMonitoringAck }
 
 /**
  * Ack payload for Matter monitoring lifecycle requests.

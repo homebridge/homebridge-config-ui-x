@@ -480,8 +480,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     // Filter out non-homebridge plugins by name
     const homebridgePlugins = modules.filter(module =>
       ((module.name.indexOf('homebridge-') === 0) || this.isScopedPlugin(module.name))
-      && pathExistsSync(join(module.installPath, 'package.json')),
-    )
+      && pathExistsSync(join(module.installPath, 'package.json')))
 
     // Limit lookup concurrency to the number of cpu cores
     const limit = pLimit(cpus().length)
@@ -565,12 +564,13 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       // Its own cache key: this asks for npm's short document (no keywords), which the full lookup can't use
       const fromCache = this.npmPluginCache.get(`versions-${pluginName}`)
 
-      const pkg: INpmRegistryModule = fromCache || (await firstValueFrom((
-        this.httpService.get(`https://registry.npmjs.org/${encodeURIComponent(pluginName).replace(RE_ENCODED_AT, '@')}`, {
-          headers: {
-            accept: 'application/vnd.npm.install-v1+json', // only return minimal information
-          },
-        })),
+      const pkg: INpmRegistryModule = fromCache || (await firstValueFrom(
+        (
+          this.httpService.get(`https://registry.npmjs.org/${encodeURIComponent(pluginName).replace(RE_ENCODED_AT, '@')}`, {
+            headers: {
+              accept: 'application/vnd.npm.install-v1+json', // only return minimal information
+            },
+          })),
       )).data
 
       if (!fromCache) {
@@ -737,8 +737,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     ]
       .filter(x =>
         (x.package.name.startsWith('homebridge-') || this.isScopedPlugin(x.package.name))
-        && !this.isHiddenPlugin(x.package.name),
-      )
+        && !this.isHiddenPlugin(x.package.name))
       .map((pkg) => {
         const isInstalled = this.installedPlugins.find(x => x.name === pkg.package.name)
 
@@ -960,8 +959,9 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     try {
       const fromCache = this.npmPluginCache.get(`lookup-${query}`)
 
-      const pkg: INpmRegistryModule = fromCache || (await firstValueFrom((
-        this.httpService.get(`https://registry.npmjs.org/${encodeURIComponent(query).replace(RE_ENCODED_AT, '@')}`)),
+      const pkg: INpmRegistryModule = fromCache || (await firstValueFrom(
+        (
+          this.httpService.get(`https://registry.npmjs.org/${encodeURIComponent(query).replace(RE_ENCODED_AT, '@')}`)),
       )).data
 
       if (!fromCache) {
@@ -2013,8 +2013,9 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     let npmVersions: string[] = []
 
     try {
-      const pkg: INpmRegistryModule = (await firstValueFrom((
-        this.httpService.get(`https://registry.npmjs.org/${encodeURIComponent(pluginName).replace(RE_ENCODED_AT, '@')}`)),
+      const pkg: INpmRegistryModule = (await firstValueFrom(
+        (
+          this.httpService.get(`https://registry.npmjs.org/${encodeURIComponent(pluginName).replace(RE_ENCODED_AT, '@')}`)),
       )).data
 
       latestVersion = pkg['dist-tags'] ? pkg['dist-tags'].latest : null
@@ -2386,8 +2387,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     const blocks = (config[arrayKey] ?? []) as any[]
     return blocks.filter(block =>
       block[alias.pluginType] === alias.pluginAlias
-      || block[alias.pluginType] === `${pluginName}.${alias.pluginAlias}`,
-    )
+      || block[alias.pluginType] === `${pluginName}.${alias.pluginAlias}`)
   }
 
   /**

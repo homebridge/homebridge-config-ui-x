@@ -104,8 +104,7 @@ export class ManualConfigComponent implements OnInit, OnDestroy {
   public readonly arrayKey = computed(() =>
     this.pluginType() === 'accessory'
       ? 'accessories'
-      : 'platforms',
-  )
+      : 'platforms')
 
   // 7. Lifecycle
   public ngOnInit(): void {
@@ -490,8 +489,7 @@ export class ManualConfigComponent implements OnInit, OnDestroy {
     // Filter for error-level and warning-level markers (schema violations)
     const monaco = (window as any).monaco
     const validationIssues = markers.filter((marker: { severity: number }) =>
-      marker.severity === monaco.MarkerSeverity.Error || marker.severity === monaco.MarkerSeverity.Warning,
-    )
+      marker.severity === monaco.MarkerSeverity.Error || marker.severity === monaco.MarkerSeverity.Warning)
 
     return !validationIssues.length
   }

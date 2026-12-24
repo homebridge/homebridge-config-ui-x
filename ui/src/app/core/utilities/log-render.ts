@@ -13,9 +13,9 @@
  */
 
 /** A color a line names: an entry in the 256-color palette, or a truecolor value with each channel from 0 to 255. */
-export type LogColor
-  = | { readonly index: number, readonly kind: 'palette' }
-    | { readonly blue: number, readonly green: number, readonly kind: 'rgb', readonly red: number }
+export type LogColor =
+  | { readonly index: number, readonly kind: 'palette' }
+  | { readonly blue: number, readonly green: number, readonly kind: 'rgb', readonly red: number }
 
 /** How a run of text is drawn. A null color is the view's own default. */
 export interface LogStyle {

@@ -1101,8 +1101,7 @@ export class AccessoriesService {
 
     // Keep rooms that either have services OR were in the current layout (user-created empty rooms)
     return mergedLayout.filter(room =>
-      room.services.length > 0 || currentLayout.some(r => r.name === room.name),
-    )
+      room.services.length > 0 || currentLayout.some(r => r.name === room.name))
   }
 
   /**
@@ -1182,8 +1181,7 @@ export class AccessoriesService {
                   ...r,
                   services: [...r.services, service],
                 }
-              : r,
-          ))
+              : r))
         } else {
           // Mark as processed (even though no custom attributes to apply)
           this.customAttributesApplied.add(service.uniqueId!)
@@ -1199,8 +1197,7 @@ export class AccessoriesService {
                     ...r,
                     services: [...r.services, service],
                   }
-                : r,
-            ))
+                : r))
           } else {
             this.rooms.update(current => [
               ...current,
