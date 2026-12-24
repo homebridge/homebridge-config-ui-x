@@ -93,8 +93,7 @@ export class UpdateInfoWidgetComponent implements OnInit {
       : 0)
     + (this.homebridgeUiPkg().updateAvailable
       ? 1
-      : 0),
-  )
+      : 0))
 
   // Other properties
   private io!: IoNamespace

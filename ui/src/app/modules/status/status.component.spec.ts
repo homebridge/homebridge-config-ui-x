@@ -928,8 +928,7 @@ describe('statusComponent', () => {
 
       const fallbacks = AVAILABLE_WIDGETS.filter(component =>
         page.getWidgetDisplayName(component).includes(' Widget')
-        || page.getWidgetDisplayName(component) === component,
-      )
+        || page.getWidgetDisplayName(component) === component)
 
       expect(fallbacks).toEqual([])
     })

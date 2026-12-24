@@ -493,8 +493,7 @@ export class PluginBridgeComponent implements OnInit {
         if (block._bridge.username) {
           // Check if this bridge was originally enabled (has existing commissioning info on backend)
           const wasOriginallyEnabled = this.originalMatterBridges().some(m =>
-            m.port === matterCache.port,
-          )
+            m.port === matterCache.port)
 
           if (wasOriginallyEnabled) {
             // Fetch full commissioning info from backend since it still exists
@@ -594,8 +593,7 @@ export class PluginBridgeComponent implements OnInit {
         // Also mark Matter for deletion if it was originally enabled AND not already in deletion list
         if (block._bridge?.matter && block._bridge.username) {
           const wasOriginallyEnabled = this.originalMatterBridges().some(m =>
-            m.port === block._bridge.matter.port,
-          )
+            m.port === block._bridge.matter.port)
 
           if (wasOriginallyEnabled) {
             const identifier = block._bridge.username.replace(RE_NON_ALNUM, '-').replace(RE_CONSECUTIVE_DASHES, '-').replace(RE_LEADING_TRAILING_DASH, '')
@@ -842,8 +840,7 @@ export class PluginBridgeComponent implements OnInit {
 
         // Check if this bridge was originally enabled (has existing commissioning info on backend)
         const wasOriginallyEnabled = this.originalMatterBridges().some(m =>
-          m.port === port,
-        )
+          m.port === port)
 
         if (wasOriginallyEnabled) {
           // Fetch full commissioning info from backend since it still exists
@@ -880,8 +877,7 @@ export class PluginBridgeComponent implements OnInit {
       // commissioning storage on save.
       // Track for deletion if this was originally enabled
       const wasOriginallyEnabled = this.originalMatterBridges().some(m =>
-        block._bridge?.matter && m.port === block._bridge.matter.port,
-      )
+        block._bridge?.matter && m.port === block._bridge.matter.port)
 
       // Cache the current values before deleting (for potential restore) - only port + disableIpv4
       if (block._bridge && block._bridge.matter) {
