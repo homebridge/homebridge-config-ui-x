@@ -12,6 +12,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(accessories): ask again soon when a camera has no snapshot for its tile yet
 - fix(plugins): Save on a plugin's custom UI keeps the value just typed.
 - feat(accessories): add outlet designs for more countries, including the us, europe and ireland
+- fix(plugins): Save on a plugin's settings keeps a value just typed into a form the UI draws.
 
 ### Homebridge Dependencies
 

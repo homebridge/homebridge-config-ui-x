@@ -1,12 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core'
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, OnDestroy, OnInit, signal, viewChild, viewChildren } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { Bootstrap5FrameworkModule } from '@ng-formworks/bootstrap5'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { ToastrService } from 'ngx-toastr'
-import { merge, Subject } from 'rxjs'
-import { debounceTime, skip } from 'rxjs/operators'
+import { merge, Observable, race, Subject, timer } from 'rxjs'
+import { debounce, debounceTime, skip } from 'rxjs/operators'
 
 import { AccessoryLayout, AccessoryLayoutService, ServiceTypeX } from '@/app/core/accessories/accessories.interfaces'
 import { AccessoriesService } from '@/app/core/accessories/accessories.service'
@@ -65,6 +65,7 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
 
   // 2. ViewChild queries
   readonly customPluginUiElementTarget = viewChild<ElementRef>('custompluginui')
+  private readonly schemaForms = viewChildren(SchemaFormComponent)
 
   // 3. Public properties (from injected data)
   public plugin = this.modalData.plugin
@@ -107,6 +108,7 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
   private schemaFormRefreshSubject = new Subject<unknown>()
   public formUpdatedSubject = new Subject<unknown>()
   public formActionSubject = new Subject<'cancel' | 'submit'>()
+  private savePressedSubject = new Subject<void>()
 
   // 6. Lifecycle Hooks
   public ngOnInit(): void {
@@ -138,13 +140,13 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
       .subscribe(this.schemaFormRefresh.bind(this))
 
     this.schemaFormUpdatedSubject
-      .pipe(debounceTime(250), skip(1), takeUntilDestroyed(this.destroyRef))
+      .pipe(debounce(() => this.pauseOrSave(250)), skip(1), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.schemaFormUpdated()
       })
 
     this.formUpdatedSubject
-      .pipe(debounceTime(100), skip(1), takeUntilDestroyed(this.destroyRef))
+      .pipe(debounce(() => this.pauseOrSave(100)), skip(1), takeUntilDestroyed(this.destroyRef))
       .subscribe(this.formUpdated.bind(this))
 
     this.formActionSubject
@@ -195,6 +197,7 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
     this.schemaFormUpdatedSubject.complete()
     this.formUpdatedSubject.complete()
     this.formActionSubject.complete()
+    this.savePressedSubject.complete()
   }
 
   // 7. Public Methods
@@ -220,6 +223,12 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
     }
 
     this.saveInProgress.set(true)
+
+    // The page answers for the changes it has heard of. A form can still be holding an edit it has yet to report to us, and we hold a reported one back from
+    // the page for a while longer. We ask each form for its edit, then send what is held ahead of the question...what the page writes on hearing it
+    // arrives ahead of the answer, and the save has it.
+    this.askFormsForHeldEdits()
+    this.savePressedSubject.next()
     await this.askPageBeforeSaving()
 
     // A page turns Save off for a value it rejects, and a tap can reach us ahead of that message too. A press held until the message arrives finds the
@@ -351,6 +360,24 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
   }
 
   /**
+   * Have every form this window draws report an edit it is still holding. A form reports an edit only after a pause in the typing, and what we save or send
+   * inside that pause would go without it.
+   */
+  private askFormsForHeldEdits(): void {
+    for (const form of this.schemaForms()) {
+      form.reportHeldEdit()
+    }
+  }
+
+  /**
+   * How long this window holds a form's change back from the plugin's page: until no other change has followed it for the time given, which spares the page
+   * a message at every keystroke, or until Save is pressed or a form the page made is submitted.
+   */
+  private pauseOrSave(ms: number): Observable<unknown> {
+    return race(timer(ms), this.savePressedSubject)
+  }
+
+  /**
    * Tell the plugin's page that its config is about to be saved, and wait for it to hand over what it holds. A page's messages arrive in the order it
    * posted them...once an answer is here, everything the page handed over ahead of it has been taken in.
    *
@@ -419,6 +446,9 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
           break
         }
         case 'config.save': {
+          // The page asked for this save, and no question is put to it. The forms are ours, and an edit one of them still holds belongs in the save.
+          this.askFormsForHeldEdits()
+
           // Respond only after the save settles, and never with the Promise
           // itself — postMessage structured-clones its payload, and a Promise
           // throws DataCloneError, silently dropping the ack (#2869).
@@ -769,6 +799,13 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
    * Fired when a custom form is canceled or submitted
    */
   private formActionEvent(formEvent: 'cancel' | 'submit'): void {
+    // A submit hands the page what the form holds. We ask the forms for an edit they have yet to report, then send the change we hold back, and the page
+    // hears of the change once, ahead of the submit. A cancel gives the form up, and an edit still held is left to be reported in its own time.
+    if (formEvent === 'submit') {
+      this.askFormsForHeldEdits()
+      this.savePressedSubject.next()
+    }
+
     this.iframe.contentWindow!.postMessage({
       action: 'stream',
       event: this.formId(),
