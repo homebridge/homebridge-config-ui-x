@@ -6,6 +6,7 @@ import type { MockInstance } from 'vitest'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import process from 'node:process'
+import { createContext, runInContext } from 'node:vm'
 
 import fastifyStatic from '@fastify/static'
 import { HttpService } from '@nestjs/axios'
@@ -316,6 +317,86 @@ describe('PluginsSettingsUiController (e2e)', () => {
           ;(app.get(PluginsSettingsUiService) as any).pluginUiMetadataCache.del('homebridge-mock-plugin')
           ;(app.get(PluginsSettingsUiService) as any).pluginUiLastVersionCache.del('homebridge-mock-plugin')
         }
+      })
+
+      describe('answering the UI before it saves', () => {
+        const uiOrigin = 'http://localhost:8581'
+        const question = { action: 'stream', event: 'configSaving', requestId: 7 }
+        const answer = [
+          { action: 'configSaving', requestId: 7 },
+          uiOrigin,
+        ]
+
+        // Run the inline scripts of the served page over a stand-in window, whose parent stands for the UI. The scripts the page loads by address
+        // are left out.
+        async function runInlineScripts() {
+          const { body } = await loadIndex()
+          const parent = {
+            postMessage: vi.fn(),
+          }
+          const listeners: Array<(event: unknown) => void> = []
+          const context = createContext({
+            window: {
+              parent,
+              addEventListener: (type: string, listener: (event: unknown) => void) => {
+                if (type === 'message') {
+                  listeners.push(listener)
+                }
+              },
+            },
+          })
+          for (const [, script] of body.matchAll(/<script>(.*?)<\/script>/gs)) {
+            runInContext(script, context)
+          }
+
+          return {
+            body,
+            parent,
+            receive: (data: unknown, source: unknown = parent) => {
+              for (const listener of listeners) {
+                listener({ source, origin: uiOrigin, data })
+              }
+            },
+          }
+        }
+
+        it('answers with the id of the question, to the origin that asked', async () => {
+          const { body, parent, receive } = await runInlineScripts()
+
+          receive(question)
+
+          expect(parent.postMessage.mock.calls).toEqual([answer])
+          // ui.js has to hear the question first, or what the page posts on hearing it would come after the answer.
+          expect(body.indexOf('configSaving')).toBeGreaterThan(body.indexOf('/assets/plugin-ui-utils/ui.js'))
+        })
+
+        it('answers a check as it answers the question', async () => {
+          const { parent, receive } = await runInlineScripts()
+
+          receive({ ...question, event: 'configSaving.check' })
+
+          expect(parent.postMessage.mock.calls).toEqual([answer])
+        })
+
+        it('does not answer a question from another window', async () => {
+          const { parent, receive } = await runInlineScripts()
+
+          receive({ ...question, requestId: 1 }, {
+            postMessage: vi.fn(),
+          })
+          receive(question)
+
+          expect(parent.postMessage.mock.calls).toEqual([answer])
+        })
+
+        it('does not answer any other stream event', async () => {
+          const { parent, receive } = await runInlineScripts()
+
+          receive({ action: 'stream', event: 'configChanged', requestId: 1 })
+          receive(question)
+
+          expect(parent.postMessage.mock.calls).toEqual([answer])
+        })
       })
     })
 

@@ -211,13 +211,22 @@ export class PluginsSettingsUiService {
           <script>
           window._homebridge = {
             plugin: ${JSON.stringify(pluginUi.plugin).replace(/</g, '\\u003c')},
-            serverEnv: ${JSON.stringify(this.configService.uiSettings(true)).replace(/</g, '\\u003c')},
+            serverEnv: ${JSON.stringify(this.configService.uiSettings(true, true)).replace(/</g, '\\u003c')},
           };
           </script>
           <script src="${safeOrigin}${this.configService.webRoot}/assets/plugin-ui-utils/ui.js?v=${this.configService.package.version}"></script>
           <script>
             window.addEventListener('load', () => {
               window.parent.postMessage({action: 'loaded'}, '*');
+            }, false)
+
+            // The Homebridge UI asks before it saves, and checks again when a reply it sent the page meanwhile may have led to another write. We answer
+            // a check just as we answer the question. This listener stands after ui.js because listeners run in the order they were added: ui.js tells
+            // the plugin's page first, and what the page posts on hearing it reaches the UI ahead of the answer.
+            window.addEventListener('message', (event) => {
+              if (event.source === window.parent && event.data?.action === 'stream' && ['configSaving', 'configSaving.check'].includes(event.data.event)) {
+                window.parent.postMessage({action: 'configSaving', requestId: event.data.requestId}, event.origin);
+              }
             }, false)
           </script>
         </head>

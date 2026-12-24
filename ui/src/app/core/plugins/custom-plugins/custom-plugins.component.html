@@ -105,7 +105,7 @@
         type="button"
         class="btn btn-primary"
         [disabled]="saveInProgress() || saveButtonDisabled()"
-        (click)="savePluginConfig(true)"
+        (click)="save()"
       >
         @if (!saveInProgress()) {
           {{ 'form.button_save' | translate }}

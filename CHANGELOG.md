@@ -6,7 +6,26 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 ### UI Changes
 
+- fix(accessories): look up matter accessories consistently with the list (#3218)
+- fix(accessories): fix problems with the camera live view on some platforms (#3222)
+- feat(update): check for enough disk space before downloading a ui update, and say which folder is short (#3222)
+- fix(accessories): ask again soon when a camera has no snapshot for its tile yet
+- fix(plugins): Save on a plugin's custom UI keeps the value just typed.
+- feat(accessories): add outlet designs for more countries, including the us, europe and ireland
+- fix(plugins): Save on a plugin's settings keeps a value just typed into a form the UI draws.
 - feat(config-editor): show the loaded backup date and time
+
+### Other Changes
+
+- chore(deps): dependency updates
+- chore: resolve conflicts with beta-5.31.1
+
+### Homebridge Dependencies
+
+- `@homebridge/camera-utils` @ `v4.0.1-beta`
+- `@homebridge/hap-client` @ `v5.6.0`
+- `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
+- `@homebridge/plugin-ui-utils` @ `v2.3.1`
 
 ## v5.31.0 (2026-12-20)
 
