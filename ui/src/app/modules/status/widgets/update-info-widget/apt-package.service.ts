@@ -45,8 +45,7 @@ export class AptPackageService {
 
   /** An update now could come from another channel than the one that is shown. */
   public readonly saving = computed(() =>
-    this.requestRunning() || this.channelUnknown() || this.isOtherChosen(),
-  )
+    this.requestRunning() || this.channelUnknown() || this.isOtherChosen())
 
   private readonly choices = new Subject<AptPackageChannel>()
 

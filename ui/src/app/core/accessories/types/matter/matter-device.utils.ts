@@ -1055,12 +1055,12 @@ export function hasConcentrationData(service: ServiceTypeX): boolean {
     || getOzoneValue(service) !== null
 }
 
-type ConcentrationClusterName
-  = | 'pm25ConcentrationMeasurement'
-    | 'pm10ConcentrationMeasurement'
-    | 'carbonMonoxideConcentrationMeasurement'
-    | 'nitrogenDioxideConcentrationMeasurement'
-    | 'ozoneConcentrationMeasurement'
+type ConcentrationClusterName =
+  | 'pm25ConcentrationMeasurement'
+  | 'pm10ConcentrationMeasurement'
+  | 'carbonMonoxideConcentrationMeasurement'
+  | 'nitrogenDioxideConcentrationMeasurement'
+  | 'ozoneConcentrationMeasurement'
 
 /**
  * Get the unit for a concentration cluster

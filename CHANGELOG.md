@@ -89,11 +89,12 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - build(ui): fail the build when the first-load bundle grows past 2.75 mb
 - test: fail the coverage run when coverage drops well below where it is now
 - perf(ui): send the ui files gzip-compressed, from copies made when the ui is built
+- chore(deps): dependency updates
 
 ### Homebridge Dependencies
 
-- `@homebridge/camera-utils` @ `v4.0.1-beta`
-- `@homebridge/hap-client` @ `v5.6.0`
+- `@homebridge/camera-utils` @ `v4.0.2-beta`
+- `@homebridge/hap-client` @ `v5.6.1-beta`
 - `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
 - `@homebridge/plugin-ui-utils` @ `v2.3.1`
 
