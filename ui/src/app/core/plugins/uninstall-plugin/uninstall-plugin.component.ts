@@ -87,8 +87,7 @@ export class UninstallPluginComponent implements OnInit {
       try {
         await Promise.all(
           this.childBridges.map(childBridge =>
-            this.removeChildBridge(childBridge.username.replace(RE_COLON, '')),
-          ),
+            this.removeChildBridge(childBridge.username.replace(RE_COLON, ''))),
         )
       } catch (error) {
         console.error(error)
@@ -151,13 +150,11 @@ export class UninstallPluginComponent implements OnInit {
 
   public readonly shouldShowCleanupAlert = computed(() =>
     // Only show cleanup alert if accessories are being removed from cache
-    !(this.keepOrphans && this.isConfiguredDynamicPlatform() && !this.removeConfig()),
-  )
+    !(this.keepOrphans && this.isConfiguredDynamicPlatform() && !this.removeConfig()))
 
   public readonly willKeepAccessoriesInCache = computed(() =>
     // Accessories kept in cache only when: keepOrphans=true, dynamic platform, and NOT removing config
-    this.keepOrphans && this.isConfiguredDynamicPlatform() && !this.removeConfig(),
-  )
+    this.keepOrphans && this.isConfiguredDynamicPlatform() && !this.removeConfig())
 
   // 9. Private Methods
   private async initialize(): Promise<void> {

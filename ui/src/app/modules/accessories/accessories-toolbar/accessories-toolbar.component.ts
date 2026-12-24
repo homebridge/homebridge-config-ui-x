@@ -327,8 +327,7 @@ export class AccessoriesToolbarComponent {
     + this.filter().subcategories.length
     + (this.filter().showHidden
       ? 1
-      : 0),
-  )
+      : 0))
 
   private searchPending = false
   private search$ = new Subject<string>()

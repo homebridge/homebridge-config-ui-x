@@ -126,13 +126,11 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
   })
 
   public readonly batteryIndex = computed(() =>
-    buildBatteryIndex(this.labelledRooms().flatMap(room => room.services)),
-  )
+    buildBatteryIndex(this.labelledRooms().flatMap(room => room.services)))
 
   /** The accessories to show, filtered, grouped and sorted */
   public readonly groups = computed<AccessoryGroup[]>(() =>
-    groupAndSort(this.labelledRooms(), this.filter(), this.batteryIndex(), this.$accessories.filterContext()),
-  )
+    groupAndSort(this.labelledRooms(), this.filter(), this.batteryIndex(), this.$accessories.filterContext()))
 
   /** Group key of the rooms on no floor, shown with its translated label */
   protected readonly floorOtherKey = FLOOR_OTHER_KEY
@@ -156,12 +154,10 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
   })
 
   public readonly totalCount = computed(() =>
-    this.labelledRooms().reduce((count, room) => count + room.services.length, 0),
-  )
+    this.labelledRooms().reduce((count, room) => count + room.services.length, 0))
 
   public readonly shownCount = computed(() =>
-    this.groups().reduce((count, group) => count + group.services.length, 0),
-  )
+    this.groups().reduce((count, group) => count + group.services.length, 0))
 
   /** The name a service's bridge is shown under: the name from the child bridge status socket when known, else the advertised name */
   private withBridgeName(service: ServiceTypeX): ServiceTypeX {
@@ -356,8 +352,7 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
           this.$accessories.rooms.update(current => current.map((r, idx) =>
             idx === targetRoomIndex
               ? { ...r, isDefault: true }
-              : { ...r, isDefault: false },
-          ))
+              : { ...r, isDefault: false }))
         }
 
         // Move services from room being deleted to target room
@@ -372,8 +367,7 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
                     ...servicesToMove,
                   ],
                 }
-              : r,
-          ))
+              : r))
         }
 
         // Remove the room
@@ -403,8 +397,7 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
       this.$accessories.rooms.update(current => current.map((r, idx) =>
         idx === roomIndex
           ? { ...r, name: result.name!, isDefault: result.isDefault ?? false }
-          : r,
-      ))
+          : r))
 
       // Keep the floors pointing at the room under its new name, then apply the floor picked
       this.$accessories.renameRoomInFloors(room.name, result.name)

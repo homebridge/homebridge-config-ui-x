@@ -124,11 +124,12 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - refactor(settings): move the search texts of the settings page into their own file
 - refactor(settings): split the settings page into one component for each section
 - refactor(plugins): move the npm and release notes code of the plugins service into their own files
+- chore(deps): dependency updates
 
 ### Homebridge Dependencies
 
-- `@homebridge/camera-utils` @ `v4.0.1-beta`
-- `@homebridge/hap-client` @ `v5.6.0`
+- `@homebridge/camera-utils` @ `v4.0.2-beta`
+- `@homebridge/hap-client` @ `v5.6.1-beta`
 - `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
 - `@homebridge/plugin-ui-utils` @ `v2.3.1`
 

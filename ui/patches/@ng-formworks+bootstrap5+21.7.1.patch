@@ -1,0 +1,33 @@
+diff --git a/node_modules/@ng-formworks/bootstrap5/fesm2022/ng-formworks-bootstrap5.mjs b/node_modules/@ng-formworks/bootstrap5/fesm2022/ng-formworks-bootstrap5.mjs
+index 091e3c8..758ef44 100644
+--- a/node_modules/@ng-formworks/bootstrap5/fesm2022/ng-formworks-bootstrap5.mjs
++++ b/node_modules/@ng-formworks/bootstrap5/fesm2022/ng-formworks-bootstrap5.mjs
+@@ -65,10 +65,10 @@ const cssFrameworkCfgBootstrap5 = {
+             { "name": "light", "text": "Light" }
+         ],
+         "$ref": {
+-            "fieldHtmlClass": "btn btn-info"
++            "fieldHtmlClass": "btn btn-primary"
+         },
+         "__array_item_nonref__": {
+-            "htmlClass": "list-group-item"
++            "htmlClass": "list-group-item list-group-item-hb"
+         },
+         "__form_group__": {
+             "htmlClass": "form-group"
+@@ -82,13 +82,13 @@ const cssFrameworkCfgBootstrap5 = {
+         "__required_asterisk__": "text-danger",
+         "__screen_reader__": "visually-hidden",
+         "__remove_item__": "btn-close  float-end",
+-        "__help_block__": "help-block",
++        "__help_block__": "help-block grey-text small",
+         "__field_addon_left__": "input-group-text",
+         "__field_addon_right__": "input-group-text",
+         "alt-date": {},
+         "alt-datetime": {},
+         "__array__": {
+-            "htmlClass": "list-group"
++            "htmlClass": "list-group list-group-hb"
+         },
+         "array": {},
+         "authfieldset": {},
