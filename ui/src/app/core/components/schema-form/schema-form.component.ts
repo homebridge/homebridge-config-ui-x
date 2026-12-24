@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, OnDestroy, OnInit, output, signal } from '@angular/core'
-import { JsonSchemaFormModule } from '@ng-formworks/core'
+import { afterNextRender, ChangeDetectionStrategy, Component, effect, inject, Injector, input, OnDestroy, OnInit, output, signal, viewChild } from '@angular/core'
+import { formatFormData, JsonSchemaFormComponent, JsonSchemaFormModule } from '@ng-formworks/core'
+import { isEqual } from 'lodash-es'
 
 import { ConfigInputComponent } from '@/app/core/components/schema-form/config-input.component'
 import { JsonSchemaFormPatchDirective } from '@/app/core/directives/json-schema-form-patch.directive'
@@ -17,6 +18,7 @@ import { SettingsService } from '@/app/core/ui/settings.service'
 })
 export class SchemaFormComponent implements OnInit, OnDestroy {
   private $settings = inject(SettingsService)
+  private injector = inject(Injector)
   private availableLanguages = [
     'de',
     'en',
@@ -26,6 +28,8 @@ export class SchemaFormComponent implements OnInit, OnDestroy {
     'pt',
     'zh',
   ]
+
+  private readonly jsonSchemaForm = viewChild(JsonSchemaFormComponent)
 
   readonly configSchema = input.required<any>()
   // Deliberately not a model(): onChanges updates the caller's object in place
@@ -55,6 +59,12 @@ export class SchemaFormComponent implements OnInit, OnDestroy {
     defaultWidgetOptions: { listItems: 0 },
   }
 
+  // What was last reported, as ng-formworks handed it over, and whether that report went out ahead of ng-formworks' own
+  private lastReported: any = undefined
+  private reportedAhead = false
+  // What the form itself read at that report, or once it had taken in other data after it. The report can differ from it, because ng-formworks runs the
+  // plugin's validator over what it reports, and a plugin can have that validator fill in defaults.
+  private lastReading: { data: any } | undefined = undefined
   private lastValidState: boolean | undefined = undefined
   private validationTimeout: any = null
   private lastDataReference: any = null
@@ -81,6 +91,7 @@ export class SchemaFormComponent implements OnInit, OnDestroy {
       if (this.lastDataReference !== newData) {
         this.lastDataReference = newData
         this.currentData.set(newData)
+        this.readAfterNewData()
       }
     })
   }
@@ -100,7 +111,39 @@ export class SchemaFormComponent implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * Report an edit that ng-formworks is still holding. It waits for a pause in the typing before it reports an edit, and a save made inside that wait
+   * would go without it. A window that draws this form calls this before it saves what the form holds or hands it on.
+   *
+   * An edit is held while the form reads differently from how it read at the last report, or once it had taken in the data it was last given.
+   */
+  public reportHeldEdit(): void {
+    // ng-formworks reports a form as it finishes drawing it. A form with no report was never drawn, because its schema gave ng-formworks nothing it could
+    // draw, and there is no edit in it to report.
+    if (!this.lastReading) {
+      return
+    }
+
+    const reading = this.readForm()
+    if (!reading || isEqual(reading, this.lastReading)) {
+      return
+    }
+
+    this.onChanges(reading.data)
+    this.reportedAhead = true
+  }
+
   public onChanges(data: any) {
+    this.lastReading = this.readForm()
+
+    // ng-formworks reports an edit in its own time even when reportHeldEdit() has reported it already, and that second report says nothing new
+    const isRepeat = this.reportedAhead && isEqual(data, this.lastReported)
+    this.reportedAhead = false
+    if (isRepeat) {
+      return
+    }
+    this.lastReported = data
+
     // Set flag to prevent effect from updating currentData
     this.processingInternalChange = true
 
@@ -160,5 +203,41 @@ export class SchemaFormComponent implements OnInit, OnDestroy {
         this.isValid.emit(isValid)
       }
     }, 50)
+  }
+
+  /**
+   * Take the form's reading again once new data is in its controls. ng-formworks puts the data there as it is drawn again and reports it only after its
+   * pause, and in that time data the window handed over must not pass for an edit made in the form: reporting it early would take out of it, ahead of a save,
+   * whatever the schema does not name.
+   */
+  private readAfterNewData(): void {
+    afterNextRender(() => {
+      if (this.lastReading) {
+        this.lastReading = this.readForm()
+      }
+    }, { injector: this.injector })
+  }
+
+  /**
+   * What the form reads at this moment, or undefined while ng-formworks has nothing drawn to read. The value is handed back inside an object, because the
+   * value of a form can be undefined as well.
+   *
+   * It is read from the form's controls. The data ng-formworks keeps beside them cannot say whether an edit was reported, because removing or moving a list
+   * item changes that data at once and is reported later.
+   */
+  private readForm(): { data: any } | undefined {
+    const form = this.jsonSchemaForm()
+    if (!form?.jsf.formGroup) {
+      return undefined
+    }
+
+    // This is the reading ng-formworks makes for its own report, ahead of the validator. It wraps a schema that does not describe an object in one that
+    // does, and the form's value comes out of that wrapper here.
+    const { arrayMap, dataMap, dataRecursiveRefMap, formGroup, formOptions } = form.jsf
+    const formatted = formatFormData(formGroup.getRawValue(), dataMap, dataRecursiveRefMap, arrayMap, formOptions.returnEmptyFields)
+    const data = form.objectWrap
+      ? formatted['1']
+      : formatted
+    return { data }
   }
 }

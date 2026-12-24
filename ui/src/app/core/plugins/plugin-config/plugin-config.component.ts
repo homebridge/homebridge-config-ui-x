@@ -1,6 +1,6 @@
 import type { ChildBridge, PluginConfigBlock } from '@/app/core/plugins/manage-plugins.interfaces'
 
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core'
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal, viewChildren } from '@angular/core'
 import {
   NgbAccordionBody,
   NgbAccordionCollapse,
@@ -59,6 +59,9 @@ export class PluginConfigComponent implements OnInit {
   private $translate = inject(TranslateService)
   private modalData = inject(PLUGIN_MODAL_DATA)
 
+  // The form of each config block, or the one form of a plugin that takes a single block
+  private readonly schemaForms = viewChildren(SchemaFormComponent)
+
   // Public properties for component use
   public plugin = this.modalData.plugin
   public schema = this.modalData.schema
@@ -98,6 +101,13 @@ export class PluginConfigComponent implements OnInit {
   // Public methods
   public async save(): Promise<void> {
     this.saveInProgress.set(true)
+
+    // A form reports an edit only after a pause in the typing, and it writes the edit into its block as it does. We ask each form for an edit it still
+    // holds before we read the blocks.
+    for (const form of this.schemaForms()) {
+      form.reportHeldEdit()
+    }
+
     const configBlocks = this.pluginConfig().map(x => x.config)
     const plugin = this.plugin
 

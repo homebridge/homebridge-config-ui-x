@@ -1,8 +1,9 @@
 import type { FakeSettings } from '@/testing'
 import type { ComponentFixture } from '@angular/core/testing'
 
-import { NO_ERRORS_SCHEMA } from '@angular/core'
+import { importProvidersFrom, NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
+import { Bootstrap5FrameworkModule } from '@ng-formworks/bootstrap5'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SchemaFormComponent } from '@/app/core/components/schema-form/schema-form.component'
@@ -341,5 +342,269 @@ describe('schemaFormComponent', () => {
 
       expect(validity).toEqual([])
     })
+  })
+})
+
+/**
+ * An edit that Save asks for before the form has reported it, in the real
+ * `@ng-formworks/core` + Bootstrap 5 renderer.
+ *
+ * ng-formworks waits for a pause in the typing before it reports an edit. A press
+ * on Save inside that wait asks the form for the edit, and the form then has to
+ * report it once: neither missing it nor repeating it when ng-formworks catches
+ * up.
+ */
+describe('schemaFormComponent asked for an edit it still holds', () => {
+  let fixture: ComponentFixture<SchemaFormComponent>
+  let component: SchemaFormComponent
+  /** Every report on each output, copied as it was made because the form goes on writing to the same object. */
+  let changes: any[]
+  let changed: any[]
+
+  const schema = {
+    type: 'object',
+    properties: {
+      name: { type: 'string' },
+      radios: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            label: { type: 'string' },
+          },
+        },
+      },
+    },
+  }
+
+  /** Draw a form, and let the reports of its drawing go by. Every report a row reads is then of what the row did. */
+  function draw(data: any, configSchema: any = { schema }) {
+    TestBed.resetTestingModule()
+    TestBed.configureTestingModule({
+      imports: [SchemaFormComponent],
+      providers: [
+        provideTestTranslate(),
+        provideFakes({
+          settings: makeSettings(),
+        }),
+        importProvidersFrom(Bootstrap5FrameworkModule),
+      ],
+    })
+
+    fixture = TestBed.createComponent(SchemaFormComponent)
+    component = fixture.componentInstance
+    fixture.componentRef.setInput('configSchema', configSchema)
+    fixture.componentRef.setInput('data', data)
+    fixture.detectChanges()
+    vi.advanceTimersByTime(500)
+    fixture.detectChanges()
+
+    changes = []
+    changed = []
+    component.dataChange.subscribe(value => changes.push(structuredClone(value)))
+    component.dataChanged.subscribe(value => changed.push(structuredClone(value)))
+  }
+
+  /** Type into the form's first field the way a browser reports it. */
+  function type(value: string) {
+    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement
+    input.value = value
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    fixture?.destroy()
+    vi.useRealTimers()
+  })
+
+  it('reports the edit at once, on each output and into the object the caller passed in', () => {
+    const data = { name: 'Front Room' }
+    draw(data)
+
+    type('Hallway')
+    // One millisecond short of the wait's end.
+    vi.advanceTimersByTime(49)
+    expect(changes).toEqual([])
+    component.reportHeldEdit()
+
+    expect(changes).toEqual([
+      { name: 'Hallway' },
+    ])
+    expect(changed).toEqual(changes)
+    expect(data).toEqual({ name: 'Hallway' })
+  })
+
+  it('adds no second report when ng-formworks reports the same edit', () => {
+    draw({ name: 'Front Room' })
+
+    type('Hallway')
+    component.reportHeldEdit()
+    vi.advanceTimersByTime(500)
+
+    expect(changes).toEqual([
+      { name: 'Hallway' },
+    ])
+    expect(changed).toEqual(changes)
+  })
+
+  it('reports nothing when no edit is held', () => {
+    draw({ name: 'Front Room' })
+
+    component.reportHeldEdit()
+    expect(changes).toEqual([])
+
+    // ng-formworks has reported this one by itself, and none is left to ask for.
+    type('Hallway')
+    vi.advanceTimersByTime(50)
+    expect(changes).toHaveLength(1)
+    component.reportHeldEdit()
+    vi.advanceTimersByTime(500)
+
+    expect(changes).toHaveLength(1)
+    expect(changed).toHaveLength(1)
+  })
+
+  it('still reports an edit made after it was asked', () => {
+    draw({ name: 'Front Room' })
+
+    type('Hall')
+    component.reportHeldEdit()
+    type('Hallway')
+    vi.advanceTimersByTime(500)
+
+    expect(changes).toEqual([
+      { name: 'Hall' },
+      { name: 'Hallway' },
+    ])
+  })
+
+  it('drops the one report it was ahead of, and passes on a later one that reads the same', () => {
+    draw({ port: 1 }, {
+      schema: {
+        type: 'object',
+        properties: {
+          port: { type: 'number' },
+        },
+      },
+    })
+
+    type('5')
+    component.reportHeldEdit()
+    vi.advanceTimersByTime(500)
+    expect(changes).toEqual([
+      { port: 5 },
+    ])
+
+    // The text of the field changed and its number did not, which ng-formworks reports like any other edit.
+    type('5.0')
+    vi.advanceTimersByTime(500)
+
+    expect(changes).toEqual([
+      { port: 5 },
+      { port: 5 },
+    ])
+  })
+
+  it('reports a list item just removed, which ng-formworks takes out of its data before it reports it', () => {
+    draw({
+      name: 'Front Room',
+      radios: [
+        { label: 'One' },
+        { label: 'Two' },
+      ],
+    })
+
+    fixture.nativeElement.querySelector('button.btn-close').click()
+    component.reportHeldEdit()
+
+    expect(changes).toEqual([
+      {
+        name: 'Front Room',
+        radios: [
+          { label: 'Two' },
+        ],
+      },
+    ])
+    vi.advanceTimersByTime(500)
+    expect(changes).toHaveLength(1)
+  })
+
+  it('reports the bare value of a form whose schema is not an object, which ng-formworks wraps in one', () => {
+    draw('Front Room', {
+      schema: { type: 'string' },
+    })
+
+    type('Hallway')
+    component.reportHeldEdit()
+    vi.advanceTimersByTime(500)
+
+    expect(changes).toEqual(['Hallway'])
+  })
+
+  it('reports the edit when the schema brings options of its own for the validator', () => {
+    draw({ name: 'Front Room' }, {
+      schema,
+      form: {
+        ajvOptions: { $data: true },
+      },
+    })
+
+    type('Hallway')
+    component.reportHeldEdit()
+
+    expect(changes).toEqual([
+      { name: 'Hallway' },
+    ])
+  })
+
+  it('reports nothing when no edit is held and the validator has filled a default in', () => {
+    const data = { name: 'Front Room' }
+    draw(data, {
+      schema: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', default: 'Living Room' },
+        },
+      },
+      form: {
+        ajvOptions: { useDefaults: true },
+      },
+    })
+
+    // The report of the cleared field holds the default the validator put there.
+    type('')
+    vi.advanceTimersByTime(500)
+    expect(changes).toEqual([
+      { name: 'Living Room' },
+    ])
+    component.reportHeldEdit()
+
+    expect(changes).toHaveLength(1)
+    expect(changed).toHaveLength(1)
+    expect(data).toEqual({ name: 'Living Room' })
+  })
+
+  it('reports nothing of the data it was just given, and still reports an edit made in it', async () => {
+    draw({ name: 'Front Room' })
+    // The form takes in no other data until the report of its drawing has settled.
+    await Promise.resolve()
+
+    // The schema names no such setting, and a report takes it out of the data.
+    const given = { name: 'Hallway', paired: true }
+    fixture.componentRef.setInput('data', given)
+    fixture.detectChanges()
+    component.reportHeldEdit()
+    expect(changes).toEqual([])
+    expect(given).toEqual({ name: 'Hallway', paired: true })
+
+    type('Attic')
+    component.reportHeldEdit()
+    expect(changes).toEqual([
+      { name: 'Attic' },
+    ])
   })
 })
