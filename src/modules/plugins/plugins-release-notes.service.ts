@@ -148,8 +148,9 @@ export class PluginsReleaseNotesService {
     let npmVersions: string[] = []
 
     try {
-      const pkg: INpmRegistryModule = (await firstValueFrom((
-        this.httpService.get(`https://registry.npmjs.org/${encodeURIComponent(pluginName).replace(RE_ENCODED_AT, '@')}`)),
+      const pkg: INpmRegistryModule = (await firstValueFrom(
+        (
+          this.httpService.get(`https://registry.npmjs.org/${encodeURIComponent(pluginName).replace(RE_ENCODED_AT, '@')}`)),
       )).data
 
       latestVersion = pkg['dist-tags'] ? pkg['dist-tags'].latest : null

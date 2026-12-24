@@ -120,8 +120,7 @@ export class WidgetControlComponent implements OnInit {
             this.searching.set(false)
             return of([])
           }),
-        ),
-    ),
+        )),
     tap(() => this.searching.set(false)),
   )
 
