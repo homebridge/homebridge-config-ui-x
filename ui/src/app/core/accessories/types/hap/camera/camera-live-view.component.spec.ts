@@ -21,6 +21,10 @@ function makeStream() {
     state: signal<CameraStreamState>({ status: 'connecting' }),
     audio: signal(false),
     transcoded: signal(false),
+    talkback: signal(false),
+    talking: signal(false),
+    talkProblem: signal<'insecure' | 'refused' | 'missing' | 'failed' | undefined>(undefined),
+    toggleTalk: vi.fn(async () => {}),
     direct: signal<{ mid: string, width: number, height: number } | undefined>(undefined),
     details: signal<string | undefined>(undefined),
     start: vi.fn(async () => {}),
@@ -136,6 +140,26 @@ describe('CameraLiveViewComponent', () => {
     stopButton()!.click()
     fixture.detectChanges()
   }
+
+  it('has a talk button only for a camera that can be talked to', () => {
+    pressStart()
+    state.set({ status: 'live' })
+    fixture.detectChanges()
+    expect(button('accessories.live_view.talk')).toBeUndefined()
+
+    stream.talkback.set(true)
+    fixture.detectChanges()
+    const talk = button('accessories.live_view.talk')!
+    expect(talk.getAttribute('aria-pressed')).toBe('false')
+    talk.click()
+    expect(stream.toggleTalk).toHaveBeenCalledTimes(1)
+
+    stream.talking.set(true)
+    stream.talkProblem.set('insecure')
+    fixture.detectChanges()
+    expect(talk.getAttribute('aria-pressed')).toBe('true')
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent.trim()).toBe('accessories.live_view.talk_insecure')
+  })
 
   it('does not start the video when the window opens', () => {
     expect(newStream).not.toHaveBeenCalled()
