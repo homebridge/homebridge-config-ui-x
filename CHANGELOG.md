@@ -117,11 +117,12 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - test: make the server tests pass with strict null checks
 - refactor(platform-tools): make the platform tools folder pass with strict null checks
 - chore: turn strict null checks on for the whole server, in place of the folder by folder check
+- chore(deps): dependency updates
 
 ### Homebridge Dependencies
 
-- `@homebridge/camera-utils` @ `v4.0.1-beta`
-- `@homebridge/hap-client` @ `v5.6.0`
+- `@homebridge/camera-utils` @ `v4.0.2-beta`
+- `@homebridge/hap-client` @ `v5.6.1-beta`
 - `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
 - `@homebridge/plugin-ui-utils` @ `v2.3.1`
 
