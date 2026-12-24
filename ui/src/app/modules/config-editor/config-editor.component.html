@@ -3,7 +3,7 @@
     <div class="col text-truncate">
       <h3 class="primary-text m-0 text-truncate">{{ 'menu.config_json_editor' | translate }}</h3>
       @if (loadedBackupTimestamp(); as timestamp) {
-        <div class="grey-text small text-truncate">
+        <div class="grey-text small text-wrap">
           {{ 'config.title_backup_loaded' | translate }}: {{ timestamp | date: 'mediumDate' }}
           {{ timestamp | date: 'shortTime' }}
         </div>

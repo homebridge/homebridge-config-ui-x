@@ -1425,6 +1425,8 @@ describe('ConfigEditorComponent', () => {
       const date = new Date(backup.timestamp)
       const text = label.textContent.replace(/\s+/g, ' ')
       expect(label.textContent).toContain('config.title_backup_loaded')
+      // The title row cuts text off, so without this the time is lost on a phone
+      expect(label.classList).toContain('text-wrap')
       expect(text).toContain(new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date))
       expect(text).toContain(new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(date).replace(/\s+/g, ' '))
     })
