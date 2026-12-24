@@ -18,13 +18,13 @@ const DEBUG_INTERVAL_MS = 2000
 /** How often, while debug is on, the connection's numbers are written to the console */
 const DEBUG_LOG_EVERY = 5
 
-export type CameraStreamState
-  = | { status: 'idle' }
-    | { status: 'connecting' }
-    | { status: 'live' }
-    | { status: 'ended', reason: string }
-    | { status: 'error', message: string }
-    | { status: 'unsupported' }
+export type CameraStreamState =
+  | { status: 'idle' }
+  | { status: 'connecting' }
+  | { status: 'live' }
+  | { status: 'ended', reason: string }
+  | { status: 'error', message: string }
+  | { status: 'unsupported' }
 
 /** Why the microphone could not be used: the page is not secure (HTTPS or localhost), the browser or user refused it, there is none, or it did not start */
 export type TalkProblem = 'insecure' | 'refused' | 'missing' | 'failed'
