@@ -13,12 +13,12 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(plugins): Save on a plugin's custom UI keeps the value just typed.
 - feat(accessories): add outlet designs for more countries, including the us, europe and ireland
 - fix(plugins): Save on a plugin's settings keeps a value just typed into a form the UI draws.
-- feat(config-editor): show the loaded backup date and time
+- feat(accessories): talk through an iOS 27 camera that has a speaker from its live view (needs HTTPS; typically available from doorbells, and the audio may lag)
+- feat(config-editor): show the loaded backup date and time (#3219) (@mrclmrvn)
 
 ### Other Changes
 
 - chore(deps): dependency updates
-- chore: resolve conflicts with beta-5.31.1
 
 ### Homebridge Dependencies
 

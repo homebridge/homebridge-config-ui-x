@@ -3,7 +3,7 @@ import type { DirectTier } from '@/app/core/accessories/camera-direct'
 import { inject, Injectable, InjectionToken, Injector, OnDestroy, runInInjectionContext, signal } from '@angular/core'
 import { firstValueFrom } from 'rxjs'
 
-import { browserOffer, canPlayDirect, offerTiers, readTierLimit, rememberFailedTier, TIER_LIMIT_MS, tierKey, underLimit } from '@/app/core/accessories/camera-direct'
+import { browserOffer, canPlayDirect, offerHearsViewer, offerTiers, readTierLimit, rememberFailedTier, TIER_LIMIT_MS, tierKey, underLimit } from '@/app/core/accessories/camera-direct'
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 
 /** How long to wait for ICE gathering before sending the offer anyway */
@@ -25,6 +25,23 @@ export type CameraStreamState
     | { status: 'ended', reason: string }
     | { status: 'error', message: string }
     | { status: 'unsupported' }
+
+/** Why the microphone could not be used: the page is not secure (HTTPS or localhost), the browser or user refused it, there is none, or it did not start */
+export type TalkProblem = 'insecure' | 'refused' | 'missing' | 'failed'
+
+/** The reason in an error of getUserMedia. Safari says OverconstrainedError when there is no microphone */
+function talkProblemOf(error: unknown): TalkProblem {
+  switch ((error as { name?: string } | undefined)?.name) {
+    case 'NotAllowedError':
+    case 'SecurityError':
+      return 'refused'
+    case 'NotFoundError':
+    case 'OverconstrainedError':
+      return 'missing'
+    default:
+      return 'failed'
+  }
+}
 
 /** Whether this browser can play a live view at all */
 export function cameraStreamSupported(): boolean {
@@ -62,6 +79,15 @@ export class CameraStreamService implements OnDestroy {
   /** Whether the server converts the camera's HEVC video, so it is not passed through */
   public readonly transcoded = signal(false)
 
+  /** Whether the camera takes the user's voice; set once the view is live */
+  public readonly talkback = signal(false)
+
+  /** Whether the user's microphone is on and going to the camera */
+  public readonly talking = signal(false)
+
+  /** Why the microphone could not be turned on, until it is tried again */
+  public readonly talkProblem = signal<TalkProblem | undefined>(undefined)
+
   /** The size of the tier playing, when the view comes straight from the camera */
   public readonly direct = signal<DirectTier | undefined>(undefined)
 
@@ -82,6 +108,11 @@ export class CameraStreamService implements OnDestroy {
   private pc?: RTCPeerConnection
   private sessionId?: string
   private stopped = false
+  /** Sends the user's voice; it carries nothing until the microphone is turned on */
+  private voice?: RTCRtpSender
+  private microphone?: MediaStream
+  /** Counts the tries to turn the microphone on or off, so a slow permission prompt can not turn it on after the user gave up */
+  private talkTry = 0
   private onEnded?: (payload: { sessionId?: string, reason?: string }) => void
   private onPageHide = (): void => {
     void this.stop()
@@ -159,6 +190,7 @@ export class CameraStreamService implements OnDestroy {
             : undefined,
         })
 
+        const hears = !!offer.talkback && offerHearsViewer(offer.offer)
         pc = new RTCPeerConnection({ iceServers: [] })
         this.pc = pc
         const stream = new MediaStream()
@@ -178,6 +210,9 @@ export class CameraStreamService implements OnDestroy {
         for (const transceiver of pc.getTransceivers()) {
           if (transceiver.receiver.track.kind === 'video' && transceiver.mid !== tier.mid) {
             transceiver.stop()
+          } else if (hears && transceiver.receiver.track.kind === 'audio') {
+            transceiver.direction = 'sendrecv'
+            this.voice = transceiver.sender
           }
         }
         await pc.setLocalDescription(await pc.createAnswer())
@@ -199,6 +234,7 @@ export class CameraStreamService implements OnDestroy {
           }
           this.audio.set(/^m=audio /m.test(offer.offer))
           this.transcoded.set(false)
+          this.talkback.set(hears && !!this.voice)
           this.direct.set(tier)
           this.state.set({ status: 'live' })
           this.log(`playing ${tierKey(tier)} straight from the camera, first picture after ${ms()} ms`, await this.snapshot(pc))
@@ -220,6 +256,7 @@ export class CameraStreamService implements OnDestroy {
         attempt = 3
       }
       this.sendStop()
+      this.voice = undefined
       pc?.close()
       if (this.pc === pc) {
         this.pc = undefined
@@ -358,7 +395,8 @@ export class CameraStreamService implements OnDestroy {
     const pc = new RTCPeerConnection({ iceServers: [] })
     this.pc = pc
     pc.addTransceiver('video', { direction: 'recvonly' })
-    pc.addTransceiver('audio', { direction: 'recvonly' })
+    // Nothing is sent until the microphone is turned on; a camera that can not be talked to answers that it only sends
+    this.voice = pc.addTransceiver('audio', { direction: 'sendrecv' })?.sender
     pc.ontrack = (event) => {
       video.srcObject = event.streams[0] ?? null
     }
@@ -378,6 +416,7 @@ export class CameraStreamService implements OnDestroy {
       this.sessionId = response.sessionId
       this.audio.set(!!response.audio)
       this.transcoded.set(!!response.transcoded)
+      this.talkback.set(!!response.talkback && !!this.voice)
 
       if (this.stopped) {
         this.sendStop()
@@ -404,12 +443,69 @@ export class CameraStreamService implements OnDestroy {
     }
   }
 
+  /** Turn the user's microphone on or off. The browser asks for permission the first time */
+  public async toggleTalk(): Promise<void> {
+    if (this.talking()) {
+      this.stopTalking()
+      return
+    }
+    const voice = this.voice
+    if (this.stopped || !this.talkback() || !voice) {
+      return
+    }
+    this.talkProblem.set(undefined)
+    // Browsers have no microphone for a page opened over plain HTTP
+    if (!navigator.mediaDevices?.getUserMedia) {
+      this.talkProblem.set('insecure')
+      return
+    }
+    const attempt = ++this.talkTry
+    let microphone: MediaStream | undefined
+    try {
+      microphone = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      })
+      const track = microphone.getAudioTracks()[0]
+      if (this.stopped || attempt !== this.talkTry || !track) {
+        microphone.getTracks().forEach(t => t.stop())
+        return
+      }
+      this.microphone = microphone
+      // Unplugged, or its permission withdrawn
+      track.onended = () => this.stopTalking()
+      await voice.replaceTrack(track)
+      if (this.microphone === microphone) {
+        this.talking.set(true)
+      }
+    } catch (error) {
+      microphone?.getTracks().forEach(t => t.stop())
+      if (attempt === this.talkTry && !this.stopped) {
+        this.stopTalking()
+        this.talkProblem.set(talkProblemOf(error))
+      }
+      this.log(`the microphone could not be used (${this.errorMessage(error)})`)
+    }
+  }
+
+  /** Turn the microphone off, and let the browser release it */
+  private stopTalking(): void {
+    this.talkTry++
+    this.talking.set(false)
+    this.microphone?.getTracks().forEach((track) => {
+      track.onended = null
+      track.stop()
+    })
+    this.microphone = undefined
+    void this.voice?.replaceTrack(null).catch(() => {})
+  }
+
   /** Stop the stream: tell the server to stop it, and close the connection */
   public async stop(): Promise<void> {
     if (this.stopped) {
       return
     }
     this.stopped = true
+    this.stopTalking()
     this.unwatch()
     window.removeEventListener('pagehide', this.onPageHide)
     if (this.onEnded) {
@@ -427,6 +523,7 @@ export class CameraStreamService implements OnDestroy {
 
   /** The server ended the stream, or the connection failed: keep the reason and release the connection */
   private end(state: CameraStreamState): void {
+    this.stopTalking()
     this.unwatch()
     this.state.set(state)
     this.pc?.close()

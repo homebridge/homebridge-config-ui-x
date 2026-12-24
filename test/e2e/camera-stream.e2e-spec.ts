@@ -342,6 +342,24 @@ describe('cameraStreamsService', () => {
     expect(service.activeCount).toBe(1)
   })
 
+  it('asks for talkback for a camera with a speaker, and says whether the view carries it', async () => {
+    const plain = await service.start(owner(), { uniqueId: 'cam1', offer: OFFER })
+    expect(plain.talkback).toBe(false)
+    accessories.getCameraStreamTarget.mockResolvedValueOnce({
+      host: '10.0.0.5',
+      port: 1,
+      pin: '1',
+      name: 'Cam cam2',
+      camera: IIDS,
+      talkback: true,
+    })
+    const bridge = service.createBridge
+    service.createBridge = vi.fn(ctx => Object.assign(bridge(ctx), { talkback: ctx.talkback }))
+    const talking = await service.start(owner(), { uniqueId: 'cam2', offer: OFFER })
+    expect(service.createBridge).toHaveBeenCalledWith(expect.objectContaining({ talkback: true }))
+    expect(talking.talkback).toBe(true)
+  })
+
   it.each([
     [
       { uniqueId: '', offer: OFFER },
