@@ -71,6 +71,9 @@ export class CameraLiveViewComponent implements OnInit, OnDestroy {
 
   public readonly audio = computed(() => !!this.stream()?.audio())
   public readonly transcoded = computed(() => !!this.stream()?.transcoded())
+  public readonly talkback = computed(() => !!this.stream()?.talkback())
+  public readonly talking = computed(() => !!this.stream()?.talking())
+  public readonly talkProblem = computed(() => this.stream()?.talkProblem())
   public readonly direct = computed(() => this.stream()?.direct())
   public readonly details = computed(() => this.stream()?.details())
 
@@ -168,6 +171,11 @@ export class CameraLiveViewComponent implements OnInit, OnDestroy {
     if (video) {
       video.nativeElement.muted = !unmuted
     }
+  }
+
+  /** Turn the user's microphone on or off, to talk through the camera */
+  public toggleTalk(): void {
+    void this.stream()?.toggleTalk()
   }
 
   /** Whether the browser can show the video full screen (the standard API, iOS's own player, or the page filled) */

@@ -67,6 +67,8 @@ export interface CameraTarget {
   camera: CameraIids | TierCameraIids
   /** An iOS 27 camera's WebRTC stream service, for a view straight from the camera */
   webrtc?: WebRTCCameraIids
+  /** Whether the camera has a speaker to talk through; only an iOS 27 camera's is used */
+  talkback?: boolean
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
@@ -102,7 +104,7 @@ export class CameraStreamsService {
     webrtc: target.webrtc,
   })
 
-  public createBridge = (context: { sessionId: string, stream: StreamStopper, hevcAllowed?: boolean }): CameraBridge => {
+  public createBridge = (context: { sessionId: string, stream: StreamStopper, hevcAllowed?: boolean, talkback?: boolean }): CameraBridge => {
     const tag = `[camera] ${context.stream.name} (${context.sessionId.slice(0, 8)})`
     return new WebRTCBridge({
       ...context,
@@ -159,9 +161,9 @@ export class CameraStreamsService {
 
   /**
    * Start a view of a camera for an owner.
-   * Resolves with the id of the session, the SDP answer, and whether audio and converted (HEVC) video are on it; throws a WsException whose message can be shown.
+   * Resolves with the id of the session, the SDP answer, whether audio and converted (HEVC) video are on it, and whether the camera can be talked to; throws a WsException whose message can be shown.
    */
-  public async start(owner: CameraSessionOwner, payload: { uniqueId?: unknown, offer?: unknown }): Promise<{ sessionId: string, answer: string, audio: boolean, transcoded: boolean }> {
+  public async start(owner: CameraSessionOwner, payload: { uniqueId?: unknown, offer?: unknown }): Promise<{ sessionId: string, answer: string, audio: boolean, transcoded: boolean, talkback: boolean }> {
     // A refusal for a fault (the setup is wrong) is a warning; a setting or a normal limit is debug
     const refuse = (message: string, fault = false): WsException => {
       const line = `[camera] start refused: ${message}`
@@ -211,7 +213,12 @@ export class CameraStreamsService {
         this.logger.debug(`${this.tag(session)} starting: bridge ${target.host}:${target.port}, camera aid ${target.camera.aid}`)
         const stream = this.createStream(target)
         session.stream = stream
-        const bridge = this.createBridge({ sessionId: session.sessionId, stream, hevcAllowed: capacity.hevcAllowed })
+        const bridge = this.createBridge({
+          sessionId: session.sessionId,
+          stream,
+          hevcAllowed: capacity.hevcAllowed,
+          talkback: target.talkback,
+        })
         session.bridge = bridge
         bridge.onConnectionState(state => this.onConnectionState(session, state))
         return bridge.answer(offer)
@@ -235,6 +242,7 @@ export class CameraStreamsService {
         answer,
         audio: bridge?.audio === true,
         transcoded: bridge?.transcoded === true,
+        talkback: bridge?.talkback === true,
       }
     } catch (e) {
       // A view that was ended by someone else has already been reported
@@ -253,11 +261,11 @@ export class CameraStreamsService {
 
   /**
    * Start a view the browser plays straight from an iOS 27 camera: ask the camera for its WebRTC offer.
-   * Resolves with the id of the session and the camera's SDP offer; throws a WsException whose message can be shown.
+   * Resolves with the id of the session, the camera's SDP offer, and whether the camera can be talked to; throws a WsException whose message can be shown.
    * The browser answers with answerDirect(). A camera without a direct stream, or whose bridge still seals its media
    * with SFrame, is refused, and the browser falls back to start().
    */
-  public async startDirect(owner: CameraSessionOwner, payload: { uniqueId?: unknown }): Promise<{ sessionId: string, offer: string }> {
+  public async startDirect(owner: CameraSessionOwner, payload: { uniqueId?: unknown }): Promise<{ sessionId: string, offer: string, talkback: boolean }> {
     const refuse = (message: string, fault = false): WsException => {
       const line = `[camera] direct start refused: ${message}`
       if (fault) {
@@ -280,6 +288,7 @@ export class CameraStreamsService {
     this.sessions.set(session.sessionId, session)
 
     try {
+      let talkback = false
       const offer = await withTimeout((async () => {
         const target = await this.getTarget(uniqueId)
         this.checkLive(session)
@@ -287,6 +296,7 @@ export class CameraStreamsService {
         if (!target.webrtc) {
           throw new CameraError('ENDPOINT_UNREACHABLE', 'This camera has no direct stream')
         }
+        talkback = target.talkback === true
         // A bridge that sealed its last offer still would: skip the round trip, and the browser uses the relay at once
         const bridge = `${target.host}:${target.port}`
         const sealedAt = this.sealedBridges.get(bridge)
@@ -310,7 +320,7 @@ export class CameraStreamsService {
         void this.end(session.sessionId, 'the browser did not answer the camera in time', 'timeout')
       }, this.connectTimeout)
       session.timer.unref()
-      return { sessionId: session.sessionId, offer }
+      return { sessionId: session.sessionId, offer, talkback }
     } catch (e) {
       // Not a failure worth a warning: the browser falls back to the relayed view
       this.logger.debug(`${this.tag(session)} direct start failed after ${Date.now() - session.startedAt} ms: ${describeError(e)}`)
@@ -419,7 +429,7 @@ export class CameraStreamsService {
     const stats = session.bridge?.stats
     this.logger.debug(`${this.tag(session)} ended (${cause}) after ${((Date.now() - session.startedAt) / 1000).toFixed(1)} s${
       stats
-        ? `; video ${stats.videoPackets} packets, ${stats.videoBytes} bytes; audio ${stats.audioPackets} packets; decrypt failures ${stats.decryptFailures}; keyframe requests ${stats.keyframeRequests}`
+        ? `; video ${stats.videoPackets} packets, ${stats.videoBytes} bytes; audio ${stats.audioPackets} packets; decrypt failures ${stats.decryptFailures}; keyframe requests ${stats.keyframeRequests}; talkback ${stats.talkbackPackets} packets`
         : ''}`)
     if (reason) {
       try {

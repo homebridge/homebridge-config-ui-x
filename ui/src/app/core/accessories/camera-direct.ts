@@ -57,6 +57,14 @@ export function browserOffer(sdp: string): string {
   return sdp.replace(/^(a=rtpmap:\d+ opus\/48000)(\r?)$/gim, '$1/2$2')
 }
 
+/**
+ * Whether a camera's offer takes the viewer's voice.
+ * @param sdp - the camera's SDP offer
+ */
+export function offerHearsViewer(sdp: string): boolean {
+  return sdp.split(/\r?\n(?=m=)/).some(section => section.startsWith('m=audio') && /^a=sendrecv\s*$/m.test(section))
+}
+
 /** How long a tier that showed no picture here keeps the larger tiers of every camera from being tried first */
 export const TIER_LIMIT_MS = 10 * 60_000
 const TIER_LIMIT_KEY = 'uix-camera-tier-limit'

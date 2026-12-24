@@ -83,6 +83,8 @@ This shows you the Homebridge rolling log. This is helpful for troubleshooting.
 
 This shows you the Homebridge accessories for all the Homebridge instances on your network. You can use this to control accessories from a web browser and works well on mobile devices which allows users to control Homebridge from non-Apple devices.
 
+You can also talk through an iOS 27 camera that has a speaker from its live view. Browsers only allow the microphone over HTTPS or on localhost. Talkback is typically available from doorbells, as most other cameras have no speaker, and the audio may lag.
+
 ![Accessories](screenshots/homebridge-config-ui-x-accessories.png)
 
 ## Plugin Development

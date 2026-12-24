@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { browserOffer, offerTiers, readTierLimit, rememberFailedTier, TIER_LIMIT_MS, underLimit } from './camera-direct'
+import { browserOffer, offerHearsViewer, offerTiers, readTierLimit, rememberFailedTier, TIER_LIMIT_MS, underLimit } from './camera-direct'
 
 function video(mid: number, w: number, h: number) {
   return [
@@ -69,5 +69,20 @@ describe('the tier limit', () => {
   it('reads nothing from storage it can not parse', () => {
     localStorage.setItem('uix-camera-tier-limit', '{oops')
     expect(readTierLimit()).toBeUndefined()
+  })
+})
+
+describe('offerHearsViewer', () => {
+  it('is true only when the audio section takes audio too', () => {
+    const offer = (audio: string) => [
+      'v=0',
+      'm=video 9 X 99',
+      'a=sendrecv',
+      'm=audio 9 X 110',
+      `a=${audio}`,
+      '',
+    ].join('\r\n')
+    expect(offerHearsViewer(offer('sendrecv'))).toBe(true)
+    expect(offerHearsViewer(offer('sendonly'))).toBe(false)
   })
 })

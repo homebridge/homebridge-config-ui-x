@@ -36,6 +36,8 @@ const CAMERA_STREAM_TYPE = 'CameraRTPStreamManagement'
 /** An iOS 27 camera's stream service, in place of RTP Stream Management */
 const CAMERA_TIER_STREAM_TYPE = 'CameraMultiTierRTPStreamManagement'
 const CAMERA_WEBRTC_TYPE = 'CameraWebRTCStreamManagement'
+/** On a camera's accessory: it can be talked to */
+const SPEAKER_TYPE = 'Speaker'
 
 /** One accessory on one bridge */
 function accessoryKey(service: ServiceType): string {
@@ -152,7 +154,7 @@ export class AccessoriesService {
   private matterDispatcherInstalled = false
   private snapshotCache = new Map<string, { image: Buffer, expires: number }>()
   private snapshotRequests = new Map<string, Promise<Buffer | null>>()
-  private cameraCache: { loadedAt: number, list: ServiceType[], cameras: Map<string, ServiceType>, webrtc: Map<string, ServiceType> } | null = null
+  private cameraCache: { loadedAt: number, list: ServiceType[], cameras: Map<string, ServiceType>, webrtc: Map<string, ServiceType>, speakers: Set<string> } | null = null
   private cameraLoad: Promise<ServiceType[] | null> | null = null
   /** The services relabelled as an iOS 27 camera's stream, by uniqueId: see markTierCameras() */
   private tierCameraIds = new Set<string>()
@@ -738,11 +740,13 @@ export class AccessoriesService {
         webrtc.set(accessoryKey(service), service)
       }
     }
+    const speakers = new Set(services.filter(x => x.type === SPEAKER_TYPE).map(accessoryKey))
     this.cameraCache = {
       loadedAt: Date.now(),
       list,
       cameras,
       webrtc,
+      speakers,
     }
 
     // Forget snapshots of cameras that no longer exist. Only done here, when a load actually happened
@@ -794,7 +798,7 @@ export class AccessoriesService {
    * ids of the characteristics a stream is set up with.
    * @param uniqueId
    */
-  public async getCameraStreamTarget(uniqueId: string): Promise<{ host: string, port: number, pin: string, name: string, camera: CameraIids | TierCameraIids, webrtc?: WebRTCCameraIids }> {
+  public async getCameraStreamTarget(uniqueId: string): Promise<{ host: string, port: number, pin: string, name: string, camera: CameraIids | TierCameraIids, webrtc?: WebRTCCameraIids, talkback?: boolean }> {
     const { service, reachable } = await this.resolveCamera(uniqueId)
     if (!reachable) {
       throw new BadGatewayException('Homebridge could not be reached to find the camera.')
@@ -831,6 +835,7 @@ export class AccessoriesService {
           active: iidOf('StreamingEnabled'),
         },
         webrtc: this.webrtcIids(service),
+        talkback: this.cameraCache?.speakers.has(accessoryKey(service)) === true,
       }
     }
     const setup = iidOf('SetupEndpoints')

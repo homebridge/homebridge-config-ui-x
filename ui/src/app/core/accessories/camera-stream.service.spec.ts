@@ -13,6 +13,10 @@ class FakePeerConnection {
   public ontrack: ((event: any) => void) | null = null
   public closed = false
   public transceivers: any[] = []
+  public sender = {
+    replaceTrack: vi.fn(async () => {}),
+  }
+
   private listeners = new Map<string, Array<() => void>>()
 
   constructor(public config: unknown) {
@@ -21,6 +25,7 @@ class FakePeerConnection {
 
   addTransceiver(kind: string, init: unknown) {
     this.transceivers.push({ kind, init })
+    return { sender: this.sender }
   }
 
   async createOffer() {
@@ -151,7 +156,7 @@ describe('CameraStreamService', () => {
       },
       {
         kind: 'audio',
-        init: { direction: 'recvonly' },
+        init: { direction: 'sendrecv' },
       },
     ])
     expect(FakePeerConnection.last.config).toEqual({ iceServers: [] })
@@ -164,6 +169,112 @@ describe('CameraStreamService', () => {
 
     expect(FakePeerConnection.last.remoteDescription).toEqual({ type: 'answer', sdp: 'answer-sdp' })
     expect(service.state()).toEqual({ status: 'live' })
+  })
+
+  describe('talking through the camera', () => {
+    const track = () => ({
+      stop: vi.fn(),
+      onended: null as (() => void) | null,
+    })
+    const microphone = (t: ReturnType<typeof track>) => ({
+      getTracks: () => [t],
+      getAudioTracks: () => [t],
+    })
+
+    async function live(talkback: boolean) {
+      const started = service.start('camera-1', video)
+      await flush()
+      FakePeerConnection.last.gather('complete')
+      await flush()
+      answer('camera-start', { sessionId: 's1', answer: 'a', talkback })
+      await started
+    }
+
+    it('leaves the microphone alone until the user talks, and releases it after', async () => {
+      const t = track()
+      const getUserMedia = vi.fn(async () => microphone(t))
+      vi.stubGlobal('navigator', {
+        mediaDevices: { getUserMedia },
+      })
+      await live(true)
+      expect(service.talkback()).toBe(true)
+      expect(getUserMedia).not.toHaveBeenCalled()
+
+      const { sender } = FakePeerConnection.last
+      await service.toggleTalk()
+      expect(service.talking()).toBe(true)
+      expect(sender.replaceTrack).toHaveBeenLastCalledWith(t)
+
+      await service.toggleTalk()
+      expect(service.talking()).toBe(false)
+      expect(sender.replaceTrack).toHaveBeenLastCalledWith(null)
+      expect(t.stop).toHaveBeenCalled()
+    })
+
+    it('never opens the microphone for a camera without a speaker', async () => {
+      const getUserMedia = vi.fn()
+      vi.stubGlobal('navigator', {
+        mediaDevices: { getUserMedia },
+      })
+      await live(false)
+      await service.toggleTalk()
+      expect(service.talkback()).toBe(false)
+      expect(getUserMedia).not.toHaveBeenCalled()
+    })
+
+    it('releases the microphone when the view stops while permission is asked, or while talking', async () => {
+      const t = track()
+      let allow!: (m: unknown) => void
+      vi.stubGlobal('navigator', {
+        mediaDevices: {
+          getUserMedia: () => new Promise(resolve => allow = resolve),
+        },
+      })
+      await live(true)
+      const talking = service.toggleTalk()
+      void service.stop()
+      allow(microphone(t))
+      await talking
+      expect(t.stop).toHaveBeenCalled()
+      expect(service.talking()).toBe(false)
+    })
+
+    it('releases the microphone when the server ends the view', async () => {
+      const t = track()
+      vi.stubGlobal('navigator', {
+        mediaDevices: {
+          getUserMedia: async () => microphone(t),
+        },
+      })
+      await live(true)
+      await service.toggleTalk()
+      emitSocket('camera-ended', { sessionId: 's1', reason: 'x' })
+      expect(t.stop).toHaveBeenCalled()
+      expect(service.talking()).toBe(false)
+    })
+
+    it('says why the microphone could not be used', async () => {
+      vi.stubGlobal('navigator', {})
+      await live(true)
+      await service.toggleTalk()
+      expect(service.talkProblem()).toBe('insecure')
+
+      for (const [name, problem] of [
+        ['NotAllowedError', 'refused'],
+        ['NotFoundError', 'missing'],
+        ['OverconstrainedError', 'missing'],
+        ['NotReadableError', 'failed'],
+      ]) {
+        vi.stubGlobal('navigator', {
+          mediaDevices: {
+            getUserMedia: async () => Promise.reject(Object.assign(new Error('no'), { name })),
+          },
+        })
+        await service.toggleTalk()
+        expect(service.talkProblem()).toBe(problem)
+        expect(service.talking()).toBe(false)
+      }
+    })
   })
 
   it('keeps whether the camera has audio and is transcoded from the answer', async () => {

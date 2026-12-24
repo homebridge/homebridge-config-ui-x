@@ -19,6 +19,10 @@ const __dirname = dirname(__filename)
 const projectDir = resolve(dirname(__dirname), 'ui/src')
 
 const ignoreKeys = [
+  'accessories.live_view.talk_failed', // key built dynamically in camera-live-view.component.html
+  'accessories.live_view.talk_insecure', // key built dynamically in camera-live-view.component.html
+  'accessories.live_view.talk_missing', // key built dynamically in camera-live-view.component.html
+  'accessories.live_view.talk_refused', // key built dynamically in camera-live-view.component.html
   'plugins.settings.custom.homebridge-gsh.label_account_linked', // used in google-gsh plugin config
   'plugins.settings.custom.homebridge-gsh.label_link_account', // used in google-gsh plugin config
   'plugins.settings.custom.homebridge-gsh.message_about', // used in google-gsh plugin config
