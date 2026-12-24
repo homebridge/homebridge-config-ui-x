@@ -29,10 +29,14 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(plugins): look for plugin bundles in one release per letter
 - feat(status): show docker and apt packages with their versions inside, and update the apt package
 
+### Other Changes
+
+- chore(deps): dependency updates
+
 ### Homebridge Dependencies
 
 - `@homebridge/camera-utils` @ `v4.0.1-beta`
-- `@homebridge/hap-client` @ `v5.6.0`
+- `@homebridge/hap-client` @ `v5.6.1-beta`
 - `@homebridge/node-pty-prebuilt-multiarch` @ `v0.15.0`
 - `@homebridge/plugin-ui-utils` @ `v2.3.1`
 
