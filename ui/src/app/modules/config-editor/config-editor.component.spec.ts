@@ -1390,6 +1390,8 @@ describe('ConfigEditorComponent', () => {
   })
 
   describe('restoring an older config', () => {
+    const backup = { id: '12345', timestamp: '2026-12-22T01:43:00.000Z', file: 'config.json.12345' }
+
     it('offers the backups, and says whether it came from the settings page', async () => {
       void component.onRestore(true)
       await Promise.resolve()
@@ -1414,10 +1416,19 @@ describe('ConfigEditorComponent', () => {
 
       void component.onRestore()
       await Promise.resolve()
-      modal.lastOpened()!.ref.close('12345')
+      modal.lastOpened()!.ref.close(backup)
       await settleRestore()
 
       expect(component.homebridgeConfig()).toBe('{\n    "bridge": {\n        "name": "Restored"\n    }\n}')
+      fixture.detectChanges()
+      const label = fixture.nativeElement.querySelector('.grey-text.small')
+      const date = new Date(backup.timestamp)
+      const text = label.textContent.replace(/\s+/g, ' ')
+      expect(label.textContent).toContain('config.title_backup_loaded')
+      // The title row cuts text off, so without this the time is lost on a phone
+      expect(label.classList).toContain('text-wrap')
+      expect(text).toContain(new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date))
+      expect(text).toContain(new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(date).replace(/\s+/g, ' '))
     })
 
     it('keeps the config it replaced, so the diff has something to show', async () => {
@@ -1426,7 +1437,7 @@ describe('ConfigEditorComponent', () => {
 
       void component.onRestore()
       await Promise.resolve()
-      modal.lastOpened()!.ref.close('12345')
+      modal.lastOpened()!.ref.close(backup)
       await settleRestore()
 
       expect(component.originalConfig()).toBe('{ "current": true }')
@@ -1438,7 +1449,7 @@ describe('ConfigEditorComponent', () => {
 
       void component.onRestore()
       await Promise.resolve()
-      modal.lastOpened()!.ref.close('12345')
+      modal.lastOpened()!.ref.close(backup)
       await settleRestore()
 
       expect(toastr.at('info').at(-1)?.title).toBe('config.title_backup_loaded')
@@ -1454,6 +1465,45 @@ describe('ConfigEditorComponent', () => {
 
       expect(component.homebridgeConfig()).toBe('{ "current": true }')
       expect(component.originalConfig()).toBe('')
+    })
+
+    it('does not show a backup timestamp when loading fails', async () => {
+      api.fail('get', '/config-editor/backups/12345', new Error('backup missing'))
+
+      void component.onRestore()
+      await Promise.resolve()
+      modal.lastOpened()!.ref.close(backup)
+      await settleRestore()
+
+      expect(component.loadedBackupTimestamp()).toBeNull()
+      expect(component.originalConfig()).toBe('')
+      expect(toastr.at('error')).toHaveLength(1)
+    })
+
+    it('clears the timestamp after saving a loaded backup', async () => {
+      api.respond('get', '/config-editor/backups/12345', validConfig)
+      void component.onRestore()
+      await Promise.resolve()
+      modal.lastOpened()!.ref.close(backup)
+      await settleRestore()
+
+      await component.onSave()
+
+      expect(component.loadedBackupTimestamp()).toBeNull()
+    })
+
+    it('keeps the timestamp and comparison when saving fails', async () => {
+      api.respond('get', '/config-editor/backups/12345', validConfig)
+      void component.onRestore()
+      await Promise.resolve()
+      modal.lastOpened()!.ref.close(backup)
+      await settleRestore()
+      api.fail('post', /^\/config-editor/, new Error('save failed'))
+
+      await component.onSave()
+
+      expect(component.loadedBackupTimestamp()).toBe(backup.timestamp)
+      expect(component.originalConfig()).not.toBe('')
     })
 
     it('offers side by side only when the page is wide enough for Monaco to show two panes', () => {
@@ -1481,11 +1531,13 @@ describe('ConfigEditorComponent', () => {
     it('puts the original config back when the restore is abandoned', async () => {
       component.originalConfig.set('{ "the original": true }')
       component.homebridgeConfig.set('{ "the backup": true }')
+      component.loadedBackupTimestamp.set(backup.timestamp)
 
       component.onCancelRestore()
 
       expect(component.homebridgeConfig()).toBe('{ "the original": true }')
       expect(component.originalConfig()).toBe('')
+      expect(component.loadedBackupTimestamp()).toBeNull()
     })
 
     it('goes straight back to the editor when the restore is abandoned, without opening the backup list again', async () => {

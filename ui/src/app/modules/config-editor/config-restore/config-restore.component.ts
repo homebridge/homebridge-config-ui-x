@@ -63,8 +63,8 @@ export class ConfigRestoreComponent implements OnInit {
     }
   }
 
-  public restore(backupId: string) {
-    return this.$activeModal.close(backupId)
+  public restore(backup: ConfigRestoreBackup) {
+    return this.$activeModal.close(backup)
   }
 
   public async download(backupId: string): Promise<void> {
