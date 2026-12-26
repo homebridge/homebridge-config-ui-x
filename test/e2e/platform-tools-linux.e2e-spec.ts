@@ -13,11 +13,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { AuthModule } from '../../src/core/auth/auth.module.js'
 import { ConfigService } from '../../src/core/config/config.service.js'
+import { AptPackageService } from '../../src/modules/platform-tools/linux/apt-package.service.js'
 import { LinuxModule } from '../../src/modules/platform-tools/linux/linux.module.js'
 import { LinuxService } from '../../src/modules/platform-tools/linux/linux.service.js'
 
 // Several tests below restore the real LinuxService implementation and call it
-// with the default `sudo -n shutdown -r now` / `-h now` / apt-get commands. On a
+// with the default `sudo -n shutdown -r now` / `-h now` commands. On a
 // CI runner with passwordless sudo those commands actually execute, halting the
 // runner mid-suite (exit 143, "runner has received a shutdown signal"). Stub the
 // process-spawning primitives so the command-building + return-shape logic still
@@ -29,14 +30,6 @@ vi.mock('node:child_process', async (importOriginal) => {
     spawn: vi.fn(() => ({
       on: vi.fn(),
     })),
-    exec: vi.fn((_command: string, callback?: (...args: any[]) => void) => {
-      if (typeof callback === 'function') {
-        callback(null, '', '')
-      }
-      return {
-        on: vi.fn(),
-      }
-    }),
   }
 })
 
@@ -48,7 +41,6 @@ describe('PlatformToolsLinux (e2e)', () => {
   let authorization: string
   let restartHostFn: Mock
   let shutdownHostFn: Mock
-  let updateAptPackageFn: Mock
   let linuxService: LinuxService
 
   beforeAll(async () => {
@@ -87,10 +79,8 @@ describe('PlatformToolsLinux (e2e)', () => {
     // Setup mock functions
     restartHostFn = vi.fn()
     shutdownHostFn = vi.fn()
-    updateAptPackageFn = vi.fn()
     linuxService.restartHost = restartHostFn as any
     linuxService.shutdownHost = shutdownHostFn as any
-    linuxService.updateAptPackage = updateAptPackageFn as any
 
     // Get auth token before each test
     authorization = `bearer ${(await app.inject({
@@ -130,6 +120,7 @@ describe('PlatformToolsLinux (e2e)', () => {
   })
 
   it('PUT /platform-tools/linux/update-apt-package', async () => {
+    const startUpdate = vi.spyOn(app.get(AptPackageService), 'startUpdate').mockResolvedValue({ ok: true, previousStartedAt: null })
     const res = await app.inject({
       method: 'PUT',
       path: '/platform-tools/linux/update-apt-package',
@@ -139,7 +130,92 @@ describe('PlatformToolsLinux (e2e)', () => {
     })
 
     expect(res.statusCode).toBe(200)
-    expect(updateAptPackageFn).toHaveBeenCalled()
+    expect(res.json()).toEqual({ ok: true, previousStartedAt: null })
+    expect(startUpdate).toHaveBeenCalled()
+  })
+
+  it('GET /platform-tools/linux/update-apt-package', async () => {
+    vi.spyOn(app.get(AptPackageService), 'getUpdateResult').mockResolvedValue({ state: 'success' } as any)
+    const res = await app.inject({
+      method: 'GET',
+      path: '/platform-tools/linux/update-apt-package',
+      headers: {
+        authorization,
+      },
+    })
+
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toEqual({ state: 'success' })
+  })
+
+  it('GET /platform-tools/linux/apt-package', async () => {
+    vi.spyOn(app.get(AptPackageService), 'getDetails').mockResolvedValue({ channel: 'beta' } as any)
+    const path = '/platform-tools/linux/apt-package'
+    const res = await app.inject({
+      method: 'GET',
+      path,
+      headers: { authorization },
+    })
+
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toEqual({ channel: 'beta' })
+    expect((await app.inject({ method: 'GET', path })).statusCode).toBe(401)
+  })
+
+  describe('PUT /platform-tools/linux/apt-package-channel', () => {
+    const setChannelRequest = (payload: Record<string, unknown>, headers: Record<string, string> = { authorization }) => app.inject({
+      method: 'PUT',
+      path: '/platform-tools/linux/apt-package-channel',
+      headers,
+      payload,
+    })
+
+    it.each(['stable', 'beta', 'alpha'])('sets %s', async (channel) => {
+      const setChannel = vi.spyOn(app.get(AptPackageService), 'setChannel').mockResolvedValue({ channel } as any)
+      const res = await setChannelRequest({ channel })
+
+      expect(res.statusCode).toBe(200)
+      expect(res.json()).toEqual({ channel })
+      expect(setChannel).toHaveBeenLastCalledWith(channel)
+    })
+
+    // The word ends up in the name of a job that runs as root
+    it.each([
+      [
+        { channel: 'legacy' },
+      ],
+      [
+        { channel: 'stable.service --force' },
+      ],
+      [
+        { channel: '../beta' },
+      ],
+      [
+        {
+          channel: ['beta'],
+        },
+      ],
+      [
+        { channel: null },
+      ],
+      [{}],
+    ])('refuses %j', async (payload) => {
+      const setChannel = vi.spyOn(app.get(AptPackageService), 'setChannel').mockClear()
+      const res = await setChannelRequest(payload)
+
+      expect(res.statusCode).toBe(400)
+      expect(setChannel).not.toHaveBeenCalled()
+    })
+
+    it('needs a login', async () => {
+      expect((await setChannelRequest({ channel: 'beta' }, {})).statusCode).toBe(401)
+    })
+  })
+
+  it.each(['GET', 'PUT'] as const)('%s /platform-tools/linux/update-apt-package needs a login', async (method) => {
+    const res = await app.inject({ method, path: '/platform-tools/linux/update-apt-package' })
+
+    expect(res.statusCode).toBe(401)
   })
 
   it('restartHost returns correct shape with default command', () => {
@@ -163,24 +239,6 @@ describe('PlatformToolsLinux (e2e)', () => {
     expect(result).toEqual({
       ok: true,
       command: ['sudo -n shutdown -h now'],
-    })
-  })
-
-  it('updateAptPackage returns correct shape with default command', () => {
-    // Restore the real implementation
-    linuxService.updateAptPackage = LinuxService.prototype.updateAptPackage.bind(linuxService)
-
-    const configService = app.get(ConfigService)
-    configService.runningInPackageMode = true
-
-    const result = linuxService.updateAptPackage()
-
-    expect(result).toEqual({
-      ok: true,
-      command: [
-        'sudo -n HOMEBRIDGE_CONFIG_UI_TERMINAL=0 /usr/bin/apt-get update',
-        'sudo -n HOMEBRIDGE_CONFIG_UI_TERMINAL=0 /usr/bin/apt-get install --only-upgrade -y homebridge',
-      ],
     })
   })
 

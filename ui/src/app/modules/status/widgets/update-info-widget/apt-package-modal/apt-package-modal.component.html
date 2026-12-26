@@ -1,0 +1,117 @@
+<div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="apt-package-modal-title">
+  <div class="modal-header">
+    <h5 class="modal-title" id="apt-package-modal-title">{{ 'status.widget.info.apt_package' | translate }}</h5>
+    <button
+      type="button"
+      class="btn-close"
+      data-bs-dismiss="modal"
+      [attr.aria-label]="'form.button_close' | translate"
+      (click)="dismissModal()"
+    ></button>
+  </div>
+  <div class="modal-body">
+    <div class="text-center">
+      <i class="fas fa-box-open primary-text mb-3 icon-xl" aria-hidden="true"></i>
+      <h5 class="mb-3">
+        v{{ aptPackage().currentVersion }}
+        @if (aptPackage().updateAvailable) {
+          &rarr; v{{ aptPackage().latestVersion }}
+        }
+      </h5>
+    </div>
+    <ul class="mb-0">
+      <li>{{ 'status.widget.info.apt_message' | translate }}</li>
+      <li>{{ 'status.widget.info.apt_channel_note' | translate }}</li>
+      @if (aptPackage().updateAvailable) {
+        <li>{{ 'status.widget.info.apt_update_message' | translate }}</li>
+      }
+    </ul>
+    <ul
+      class="list-group list-group-box mt-3 mb-0"
+      role="radiogroup"
+      [attr.aria-label]="'status.widget.info.apt_channels' | translate"
+    >
+      <li class="list-group-item text-center" aria-hidden="true">
+        {{ 'status.widget.info.apt_channels' | translate }}
+      </li>
+      @for (channel of channels(); track channel.id) {
+        <li class="list-group-item text-start" [attr.aria-current]="channel.isSelected ? 'true' : null">
+          <label class="d-flex align-items-center w-100 mb-0" [class.cursor-pointer]="aptPackage().canSetChannel">
+            <input
+              type="radio"
+              name="aptPackageChannel"
+              class="visually-hidden"
+              [value]="channel.id"
+              [checked]="channel.isSelected"
+              [disabled]="!aptPackage().canSetChannel"
+              (change)="chooseChannel(channel.id)"
+            />
+            <div class="me-3">
+              <i
+                aria-hidden="true"
+                [class]="`fas ${channel.icon} fa-fw fa-xl ${channel.isSelected ? 'primary-text' : 'grey-text'}`"
+              ></i>
+            </div>
+            <div class="flex-grow-1">
+              {{ channel.name }}
+              @if (channel.version) {
+                <span class="grey-text small">v{{ channel.version }}</span>
+              }
+              <small class="grey-text d-block">{{ channel.description | translate }}</small>
+              @if (channel.isSelected && channel.isOlder) {
+                <small class="orange-text d-block">
+                  {{ 'status.widget.info.apt_channel_older' | translate: { channel: channel.name } }}
+                </small>
+              }
+            </div>
+            @if (channel.isSelected) {
+              <div class="ms-3">
+                <i class="fas fa-xl fa-check-circle primary-text" aria-hidden="true"></i>
+              </div>
+            }
+          </label>
+        </li>
+      }
+      @if (!aptPackage().canStartJobs) {
+        <li class="list-group-item text-start grey-text small">
+          {{ 'status.widget.info.apt_channel_manual' | translate }}
+          @for (command of channelCommands(); track command) {
+            <span class="d-flex align-items-center mt-1">
+              <code class="text-break">{{ command }}</code>
+              <app-copy-button class="ms-2 flex-shrink-0" [text]="command" />
+            </span>
+          }
+        </li>
+      }
+      @if (aptPackage().channel === 'legacy' && aptPackage().canSetChannel) {
+        <li class="list-group-item text-start orange-text small">
+          {{ 'status.widget.info.apt_channel_from_legacy' | translate }}
+        </li>
+      }
+    </ul>
+    @if (aptPackage().updateAvailable && aptPackage().latestReleaseBody) {
+      <div class="alert p-3 mt-3 mb-0">
+        <markdown class="plugin-md" [data]="aptPackage().latestReleaseBody" />
+      </div>
+    }
+  </div>
+  <div class="modal-footer justify-content-between">
+    <button type="button" class="btn btn-elegant" data-bs-dismiss="modal" (click)="dismissModal()">
+      {{ 'form.button_close' | translate }}
+    </button>
+    @if (aptPackage().updateAvailable) {
+      <button type="button" class="btn btn-primary" [disabled]="saving()" (click)="update()">
+        {{ 'plugins.button_update' | translate }}
+      </button>
+    } @else {
+      <a
+        class="btn btn-primary text-decoration-none"
+        target="_blank"
+        href="https://github.com/homebridge/homebridge-apt-pkg#readme"
+        rel="noopener noreferrer"
+      >
+        {{ 'form.button_more_info' | translate }} <i class="fas fa-external-link-alt" aria-hidden="true"></i>
+      </a>
+    }
+  </div>
+</div>

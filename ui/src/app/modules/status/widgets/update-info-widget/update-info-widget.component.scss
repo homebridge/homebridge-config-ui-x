@@ -34,15 +34,92 @@
   }
 }
 
-.hb-status-item-docker {
-  min-width: max(25%, 200px);
-}
-
-.hb-status-item-docker-child {
-  min-width: 200px;
-  flex: 1 0 auto;
-}
-
 .hb-status-item-quarter {
   min-width: max(25%, 225px);
+}
+
+// Homebridge from the Docker image or the APT package. The outline shows that
+// Homebridge, the UI and Node.js belong to the package. Plugins do not, so they
+// are outside it, in line with the rows inside.
+//
+// The layout follows the width of the widget, not of the screen: the user can
+// make the widget any width. A narrow widget has everything below each other. A
+// wider one has the versions in the package next to each other, and a very wide
+// one has all of it on one line.
+.hb-package-layout {
+  container-type: inline-size;
+
+  .hb-package,
+  .hb-plugins {
+    width: calc(100% - 1rem);
+    min-width: 0;
+    margin: 0 0.5rem;
+    border: 1px solid transparent;
+  }
+
+  .hb-package {
+    border-color: rgb(128 128 128 / 30%);
+    border-radius: 0.375rem;
+    overflow: hidden;
+  }
+
+  .hb-version-item {
+    padding-left: calc(0.5rem - 1px) !important;
+  }
+
+  .hb-version-text {
+    flex: 1;
+    min-width: 0;
+    padding-right: 0.5rem !important;
+  }
+
+  .btn {
+    text-align: start;
+  }
+
+  @container (max-width: 999.98px) {
+    // The two borders between the package and the plugins, so that the space there
+    // is the same as between the other rows
+    .hb-plugins {
+      margin-top: -2px;
+    }
+  }
+
+  @container (max-width: 216px) {
+    .hb-version-text {
+      padding-left: 0.5rem !important;
+    }
+  }
+
+  @container (min-width: 576px) {
+    .hb-package-items {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  // Wide enough for all of it on one line
+  @container (min-width: 1000px) {
+    .hb-package {
+      display: flex;
+      flex: 4 1 0;
+      width: auto;
+      margin-right: 0;
+    }
+
+    .hb-plugins {
+      flex: 1 1 0;
+      width: auto;
+      margin-left: 0;
+    }
+
+    // Its version is the longest one, such as v2.0.32-beta.20261226
+    .hb-package-header {
+      flex: 1.4 1 0;
+    }
+
+    .hb-package-items {
+      flex: 3 1 0;
+    }
+  }
 }

@@ -1,5 +1,6 @@
 import type { FakeApi, FakeIoNamespace, FakeSettings, FakeWs } from '@/testing'
 
+import { HttpErrorResponse } from '@angular/common/http'
 import { getDebugNode, NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { ActivatedRoute, provideRouter, Router } from '@angular/router'
@@ -14,6 +15,7 @@ import { ContainerRestartComponent } from '@/app/modules/platform-tools/docker/c
 import { StartupScriptComponent } from '@/app/modules/platform-tools/docker/startup-script/startup-script.component'
 import { RestartLinuxComponent } from '@/app/modules/platform-tools/linux/restart-linux/restart-linux.component'
 import { ShutdownLinuxComponent } from '@/app/modules/platform-tools/linux/shutdown-linux/shutdown-linux.component'
+import { UpdateAptPackageComponent } from '@/app/modules/platform-tools/linux/update-apt-package/update-apt-package.component'
 import { expectOneLineHeader, fakeApi, fakeWs, makeSettings, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
@@ -317,11 +319,155 @@ describe('the platform tools pages', () => {
     })
   })
 
+  describe('updating the apt package', () => {
+    const URL = '/platform-tools/linux/update-apt-package'
+    const BEFORE = '2026-12-01T10:00:00Z'
+    const result = (values: Record<string, any>) => ({
+      state: 'success',
+      message: null,
+      fromVersion: '2.0.30',
+      toVersion: '2.0.31',
+      startedAt: '2026-12-26T10:00:00Z',
+      ...values,
+    })
+    const openPage = async (arrange?: () => void) => {
+      const page = await open(UpdateAptPackageComponent, {
+        arrange: () => {
+          api.respond('put', URL, { ok: true, previousStartedAt: BEFORE })
+          arrange?.()
+        },
+      })
+      const leave = vi.spyOn(page, 'continue').mockImplementation(() => {})
+      return { page, leave }
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+    })
+
+    it('starts the update and waits', async () => {
+      const { page } = await openPage()
+
+      expect(api.callsTo('put', URL)).toHaveLength(1)
+      expect(page.state()).toBe('running')
+    })
+
+    it('shows the new version once the update is done', async () => {
+      const { page, leave } = await openPage(() => api.respond('get', URL, result({})))
+
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(page.state()).toBe('success')
+      expect(page.versions()).toBe('2.0.30 → 2.0.31')
+      expect(page.hasProblem()).toBe(false)
+      expect(leave).not.toHaveBeenCalled()
+
+      // And stops asking
+      await vi.advanceTimersByTimeAsync(20000)
+      expect(api.callsTo('get', URL)).toHaveLength(1)
+    })
+
+    it('writes a beta version like the rest of the app does', async () => {
+      const { page } = await openPage(() => api.respond('get', URL, result({ toVersion: '2.0.32~beta.20261226' })))
+
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(page.versions()).toBe('2.0.30 → 2.0.32-beta.20261226')
+    })
+
+    it.each([
+      ['there is no result yet', null],
+      [
+        'the update runs',
+        result({ state: 'running' }),
+      ],
+      [
+        'there is only the result of the update before',
+        result({ startedAt: BEFORE }),
+      ],
+    ])('keeps waiting while %s', async (_label, answer) => {
+      const { page } = await openPage(() => api.respond('get', URL, answer))
+
+      await vi.advanceTimersByTimeAsync(30000)
+
+      expect(page.state()).toBe('running')
+      expect(api.callsTo('get', URL)).toHaveLength(6)
+    })
+
+    it('keeps waiting while the server is away', async () => {
+      const { page } = await openPage(() => api.fail('get', URL, new HttpErrorResponse({ status: 0 })))
+      await vi.advanceTimersByTimeAsync(30000)
+      expect(page.state()).toBe('running')
+
+      api.respond('get', URL, result({}))
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(page.state()).toBe('success')
+    })
+
+    it('asks again when the server never answers', async () => {
+      await openPage(() => api.respond('get', URL, () => new Promise(() => {})))
+
+      await vi.advanceTimersByTimeAsync(30000)
+
+      expect(api.callsTo('get', URL).length).toBeGreaterThan(1)
+    })
+
+    it('loads the app again when the new version does not know this page', async () => {
+      const { leave } = await openPage(() => api.fail('get', URL, new HttpErrorResponse({ status: 404 })))
+
+      await vi.advanceTimersByTimeAsync(20000)
+
+      expect(leave).toHaveBeenCalledTimes(1)
+    })
+
+    it.each(['held', 'failed'])('says why an update was not made (%s)', async (state) => {
+      const { page } = await openPage(() => api.respond('get', URL, result({ state, message: 'the reason' })))
+
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(page.state()).toBe(state)
+      expect(page.hasProblem()).toBe(true)
+      expect(page.result()!.message).toBe('the reason')
+      expect(page.versions()).toBe('')
+    })
+
+    it('says so when the update cannot be started', async () => {
+      const { page } = await openPage(() => api.fail('put', URL, new Error('not allowed')))
+
+      await vi.advanceTimersByTimeAsync(20000)
+
+      expect(page.state()).toBe('start-error')
+      expect(api.callsTo('get', URL)).toHaveLength(0)
+    })
+
+    it('says where to look when it takes more than ten minutes', async () => {
+      const { page } = await openPage()
+
+      await vi.advanceTimersByTimeAsync(599000)
+      expect(page.takingLong()).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(page.takingLong()).toBe(true)
+    })
+
+    it('stops asking when the user leaves the page', async () => {
+      await openPage()
+      TestBed.resetTestingModule()
+
+      await vi.advanceTimersByTimeAsync(20000)
+
+      expect(api.callsTo('get', URL)).toHaveLength(0)
+    })
+  })
+
   describe('opened again by back, a reload or a restored tab', () => {
     it.each([
       ['restart the host', RestartLinuxComponent, '/platform-tools/linux/restart-host'],
       ['shut the host down', ShutdownLinuxComponent, '/platform-tools/linux/shutdown-host'],
       ['restart the container', ContainerRestartComponent, '/platform-tools/docker/restart-container'],
+      ['update the apt package', UpdateAptPackageComponent, '/platform-tools/linux/update-apt-package'],
     ])('does not %s again, and goes home', async (_label, type: any, path) => {
       await open(type, { clicked: false })
 

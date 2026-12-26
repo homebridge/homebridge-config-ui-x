@@ -18,6 +18,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { WsAdminGuard } from '../../src/core/auth/guards/ws-admin-guard.js'
 import { ConfigService } from '../../src/core/config/config.service.js'
 import { HomebridgeIpcService } from '../../src/core/homebridge-ipc/homebridge-ipc.service.js'
+import { AptPackageService } from '../../src/modules/platform-tools/linux/apt-package.service.js'
 import { PluginsService } from '../../src/modules/plugins/plugins.service.js'
 import { StatusGateway } from '../../src/modules/status/status.gateway.js'
 import { StatusModule } from '../../src/modules/status/status.module.js'
@@ -416,6 +417,36 @@ describe('StatusGateway (e2e)', () => {
 
       const result = await statusGateway.getVersionOverview(admin) as any
       expect(result.docker).toEqual(mockDocker)
+    })
+
+    it('should return the apt package details only for a package that can update itself', async () => {
+      const details = {
+        currentVersion: '2.0.30',
+        latestVersion: '2.0.31',
+        latestReleaseBody: '',
+        updateAvailable: true,
+        channel: 'stable' as const,
+        channelVersions: { stable: '2.0.31' },
+        canSetChannel: true,
+        canStartJobs: true,
+      }
+      const aptPackageService = app.get(AptPackageService)
+      configService.canUpdateAptPackage = false
+      const getDetails = vi.spyOn(aptPackageService, 'getDetails').mockResolvedValue(details)
+      mockAllForHappyPath()
+
+      expect((await statusGateway.getVersionOverview(admin) as any).aptPackage).toBeNull()
+      expect(getDetails).not.toHaveBeenCalled()
+
+      configService.canUpdateAptPackage = true
+      expect((await statusGateway.getVersionOverview(admin) as any).aptPackage).toEqual(details)
+
+      // A failed check must not take the rest of the widget with it
+      getDetails.mockRejectedValue(new Error('no dpkg'))
+      const result = await statusGateway.getVersionOverview(admin) as any
+      expect(result.aptPackage).toBeNull()
+      expect(result.homebridge).toEqual(mockHomebridge)
+      configService.canUpdateAptPackage = false
     })
 
     it('should null individual fields when their source rejects', async () => {

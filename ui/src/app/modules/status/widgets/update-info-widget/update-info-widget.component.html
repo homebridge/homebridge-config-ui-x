@@ -23,415 +23,276 @@
   </div>
   <div
     class="d-flex flex-wrap w-100 mt-1 justify-content-start gridster-item-content overflow-auto no-scrollbars align-items-start"
+    [class.hb-package-layout]="showPackage()"
   >
-    @if (runningInDocker) {
-      <div class="hb-status-item hb-status-item-docker d-flex flex-column mb-1">
-        <div
-          class="d-flex ps-3 py-1 align-items-center cursor-pointer"
-          role="button"
-          tabindex="0"
-          [attr.aria-expanded]="widget().dockerExpanded ? 'true' : 'false'"
-          [attr.aria-controls]="'dockerExpandPanel'"
-          (click)="toggleDockerExpand()"
-          (keydown.enter)="toggleDockerExpand()"
-          (keydown.space)="$event.preventDefault(); toggleDockerExpand()"
-        >
-          <div class="mb-0 d-flex align-items-center">
-            @if (!dockerStatusDone()) {
-              <i class="fas fa-lg fa-circle-notch fa-spin primary-text" aria-hidden="true"></i>
-            } @else {
-              @if (dockerInfo().updateAvailable) {
-                <i class="fas fa-lg fa-arrow-alt-circle-up orange-text" aria-hidden="true"></i>
-              } @else {
-                <i class="fas fa-lg fa-check-circle green-text" aria-hidden="true"></i>
-              }
-            }
-          </div>
-          <div class="align-self-center px-3">
-            Docker-Homebridge
-            <i class="fas fa-chevron-down ms-2" aria-hidden="true" [class.fa-rotate-180]="!widget().dockerExpanded"></i>
-            <br />
-            @if (!dockerStatusDone()) {
-              <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
-            } @else {
-              <span class="grey-text small">{{ dockerInfo().currentVersion }}</span>
-
-              @if (dockerInfo().updateAvailable && isAdmin) {
-                &middot;
-                <button
-                  type="button"
-                  class="btn btn-link p-0 text-decoration-none primary-text small"
-                  (click)="dockerUpdateModal()"
-                >
-                  {{ 'plugins.button_update' | translate }}
-                </button>
-              }
-            }
+    @if (showPackage()) {
+      <!-- The Docker image or APT package: an outline around the versions that come with it -->
+      <div class="hb-status-item hb-package">
+        <div class="hb-package-header">
+          <div class="hb-version-item d-flex py-1">
+            <div class="mb-0 d-flex align-items-center">
+              <i aria-hidden="true" [class]="`fas fa-lg ${getPackageIconClass()}`"></i>
+            </div>
+            <div class="hb-version-text align-self-center px-3">
+              <div>
+                @if (runningInDocker) {
+                  Docker-Homebridge
+                } @else if (packageInfo() && isAdmin) {
+                  <button
+                    type="button"
+                    class="btn btn-link p-0 text-decoration-none card-link card-link-title"
+                    (click)="aptPackageModal()"
+                  >
+                    {{ 'status.widget.info.apt_package' | translate }}
+                  </button>
+                } @else {
+                  {{ 'status.widget.info.apt_package' | translate }}
+                }
+              </div>
+              <div>
+                @if (!packageInfo()) {
+                  <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
+                } @else {
+                  <span class="grey-text small"
+                    >{{ runningInDocker ? '' : 'v' }}{{ packageInfo()!.currentVersion }}</span
+                  >
+                  @if (packageInfo()!.updateAvailable && isAdmin) {
+                    &middot;
+                    <button
+                      type="button"
+                      class="btn btn-link p-0 text-decoration-none primary-text small"
+                      (click)="packageUpdateModal()"
+                    >
+                      {{ 'plugins.button_update' | translate }}
+                    </button>
+                  }
+                }
+              </div>
+            </div>
           </div>
         </div>
-        @if (widget().dockerExpanded) {
-          <div id="dockerExpandPanel" class="ps-5 pe-3 d-flex flex-wrap">
-            <!-- Homebridge -->
-            <div class="hb-status-item hb-status-item-docker-child d-flex flex-row py-1">
-              <div class="d-flex ps-3 py-1">
-                <div class="mb-0 d-flex align-items-center">
-                  <i aria-hidden="true" [class]="`fas fa-lg ${getHomebridgeIconClass()}`"></i>
-                </div>
-                <div class="align-self-center px-3">
-                  @if (homebridgePkg().installedVersion) {
-                    @if (isAdmin) {
-                      <button
-                        type="button"
-                        class="btn btn-link p-0 text-decoration-none card-link card-link-title"
-                        (click)="installAlternateVersion(homebridgePkg())"
-                      >
-                        Homebridge
-                      </button>
-                    } @else {
-                      Homebridge
-                    }
-                    @if (canOfferHbV2()) {
-                      <button
-                        type="button"
-                        class="btn btn-link p-0 text-decoration-none ms-1"
-                        ngbTooltip="Homebridge v2 Readiness"
-                        container="body"
-                        triggers="hover"
-                        placement="top"
-                        aria-label="Homebridge v2 Readiness"
-                        [openDelay]="150"
-                        (click)="readyForV2Modal()"
-                      >
-                        <i
-                          class="fas fa-info-circle"
-                          aria-hidden="true"
-                          [class.green-text]="isHbV2Ready()"
-                          [class.orange-text]="!isHbV2Ready()"
-                        ></i>
-                      </button>
-                    }
-                  } @else {
-                    <span>Homebridge</span>
-                  }
-                  <br />
-                  @if (!homebridgePkg().installedVersion) {
-                    <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
-                  } @else {
-                    <span class="grey-text small">v{{ homebridgeVersion }}</span>
-                    @if (homebridgePkg().multipleInstances) {
-                      &middot;
-                      <a
-                        class="orange-text small text-decoration-none"
-                        href="https://homebridge.io/w/JJSgm"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {{ 'status.homebridge.multiple_installs' | translate }}
-                      </a>
-                    }
-                    @if (homebridgePkg().updateAvailable && isAdmin) {
-                      &middot;
-                      <button
-                        type="button"
-                        class="btn btn-link p-0 text-decoration-none primary-text small"
-                        (click)="updatePackage(homebridgePkg())"
-                      >
-                        {{ 'plugins.button_update' | translate }}
-                      </button>
-                    }
-                  }
-                </div>
-              </div>
-            </div>
-            <!-- Homebridge UI -->
-            <div class="hb-status-item hb-status-item-docker-child d-flex flex-row py-1">
-              <div class="d-flex ps-3 py-1">
-                <div class="mb-0 d-flex align-items-center">
-                  <i aria-hidden="true" [class]="`fas fa-lg ${getHomebridgeUiIconClass()}`"></i>
-                </div>
-                <div class="align-self-center px-3">
-                  @if (homebridgeUiPkg().installedVersion && isAdmin) {
-                    <button
-                      type="button"
-                      class="btn btn-link p-0 text-decoration-none card-link card-link-title"
-                      (click)="installAlternateVersion(homebridgeUiPkg())"
-                    >
-                      Homebridge UI
-                    </button>
-                  } @else {
-                    <span>Homebridge UI</span>
-                  }
-                  <br />
-                  @if (!homebridgeUiPkg().installedVersion) {
-                    <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
-                  } @else {
-                    <span class="grey-text small">v{{ packageVersion }}</span>
-                    @if (homebridgeUiPkg().updateAvailable && isAdmin) {
-                      &middot;
-                      <button
-                        type="button"
-                        class="btn btn-link p-0 text-decoration-none primary-text small"
-                        (click)="updatePackage(homebridgeUiPkg())"
-                      >
-                        {{ 'plugins.button_update' | translate }}
-                      </button>
-                    }
-                  }
-                </div>
-              </div>
-            </div>
-            <!-- Node.js -->
-            <div class="hb-status-item hb-status-item-docker-child d-flex flex-row py-1">
-              <div class="d-flex ps-3 py-1">
-                <div class="mb-0 d-flex align-items-center">
-                  <i aria-hidden="true" [class]="`fas fa-lg ${getNodejsIconClass()}`"></i>
-                </div>
-                <div class="align-self-center px-3">
-                  @if (nodejsStatusDone() && serverInfo()) {
-                    <button
-                      type="button"
-                      class="btn btn-link p-0 text-decoration-none card-link card-link-title"
-                      (click)="nodeVersionModal(serverInfo()!.nodeVersion)"
-                    >
-                      Node.js
-                    </button>
-                    @if (widget().showNpmVersion && nodejsInfo()?.npmVersion) {
-                      &middot; npm
-                    }
-                  } @else {
-                    <span>Node.js</span>
-                  }
-                  <br />
-                  @if (!nodejsStatusDone() || !serverInfo()) {
-                    <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
-                  } @else {
-                    <span class="grey-text small"
-                      >{{ serverInfo()!.nodeVersion }}
-                      @if (widget().showNpmVersion && nodejsInfo()!.npmVersion) {
-                        &middot; {{ nodejsInfo()!.npmVersion }}
-                      }
-                    </span>
-                    @if (nodejsInfo()?.updateAvailable && isAdmin) {
-                      &middot;
-                      <button
-                        type="button"
-                        class="btn btn-link p-0 text-decoration-none primary-text small"
-                        (click)="nodeVersionModal(nodejsInfo()!.latestVersion)"
-                      >
-                        {{ 'plugins.button_update' | translate }}
-                      </button>
-                    }
-                    @if (nodejsInfo()!.showNodeUnsupportedWarning && !nodejsInfo()!.updateAvailable) {
-                      &middot;
-                      <button
-                        type="button"
-                        class="btn btn-link p-0 text-decoration-none primary-text small"
-                        (click)="nodeVersionModal(serverInfo()!.nodeVersion)"
-                      >
-                        {{ 'status.widget.info.node_unsupp' | translate }}
-                      </button>
-                    }
-                  }
-                </div>
-              </div>
-            </div>
-          </div>
-        }
+        <div class="hb-package-items">
+          <ng-container [ngTemplateOutlet]="homebridgeItem" />
+          <ng-container [ngTemplateOutlet]="homebridgeUiItem" />
+          <ng-container [ngTemplateOutlet]="nodejsItem" />
+        </div>
       </div>
     } @else {
-      <!-- Homebridge -->
-      <div class="hb-status-item hb-status-item-quarter d-flex flex-row mb-1">
-        <div class="d-flex ps-3 py-1">
-          <div class="mb-0 d-flex align-items-center">
-            <i aria-hidden="true" [class]="`fas fa-lg ${getHomebridgeIconClass()}`"></i>
-          </div>
-          <div class="align-self-center px-3">
-            @if (homebridgePkg().installedVersion) {
-              @if (isAdmin) {
-                <button
-                  type="button"
-                  class="btn btn-link p-0 text-decoration-none card-link card-link-title"
-                  (click)="installAlternateVersion(homebridgePkg())"
-                >
-                  Homebridge
-                </button>
-              } @else {
-                Homebridge
-              }
-              @if (canOfferHbV2()) {
-                <button
-                  type="button"
-                  class="btn btn-link p-0 text-decoration-none ms-1"
-                  ngbTooltip="Homebridge v2 Readiness"
-                  container="body"
-                  triggers="hover"
-                  placement="top"
-                  aria-label="Homebridge v2 Readiness"
-                  [openDelay]="150"
-                  (click)="readyForV2Modal()"
-                >
-                  <i
-                    class="fas fa-info-circle"
-                    aria-hidden="true"
-                    [class.green-text]="isHbV2Ready()"
-                    [class.orange-text]="!isHbV2Ready()"
-                  ></i>
-                </button>
-              }
-            } @else {
-              <span>Homebridge</span>
-            }
-            <br />
-            @if (!homebridgePkg().installedVersion) {
-              <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
-            } @else {
-              <span class="grey-text small">v{{ homebridgeVersion }}</span>
-              @if (homebridgePkg().multipleInstances) {
-                &middot;
-                <a
-                  class="orange-text small text-decoration-none"
-                  href="https://homebridge.io/w/JJSgm"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {{ 'status.homebridge.multiple_installs' | translate }}
-                </a>
-              }
-              @if (homebridgePkg().updateAvailable && isAdmin) {
-                &middot;
-                <button
-                  type="button"
-                  class="btn btn-link p-0 text-decoration-none primary-text small"
-                  (click)="updatePackage(homebridgePkg())"
-                >
-                  {{ 'plugins.button_update' | translate }}
-                </button>
-              }
-            }
-          </div>
-        </div>
+      <div class="hb-status-item hb-status-item-quarter mb-1">
+        <ng-container [ngTemplateOutlet]="homebridgeItem" />
       </div>
-      <!-- Homebridge UI -->
-      <div class="hb-status-item hb-status-item-quarter d-flex flex-row mb-1">
-        <div class="d-flex ps-3 py-1">
-          <div class="mb-0 d-flex align-items-center">
-            <i aria-hidden="true" [class]="`fas fa-lg ${getHomebridgeUiIconClass()}`"></i>
-          </div>
-          <div class="align-self-center px-3">
-            @if (homebridgeUiPkg().installedVersion && isAdmin) {
-              <button
-                type="button"
-                class="btn btn-link p-0 text-decoration-none card-link card-link-title"
-                (click)="installAlternateVersion(homebridgeUiPkg())"
-              >
-                Homebridge UI
-              </button>
-            } @else {
-              <span>Homebridge UI</span>
-            }
-            <br />
-            @if (!homebridgeUiPkg().installedVersion) {
-              <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
-            } @else {
-              <span class="grey-text small">v{{ packageVersion }}</span>
-              @if (homebridgeUiPkg().updateAvailable && isAdmin) {
-                &middot;
-                <button
-                  type="button"
-                  class="btn btn-link p-0 text-decoration-none primary-text small"
-                  (click)="updatePackage(homebridgeUiPkg())"
-                >
-                  {{ 'plugins.button_update' | translate }}
-                </button>
-              }
-            }
-          </div>
-        </div>
+      <div class="hb-status-item hb-status-item-quarter mb-1">
+        <ng-container [ngTemplateOutlet]="homebridgeUiItem" />
+      </div>
+      <div class="hb-status-item hb-status-item-quarter mb-1">
+        <ng-container [ngTemplateOutlet]="nodejsItem" />
       </div>
     }
     <!-- Plugins -->
-    <div class="hb-status-item hb-status-item-quarter d-flex flex-row mb-1">
-      <div class="d-flex ps-3 py-1">
+    <div class="hb-status-item hb-status-item-quarter hb-plugins mb-1">
+      <div class="hb-version-item d-flex ps-3 py-1">
         <div class="mb-0 d-flex align-items-center">
           <i aria-hidden="true" [class]="`fas fa-lg ${getPluginsIconClass()}`"></i>
         </div>
-        <div class="align-self-center px-3">
-          <a routerLink="/plugins" class="card-link card-link-title">
-            {{ 'menu.label_plugins' | translate }}
-          </a>
-          <br />
-          @if (!homebridgePluginStatusDone()) {
-            <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
-          } @else {
-            @if (!homebridgePluginStatus().length) {
-              <span class="grey-text small">{{ 'status.homebridge.up_to_date' | translate }}</span>
+        <div class="hb-version-text align-self-center px-3">
+          <div>
+            <a routerLink="/plugins" class="card-link card-link-title">
+              {{ 'menu.label_plugins' | translate }}
+            </a>
+          </div>
+          <div>
+            @if (!homebridgePluginStatusDone()) {
+              <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
             } @else {
-              @if (isAdmin) {
-                <a routerLink="/plugins" class="primary-text small">{{ 'plugins.button_update' | translate }}</a>
+              @if (!homebridgePluginStatus().length) {
+                <span class="grey-text small">{{ 'status.homebridge.up_to_date' | translate }}</span>
               } @else {
-                <span class="grey-text small">{{ 'plugins.button_update' | translate }}</span>
+                @if (isAdmin) {
+                  <a routerLink="/plugins" class="primary-text small">{{ 'plugins.button_update' | translate }}</a>
+                } @else {
+                  <span class="grey-text small">{{ 'plugins.button_update' | translate }}</span>
+                }
               }
             }
-          }
+          </div>
         </div>
       </div>
     </div>
-    @if (!runningInDocker) {
-      <!-- Node.js -->
-      <div class="hb-status-item hb-status-item-quarter d-flex flex-row mb-1">
-        <div class="d-flex ps-3 py-1">
-          <div class="mb-0 d-flex align-items-center">
-            <i aria-hidden="true" [class]="`fas fa-lg ${getNodejsIconClass()}`"></i>
-          </div>
-          <div class="align-self-center px-3">
-            @if (nodejsStatusDone() && serverInfo()) {
-              <button
-                type="button"
-                class="btn btn-link p-0 text-decoration-none card-link card-link-title"
-                (click)="nodeVersionModal(serverInfo()!.nodeVersion)"
-              >
-                Node.js
-              </button>
-              @if (widget().showNpmVersion && nodejsInfo()?.npmVersion) {
-                &middot; npm
-              }
-            } @else {
-              <span>Node.js</span>
-            }
-            <br />
-            @if (!nodejsStatusDone() || !serverInfo()) {
-              <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
-            } @else {
-              <span class="grey-text small"
-                >{{ serverInfo()!.nodeVersion }}
-                @if (widget().showNpmVersion && nodejsInfo()!.npmVersion) {
-                  &middot; {{ nodejsInfo()!.npmVersion }}
-                }
-              </span>
-              @if (nodejsInfo()?.updateAvailable && isAdmin) {
-                &middot;
-                <button
-                  type="button"
-                  class="btn btn-link p-0 text-decoration-none primary-text small"
-                  (click)="nodeVersionModal(nodejsInfo()!.latestVersion)"
-                >
-                  {{ 'plugins.button_update' | translate }}
-                </button>
-              }
-              @if (nodejsInfo()!.showNodeUnsupportedWarning && !nodejsInfo()!.updateAvailable) {
-                &middot;
-                <button
-                  type="button"
-                  class="btn btn-link p-0 text-decoration-none primary-text small"
-                  (click)="nodeVersionModal(serverInfo()!.nodeVersion)"
-                >
-                  {{ 'status.widget.info.node_unsupp' | translate }}
-                </button>
-              }
-            }
-          </div>
-        </div>
-      </div>
-    }
   </div>
 </div>
+
+<!-- Homebridge -->
+<ng-template #homebridgeItem>
+  <div class="hb-version-item d-flex ps-3 py-1">
+    <div class="mb-0 d-flex align-items-center">
+      <i aria-hidden="true" [class]="`fas fa-lg ${getHomebridgeIconClass()}`"></i>
+    </div>
+    <div class="hb-version-text align-self-center px-3">
+      <div>
+        @if (homebridgePkg().installedVersion) {
+          @if (isAdmin) {
+            <button
+              type="button"
+              class="btn btn-link p-0 text-decoration-none card-link card-link-title"
+              (click)="installAlternateVersion(homebridgePkg())"
+            >
+              Homebridge
+            </button>
+          } @else {
+            Homebridge
+          }
+          @if (canOfferHbV2()) {
+            <button
+              type="button"
+              class="btn btn-link p-0 text-decoration-none ms-1"
+              ngbTooltip="Homebridge v2 Readiness"
+              container="body"
+              triggers="hover"
+              placement="top"
+              aria-label="Homebridge v2 Readiness"
+              [openDelay]="150"
+              (click)="readyForV2Modal()"
+            >
+              <i
+                class="fas fa-info-circle"
+                aria-hidden="true"
+                [class.green-text]="isHbV2Ready()"
+                [class.orange-text]="!isHbV2Ready()"
+              ></i>
+            </button>
+          }
+        } @else {
+          <span>Homebridge</span>
+        }
+      </div>
+      <div>
+        @if (!homebridgePkg().installedVersion) {
+          <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
+        } @else {
+          <span class="grey-text small">v{{ homebridgeVersion }}</span>
+          @if (homebridgePkg().multipleInstances) {
+            &middot;
+            <a
+              class="orange-text small text-decoration-none"
+              href="https://homebridge.io/w/JJSgm"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ 'status.homebridge.multiple_installs' | translate }}
+            </a>
+          }
+          @if (homebridgePkg().updateAvailable && isAdmin) {
+            &middot;
+            <button
+              type="button"
+              class="btn btn-link p-0 text-decoration-none primary-text small"
+              (click)="updatePackage(homebridgePkg())"
+            >
+              {{ 'plugins.button_update' | translate }}
+            </button>
+          }
+        }
+      </div>
+    </div>
+  </div>
+</ng-template>
+
+<!-- Homebridge UI -->
+<ng-template #homebridgeUiItem>
+  <div class="hb-version-item d-flex ps-3 py-1">
+    <div class="mb-0 d-flex align-items-center">
+      <i aria-hidden="true" [class]="`fas fa-lg ${getHomebridgeUiIconClass()}`"></i>
+    </div>
+    <div class="hb-version-text align-self-center px-3">
+      <div>
+        @if (homebridgeUiPkg().installedVersion && isAdmin) {
+          <button
+            type="button"
+            class="btn btn-link p-0 text-decoration-none card-link card-link-title"
+            (click)="installAlternateVersion(homebridgeUiPkg())"
+          >
+            Homebridge UI
+          </button>
+        } @else {
+          <span>Homebridge UI</span>
+        }
+      </div>
+      <div>
+        @if (!homebridgeUiPkg().installedVersion) {
+          <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
+        } @else {
+          <span class="grey-text small">v{{ packageVersion }}</span>
+          @if (homebridgeUiPkg().updateAvailable && isAdmin) {
+            &middot;
+            <button
+              type="button"
+              class="btn btn-link p-0 text-decoration-none primary-text small"
+              (click)="updatePackage(homebridgeUiPkg())"
+            >
+              {{ 'plugins.button_update' | translate }}
+            </button>
+          }
+        }
+      </div>
+    </div>
+  </div>
+</ng-template>
+
+<!-- Node.js -->
+<ng-template #nodejsItem>
+  <div class="hb-version-item d-flex ps-3 py-1">
+    <div class="mb-0 d-flex align-items-center">
+      <i aria-hidden="true" [class]="`fas fa-lg ${getNodejsIconClass()}`"></i>
+    </div>
+    <div class="hb-version-text align-self-center px-3">
+      <div>
+        @if (nodejsStatusDone() && serverInfo()) {
+          <button
+            type="button"
+            class="btn btn-link p-0 text-decoration-none card-link card-link-title"
+            (click)="nodeVersionModal(serverInfo()!.nodeVersion)"
+          >
+            Node.js
+          </button>
+          @if (widget().showNpmVersion && nodejsInfo()?.npmVersion) {
+            &middot; npm
+          }
+        } @else {
+          <span>Node.js</span>
+        }
+      </div>
+      <div>
+        @if (!nodejsStatusDone() || !serverInfo()) {
+          <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
+        } @else {
+          <span class="grey-text small"
+            >{{ serverInfo()!.nodeVersion }}
+            @if (widget().showNpmVersion && nodejsInfo()!.npmVersion) {
+              &middot; {{ nodejsInfo()!.npmVersion }}
+            }
+          </span>
+          @if (nodejsInfo()?.updateAvailable && isAdmin) {
+            &middot;
+            <button
+              type="button"
+              class="btn btn-link p-0 text-decoration-none primary-text small"
+              (click)="nodeVersionModal(nodejsInfo()!.latestVersion)"
+            >
+              {{ 'plugins.button_update' | translate }}
+            </button>
+          }
+          @if (nodejsInfo()!.showNodeUnsupportedWarning && !nodejsInfo()!.updateAvailable) {
+            &middot;
+            <button
+              type="button"
+              class="btn btn-link p-0 text-decoration-none primary-text small"
+              (click)="nodeVersionModal(serverInfo()!.nodeVersion)"
+            >
+              {{ 'status.widget.info.node_unsupp' | translate }}
+            </button>
+          }
+        }
+      </div>
+    </div>
+  </div>
+</ng-template>

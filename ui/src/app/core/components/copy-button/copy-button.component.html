@@ -1,0 +1,17 @@
+<button
+  type="button"
+  class="btn btn-link p-0 text-primary align-baseline"
+  [attr.aria-label]="'common.a11y.copy_to_clipboard' | translate"
+  (click)="copy()"
+>
+  @if (copied()) {
+    <i class="fas fa-check fa-fw green-text" aria-hidden="true"></i>
+  } @else {
+    <i class="fas fa-copy fa-fw" aria-hidden="true"></i>
+  }
+</button>
+@if (copied()) {
+  <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+    {{ 'common.a11y.copied' | translate }}
+  </span>
+}
