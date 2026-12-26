@@ -468,6 +468,32 @@ describe('PluginController (e2e)', () => {
       expect(authors['homebridge-older']).toBe('someone')
     })
 
+    describe('scoped plugins', () => {
+      const published = (name: string) => ({
+        name,
+        'description': 'A plugin',
+        'keywords': ['homebridge-plugin'],
+        'dist-tags': { latest: '1.0.0' },
+        'time': { modified: '2026-01-02T00:00:00.000Z' },
+      })
+
+      it('looks up the scoped plugin by its own name when it was renamed', async () => {
+        const scoped = '@homebridge-plugins/homebridge-ecovacs'
+        const before = (pluginsService as any).newScopePlugins
+        ;(pluginsService as any).newScopePlugins = {
+          'homebridge-deebot': { from: 'homebridge-deebot', to: scoped, switch: '7.0.0' },
+        }
+        mockNpm([], {
+          [scoped]: published(scoped),
+        })
+        try {
+          expect(await search('homebridge-deebot')).toEqual([scoped])
+        } finally {
+          ;(pluginsService as any).newScopePlugins = before
+        }
+      })
+    })
+
     it('finds a package that npm search does not list by its name', async () => {
       mockNpm([], {
         'homebridge-newplug': {

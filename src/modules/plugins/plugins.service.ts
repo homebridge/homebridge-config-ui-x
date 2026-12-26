@@ -597,7 +597,8 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
         !this.installedPlugins.some(x => x.name === normalizedQuery)
         && Object.keys(this.newScopePlugins).includes(normalizedQuery)
       ) {
-        return await this.searchNpmRegistrySingle(`@homebridge-plugins/${normalizedQuery}`)
+        // The scoped plugin can have a different name, e.g. homebridge-deebot -> @homebridge-plugins/homebridge-ecovacs
+        return await this.searchNpmRegistrySingle(this.newScopePlugins[normalizedQuery].to)
       }
       return await this.searchNpmRegistrySingle(normalizedQuery)
     }
