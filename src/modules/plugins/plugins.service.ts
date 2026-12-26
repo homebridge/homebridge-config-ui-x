@@ -278,6 +278,8 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   private pluginNames: { [key: string]: string } = {}
   private pluginChangelogs: { [key: string]: string } = {}
   private newScopePlugins: { [key: string]: PluginListNewScopeItem } = {}
+  // Scoped plugins on the plugin list. A package can be published in the scope before it is verified, so the
+  // name alone does not make it a scoped plugin.
   private scopedPluginNames: string[] = []
   private verifiedPlugins: string[] = []
   private verifiedPlusPlugins: string[] = []
@@ -690,7 +692,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           icon: this.pluginIcons[pkg.package.name]
             ? `${this.pluginListUrl}${this.pluginIcons[pkg.package.name]}`
             : null,
-          isHbScoped: pkg.package.name.startsWith('@homebridge-plugins/'),
+          isHbScoped: this.scopedPluginNames.includes(pkg.package.name),
           newHbScope: this.newScopePlugins[pkg.package.name],
           isUnmaintained: this.unmaintainedPlugins.includes(pkg.package.name),
         }
@@ -820,7 +822,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
         supportsMatter: this.supportsMatter(pkg.keywords),
         supportsHap: this.supportsHap(pkg.keywords),
         icon: this.pluginIcons[pkg.name],
-        isHbScoped: pkg.name.startsWith('@homebridge-plugins/'),
+        isHbScoped: this.scopedPluginNames.includes(pkg.name),
         newHbScope: this.newScopePlugins[pkg.name],
         isUnmaintained: this.unmaintainedPlugins.includes(pkg.name),
       } as HomebridgePlugin
@@ -857,7 +859,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       plugin.icon = this.pluginIcons[pkg.name]
         ? `${this.pluginListUrl}${this.pluginIcons[pkg.name]}`
         : null
-      plugin.isHbScoped = pkg.name.startsWith('@homebridge-plugins/')
+      plugin.isHbScoped = this.scopedPluginNames.includes(pkg.name)
       plugin.newHbScope = this.newScopePlugins[pkg.name]
       plugin.isUnmaintained = this.unmaintainedPlugins.includes(pkg.name)
 
@@ -1472,7 +1474,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       icon: this.pluginIcons[pkgJson.name]
         ? `${this.pluginListUrl}${this.pluginIcons[pkgJson.name]}`
         : null,
-      isHbScoped: pkgJson.name.startsWith('@homebridge-plugins/'),
+      isHbScoped: this.scopedPluginNames.includes(pkgJson.name),
       newHbScope: this.newScopePlugins[pkgJson.name],
       isUnmaintained: this.unmaintainedPlugins.includes(pkgJson.name),
       installedVersion: pkgJson.version || '0.0.1',
@@ -2607,7 +2609,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       icon: this.pluginIcons[pkgJson.name]
         ? `${this.pluginListUrl}${this.pluginIcons[pkgJson.name]}`
         : null,
-      isHbScoped: pkgJson.name.startsWith('@homebridge-plugins/'),
+      isHbScoped: this.scopedPluginNames.includes(pkgJson.name),
       newHbScope: this.newScopePlugins[pkgJson.name],
       isUnmaintained: this.unmaintainedPlugins.includes(pkgJson.name),
       installedVersion: installPath
