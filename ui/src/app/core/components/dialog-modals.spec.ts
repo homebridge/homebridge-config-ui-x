@@ -110,6 +110,26 @@ describe('dialog modals', () => {
     })
   })
 
+  describe('PluginInfoComponent for an unmaintained plugin', () => {
+    it.each([
+      [true, 1],
+      [false, 0],
+    ])('says it needs a new maintainer only when it does (%s)', (isUnmaintained, expected) => {
+      open(PluginInfoComponent, [
+        {
+          provide: PLUGIN_MODAL_DATA,
+          useValue: {
+            plugin: makePlugin({ isUnmaintained }),
+          },
+        },
+      ])
+      const fixture = TestBed.createComponent(PluginInfoComponent)
+      fixture.detectChanges()
+
+      expect(fixture.nativeElement.querySelectorAll('.unmaintained-subtitle')).toHaveLength(expected)
+    })
+  })
+
   describe('ConfirmComponent', () => {
     const data = [
       {

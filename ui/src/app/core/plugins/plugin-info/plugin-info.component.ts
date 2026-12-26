@@ -32,6 +32,7 @@ export class PluginInfoComponent {
   public readonly defaultIcon = 'assets/hb-icon.png'
   public readonly linkScoped = '<a href="https://github.com/homebridge/plugins/wiki/Scoped-Plugins" target="_blank"><i class="fas fa-external-link-alt primary-text"></i></a>'
   public readonly linkVerified = '<a href="https://github.com/homebridge/plugins/wiki/Verified-Plugins" target="_blank"><i class="fas fa-external-link-alt primary-text"></i></a>'
+  public readonly linkUnmaintained = '<a href="https://github.com/homebridge/plugins/wiki/Unmaintained-Plugins" target="_blank"><i class="fas fa-external-link-alt primary-text"></i></a>'
 
   // Public methods
   public handleIconError(): void {

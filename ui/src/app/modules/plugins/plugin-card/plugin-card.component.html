@@ -233,6 +233,14 @@
             }
           </p>
           <!-- // -->
+          <!-- the plugin is looking for a new maintainer -->
+          @if (plugin().isUnmaintained) {
+            <p class="card-text mb-2 orange-text unmaintained-label">
+              <i class="fas fa-user-slash fa-lg me-1" aria-hidden="true"></i>
+              {{ 'plugins.label_unmaintained' | translate }}
+            </p>
+          }
+          <!-- // -->
           <!-- plugin versioning and actions dropdown -->
           <div class="d-flex flex-row">
             <p class="card-text mb-0 grey-text">
