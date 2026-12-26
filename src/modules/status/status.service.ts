@@ -38,6 +38,7 @@ import { Logger } from '../../core/logger/logger.service.js'
 import { isNodeMajorSupported } from '../../core/node-version.constants.js'
 import { RE_BETA_DATE, RE_STABLE_DATE, RE_TEST_DATE, RE_TRAILING_DATE } from '../../core/regex.constants.js'
 import { bridgeStatusFor } from '../../core/response-fields.js'
+import { AptPackageService } from '../platform-tools/linux/apt-package.service.js'
 import { PluginsService } from '../plugins/plugins.service.js'
 import { ServerService } from '../server/server.service.js'
 import { HomebridgeStatus } from './status.interfaces.js'
@@ -77,6 +78,7 @@ export class StatusService {
     @Inject(PluginsService) private readonly pluginsService: PluginsService,
     @Inject(ServerService) private readonly serverService: ServerService,
     @Inject(HomebridgeIpcService) private readonly homebridgeIpcService: HomebridgeIpcService,
+    @Inject(AptPackageService) private readonly aptPackageService: AptPackageService,
   ) {
     // Systeminformation cpu data is not supported in FreeBSD Jail Shells
     if (platform() === 'freebsd') {
@@ -545,6 +547,7 @@ export class StatusService {
       homebridgeUiResult,
       outOfDatePluginsResult,
       installedPluginsResult,
+      aptPackageResult,
     ] = await Promise.allSettled([
       this.getHomebridgeServerInfo(),
       this.getNodeVersionInfo(),
@@ -552,6 +555,9 @@ export class StatusService {
       this.pluginsService.getHomebridgeUiPackage(),
       this.pluginsService.getOutOfDatePlugins(),
       this.pluginsService.getInstalledPlugins(),
+      this.configService.canUpdateAptPackage
+        ? this.aptPackageService.getDetails()
+        : null,
     ])
 
     const settled = <T>(result: PromiseSettledResult<T>, label: string, fallback: T): T => {
@@ -568,6 +574,7 @@ export class StatusService {
     const homebridgeUi = settled(homebridgeUiResult, 'homebridge-ui package', null)
     const outOfDatePlugins = settled(outOfDatePluginsResult, 'out-of-date plugins', [])
     const installedPlugins = settled(installedPluginsResult, 'installed plugins', [])
+    const aptPackage = settled(aptPackageResult, 'apt package details', null)
 
     // hbV2Ready: every non-ui plugin's `engines.homebridge` accepts a v2 range.
     // Cheap because installedPlugins is already memoised in PluginsService.
@@ -597,6 +604,7 @@ export class StatusService {
       homebridgeUi,
       outOfDatePlugins,
       docker,
+      aptPackage,
       hbV2Ready,
     }
   }

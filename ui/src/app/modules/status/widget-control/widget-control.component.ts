@@ -7,7 +7,7 @@ import { FormsModule } from '@angular/forms'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTypeahead } from '@ng-bootstrap/ng-bootstrap/typeahead'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
-import { firstValueFrom, Observable, of } from 'rxjs'
+import { Observable, of } from 'rxjs'
 import {
   catchError,
   debounceTime,
@@ -18,10 +18,9 @@ import {
 } from 'rxjs/operators'
 
 import { ApiService } from '@/app/core/communication/api.service'
-import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 import { WIDGET_CONTROL_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { SettingsService } from '@/app/core/ui/settings.service'
-import { ServerInfo, Widget } from '@/app/modules/status/widgets/widgets.interfaces'
+import { Widget } from '@/app/modules/status/widgets/widgets.interfaces'
 import { environment } from '@/environments/environment'
 
 @Component({
@@ -43,20 +42,23 @@ export class WidgetControlComponent implements OnInit {
   private $http = inject(HttpClient)
   private $settings = inject(SettingsService)
   private $translate = inject(TranslateService)
-  private $ws = inject(WsService)
   private modalData = inject(WIDGET_CONTROL_MODAL_DATA)
 
   // Public properties for component use
   public widget = this.modalData.widget
+  /** The package that Homebridge comes in, or null for another kind of install. Older apt packages cannot update themselves. */
+  public readonly packageType = this.$settings.env.runningInDocker
+    ? 'Docker'
+    : this.$settings.env.canUpdateAptPackage
+      ? 'APT'
+      : null
 
   // Signals
   public readonly searching = signal<boolean>(false)
-  public readonly serverInfo = signal<ServerInfo | null>(null)
   public readonly networkInterfaces = signal<string[]>([])
   public readonly isLightMode = signal<boolean>(false)
 
   // Other properties
-  private io!: IoNamespace
   private originalWidget!: Widget
   public currentDate = new Date()
   public timeFormats = [
@@ -91,7 +93,7 @@ export class WidgetControlComponent implements OnInit {
     const w = this.widget
     const o = this.originalWidget
     return w.showNpmVersion !== o.showNpmVersion
-      || w.dockerExpanded !== o.dockerExpanded
+      || w.showPackage !== o.showPackage
       || w.location?.id !== o.location?.id
       || w.timeFormat !== o.timeFormat
       || w.dateFormat !== o.dateFormat
@@ -120,10 +122,6 @@ export class WidgetControlComponent implements OnInit {
   public searchCountryCodeFormatter = (result: any) => `${result.name}, ${result.country}`
 
   public ngOnInit(): void {
-    void this.initialize()
-  }
-
-  private async initialize(): Promise<void> {
     const widget = this.widget
     if (!widget) {
       return
@@ -133,18 +131,11 @@ export class WidgetControlComponent implements OnInit {
     this.originalWidget = widget
     this.widget = { ...widget }
 
-    this.io = this.$ws.getExistingNamespace('status')
     this.isLightMode.set(this.$settings.actualLightingMode === 'light')
 
     if (this.widget.component === 'NetworkWidgetComponent') {
       // Get a list of active network interfaces from the settings
       void this.loadNetworkInterfaces()
-    }
-    try {
-      this.serverInfo.set(await firstValueFrom(this.io.request('get-homebridge-server-info')))
-    } catch (error) {
-      console.error('Failed to fetch server info:', error)
-      this.serverInfo.set(null)
     }
   }
 
@@ -169,6 +160,7 @@ export class WidgetControlComponent implements OnInit {
     if (!widget) {
       return
     }
+
     // Copy changes from working copy back to original widget
     Object.assign(this.originalWidget, widget)
     this.$activeModal.close()

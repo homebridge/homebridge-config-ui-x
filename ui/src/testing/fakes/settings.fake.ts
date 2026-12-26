@@ -37,6 +37,7 @@ export function makeEnv(overrides: Partial<EnvInterface> = {}): EnvInterface {
     runningInFreeBSD: false,
     runningInSynologyPackage: false,
     runningInPackageMode: false,
+    canUpdateAptPackage: false,
     runningOnRaspberryPi: false,
     runningOnRaspbianImage: false,
     canShutdownRestartHost: false,

@@ -57,6 +57,21 @@ export interface ServerInfo {
   }
 }
 
+export type AptPackageChannel = 'stable' | 'beta' | 'alpha' | 'legacy'
+
+export interface AptPackageDetails {
+  currentVersion: string
+  latestVersion: string | null
+  latestReleaseBody: string
+  updateAvailable: boolean
+  channel: AptPackageChannel | null
+  channelVersions: Partial<Record<AptPackageChannel, string>>
+  /** Whether the channel can be changed from here: see `canStartJobs`, and it is set in the usual file. */
+  canSetChannel: boolean
+  /** Whether the system lets the UI start the jobs of the package. */
+  canStartJobs: boolean
+}
+
 export interface DockerDetails {
   currentVersion?: string
   latestVersion: string | null
@@ -76,6 +91,8 @@ export interface VersionOverview {
   homebridgeUi: Plugin | null
   outOfDatePlugins: Plugin[]
   docker: DockerDetails | null
+  /** Missing or null when this is not an apt package install, or when the check failed. */
+  aptPackage?: AptPackageDetails | null
   hbV2Ready: boolean
 }
 
@@ -153,7 +170,7 @@ export interface Widget {
     id: string // weather widget
   }
   showNpmVersion?: boolean // update info widget
-  dockerExpanded?: boolean // update info widget
+  showPackage?: boolean // update info widget, for docker and apt
   showToolbar?: boolean // homebridge logs widget
 }
 

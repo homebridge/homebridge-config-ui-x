@@ -1,8 +1,9 @@
 import type { FakeIoNamespace, FakeModalService, FakeSettings, FakeToastr, FakeWs } from '@/testing'
 
+import { NgTemplateOutlet } from '@angular/common'
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
-import { provideRouter } from '@angular/router'
+import { provideRouter, Router } from '@angular/router'
 import { TranslatePipe } from '@ngx-translate/core'
 import { Subject } from 'rxjs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,9 +12,13 @@ import { InformationComponent } from '@/app/core/components/information/informat
 import { HB_V2_MODAL_DATA, INFORMATION_MODAL_DATA, NODE_VERSION_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
 import { UpdateAllModalComponent } from '@/app/core/update-all/update-all-modal.component'
+import { CONFIRMED_ACTION_STATE } from '@/app/core/utilities/confirmed-action'
+import { AptPackageModalComponent } from '@/app/modules/status/widgets/update-info-widget/apt-package-modal/apt-package-modal.component'
+import { AptPackageService } from '@/app/modules/status/widgets/update-info-widget/apt-package.service'
 import { HbV2ModalComponent } from '@/app/modules/status/widgets/update-info-widget/hb-v2-modal/hb-v2-modal.component'
 import { NodeVersionModalComponent } from '@/app/modules/status/widgets/update-info-widget/node-version-modal/node-version-modal.component'
 import { UpdateInfoWidgetComponent } from '@/app/modules/status/widgets/update-info-widget/update-info-widget.component'
+import { AptPackageDetails } from '@/app/modules/status/widgets/widgets.interfaces'
 import { environment } from '@/environments/environment'
 import { fakeWs, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
@@ -33,7 +38,8 @@ const POLICY_OFF = 'fa-circle green-text'
  * @param state - the widget fields it reads
  */
 function iconClass(method: string, state: Record<string, any>): string {
-  return (UpdateInfoWidgetComponent.prototype as any)[method].call(state)
+  const widget = Object.assign(Object.create(UpdateInfoWidgetComponent.prototype), state)
+  return widget[method]()
 }
 
 describe('UpdateInfoWidgetComponent', () => {
@@ -162,6 +168,9 @@ describe('UpdateInfoWidgetComponent', () => {
     let io: FakeIoNamespace
     let managePlugins: { installAlternateVersion: ReturnType<typeof vi.fn>, upgradeHomebridge: ReturnType<typeof vi.fn>, openUpdateAllModal: ReturnType<typeof vi.fn> }
     let saveWidgets: Subject<void>
+    let element: HTMLElement
+    let detectChanges: () => void
+    let setShowPackage: (showPackage: boolean) => void
 
     /** The aggregated payload, with everything present by default. */
     function overview(overrides: Record<string, any> = {}) {
@@ -194,8 +203,9 @@ describe('UpdateInfoWidgetComponent', () => {
      * @param options.env - settings env overrides
      * @param options.admin - whether the signed-in user is an admin
      * @param options.fails - make the overview request fail
+     * @param options.showPackage - the setting of the widget for docker and apt, on unless said otherwise
      */
-    function create(options: { payload?: Record<string, any>, env?: Record<string, any>, admin?: boolean, fails?: boolean } = {}) {
+    function create(options: { payload?: Record<string, any>, env?: Record<string, any>, admin?: boolean, fails?: boolean, showPackage?: boolean } = {}) {
       TestBed.resetTestingModule()
       toastr = toastrStub()
       modal = modalServiceSpy()
@@ -240,14 +250,17 @@ describe('UpdateInfoWidgetComponent', () => {
 
       TestBed.overrideComponent(UpdateInfoWidgetComponent, {
         set: {
-          imports: [TranslatePipe],
+          imports: [NgTemplateOutlet, TranslatePipe],
           schemas: [NO_ERRORS_SCHEMA],
         },
       })
 
       const fixture = TestBed.createComponent(UpdateInfoWidgetComponent)
-      fixture.componentRef.setInput('widget', { dockerExpanded: false, $saveWidgetsEvent: saveWidgets })
+      setShowPackage = showPackage => fixture.componentRef.setInput('widget', { $saveWidgetsEvent: saveWidgets, showPackage })
+      setShowPackage(options.showPackage ?? true)
       fixture.detectChanges()
+      element = fixture.nativeElement
+      detectChanges = () => fixture.detectChanges()
       return fixture.componentInstance
     }
 
@@ -529,29 +542,7 @@ describe('UpdateInfoWidgetComponent', () => {
       })
     })
 
-    describe('the docker update panel', () => {
-      it('remembers whether the user expanded it', async () => {
-        const widget = create()
-        await settle()
-        const saved = vi.fn()
-        saveWidgets.subscribe(saved)
-
-        widget.toggleDockerExpand()
-
-        expect(widget.widget().dockerExpanded).toBe(true)
-        expect(saved).toHaveBeenCalled()
-      })
-
-      it('folds it away again', async () => {
-        const widget = create()
-        await settle()
-
-        widget.toggleDockerExpand()
-        widget.toggleDockerExpand()
-
-        expect(widget.widget().dockerExpanded).toBe(false)
-      })
-
+    describe('the docker update window', () => {
       it('shows the release notes in the information modal', async () => {
         const widget = create({
           payload: {
@@ -587,6 +578,240 @@ describe('UpdateInfoWidgetComponent', () => {
         widget.dockerUpdateModal()
 
         expect(modal.dataFor(INFORMATION_MODAL_DATA)?.subtitle).toBe('accessories.control.unknown')
+      })
+    })
+
+    describe('the package that homebridge comes from', () => {
+      const APT = { runningInPackageMode: true, canUpdateAptPackage: true }
+      const DOCKER = { runningInDocker: true }
+      const aptPackage = {
+        currentVersion: '2.0.30',
+        latestVersion: '2.0.31',
+        latestReleaseBody: 'what changed',
+        updateAvailable: true,
+        channel: 'stable',
+        channelVersions: { stable: '2.0.31' },
+        canSetChannel: true,
+        canStartJobs: true,
+      }
+      const text = (selector: string) => [
+        ...element.querySelectorAll(selector),
+      ].map(item => item.textContent!.replace(/\s+/g, ' ').trim())
+      const nameButton = () => element.querySelector<HTMLButtonElement>('.hb-package-header .card-link-title')
+      const updateButton = () => element.querySelector<HTMLButtonElement>('.hb-package-header .primary-text.btn')
+
+      it.each([
+        ['docker', DOCKER, 'Docker-Homebridge 2026-12-10'],
+        ['apt', APT, 'status.widget.info.apt_package v2.0.30'],
+      ])('has homebridge, the ui and node inside its outline (%s)', async (_label, env, header) => {
+        create({
+          env,
+          payload: {
+            serverInfo: { nodeVersion: '22.0.0', homebridgeRunningInDocker: true },
+            homebridge: { name: 'homebridge', installedVersion: '1.8.0', updateAvailable: true },
+            docker: {
+              currentVersion: '2026-12-10',
+              latestVersion: '2026-12-24',
+              latestReleaseBody: '',
+              updateAvailable: false,
+            },
+            aptPackage: { ...aptPackage, updateAvailable: false },
+          },
+        })
+        await settle()
+        detectChanges()
+
+        expect(text('.hb-package-header .hb-version-text')).toEqual([header])
+        expect(text('.hb-package-items .hb-version-text > div:first-child')).toEqual(['Homebridge', 'Homebridge UI', 'Node.js'])
+        // Each version is there once: not again outside the outline
+        expect(text('.hb-version-text')).toHaveLength(5)
+        // Plugins do not come with the package
+        expect(element.querySelector('.hb-package')!.textContent).not.toContain('menu.label_plugins')
+        // The versions inside can still be updated without the package
+        expect(text('.hb-package-items .hb-version-text')[0]).toContain('plugins.button_update')
+        expect(updateButton()).toBeNull()
+      })
+
+      it.each([
+        ['docker', DOCKER],
+        ['apt', APT],
+      ])('is the same as another kind of install until the package is shown (%s)', async (_label, env) => {
+        create()
+        await settle()
+        detectChanges()
+        const other = text('.hb-status-item')
+
+        create({ env, showPackage: false })
+        await settle()
+        detectChanges()
+
+        expect(element.querySelector('.hb-package, .hb-package-layout')).toBeNull()
+        expect(text('.hb-status-item')).toEqual(other)
+
+        // The settings window of the widget turns it on
+        setShowPackage(true)
+        detectChanges()
+
+        expect(element.querySelector('.hb-package')).not.toBeNull()
+      })
+
+      it.each([
+        [
+          'another kind of install',
+          { runningInPackageMode: false },
+        ],
+        [
+          'the synology package',
+          { runningInPackageMode: true, runningInSynologyPackage: true },
+        ],
+        [
+          'an apt package from before it could update itself',
+          { runningInPackageMode: true, canUpdateAptPackage: false },
+        ],
+      ])('has no outline on %s', async (_label, env) => {
+        create({ env })
+        await settle()
+        detectChanges()
+
+        expect(element.querySelector('.hb-package')).toBeNull()
+        expect(text('.hb-version-text > div:first-child')).toEqual([
+          'Homebridge',
+          'Homebridge UI',
+          'Node.js',
+          'menu.label_plugins',
+        ])
+      })
+
+      it('keeps loading when the check failed', async () => {
+        const widget = create({
+          env: APT,
+          payload: { aptPackage: null },
+        })
+        await settle()
+
+        expect(widget.packageInfo()).toBeNull()
+        expect(widget.getPackageIconClass()).toBe(SPINNER)
+      })
+
+      it.each([
+        [true, UPDATE],
+        [false, UP_TO_DATE],
+      ])('shows whether there is an update (%s)', async (updateAvailable, icon) => {
+        const widget = create({
+          env: APT,
+          payload: {
+            aptPackage: { ...aptPackage, updateAvailable },
+          },
+        })
+        await settle()
+
+        expect(widget.getPackageIconClass()).toBe(icon)
+      })
+
+      it('offers the update to admins only', async () => {
+        create({
+          env: APT,
+          payload: { aptPackage },
+          admin: false,
+        })
+        await settle()
+        detectChanges()
+
+        expect(updateButton()).toBeNull()
+        expect(nameButton()).toBeNull()
+      })
+
+      it('opens the docker window for docker', async () => {
+        create({
+          env: DOCKER,
+          payload: {
+            serverInfo: { homebridgeRunningInDocker: true },
+            docker: {
+              currentVersion: '1.0.0',
+              latestVersion: '2.0.0',
+              latestReleaseBody: 'docker notes',
+              updateAvailable: true,
+            },
+          },
+        })
+        await settle()
+        detectChanges()
+
+        updateButton()!.click()
+
+        expect(modal.dataFor(INFORMATION_MODAL_DATA)).toMatchObject({ markdownMessage2: 'docker notes' })
+      })
+
+      it.each([
+        ['the name', nameButton],
+        ['the update button', updateButton],
+      ])('opens the apt window from %s, and starts the update once the user agrees', async (_label, button) => {
+        create({
+          env: APT,
+          payload: { aptPackage },
+        })
+        await settle()
+        detectChanges()
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true)
+
+        button()!.click()
+
+        expect(modal.lastOpened()!.content).toBe(AptPackageModalComponent)
+        expect(TestBed.inject(AptPackageService).aptPackage()).toEqual(aptPackage)
+        expect(navigate).not.toHaveBeenCalled()
+
+        modal.lastOpened()!.ref.close()
+        await settle()
+
+        expect(navigate).toHaveBeenCalledWith(['/platform-tools/linux/update-apt-package'], { state: CONFIRMED_ACTION_STATE })
+      })
+
+      it('shows the new versions when the channel was changed in the window', async () => {
+        create({
+          env: APT,
+          payload: {
+            aptPackage: { ...aptPackage, latestVersion: aptPackage.currentVersion, updateAvailable: false },
+          },
+        })
+        await settle()
+        detectChanges()
+        expect(updateButton()).toBeNull()
+
+        TestBed.inject(AptPackageService).load({ ...aptPackage, channel: 'beta' } as AptPackageDetails)
+        await settle()
+        detectChanges()
+
+        expect(updateButton()).not.toBeNull()
+      })
+
+      it('does not show the details of the last visit, which can be from before an update', async () => {
+        const lastVisit = create({
+          env: APT,
+          payload: { aptPackage },
+        })
+        await settle()
+        expect(lastVisit.packageInfo()).toEqual(aptPackage)
+
+        const fixture = TestBed.createComponent(UpdateInfoWidgetComponent)
+        fixture.componentRef.setInput('widget', { $saveWidgetsEvent: saveWidgets })
+        fixture.detectChanges()
+
+        expect(fixture.componentInstance.packageInfo()).toBeNull()
+      })
+
+      it('does nothing when the user closes the window', async () => {
+        const widget = create({
+          env: APT,
+          payload: { aptPackage },
+        })
+        await settle()
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true)
+
+        widget.packageUpdateModal()
+        modal.lastOpened()!.ref.dismiss('Dismiss')
+        await settle()
+
+        expect(navigate).not.toHaveBeenCalled()
       })
     })
 

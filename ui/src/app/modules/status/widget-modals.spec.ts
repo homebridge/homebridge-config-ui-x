@@ -1,4 +1,4 @@
-import type { FakeApi, FakeIoNamespace, FakeSettings, FakeWs } from '@/testing'
+import type { FakeApi, FakeSettings } from '@/testing'
 
 import { provideHttpClient } from '@angular/common/http'
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WIDGET_CONTROL_MODAL_DATA, WIDGET_VISIBILITY_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { WidgetControlComponent } from '@/app/modules/status/widget-control/widget-control.component'
 import { WidgetVisibilityComponent } from '@/app/modules/status/widget-visibility/widget-visibility.component'
-import { activeModalStub, fakeApi, fakeWs, makeSettings, toastrStub } from '@/testing'
+import { activeModalStub, fakeApi, makeSettings, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -30,11 +30,10 @@ describe('the dashboard widget modals', () => {
   let api: FakeApi
   let settings: FakeSettings
   let activeModal: ReturnType<typeof activeModalStub>
-  let ws: FakeWs
-  let io: FakeIoNamespace
   let http: HttpTestingController
   let resetLayout: ReturnType<typeof vi.fn>
   let visibilityElement: HTMLElement
+  let controlElement: HTMLElement
 
   /**
    * Build the visibility modal.
@@ -81,14 +80,14 @@ describe('the dashboard widget modals', () => {
    * Build the control modal for one widget.
    * @param widget - the widget being configured
    * @param options - how to set it up
-   * @param options.serverInfoFails - make the server info request error
    * @param options.interfaces - the bridge.bind entries, each with the adapter it stands for
    * @param options.lightMode - whether the app is in light mode
+   * @param options.env - settings env overrides
    */
   async function openControl(widget: Record<string, any>, options: {
-    serverInfoFails?: boolean
     interfaces?: Array<{ entry: string, iface: string | null, isAddress: boolean }>
     lightMode?: boolean
+    env?: Record<string, any>
   } = {}) {
     TestBed.resetTestingModule()
     api = fakeApi().respond('get', '/server/network-interfaces/bridge/resolved', options.interfaces ?? [
@@ -97,13 +96,9 @@ describe('the dashboard widget modals', () => {
     ])
     settings = makeSettings({
       actualLightingMode: options.lightMode ? 'light' : 'dark',
+      env: options.env,
     } as any)
     activeModal = activeModalStub()
-    ws = fakeWs()
-    io = ws.namespace('status')
-    io.socket.respondTo('get-homebridge-server-info', options.serverInfoFails
-      ? { error: 'offline' }
-      : { nodeVersion: '22.0.0', homebridgeVersion: '2.0.0' })
 
     TestBed.configureTestingModule({
       providers: [
@@ -114,7 +109,6 @@ describe('the dashboard widget modals', () => {
           api,
           settings,
           activeModal,
-          ws,
           toastr: toastrStub(),
         }),
         {
@@ -127,6 +121,7 @@ describe('the dashboard widget modals', () => {
     http = TestBed.inject(HttpTestingController)
 
     const fixture = TestBed.createComponent(WidgetControlComponent)
+    controlElement = fixture.nativeElement
     fixture.detectChanges()
     await fixture.whenStable()
 
@@ -369,21 +364,6 @@ describe('the dashboard widget modals', () => {
   })
 
   describe('editing one widget', () => {
-    it('reads the existing server info for the panel', async () => {
-      const modal = await openControl({ component: 'SystemInfoWidgetComponent' })
-
-      // `getExistingNamespace`, not a fresh connection: the status page behind
-      // this modal already has the socket open
-      expect(ws.getExistingNamespace).toHaveBeenCalledWith('status')
-      expect(modal.serverInfo()).toMatchObject({ nodeVersion: '22.0.0' })
-    })
-
-    it('copes with the server info being unavailable', async () => {
-      const modal = await openControl({ component: 'SystemInfoWidgetComponent' }, { serverInfoFails: true })
-
-      expect(modal.serverInfo()).toBeNull()
-    })
-
     it('offers the bridge network interfaces for the network widget', async () => {
       const modal = await openControl({ component: 'NetworkWidgetComponent' })
 
@@ -459,7 +439,7 @@ describe('the dashboard widget modals', () => {
     it('notices each setting a widget can change', async () => {
       const cases: Array<[string, any]> = [
         ['showNpmVersion', true],
-        ['dockerExpanded', true],
+        ['showPackage', true],
         ['timeFormat', 'H:mm'],
         ['dateFormat', 'EEEE'],
         ['refreshInterval', 30],
@@ -530,6 +510,38 @@ describe('the dashboard widget modals', () => {
       // dashboard and gridster both hold that reference
       expect(widget.refreshInterval).toBe(60)
       expect(activeModal.close).toHaveBeenCalled()
+    })
+
+    it.each([
+      [
+        'docker',
+        { runningInDocker: true },
+        ['showPackage', 'showNpmVersion'],
+      ],
+      [
+        'apt',
+        { runningInPackageMode: true, canUpdateAptPackage: true },
+        ['showPackage', 'showNpmVersion'],
+      ],
+      [
+        'an apt package from before it could update itself',
+        { runningInPackageMode: true },
+        ['showNpmVersion'],
+      ],
+      [
+        'another kind of install',
+        {},
+        ['showNpmVersion'],
+      ],
+    ])('offers to show the package that homebridge comes in (%s)', async (_label, env, expected) => {
+      await openControl({ component: 'UpdateInfoWidgetComponent' }, { env })
+
+      const fields = [
+        ...controlElement.querySelectorAll('input'),
+      ]
+      expect(fields.map(field => field.id)).toEqual(expected)
+      // Hidden until the user turns it on
+      expect(fields.some(field => field.checked)).toBe(false)
     })
   })
 

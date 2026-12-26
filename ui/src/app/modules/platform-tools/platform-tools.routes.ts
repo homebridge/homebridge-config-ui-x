@@ -42,6 +42,10 @@ export const PLATFORM_TOOLS_ROUTES: Routes = [
         loadComponent: () => import('@/app/modules/platform-tools/linux/restart-linux/restart-linux.component').then(m => m.RestartLinuxComponent),
       },
       {
+        path: 'update-apt-package',
+        loadComponent: () => import('@/app/modules/platform-tools/linux/update-apt-package/update-apt-package.component').then(m => m.UpdateAptPackageComponent),
+      },
+      {
         path: 'shutdown-server',
         loadComponent: () => import('@/app/modules/platform-tools/linux/shutdown-linux/shutdown-linux.component').then(m => m.ShutdownLinuxComponent),
       },
