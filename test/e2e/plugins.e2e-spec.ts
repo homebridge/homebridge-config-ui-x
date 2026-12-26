@@ -492,6 +492,44 @@ describe('PluginController (e2e)', () => {
           ;(pluginsService as any).newScopePlugins = before
         }
       })
+
+      it('only marks a plugin as scoped when it is on the plugin list', async () => {
+        const listed = '@homebridge-plugins/homebridge-listed'
+        const unlisted = '@homebridge-plugins/homebridge-unlisted'
+        ;(pluginsService as any).scopedPluginNames = [listed]
+        mockNpm([
+          searchHit(unlisted, 'Test lights'),
+          searchHit(listed, 'Test lights'),
+        ], {
+          [listed]: published(listed),
+          [unlisted]: published(unlisted),
+        })
+
+        const scopedFlags = async (query: string) => {
+          const res = await app.inject({
+            method: 'GET',
+            path: `/plugins/search/${encodeURIComponent(query)}`,
+            headers: { authorization },
+          })
+          return res.json().map((x: HomebridgePlugin) => [x.name, x.isHbScoped])
+        }
+
+        // From the npm search, then from the lookup of one exact name
+        expect(await scopedFlags('lights')).toEqual([
+          [listed, true],
+          [unlisted, false],
+        ])
+        expect(await scopedFlags(listed)).toEqual([
+          [listed, true],
+        ])
+        expect(await scopedFlags(unlisted)).toEqual([
+          [unlisted, false],
+        ])
+
+        // An installed plugin
+        const installed = await (pluginsService as any).parsePackageJson({ name: unlisted, version: '1.0.0' }, pluginsPath)
+        expect(installed.isHbScoped).toBe(false)
+      })
     })
 
     it('finds a package that npm search does not list by its name', async () => {

@@ -16,6 +16,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(accessories): talk through a camera from its live view (#3234)
 - feat(config-editor): show the loaded backup date and time (#3219) (@mrclmrvn)
 - fix(plugins): find the scoped plugin when searching for the old name of a renamed plugin
+- fix(plugins): only show the scoped shield for plugins on the scoped list
 
 ### Homebridge Dependencies
 
