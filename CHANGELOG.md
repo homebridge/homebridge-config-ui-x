@@ -17,6 +17,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(config-editor): show the loaded backup date and time (#3219) (@mrclmrvn)
 - fix(plugins): find the scoped plugin when searching for the old name of a renamed plugin
 - fix(plugins): only show the scoped shield for plugins on the scoped list
+- fix(plugins): show when a plugin needs a new maintainer
 
 ### Homebridge Dependencies
 

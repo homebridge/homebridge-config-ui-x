@@ -50,6 +50,13 @@
       <h6 class="mb-2">{{ 'plugins.manage.unverified_subtitle' | translate }}</h6>
       <p class="mb-1 grey-text">{{ 'plugins.manage.unverified_message' | translate }}</p>
     }
+    @if (plugin.isUnmaintained) {
+      <h6 class="mt-3 mb-2 unmaintained-subtitle">{{ 'plugins.manage.unmaintained_subtitle' | translate }}</h6>
+      <p
+        class="mb-1 grey-text"
+        [innerHTML]="'plugins.manage.unmaintained_message' | translate: { link: linkUnmaintained }"
+      ></p>
+    }
     <p
       class="mb-0 grey-text"
       [innerHTML]="'plugins.manage.more_info' | translate: { scopedLink: linkScoped, verifiedLink: linkVerified }"

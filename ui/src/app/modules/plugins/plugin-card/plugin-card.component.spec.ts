@@ -240,6 +240,18 @@ describe('PluginCardComponent', () => {
     })
   })
 
+  describe('the unmaintained label', () => {
+    it('says when a plugin needs a new maintainer', () => {
+      const label = render({ isUnmaintained: true }).querySelector('.unmaintained-label')
+
+      expect(label?.textContent).toContain('plugins.label_unmaintained')
+    })
+
+    it('is left out for a maintained plugin', () => {
+      expect(render({ isUnmaintained: false }).querySelector('.unmaintained-label')).toBeNull()
+    })
+  })
+
   describe('the child bridge status', () => {
     it.each([
       [
