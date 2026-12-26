@@ -39,6 +39,9 @@ const CAMERA_WEBRTC_TYPE = 'CameraWebRTCStreamManagement'
 /** On a camera's accessory: it can be talked to */
 const SPEAKER_TYPE = 'Speaker'
 
+/** How long no further bridge must be discovered before the clients are told to reload */
+const RELOAD_DEBOUNCE_MS = 2000
+
 /** One accessory on one bridge */
 function accessoryKey(service: ServiceType): string {
   return `${service.instance?.username}|${service.aid}`
@@ -426,8 +429,14 @@ export class AccessoriesService {
     }
     monitor.on('service-update', updateHandler)
 
-    const instanceUpdateHandler = async () => {
-      client.emit('accessories-reload-required', services)
+    // A reload reads every bridge, and after a restart the bridges are discovered one by one: wait for the
+    // last of them and reload once, rather than once per bridge (#3232)
+    let reloadTimeout: ReturnType<typeof setTimeout> | undefined
+    const instanceUpdateHandler = () => {
+      clearTimeout(reloadTimeout)
+      reloadTimeout = setTimeout(() => {
+        client.emit('accessories-reload-required', services)
+      }, RELOAD_DEBOUNCE_MS)
     }
     this.hapClient.on('instance-discovered', instanceUpdateHandler)
 
@@ -440,6 +449,7 @@ export class AccessoriesService {
     const onEnd = () => {
       disconnected = true
       clearTimeout(secondaryLoadTimeout)
+      clearTimeout(reloadTimeout)
       this.clientSessions.delete(client)
       client.removeAllListeners('end')
       client.removeAllListeners('disconnect')
