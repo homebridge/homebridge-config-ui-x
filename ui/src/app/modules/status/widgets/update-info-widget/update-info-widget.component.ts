@@ -1,11 +1,12 @@
+import { NgTemplateOutlet } from '@angular/common'
 import { ChangeDetectionStrategy, Component, computed, createEnvironmentInjector, DestroyRef, EnvironmentInjector, inject, input, OnInit, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
-import { RouterLink } from '@angular/router'
+import { Router, RouterLink } from '@angular/router'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { ToastrService } from 'ngx-toastr'
-import { firstValueFrom } from 'rxjs'
+import { filter, firstValueFrom } from 'rxjs'
 
 import { AuthService } from '@/app/core/auth/auth.service'
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
@@ -15,10 +16,15 @@ import { Plugin } from '@/app/core/plugins/manage-plugins.interfaces'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
 import { HomebridgeUiUpdatePolicy, HomebridgeUpdatePolicy, NodeUpdatePolicy } from '@/app/core/settings.interfaces'
 import { SettingsService } from '@/app/core/ui/settings.service'
+import { hidesBundledUpdates } from '@/app/core/utilities/bundled-updates'
+import { CONFIRMED_ACTION_STATE } from '@/app/core/utilities/confirmed-action'
 import { HttpErrorService } from '@/app/core/utilities/http-error.service'
+import { AptPackageModalComponent } from '@/app/modules/status/widgets/update-info-widget/apt-package-modal/apt-package-modal.component'
+import { AptPackageService } from '@/app/modules/status/widgets/update-info-widget/apt-package.service'
 import { HbV2ModalComponent } from '@/app/modules/status/widgets/update-info-widget/hb-v2-modal/hb-v2-modal.component'
 import { NodeVersionModalComponent } from '@/app/modules/status/widgets/update-info-widget/node-version-modal/node-version-modal.component'
 import {
+  AptPackageDetails,
   DockerDetails,
   NodeJsInfo,
   ServerInfo,
@@ -30,6 +36,7 @@ import { environment } from '@/environments/environment'
 @Component({
   selector: 'app-update-info-widget',
   imports: [
+    NgTemplateOutlet,
     TranslatePipe,
     RouterLink,
     NgbTooltip,
@@ -43,10 +50,12 @@ export class UpdateInfoWidgetComponent implements OnInit {
   // Injected dependencies
   private destroyRef = inject(DestroyRef)
   private injector = inject(EnvironmentInjector)
+  private $aptPackage = inject(AptPackageService)
   private $auth = inject(AuthService)
   private $errors = inject(HttpErrorService)
   private $modal = inject(NgbModal)
   private $plugin = inject(ManagePluginsService)
+  private $router = inject(Router)
   private $settings = inject(SettingsService)
   private $toastr = inject(ToastrService)
   private $translate = inject(TranslateService)
@@ -64,6 +73,9 @@ export class UpdateInfoWidgetComponent implements OnInit {
   public readonly isRunningHbV2 = signal<boolean>(false)
   public readonly isHbV2Loaded = signal<boolean>(false)
   public readonly isHbV2Ready = signal<boolean>(false)
+  public readonly aptPackageInfo = this.$aptPackage.aptPackage
+  /** For Docker and apt users: a setting of this widget, which Update All follows too. */
+  public readonly hideBundledUpdates = signal(hidesBundledUpdates(this.$settings.env))
   public readonly dockerStatusDone = signal<boolean>(false)
   public readonly dockerInfo = signal<DockerDetails>({
     latestVersion: null,
@@ -79,10 +91,10 @@ export class UpdateInfoWidgetComponent implements OnInit {
    */
   public readonly updateAllCount = computed(() =>
     this.homebridgePluginStatus().length
-    + (this.homebridgePkg().updateAvailable
+    + (this.homebridgePkg().updateAvailable && !this.hideBundledUpdates()
       ? 1
       : 0)
-    + (this.homebridgeUiPkg().updateAvailable
+    + (this.homebridgeUiPkg().updateAvailable && !this.hideBundledUpdates()
       ? 1
       : 0),
   )
@@ -92,6 +104,8 @@ export class UpdateInfoWidgetComponent implements OnInit {
   public packageVersion = this.$settings.env.packageVersion
   public homebridgeVersion = this.$settings.env.homebridgeVersion
   public runningInDocker = this.$settings.env.runningInDocker
+  // Not for older apt packages, which cannot update themselves
+  public runningInAptPackage = this.$settings.env.canUpdateAptPackage
   public isAdmin = this.$auth.user.admin
   public nodeUpdatePolicy: NodeUpdatePolicy = 'all'
   public homebridgeUpdatePolicy: HomebridgeUpdatePolicy = 'all'
@@ -112,6 +126,14 @@ export class UpdateInfoWidgetComponent implements OnInit {
     this.nodeUpdatePolicy = this.$settings.env.nodeUpdatePolicy || 'all'
     this.homebridgeUiUpdatePolicy = this.$settings.env.homebridgeUiUpdatePolicy || 'all'
     this.homebridgeUpdatePolicy = this.$settings.env.homebridgeUpdatePolicy || 'all'
+
+    // The details of the last visit may be old, such as from before an update
+    this.$aptPackage.load(null)
+
+    // The settings window of this widget changes it
+    this.$settings.envChanged
+      .pipe(filter(key => key === 'showBundledUpdates'), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.hideBundledUpdates.set(hidesBundledUpdates(this.$settings.env)))
 
     // Set up reconnection handler
     this.io.connected!.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
@@ -168,6 +190,9 @@ export class UpdateInfoWidgetComponent implements OnInit {
         .filter(x => x.name !== 'homebridge-config-ui-x' && !this.$settings.env.plugins?.hideUpdatesFor?.includes(x.name)),
     )
     this.homebridgePluginStatusDone.set(true)
+
+    // Null when the check failed, which leaves the tile in its loading state
+    this.$aptPackage.load(overview.aptPackage ?? null)
 
     if (overview.serverInfo?.homebridgeRunningInDocker) {
       if (overview.docker) {
@@ -264,9 +289,7 @@ export class UpdateInfoWidgetComponent implements OnInit {
       return 'fa-circle green-text'
     }
 
-    return this.homebridgePkg().updateAvailable
-      ? 'fa-arrow-alt-circle-up orange-text'
-      : 'fa-check-circle green-text'
+    return this.getUpdateIconClass(this.homebridgePkg().updateAvailable)
   }
 
   public getHomebridgeUiIconClass(): string {
@@ -278,9 +301,7 @@ export class UpdateInfoWidgetComponent implements OnInit {
       return 'fa-circle green-text'
     }
 
-    return this.homebridgeUiPkg().updateAvailable
-      ? 'fa-arrow-alt-circle-up orange-text'
-      : 'fa-check-circle green-text'
+    return this.getUpdateIconClass(this.homebridgeUiPkg().updateAvailable)
   }
 
   public getPluginsIconClass(): string {
@@ -306,7 +327,36 @@ export class UpdateInfoWidgetComponent implements OnInit {
       return 'fa-exclamation-circle orange-text'
     }
 
-    return this.nodejsInfo()?.updateAvailable
+    return this.getUpdateIconClass(this.nodejsInfo()?.updateAvailable)
+  }
+
+  /** The icon of something that can come in a package. The plain circle is for "not the newest, but the update is not offered". */
+  private getUpdateIconClass(updateAvailable?: boolean): string {
+    if (!updateAvailable) {
+      return 'fa-check-circle green-text'
+    }
+    return this.hideBundledUpdates()
+      ? 'fa-circle green-text'
+      : 'fa-arrow-alt-circle-up orange-text'
+  }
+
+  /** The Docker image or apt package that Homebridge runs from, or null while it was not checked. */
+  public packageInfo(): AptPackageDetails | DockerDetails | null {
+    if (this.runningInAptPackage) {
+      return this.aptPackageInfo()
+    }
+    return this.dockerStatusDone()
+      ? this.dockerInfo()
+      : null
+  }
+
+  public getPackageIconClass(): string {
+    const info = this.packageInfo()
+    if (!info) {
+      return 'fa-circle-notch fa-spin primary-text'
+    }
+
+    return info.updateAvailable
       ? 'fa-arrow-alt-circle-up orange-text'
       : 'fa-check-circle green-text'
   }
@@ -370,11 +420,6 @@ export class UpdateInfoWidgetComponent implements OnInit {
     }
   }
 
-  public toggleDockerExpand(): void {
-    this.widget().dockerExpanded = !this.widget().dockerExpanded
-    this.widget().$saveWidgetsEvent.next() // Trigger the save event
-  }
-
   public updateAllModal(): void {
     const ref = this.$plugin.openUpdateAllModal()
 
@@ -392,6 +437,14 @@ export class UpdateInfoWidgetComponent implements OnInit {
         }
         void this.loadAllData()
       })
+  }
+
+  public packageUpdateModal(): void {
+    if (this.runningInDocker) {
+      this.dockerUpdateModal()
+    } else {
+      void this.aptPackageModal()
+    }
   }
 
   public dockerUpdateModal(): void {
@@ -418,5 +471,18 @@ export class UpdateInfoWidgetComponent implements OnInit {
       backdrop: 'static',
       injector,
     })
+  }
+
+  public async aptPackageModal(): Promise<void> {
+    try {
+      await this.$modal.open(AptPackageModalComponent, {
+        size: 'lg',
+        backdrop: 'static',
+      }).result
+    } catch {
+      return // closed without choosing to update
+    }
+
+    void this.$router.navigate(['/platform-tools/linux/update-apt-package'], { state: CONFIRMED_ACTION_STATE })
   }
 }

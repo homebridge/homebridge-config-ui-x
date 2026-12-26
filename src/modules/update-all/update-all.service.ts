@@ -76,7 +76,10 @@ export class UpdateAllService {
 
     // Homebridge and the UI already have their own update policies applied by
     // their getters - a policy of 'none' simply reports no update available.
-    if (homebridgePkg?.updateAvailable) {
+    // They are left out when they are updated with the Docker image or apt
+    // package. Only here: the plugins below still need the installed version.
+    const hidesBundledUpdates = this.configService.hidesBundledUpdates()
+    if (homebridgePkg?.updateAvailable && !hidesBundledUpdates) {
       this.placeItem(plan, {
         type: 'homebridge',
         name: 'homebridge',
@@ -95,7 +98,7 @@ export class UpdateAllService {
       }))
     }
 
-    if (uiPkg?.updateAvailable) {
+    if (uiPkg?.updateAvailable && !hidesBundledUpdates) {
       this.placeItem(plan, {
         type: 'ui',
         name: this.configService.name,

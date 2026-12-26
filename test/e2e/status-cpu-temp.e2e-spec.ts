@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { ConfigService } from '../../src/core/config/config.service.js'
 import { HomebridgeIpcService } from '../../src/core/homebridge-ipc/homebridge-ipc.service.js'
 import { Logger } from '../../src/core/logger/logger.service.js'
+import { AptPackageService } from '../../src/modules/platform-tools/linux/apt-package.service.js'
 import { PluginsService } from '../../src/modules/plugins/plugins.service.js'
 import { ServerService } from '../../src/modules/server/server.service.js'
 import { StatusService } from '../../src/modules/status/status.service.js'
@@ -56,6 +57,7 @@ describe('StatusService - getCpuTemp', () => {
       {
         on: vi.fn(),
       } as unknown as HomebridgeIpcService,
+      {} as AptPackageService,
     )
   })
 

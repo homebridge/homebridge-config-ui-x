@@ -4,6 +4,12 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 ## v5.31.1 (Pending Release)
 
+### ⚠️ Update Info Widget Changes
+
+- For users of the Docker image, and of the newer APT packages:
+  - Updates for Homebridge, the Homebridge UI and Node.js are now hidden in the _Update Info Widget_, and _Update All_ leaves them out. They are updated with the image or package.
+  - To see and install these updates on their own again, turn on _Show Homebridge, UI and Node.js Updates_ in the settings of the widget.
+
 ### UI Changes
 
 - fix(accessories): look up matter accessories consistently with the list (#3218)
@@ -21,6 +27,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(i18n): translate the camera talk messages
 - fix(accessories): reload the accessories once after bridges restart, not once per bridge (#3232)
 - feat(plugins): look for plugin bundles in one release per letter
+- feat(status): show docker and apt packages with their versions inside, and update the apt package
 
 ### Homebridge Dependencies
 

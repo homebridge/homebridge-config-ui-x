@@ -1614,6 +1614,12 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
                             },
                           ],
                         },
+                        showBundledUpdates: {
+                          type: 'boolean',
+                          title: this.$translate.instant('status.widget.show_bundled_updates'),
+                          description: this.$translate.instant('status.widget.show_bundled_updates_desc'),
+                          default: false,
+                        },
                         bridges: {
                           type: 'array',
                           title: this.$translate.instant('child_bridge.bridges'),

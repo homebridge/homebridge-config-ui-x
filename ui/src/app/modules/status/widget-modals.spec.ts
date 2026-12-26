@@ -1,4 +1,4 @@
-import type { FakeApi, FakeIoNamespace, FakeSettings, FakeWs } from '@/testing'
+import type { FakeApi, FakeSettings } from '@/testing'
 
 import { provideHttpClient } from '@angular/common/http'
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WIDGET_CONTROL_MODAL_DATA, WIDGET_VISIBILITY_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { WidgetControlComponent } from '@/app/modules/status/widget-control/widget-control.component'
 import { WidgetVisibilityComponent } from '@/app/modules/status/widget-visibility/widget-visibility.component'
-import { activeModalStub, fakeApi, fakeWs, makeSettings, toastrStub } from '@/testing'
+import { activeModalStub, fakeApi, makeAuth, makeSettings, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -30,11 +30,11 @@ describe('the dashboard widget modals', () => {
   let api: FakeApi
   let settings: FakeSettings
   let activeModal: ReturnType<typeof activeModalStub>
-  let ws: FakeWs
-  let io: FakeIoNamespace
   let http: HttpTestingController
   let resetLayout: ReturnType<typeof vi.fn>
   let visibilityElement: HTMLElement
+  let controlElement: HTMLElement
+  let toastr: ReturnType<typeof toastrStub>
 
   /**
    * Build the visibility modal.
@@ -81,14 +81,16 @@ describe('the dashboard widget modals', () => {
    * Build the control modal for one widget.
    * @param widget - the widget being configured
    * @param options - how to set it up
-   * @param options.serverInfoFails - make the server info request error
    * @param options.interfaces - the bridge.bind entries, each with the adapter it stands for
    * @param options.lightMode - whether the app is in light mode
+   * @param options.env - settings env overrides
+   * @param options.admin - whether the signed-in user is an admin
    */
   async function openControl(widget: Record<string, any>, options: {
-    serverInfoFails?: boolean
     interfaces?: Array<{ entry: string, iface: string | null, isAddress: boolean }>
     lightMode?: boolean
+    env?: Record<string, any>
+    admin?: boolean
   } = {}) {
     TestBed.resetTestingModule()
     api = fakeApi().respond('get', '/server/network-interfaces/bridge/resolved', options.interfaces ?? [
@@ -97,13 +99,10 @@ describe('the dashboard widget modals', () => {
     ])
     settings = makeSettings({
       actualLightingMode: options.lightMode ? 'light' : 'dark',
+      env: options.env,
     } as any)
+    toastr = toastrStub()
     activeModal = activeModalStub()
-    ws = fakeWs()
-    io = ws.namespace('status')
-    io.socket.respondTo('get-homebridge-server-info', options.serverInfoFails
-      ? { error: 'offline' }
-      : { nodeVersion: '22.0.0', homebridgeVersion: '2.0.0' })
 
     TestBed.configureTestingModule({
       providers: [
@@ -114,8 +113,10 @@ describe('the dashboard widget modals', () => {
           api,
           settings,
           activeModal,
-          ws,
-          toastr: toastrStub(),
+          toastr,
+          auth: makeAuth({
+            user: { admin: options.admin ?? true },
+          }),
         }),
         {
           provide: WIDGET_CONTROL_MODAL_DATA,
@@ -127,6 +128,7 @@ describe('the dashboard widget modals', () => {
     http = TestBed.inject(HttpTestingController)
 
     const fixture = TestBed.createComponent(WidgetControlComponent)
+    controlElement = fixture.nativeElement
     fixture.detectChanges()
     await fixture.whenStable()
 
@@ -346,6 +348,22 @@ describe('the dashboard widget modals', () => {
       expect(cpu.mobileOrder).toBe(40)
     })
 
+    it.each([
+      [{}, 3],
+      [
+        { runningInDocker: true },
+        4,
+      ],
+      [
+        { canUpdateAptPackage: true },
+        4,
+      ],
+    ])('gives the update widget more height when the versions come in a package (%o)', async (env, rows) => {
+      const modal = await openVisibility({ env })
+
+      expect(modal.availableWidgets().find(entry => entry.component === 'UpdateInfoWidgetComponent')!.rows).toBe(rows)
+    })
+
     it('marks the widgets that need configuring before they work', async () => {
       const modal = await openVisibility()
 
@@ -369,21 +387,6 @@ describe('the dashboard widget modals', () => {
   })
 
   describe('editing one widget', () => {
-    it('reads the existing server info for the panel', async () => {
-      const modal = await openControl({ component: 'SystemInfoWidgetComponent' })
-
-      // `getExistingNamespace`, not a fresh connection: the status page behind
-      // this modal already has the socket open
-      expect(ws.getExistingNamespace).toHaveBeenCalledWith('status')
-      expect(modal.serverInfo()).toMatchObject({ nodeVersion: '22.0.0' })
-    })
-
-    it('copes with the server info being unavailable', async () => {
-      const modal = await openControl({ component: 'SystemInfoWidgetComponent' }, { serverInfoFails: true })
-
-      expect(modal.serverInfo()).toBeNull()
-    })
-
     it('offers the bridge network interfaces for the network widget', async () => {
       const modal = await openControl({ component: 'NetworkWidgetComponent' })
 
@@ -459,7 +462,6 @@ describe('the dashboard widget modals', () => {
     it('notices each setting a widget can change', async () => {
       const cases: Array<[string, any]> = [
         ['showNpmVersion', true],
-        ['dockerExpanded', true],
         ['timeFormat', 'H:mm'],
         ['dateFormat', 'EEEE'],
         ['refreshInterval', 30],
@@ -530,6 +532,101 @@ describe('the dashboard widget modals', () => {
       // dashboard and gridster both hold that reference
       expect(widget.refreshInterval).toBe(60)
       expect(activeModal.close).toHaveBeenCalled()
+    })
+
+    describe('the updates of what comes in a docker image or apt package', () => {
+      const widget = () => ({ component: 'UpdateInfoWidgetComponent' })
+      const field = () => controlElement.querySelector('#showBundledUpdates')
+
+      it.each([
+        [
+          'a docker user',
+          { runningInDocker: true },
+          true,
+          true,
+        ],
+        [
+          'an apt user',
+          { canUpdateAptPackage: true },
+          true,
+          true,
+        ],
+        [
+          'a user who may not change settings',
+          { runningInDocker: true },
+          false,
+          false,
+        ],
+        [
+          'another kind of install',
+          {},
+          true,
+          false,
+        ],
+      ])('is offered or not to %s', async (_label, env, admin, expected) => {
+        await openControl(widget(), { env, admin })
+
+        expect(field() !== null).toBe(expected)
+      })
+
+      it('is above the npm setting', async () => {
+        await openControl(widget(), {
+          env: { runningInDocker: true },
+        })
+
+        expect([
+          ...controlElement.querySelectorAll('input'),
+        ].map(input => input.id)).toEqual(['showBundledUpdates', 'showNpmVersion'])
+      })
+
+      it('saves it for the whole ui, not in the widget', async () => {
+        const saved = widget()
+        const modal = await openControl(saved, {
+          env: { runningInDocker: true },
+        })
+        expect(modal.showBundledUpdates).toBe(false)
+        expect(modal.hasChanges).toBe(false)
+
+        modal.showBundledUpdates = true
+        expect(modal.hasChanges).toBe(true)
+        await modal.closeModal()
+
+        expect(api.callsTo('patch', '/config-editor/ui').map(call => call.body)).toEqual([
+          { showBundledUpdates: true },
+        ])
+        expect(settings.setEnvItem).toHaveBeenCalledWith('showBundledUpdates', true)
+        expect(saved).toEqual(widget())
+        expect(activeModal.close).toHaveBeenCalled()
+      })
+
+      it('stays open when it could not be saved', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        const modal = await openControl(widget(), {
+          env: { runningInDocker: true },
+        })
+        api.fail('patch', '/config-editor/ui', new Error('disk full'))
+
+        modal.showBundledUpdates = true
+        await modal.closeModal()
+
+        expect(toastr.error).toHaveBeenCalled()
+        expect(activeModal.close).not.toHaveBeenCalled()
+        expect(modal.hasChanges).toBe(true)
+        expect(modal.saving()).toBe(false)
+      })
+
+      it('saves nothing when it was not changed', async () => {
+        const modal = await openControl({
+          ...widget(),
+        }, {
+          env: { runningInDocker: true },
+        })
+        modal.widget.showNpmVersion = true
+
+        await modal.closeModal()
+
+        expect(api.callsTo('patch', '/config-editor/ui')).toHaveLength(0)
+      })
     })
   })
 

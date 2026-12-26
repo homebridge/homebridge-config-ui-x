@@ -19,6 +19,7 @@ import { SpinnerComponent } from '@/app/core/components/spinner/spinner.componen
 import { ChildBridge, Plugin } from '@/app/core/plugins/manage-plugins.interfaces'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
+import { hidesBundledUpdates } from '@/app/core/utilities/bundled-updates'
 import { PluginCardComponent } from '@/app/modules/plugins/plugin-card/plugin-card.component'
 import { PluginSupportComponent } from '@/app/modules/plugins/plugin-support/plugin-support.component'
 
@@ -446,7 +447,8 @@ export class PluginsComponent implements OnInit, OnDestroy, CanComponentDeactiva
 
     try {
       const installedPlugins = await this.$pluginsCache.get()
-      this.uiUpdateAvailable.set(installedPlugins.some((x: Plugin) => x.name === 'homebridge-config-ui-x' && x.updateAvailable))
+      this.uiUpdateAvailable.set(!hidesBundledUpdates(this.$settings.env)
+        && installedPlugins.some((x: Plugin) => x.name === 'homebridge-config-ui-x' && x.updateAvailable))
       const plugins = installedPlugins.filter((x: Plugin) => x.name !== 'homebridge-config-ui-x')
 
       // Populate per-plugin metadata BEFORE publishing to the signal so the

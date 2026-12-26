@@ -54,6 +54,7 @@ describe('the platform tools routes', () => {
       'docker/restart-container',
       'linux/restart-server',
       'linux/shutdown-server',
+      'linux/update-apt-package',
       'terminal',
     ])('has a route for %s', (path) => {
       expect(routeFor(path).loadComponent).toBeTypeOf('function')

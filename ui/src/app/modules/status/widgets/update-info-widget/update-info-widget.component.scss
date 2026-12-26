@@ -34,15 +34,122 @@
   }
 }
 
-.hb-status-item-docker {
-  min-width: max(25%, 200px);
-}
-
-.hb-status-item-docker-child {
-  min-width: 200px;
-  flex: 1 0 auto;
-}
-
 .hb-status-item-quarter {
   min-width: max(25%, 225px);
+}
+
+// Homebridge from the Docker image or the APT package. The outline shows that
+// Homebridge, the UI and Node.js belong to the package. Plugins do not, so they
+// are next to it, in line with the rows inside.
+//
+// The layout follows the width of the widget, not of the screen: the user can
+// make the widget any width. A narrow widget is a list with one line per
+// version. A wide widget has the versions next to each other, and the plugins
+// at the side: a wide widget is often low, and rows below would be cut off.
+.hb-package-layout {
+  container-type: inline-size;
+
+  .hb-package,
+  .hb-plugins {
+    width: calc(100% - 1rem);
+    min-width: 0;
+    margin: 0 0.5rem;
+    border: 1px solid transparent;
+  }
+
+  .hb-package {
+    border-color: rgb(128 128 128 / 30%);
+    border-radius: 0.375rem;
+    overflow: hidden;
+  }
+
+  .hb-package-header {
+    background: rgb(128 128 128 / 15%);
+  }
+
+  .hb-version-item {
+    padding-left: calc(0.5rem - 1px) !important;
+  }
+
+  .hb-version-text {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: 0.75rem;
+    min-width: 0;
+    padding-right: 0.5rem !important;
+  }
+
+  .btn {
+    text-align: start;
+  }
+
+  // One line per version in the list, so the rows must not be taller while they
+  // load: the spinner is enough to see, the text is still there to be read out.
+  @container (max-width: 575.98px) {
+    .hb-version-checking {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  @container (max-width: 216px) {
+    .hb-version-text {
+      padding-left: 0.5rem !important;
+    }
+  }
+
+  @container (min-width: 576px) {
+    .hb-package {
+      flex: 3 1 0;
+      width: auto;
+      margin-right: 0;
+    }
+
+    .hb-plugins {
+      flex: 1 1 0;
+      width: auto;
+      margin-left: 0;
+    }
+
+    .hb-package-items {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .hb-package-header .hb-version-text {
+      justify-content: flex-start;
+    }
+
+    .hb-package-items .hb-version-text,
+    .hb-plugins .hb-version-text {
+      display: block;
+    }
+  }
+
+  // Wide enough for all of it on one line
+  @container (min-width: 900px) {
+    .hb-package {
+      display: flex;
+      flex-grow: 4;
+    }
+
+    // Its version is the longest one, such as v2.0.32-beta.20261226
+    .hb-package-header {
+      flex: 1.4 1 0;
+    }
+
+    .hb-package-items {
+      flex: 3 1 0;
+    }
+
+    .hb-package-header .hb-version-text {
+      display: block;
+    }
+  }
 }

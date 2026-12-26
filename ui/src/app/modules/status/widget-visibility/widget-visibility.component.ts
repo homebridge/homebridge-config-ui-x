@@ -5,6 +5,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 
 import { WIDGET_VISIBILITY_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { SettingsService } from '@/app/core/ui/settings.service'
+import { comesInPackage } from '@/app/core/utilities/bundled-updates'
 
 export interface WidgetVisibilityEntry {
   name: string
@@ -53,7 +54,10 @@ export class WidgetVisibilityComponent implements OnInit {
         component: 'UpdateInfoWidgetComponent',
         hidden: false,
         cols: 10,
-        rows: 3,
+        // The versions of a Docker image or APT package can take two lines
+        rows: comesInPackage(this.$settings.env)
+          ? 4
+          : 3,
         mobileOrder: 10,
       },
       {

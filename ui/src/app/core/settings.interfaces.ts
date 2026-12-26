@@ -31,6 +31,7 @@ export interface EnvInterface {
   runningInFreeBSD: boolean
   runningInSynologyPackage: boolean
   runningInPackageMode: boolean
+  canUpdateAptPackage: boolean
   runningOnRaspberryPi: boolean
   runningOnRaspbianImage: boolean
   canShutdownRestartHost: boolean
@@ -68,6 +69,7 @@ export interface EnvInterface {
   nodeUpdatePolicy?: NodeUpdatePolicy
   homebridgeUpdatePolicy?: HomebridgeUpdatePolicy
   homebridgeUiUpdatePolicy?: HomebridgeUiUpdatePolicy
+  showBundledUpdates?: boolean
   scheduledRestartCron?: string | null
   bridges?: BridgeConfig[]
   linux?: {

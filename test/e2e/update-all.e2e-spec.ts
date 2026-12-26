@@ -371,6 +371,61 @@ describe('UpdateAllController (e2e)', () => {
       expect(skipped).toEqual([])
     })
 
+    describe('with homebridge and the ui in a docker image or apt package', () => {
+      afterEach(() => {
+        configService.runningInDocker = false
+        configService.canUpdateAptPackage = false
+        delete configService.ui.showBundledUpdates
+      })
+
+      it.each([
+        [
+          'docker',
+          { runningInDocker: true },
+          false,
+          ['homebridge-alpha'],
+        ],
+        [
+          'apt',
+          { canUpdateAptPackage: true },
+          false,
+          ['homebridge-alpha'],
+        ],
+        [
+          'docker, with their updates shown',
+          { runningInDocker: true },
+          true,
+          ['homebridge', 'homebridge-config-ui-x', 'homebridge-alpha'],
+        ],
+      ])('plans what the user sees updates for (%s)', async (_label, install, showBundledUpdates, expected) => {
+        Object.assign(configService, install)
+        configService.ui.showBundledUpdates = showBundledUpdates
+        mockPluginsService.getOutOfDatePlugins.mockResolvedValue([
+          // Needs the installed homebridge to be known, also when it is left out itself
+          plugin('homebridge-alpha', {
+            updateEngines: { homebridge: '>=2.3.0' },
+          }),
+        ])
+        mockPluginsService.getHomebridgePackage.mockResolvedValue({
+          name: 'homebridge',
+          installedVersion: '2.3.1',
+          latestVersion: '2.3.2',
+          updateAvailable: true,
+        })
+        mockPluginsService.getHomebridgeUiPackage.mockResolvedValue({
+          name: 'homebridge-config-ui-x',
+          installedVersion: '5.27.0',
+          latestVersion: '5.27.1',
+          updateAvailable: true,
+        })
+
+        const { items, needsReview, skipped } = await getPlan()
+        expect(items.map((x: any) => x.name)).toEqual(expected)
+        expect(needsReview).toEqual([])
+        expect(skipped).toEqual([])
+      })
+    })
+
     it('annotates each plugin item with its child bridges, so the modal can predict the restart', async () => {
       mockPluginsService.getOutOfDatePlugins.mockResolvedValue([
         plugin('homebridge-childed'),

@@ -143,6 +143,11 @@ export interface HomebridgeUiConfig {
   nodeUpdatePolicy?: 'all' | 'none' | 'major'
   homebridgeUpdatePolicy?: 'all' | 'beta' | 'major' | 'none'
   homebridgeUiUpdatePolicy?: 'all' | 'beta' | 'major' | 'none'
+  /**
+   * For the Docker image and the apt package, which contain Homebridge, the UI and Node.js: whether to also offer updates
+   * of these three on their own. By default they only come with an update of the image or package.
+   */
+  showBundledUpdates?: boolean
   scheduledRestartCron?: string
   bridges?: HomebridgeUiBridgeConfig[]
   /**

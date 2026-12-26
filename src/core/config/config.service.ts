@@ -64,6 +64,12 @@ export class ConfigService {
   public runningInDocker = Boolean(process.env.HOMEBRIDGE_CONFIG_UI === '1')
   public runningInSynologyPackage = Boolean(process.env.HOMEBRIDGE_SYNOLOGY_PACKAGE === '1')
   public runningInPackageMode = Boolean(process.env.HOMEBRIDGE_APT_PACKAGE === '1')
+  // Newer apt packages have jobs to update themselves and to change their channel. This is the file that came last, so a
+  // package that has it has both. The first is 2.0.32-beta.20261226.1, and each channel gets it at its own version
+  public canUpdateAptPackage = this.runningInPackageMode
+    && !this.runningInSynologyPackage
+    && pathExistsSync('/usr/lib/homebridge/package-channel')
+
   public runningInLinux = (!this.runningInDocker && !this.runningInSynologyPackage && !this.runningInPackageMode && platform() === 'linux')
   public runningInFreeBSD = (platform() === 'freebsd')
   public canShutdownRestartHost = (this.runningInLinux || process.env.UIX_CAN_SHUTDOWN_RESTART_HOST === '1')
@@ -265,6 +271,7 @@ export class ConfigService {
         runningInDocker: this.runningInDocker,
         runningInSynologyPackage: this.runningInSynologyPackage,
         runningInPackageMode: this.runningInPackageMode,
+        canUpdateAptPackage: this.canUpdateAptPackage,
         runningInLinux: this.runningInLinux,
         runningInFreeBSD: this.runningInFreeBSD,
         runningOnRaspberryPi: this.runningOnRaspberryPi,
@@ -285,6 +292,7 @@ export class ConfigService {
         nodeUpdatePolicy: this.ui.nodeUpdatePolicy || 'all',
         homebridgeUpdatePolicy: this.ui.homebridgeUpdatePolicy || 'all',
         homebridgeUiUpdatePolicy: this.ui.homebridgeUiUpdatePolicy || 'all',
+        showBundledUpdates: this.ui.showBundledUpdates === true,
         scheduledRestartCron: this.ui.scheduledRestartCron || null,
         bridges: this.ui.bridges || [],
         ...(admin && {
@@ -592,6 +600,13 @@ export class ConfigService {
       return true
     }
     return false
+  }
+
+  /**
+   * Whether Homebridge, the UI and Node.js are only updated together, with the Docker image or apt package they come in
+   */
+  public hidesBundledUpdates(): boolean {
+    return (this.runningInDocker || this.canUpdateAptPackage) && this.ui?.showBundledUpdates !== true
   }
 
   /**

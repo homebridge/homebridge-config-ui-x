@@ -1544,6 +1544,36 @@ describe('the plugins page', () => {
       expect(page.availableUpdateCount()).toBe(2)
     })
 
+    it.each([
+      ['counts the ui', {}, 2],
+      [
+        'leaves out the ui when it is updated with the docker image',
+        { runningInDocker: true },
+        1,
+      ],
+      [
+        'leaves out the ui when it is updated with the apt package',
+        { canUpdateAptPackage: true },
+        1,
+      ],
+      [
+        'counts the ui for docker when its updates are shown',
+        { runningInDocker: true, showBundledUpdates: true },
+        2,
+      ],
+    ])('%s', async (_label, env, expected) => {
+      const page = create({
+        env,
+        installed: [
+          plugin('homebridge-a', { updateAvailable: true }),
+          plugin('homebridge-config-ui-x', { updateAvailable: true }),
+        ],
+      })
+      await settle()
+
+      expect(page.availableUpdateCount()).toBe(expected)
+    })
+
     it('opens the plan modal through the shared opener', async () => {
       // The modal's options (size, static backdrop) are the opener's business
       // and are asserted with ManagePluginsService - both entry points share it
