@@ -2610,6 +2610,45 @@ describe('PluginController (e2e)', () => {
     })
   })
 
+  describe('plugin bundles - which release is used', () => {
+    // Keep these examples the same as the ones for `getLetterRelease` in homebridge/plugins
+    it.each([
+      ['homebridge-hue', 'bundles-h'],
+      ['homebridge-zigbee-nt', 'bundles-z'],
+      ['@homebridge-plugins/homebridge-govee', 'bundles-g'],
+      ['@scope/example', 'bundles-e'],
+      ['homebridge', 'bundles-h'],
+      ['homebridge-Example', 'bundles-e'],
+      ['homebridge-3em', 'bundles-other'],
+      ['homebridge-', 'bundles-other'],
+    ])('looks for %s in %s', async (name, release) => {
+      const configService = app.get(ConfigService)
+      const before = {
+        usePluginBundles: configService.usePluginBundles,
+        customPluginPath: configService.customPluginPath,
+        strictPluginResolution: configService.strictPluginResolution,
+      }
+      Object.assign(configService, { usePluginBundles: true, customPluginPath: '/plugins', strictPluginResolution: true })
+      const head = vi.spyOn((pluginsService as any).httpService, 'head').mockReturnValue(of({}))
+      const npm = vi.spyOn(pluginsService as any, 'runNpmCommand').mockResolvedValue(undefined)
+
+      try {
+        const pluginAction = { name, version: '1.2.3' }
+        expect(await pluginsService.isPluginBundleAvailable(pluginAction)).toBe(true)
+        expect(head).toHaveBeenCalledWith(
+          `https://github.com/homebridge/plugins/releases/download/${release}/${name.replace('/', '@')}-1.2.3.sha256`,
+        )
+
+        await pluginsService.doPluginBundleUpdate(pluginAction, new EventEmitter())
+        expect((npm.mock.calls[0][0] as string[]).slice(1)).toEqual([name, '1.2.3', '/plugins', release])
+      } finally {
+        Object.assign(configService, before)
+        head.mockRestore()
+        npm.mockRestore()
+      }
+    })
+  })
+
   describe('manageUi - which install gets updated', () => {
     let npmSpy: any
     let runningParent: string
