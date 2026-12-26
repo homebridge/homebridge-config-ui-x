@@ -1600,16 +1600,21 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     return true
   }
 
+  /**
+   * Get the release in the homebridge/plugins repo which holds the bundles for a plugin.
+   * There is one release per letter: the first letter of the plugin name, without the
+   * scope and the `homebridge-` prefix. The job which fills these releases uses the same
+   * rule (`getLetterRelease` in homebridge/plugins), so a change here needs the same change there.
+   */
   private getPluginReleaseTag(pluginName: string): string {
-    if (pluginName.startsWith('@')) {
-      return 'v2.0.0'
-    }
-    const ch = pluginName.startsWith('homebridge-')
-      ? pluginName.charAt(11)
-      : pluginName.charAt(0)
-    return ch < 'n'
-      ? 'v2.0.0-1'
-      : 'v2.0.0-2'
+    const letter = pluginName
+      .replace(/^@[^/]+\//, '')
+      .replace(/^homebridge-/, '')
+      .charAt(0)
+      .toLowerCase()
+    return /^[a-z]$/.test(letter)
+      ? `bundles-${letter}`
+      : 'bundles-other'
   }
 
   /**

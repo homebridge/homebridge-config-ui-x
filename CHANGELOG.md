@@ -20,6 +20,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(plugins): show when a plugin needs a new maintainer
 - fix(i18n): translate the camera talk messages
 - fix(accessories): reload the accessories once after bridges restart, not once per bridge (#3232)
+- feat(plugins): look for plugin bundles in one release per letter
 
 ### Homebridge Dependencies
 
