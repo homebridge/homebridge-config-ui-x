@@ -940,6 +940,55 @@ describe('AccessoriesController (e2e)', () => {
     ;(accessoriesService as any).hapMonitorPromise = null
   })
 
+  it('service.connect asks for one reload when several bridges are discovered together', async () => {
+    // Regression (#3232): every discovered bridge asked for its own reload of every bridge
+    const { EventEmitter } = await import('node:events')
+    ;(accessoriesService as any).hapMonitorPromise = null
+
+    const monitor = new EventEmitter() as any
+    monitor.finish = vi.fn()
+    vi.spyOn(accessoriesService.hapClient, 'monitorCharacteristics').mockResolvedValue(monitor)
+    vi.spyOn(accessoriesService.hapClient, 'refreshInstances').mockImplementation(() => undefined)
+    hapClientMock.mockResolvedValue((mockedServices as any[]).map(s => ({
+      ...s,
+      refreshCharacteristics: vi.fn().mockResolvedValue(undefined),
+    })) as any)
+
+    const client = new EventEmitter() as any
+    await accessoriesService.connect(client)
+    const reloads = vi.fn()
+    client.on('accessories-reload-required', reloads)
+
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout'],
+    })
+    try {
+      const discover = () => accessoriesService.hapClient.emit('instance-discovered', {} as any)
+      for (let i = 0; i < 3; i++) {
+        discover()
+        vi.advanceTimersByTime(1500)
+      }
+      expect(reloads).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(500)
+      expect(reloads).toHaveBeenCalledTimes(1)
+
+      // a bridge found later still gets its own reload
+      discover()
+      vi.advanceTimersByTime(2000)
+      expect(reloads).toHaveBeenCalledTimes(2)
+
+      // and nothing is sent to a client that has left
+      discover()
+      client.emit('disconnect')
+      vi.advanceTimersByTime(5000)
+      expect(reloads).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+      client.emit('disconnect')
+      ;(accessoriesService as any).hapMonitorPromise = null
+    }
+  })
+
   it('service.connect cleans up a socket that disconnects during the first load', async () => {
     // Regression: the clean-up handler was only added after the first load, so a page reload while it was
     // still running missed the one-time 'disconnect'. The socket stayed in activeClients (getting every
