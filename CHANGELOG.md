@@ -15,6 +15,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(plugins): Save on a plugin's settings keeps a value just typed into a form the UI draws.
 - feat(accessories): talk through a camera from its live view (#3234)
 - feat(config-editor): show the loaded backup date and time (#3219) (@mrclmrvn)
+- fix(plugins): find the scoped plugin when searching for the old name of a renamed plugin
 
 ### Homebridge Dependencies
 
