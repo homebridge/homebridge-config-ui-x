@@ -77,7 +77,10 @@ export class PluginExternalsComponent implements OnInit {
       const pairings = await this.$pairingsCache.get<any[]>()
       const filtered: ExternalAccessoryPairing[] = (pairings ?? [])
         // Not one that could be left over: nothing publishes it now, so its pairing code leads nowhere
-        .filter(p => p._plugin === this.plugin.name && (p._isExternal === true || p._matterOnly === true) && !p._couldBeStale)
+        // Nor a child bridge with HAP off: that is matter-only too, and its code is in the bridge settings
+        .filter(p => p._plugin === this.plugin.name
+          && (p._isExternal === true || (p._matterOnly === true && p._category !== 'bridge'))
+          && !p._couldBeStale)
         .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
       this.accessories.set(filtered)
     } catch (error) {

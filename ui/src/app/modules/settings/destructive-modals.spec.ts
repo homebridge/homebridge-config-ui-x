@@ -242,6 +242,25 @@ describe('destructive accessory and bridge modals', () => {
       expect(rows).not.toContain('ring-bridge:matter')
     })
 
+    it('offers only a matter row for a child bridge with hap off', async () => {
+      overview.get.mockResolvedValue({
+        pairings: [
+          {
+            _id: 'matter-bridge',
+            _main: false,
+            _category: 'bridge',
+            _matter: true,
+            _matterOnly: true,
+            name: 'Matter Bridge',
+          },
+        ],
+      })
+
+      const modal = await open(RemoveBridgeAccessoriesComponent)
+
+      expect(modal.pairings().map((pairing: any) => `${pairing._id}:${pairing._protocol}`)).toEqual(['matter-bridge:matter'])
+    })
+
     it('offers no matter rows at all while matter is off', async () => {
       configure(false)
 

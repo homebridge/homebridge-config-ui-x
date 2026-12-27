@@ -88,12 +88,14 @@ export class RemoveBridgeAccessoriesComponent implements OnInit {
       // Expand bridges with both HAP and Matter into separate entries
       const pairingsList = []
       for (const pairing of rawPairings) {
-        // Always add HAP entry
-        pairingsList.push({
-          ...pairing,
-          _protocol: 'hap',
-          _displayName: pairing.name,
-        })
+        // Add HAP entry, unless HAP is off on this bridge
+        if (!this.isMatterSupported || !pairing._matterOnly) {
+          pairingsList.push({
+            ...pairing,
+            _protocol: 'hap',
+            _displayName: pairing.name,
+          })
+        }
 
         // Add Matter entry if Matter is enabled on this bridge AND the feature is supported
         if (this.isMatterSupported && pairing._matter) {

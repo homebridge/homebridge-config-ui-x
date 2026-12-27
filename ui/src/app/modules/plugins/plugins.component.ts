@@ -554,8 +554,11 @@ export class PluginsComponent implements OnInit, OnDestroy, CanComponentDeactiva
 
     const externalPluginNames = new Set<string>()
     for (const pairing of pairings ?? []) {
-      // Matter storage that could be left over is not an accessory the plugin publishes now
-      if (typeof pairing?._plugin === 'string' && (pairing._isExternal === true || pairing._matterOnly === true) && !pairing._couldBeStale) {
+      // Matter storage that could be left over is not an accessory the plugin publishes now, and a child bridge
+      // with HAP off is matter-only without being an external accessory
+      if (typeof pairing?._plugin === 'string'
+        && (pairing._isExternal === true || (pairing._matterOnly === true && pairing._category !== 'bridge'))
+        && !pairing._couldBeStale) {
         externalPluginNames.add(pairing._plugin)
       }
     }

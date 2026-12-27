@@ -278,6 +278,24 @@ describe('the bridge and backup modals', () => {
       expect(modal.pairings()[0]._protocol).toBe('matter')
     })
 
+    it('lists a child bridge with hap off once, for matter', async () => {
+      // It is a bridge of this plugin and matter-only as well, so it could be listed for each of the two
+      const modal = await openModal(
+        [
+          bridgePairing('0E:11:11:11:11:11', 'Bridge One', {
+            _matter: true,
+            _matterOnly: true,
+            _plugin: 'homebridge-example',
+          }),
+        ],
+        {
+          featureFlags: { matterSupport: true },
+        },
+      )
+
+      expect(modal.pairings().map(pairing => `${pairing.name}:${pairing._protocol}`)).toEqual(['Bridge One:matter'])
+    })
+
     it('leaves the matter-only accessory of another plugin alone', async () => {
       const modal = await openModal(
         [
@@ -446,6 +464,20 @@ describe('the bridge and backup modals', () => {
       ])
 
       expect(modal.accessories().map(accessory => accessory.name)).toEqual(['Vacuum'])
+    })
+
+    it('leaves out a child bridge with hap off', async () => {
+      // Its pairing code is in the bridge settings of the plugin (#3240)
+      const modal = await openModal([
+        {
+          _plugin: 'homebridge-example',
+          _category: 'bridge',
+          _matterOnly: true,
+          name: 'My Child Bridge',
+        },
+      ])
+
+      expect(modal.accessories()).toEqual([])
     })
 
     it('leaves a bridged accessory out', async () => {

@@ -3,7 +3,7 @@ import type { NetworkInterfaceData } from 'systeminformation/common/types'
 
 import type { ResolvedBindEntry } from '../../core/bridge-bind.js'
 import type { AccessoryConfig, HomebridgeConfig, PlatformConfig } from '../../core/config/config.interfaces.js'
-import type { NetworkOverviewEntry, StoredMatterAccessory } from '../../core/matter/matter.interfaces.js'
+import type { BridgeHapConfig, NetworkOverviewEntry, StoredMatterAccessory } from '../../core/matter/matter.interfaces.js'
 
 import { Buffer } from 'node:buffer'
 import { exec, spawn } from 'node:child_process'
@@ -114,6 +114,17 @@ export class ServerService {
   /** Convert a MAC address to a hex string: `'0E:3C:22:18:EC:79'` → `'0E3C2218EC79'` */
   private static macToHex(mac: string): string {
     return mac.split(':').join('').toUpperCase()
+  }
+
+  /**
+   * Whether config.json keeps the HAP side of a bridge from being published. Both shapes of `hap` are read:
+   * the boolean of older Homebridge versions, and the object with `enabled` and `externalsOnly`.
+   */
+  private static isHapOff(bridge: { hap?: boolean | BridgeHapConfig } | undefined): boolean {
+    const hap = bridge?.hap
+    return typeof hap === 'object' && hap !== null
+      ? hap.enabled === false || hap.externalsOnly === true
+      : hap === false
   }
 
   /** Convert a hex string to MAC address format: `'0E3C2218EC79'` → `'0E:3C:22:18:EC:79'` */
@@ -555,8 +566,8 @@ export class ServerService {
   }
 
   /**
-   * Get the Matter nodes that have no HAP side: external accessories a plugin published, and storage folders
-   * that nothing uses any more (`_couldBeStale`).
+   * Get the Matter nodes that have no HAP side: child bridges with HAP off, external accessories a plugin
+   * published, and storage folders that nothing uses any more (`_couldBeStale`).
    *
    * Homebridge never deletes a node's storage (`matter/<id>/`, which holds its pairing). A folder stays behind
    * when its plugin is uninstalled, its child bridge is taken out of config.json, or its accessory is no longer
@@ -584,6 +595,10 @@ export class ServerService {
     const context = await this.getMatterUsageContext(configFile)
     const mainBridgeId = ServerService.macToHex(this.configService.homebridgeConfig.bridge.username)
     const matterExternalDevices: Record<string, unknown>[] = []
+    const childBridgeBlocks = [
+      ...(configFile.accessories || []),
+      ...(configFile.platforms || []),
+    ].filter(block => typeof block?._bridge?.username === 'string')
 
     for (const deviceId of matterDirs) {
       try {
@@ -635,6 +650,33 @@ export class ServerService {
               this.logger.warn(`Failed to remove corrupted commissioning.json: ${removeError.message}`)
             }
           }
+        }
+
+        // A child bridge with HAP off has no HAP record either, so config.json is what tells it from an external
+        // accessory. It is listed with no accessories too, as it can be paired already. With HAP on and no
+        // accessories it has not run yet, and stays out of the list
+        const bridgeBlock = childBridgeBlocks.find(block => block._bridge.username.toUpperCase() === username)
+        const isHapOff = ServerService.isHapOff(bridgeBlock?._bridge)
+        if (bridgeBlock && (accessory || isHapOff)) {
+          const name = bridgeBlock._bridge.name || bridgeBlock.name || accessory?.plugin || bridgeBlock.platform || 'Matter Bridge'
+          matterExternalDevices.push({
+            _id: deviceId,
+            _username: username,
+            _main: false,
+            _category: 'bridge',
+            _matter: true,
+            _matterOnly: isHapOff,
+            _isExternal: false,
+            _isPaired: commissioned,
+            _couldBeStale: false,
+            _plugin: accessory?.plugin,
+            _setupCode: qrCode,
+            pincode: manualPairingCode,
+            name,
+            displayName: name,
+            category: Categories.BRIDGE,
+          })
+          continue
         }
 
         if (!accessory) {
@@ -771,6 +813,8 @@ export class ServerService {
     device._setupCode = this.generateSetupCode(device)
     device._couldBeStale = !device._main && device._category === 'bridge' && !pluginBlock
     device._matter = !!(pluginBlock?._bridge?.matter)
+    // The HAP record stays behind when HAP is turned off, so having one does not mean that HAP is on
+    device._matterOnly = device._matter && ServerService.isHapOff(pluginBlock?._bridge)
 
     const externalMeta = externalAttribution.get(username.toUpperCase())
     if (externalMeta && !isMain) {

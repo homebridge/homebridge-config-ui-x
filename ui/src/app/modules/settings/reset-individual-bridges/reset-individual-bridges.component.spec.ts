@@ -188,6 +188,24 @@ describe('resetIndividualBridgesComponent', () => {
       expect(modal.isEmpty()).toBe(false)
     })
 
+    it('lists a child bridge with hap off as active, with its hap icon dimmed', async () => {
+      open({
+        matter: true,
+        pairings: [
+          pairing({ name: 'Both', _matter: true }),
+          pairing({ name: 'Matter Only', _matter: true, _matterOnly: true }),
+        ],
+      })
+      const fixture = TestBed.createComponent(ResetIndividualBridgesComponent)
+      fixture.detectChanges()
+      await settle()
+      fixture.detectChanges()
+
+      expect(fixture.componentInstance.pairingsChildActive().map(p => p.name)).toEqual(['Both', 'Matter Only'])
+      const hapIcons: Element[] = Array.from(fixture.nativeElement.querySelectorAll('.fa-hap'))
+      expect(hapIcons.map(icon => icon.classList.contains('opacity-muted'))).toEqual([false, true])
+    })
+
     it('is empty when only the main bridge is paired', async () => {
       const modal = open({
         pairings: [

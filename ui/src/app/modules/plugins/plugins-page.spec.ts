@@ -740,6 +740,23 @@ describe('the plugins page', () => {
         expect(meta.hasExternalAccessories).toBe(false)
       })
 
+      it('ignores a child bridge with hap off', async () => {
+        const meta = await metaFor({
+          config: [
+            { platform: 'Example' },
+          ],
+        }, {
+          env: {
+            featureFlags: { externalAccessoriesAttribution: true },
+          },
+          pairings: [
+            { _plugin: 'homebridge-example', _category: 'bridge', _matterOnly: true },
+          ],
+        })
+
+        expect(meta.hasExternalAccessories).toBe(false)
+      })
+
       it('ignores an ordinary bridged pairing', async () => {
         const meta = await metaFor({
           config: [
