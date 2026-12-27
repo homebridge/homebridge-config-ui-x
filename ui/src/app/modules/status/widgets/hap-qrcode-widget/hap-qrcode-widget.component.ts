@@ -16,7 +16,6 @@ import { Widget } from '@/app/modules/status/widgets/widgets.interfaces'
   ],
   standalone: true,
   templateUrl: './hap-qrcode-widget.component.html',
-  styleUrl: './hap-qrcode-widget.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HapQrcodeWidgetComponent implements OnInit, OnDestroy {

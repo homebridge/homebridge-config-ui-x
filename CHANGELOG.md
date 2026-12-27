@@ -29,6 +29,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(plugins): look for plugin bundles in one release per letter
 - feat(status): show docker and apt packages with their versions inside, and update the apt package
 - fix(matter): treat a child bridge with hap off as a child bridge, not an external (#3240)
+- fix(status): centre the icon in the hap and matter code widgets when there is no code
 
 ### Other Changes
 
