@@ -625,6 +625,26 @@ describe('plugin modals', () => {
       expect(api.callsTo('delete').map(call => call.url)).toEqual(['/server/pairings/AABBCCDDEE01'])
     })
 
+    it('removes a child bridge with hap off only once', async () => {
+      // It is in both lists. Each removal stops Homebridge, so a second one is a restart for nothing
+      const modalRef = await openUninstall({
+        childBridges: [
+          makeChildBridge({ username: '0E:12:34:56:78:9A' }),
+        ],
+      }, () => api.respond('get', '/server/pairings', [
+        {
+          _id: '0E123456789A',
+          _category: 'bridge',
+          _matterOnly: true,
+          _plugin: 'homebridge-test',
+        },
+      ]))
+
+      await modalRef.doUninstall()
+
+      expect(api.callsTo('delete').map(call => call.url)).toEqual(['/server/pairings/0E123456789A'])
+    })
+
     it('keeps the external matter accessories when the config is kept', async () => {
       const modalRef = await openUninstall({}, () => api.respond('get', '/server/pairings', [
         { _id: 'AABBCCDDEE01', _matterOnly: true, _plugin: 'homebridge-test' },

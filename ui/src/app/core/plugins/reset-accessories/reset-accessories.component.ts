@@ -104,7 +104,7 @@ export class ResetAccessoriesComponent implements OnInit {
         ? this.childBridges[0].plugin
         : null
 
-      // Filter HAP child bridges that belong to this plugin
+      // Filter child bridges that belong to this plugin
       const rawPairings = allPairings
         .filter((pairing: any) => {
           return pairing._category === 'bridge'
@@ -116,19 +116,21 @@ export class ResetAccessoriesComponent implements OnInit {
       // Filter Matter-only external accessories that belong to this plugin
       const matterOnlyPairings = allPairings
         .filter((pairing: any) => {
-          return pairing._matterOnly && pairing._plugin === pluginName
+          return pairing._matterOnly && pairing._category !== 'bridge' && pairing._plugin === pluginName
         })
         .sort((a, b) => a.name.localeCompare(b.name))
 
       // Expand bridges with both HAP and Matter into separate entries
       const newPairings: ResetAccessoriesPairing[] = []
       for (const pairing of rawPairings) {
-        // Always add HAP entry
-        newPairings.push({
-          ...pairing,
-          _protocol: 'hap',
-          _displayName: pairing.name,
-        })
+        // Add HAP entry, unless HAP is off on this bridge
+        if (!this.isMatterSupported || !pairing._matterOnly) {
+          newPairings.push({
+            ...pairing,
+            _protocol: 'hap',
+            _displayName: pairing.name,
+          })
+        }
 
         // Add Matter entry if Matter is enabled on this bridge AND the feature is supported
         if (this.isMatterSupported && pairing._matter) {

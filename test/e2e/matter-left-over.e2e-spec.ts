@@ -362,6 +362,170 @@ describe('left-over matter storage (e2e)', () => {
     })
   })
 
+  // It has no HAP record, which is how an external accessory looks too: config.json is what tells them apart (#3240)
+  describe('a child bridge with HAP off', () => {
+    const ID = '0EBBBBBBBBBB'
+    const USERNAME = '0E:BB:BB:BB:BB:BB'
+
+    function childBridge(bridge: object = {}, block: object = {}) {
+      return {
+        platform: 'MockVacuums',
+        name: 'Vacuums',
+        ...block,
+        _bridge: {
+          username: USERNAME,
+          port: 51900,
+          name: 'My Child Bridge',
+          hap: { enabled: false },
+          matter: { port: 5540 },
+          ...bridge,
+        },
+      }
+    }
+
+    const ACCESSORIES = [
+      { ...VACUUM, plugin: INSTALLED, platform: 'MockVacuums' },
+    ]
+
+    it.each([
+      ['hap: false', false],
+      [
+        'hap.enabled: false',
+        { enabled: false },
+      ],
+      [
+        'hap.externalsOnly: true',
+        { enabled: false, externalsOnly: true },
+      ],
+    ])('is listed as a child bridge, under its own name (%s)', async (_case, hap) => {
+      await configWith(childBridge({ hap }))
+      await matterFolder(ID, { accessories: ACCESSORIES, commissioned: true })
+
+      expect(await pairing(ID)).toMatchObject({
+        _username: USERNAME,
+        _category: 'bridge',
+        _main: false,
+        _matter: true,
+        _matterOnly: true,
+        _isExternal: false,
+        _isPaired: true,
+        _couldBeStale: false,
+        _plugin: INSTALLED,
+        name: 'My Child Bridge',
+        displayName: 'My Child Bridge',
+      })
+    })
+
+    it('is listed before it has any accessories, so that it can be unpaired', async () => {
+      await configWith(childBridge())
+      await matterFolder(ID, { commissioned: true })
+
+      expect(await pairing(ID)).toMatchObject({
+        _category: 'bridge',
+        _matterOnly: true,
+        _isPaired: true,
+        _couldBeStale: false,
+        name: 'My Child Bridge',
+      })
+    })
+
+    it.each([
+      [
+        'the name of the platform',
+        { name: 'Vacuums' },
+        'Vacuums',
+      ],
+      [
+        'the plugin',
+        { name: undefined },
+        INSTALLED,
+      ],
+    ])('takes %s when the bridge has no name of its own', async (_case, block, expected) => {
+      await configWith(childBridge({ name: undefined }, block))
+      await matterFolder(ID, { accessories: ACCESSORIES })
+
+      expect((await pairing(ID)).name).toBe(expected)
+    })
+
+    it('finds the bridge when config.json has its username in lower case', async () => {
+      await configWith(childBridge({
+        username: USERNAME.toLowerCase(),
+      }))
+      await matterFolder(ID, { accessories: ACCESSORIES })
+
+      expect(await pairing(ID)).toMatchObject({ _category: 'bridge', name: 'My Child Bridge' })
+    })
+
+    it('is listed once, as matter only, when a HAP record is left from before HAP was turned off', async () => {
+      await configWith(childBridge())
+      await writeJson(resolve(storagePath, 'persist', `AccessoryInfo.${ID}.json`), {
+        displayName: 'My Child Bridge',
+        category: 2,
+        pincode: '111-22-333',
+        signSk: 'a'.repeat(128),
+        signPk: 'a'.repeat(64),
+        pairedClients: {},
+      })
+      await matterFolder(ID, { accessories: ACCESSORIES })
+
+      const listed = (await pairings()).filter(device => device._id === ID)
+
+      expect(listed).toHaveLength(1)
+      expect(listed[0]).toMatchObject({ _category: 'bridge', _matter: true, _matterOnly: true })
+    })
+
+    it('is not matter only when HAP is on', async () => {
+      await configWith(childBridge({ hap: undefined }))
+      await matterFolder(ID, { accessories: ACCESSORIES })
+
+      // No HAP record yet: Homebridge writes it when it publishes the bridge
+      expect(await pairing(ID)).toMatchObject({ _category: 'bridge', _matterOnly: false, name: 'My Child Bridge' })
+    })
+
+    it('does not change an external accessory that the bridge published', async () => {
+      await configWith(childBridge())
+      await matterFolder('AABBCCDDEE17', {
+        accessories: ACCESSORIES,
+        owner: {
+          bridge: USERNAME,
+          uuid: VACUUM.uuid,
+          plugin: INSTALLED,
+          platform: 'MockVacuums',
+        },
+      })
+
+      expect(await pairing('AABBCCDDEE17')).toMatchObject({
+        _category: 'other',
+        _matterOnly: true,
+        _isExternal: true,
+        name: 'Robot Vacuum',
+      })
+    })
+
+    it.each([
+      ['with a port', 51900],
+    ])('gets a new username and pin when it is reset (%s)', async (_case, port) => {
+      vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined)
+      await configWith(childBridge({ port }))
+      const folder = await matterFolder(ID, { accessories: ACCESSORIES, commissioned: true })
+
+      const res = await app.inject({
+        method: 'DELETE',
+        path: '/server/pairings',
+        headers: { authorization },
+        payload: [
+          { id: ID, resetPairingInfo: true },
+        ],
+      })
+
+      expect(res.statusCode).toBe(204)
+      expect(await pathExists(folder)).toBe(false)
+      const { _bridge } = (await readJson(process.env.UIX_CONFIG_PATH)).platforms.find(block => block.platform === 'MockVacuums')
+      expect(_bridge.username).not.toBe(USERNAME)
+      expect(_bridge.pin).toBeTruthy()
+    })
+  })
+
   it('removes the whole folder of a left-over node, pairing included', async () => {
     vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined)
     const folder = await matterFolder('AABBCCDDEE16', { commissioned: true })

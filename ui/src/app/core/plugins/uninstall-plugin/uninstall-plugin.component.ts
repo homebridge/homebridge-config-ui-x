@@ -98,7 +98,11 @@ export class UninstallPluginComponent implements OnInit {
     // With them, the storage of the plugin's external Matter accessories (a robot vacuum, for one). Homebridge
     // never deletes it, and it would stay behind with its pairing
     if (this.removeChildBridges()) {
-      await Promise.all(this.matterExternals.map(id => this.removeChildBridge(id)))
+      // A child bridge with HAP off is in this list too, and may have been removed with the others above
+      const removed = new Set(this.childBridges.map(childBridge => childBridge.username.replace(RE_COLON, '').toUpperCase()))
+      await Promise.all(this.matterExternals
+        .filter(id => !removed.has(id.toUpperCase()))
+        .map(id => this.removeChildBridge(id)))
     }
 
     // Close the modal

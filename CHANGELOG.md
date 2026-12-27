@@ -28,6 +28,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(accessories): reload once after bridges restart, not once per bridge (#3235)
 - feat(plugins): look for plugin bundles in one release per letter
 - feat(status): show docker and apt packages with their versions inside, and update the apt package
+- fix(matter): treat a child bridge with hap off as a child bridge, not an external (#3240)
 
 ### Other Changes
 
