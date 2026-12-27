@@ -226,7 +226,8 @@ export class ServerService {
         ] as (AccessoryConfig | PlatformConfig | { _bridge: any })[])
           .filter((block: any) => block._bridge?.username?.toUpperCase() === username.toUpperCase())
 
-        const pluginBlock = pluginBlocks.find((block: any) => block._bridge?.port)
+        // The port is optional, and only the block that holds the bridge settings has one
+        const pluginBlock = pluginBlocks.find((block: any) => block._bridge?.port) ?? pluginBlocks[0]
         const otherBlocks = pluginBlocks.filter((block: any) => !block._bridge?.port)
 
         if (pluginBlock) {
