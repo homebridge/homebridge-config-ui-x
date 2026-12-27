@@ -33,6 +33,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 ### Other Changes
 
 - fix(hb-service): read the saved startup options more reliably (#3224)
+- fix(server): give a child bridge with no port a new username and pin when it is reset
 
 ### Homebridge Dependencies
 

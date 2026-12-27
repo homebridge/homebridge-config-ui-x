@@ -504,6 +504,7 @@ describe('left-over matter storage (e2e)', () => {
 
     it.each([
       ['with a port', 51900],
+      ['with no port in config.json', undefined],
     ])('gets a new username and pin when it is reset (%s)', async (_case, port) => {
       vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined)
       await configWith(childBridge({ port }))
