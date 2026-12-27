@@ -1,12 +1,18 @@
 <div class="d-flex w-100 p-2">
   <div #qrcodecontainerMatter class="drag-handler d-flex flex-column w-100 h-100">
-    <div class="w-100" [style.height.px]="qrCodeHeight()" [style.width.px]="qrCodeWidth()">
+    <!-- The icon shown in place of a code is centred in the space that is free above the text -->
+    <div
+      class="w-100"
+      [class.flex-grow-1]="!setupUri()"
+      [style.height.px]="setupUri() ? qrCodeHeight() : null"
+      [style.width.px]="qrCodeWidth()"
+    >
       <div class="text-center qr-code-container w-100 h-100 p-3">
         <div class="w-100 h-100">
           @if (setupUri()) {
             <app-qrcode class="mx-auto" [data]="setupUri()!" />
           } @else {
-            <div class="d-flex align-items-center justify-content-center w-100 h-100 qr-loading-container">
+            <div class="d-flex align-items-center justify-content-center w-100 h-100">
               @if (loading()) {
                 <i class="fas fa-circle-notch fa-spin fa-2xl grey-text"></i>
               } @else if (startFailed()) {

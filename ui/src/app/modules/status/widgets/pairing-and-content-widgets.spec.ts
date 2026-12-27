@@ -244,6 +244,31 @@ describe('the pairing and content widgets', () => {
       expect(widget.paired()).toBe(true)
     })
 
+    it('gives the icon all the space above the text when there is no code to show', async () => {
+      const off = await open(HapQrcodeWidgetComponent, { component: 'HapQrcodeWidgetComponent' }, {
+        pairing: {
+          hap: { enabled: false },
+        },
+      })
+      off.fixture.detectChanges()
+      const area = off.fixture.nativeElement.querySelector('.qr-code-container').parentElement as HTMLElement
+
+      // A fixed height here pushed the icon down towards the text on a short card
+      expect(off.fixture.nativeElement.querySelector('.fa-2xl.grey-text:not(.fa-spin)')).not.toBeNull()
+      expect(area.classList).toContain('flex-grow-1')
+      expect(area.style.height).toBe('')
+
+      const on = await open(HapQrcodeWidgetComponent, { component: 'HapQrcodeWidgetComponent' }, {
+        pairing: { pin: '031-45-154', paired: false, setupUri: 'X-HM://X' },
+      })
+      on.fixture.detectChanges()
+      const codeArea = on.fixture.nativeElement.querySelector('.qr-code-container').parentElement as HTMLElement
+
+      // The code itself still gets a measured height
+      expect(codeArea.classList).not.toContain('flex-grow-1')
+      expect(codeArea.style.height).toMatch(/px$/)
+    })
+
     it('follows the live status when it changes', async () => {
       const { widget } = await open(HapQrcodeWidgetComponent, { component: 'HapQrcodeWidgetComponent' })
 
@@ -304,6 +329,33 @@ describe('the pairing and content widgets', () => {
       expect(widget.enabled()).toBe(true)
       expect(widget.pin()).toBe('1234-567-8901')
       expect(widget.setupUri()).toBe('MT:TEST')
+    })
+
+    it('gives the icon all the space above the text when there is no code to show', async () => {
+      const off = await open(MatterQrcodeWidgetComponent, { component: 'MatterQrcodeWidgetComponent' }, {
+        pairing: {
+          matter: { enabled: false },
+        },
+      })
+      off.fixture.detectChanges()
+      const area = off.fixture.nativeElement.querySelector('.qr-code-container').parentElement as HTMLElement
+
+      // A fixed height here pushed the icon down towards the text on a short card
+      expect(off.fixture.nativeElement.querySelector('.fa-2xl.grey-text:not(.fa-spin)')).not.toBeNull()
+      expect(area.classList).toContain('flex-grow-1')
+      expect(area.style.height).toBe('')
+
+      const on = await open(MatterQrcodeWidgetComponent, { component: 'MatterQrcodeWidgetComponent' }, {
+        pairing: {
+          matter: { enabled: true, pin: '1234-567-8901', setupUri: 'MT:TEST' },
+        },
+      })
+      on.fixture.detectChanges()
+      const codeArea = on.fixture.nativeElement.querySelector('.qr-code-container').parentElement as HTMLElement
+
+      // The code itself still gets a measured height
+      expect(codeArea.classList).not.toContain('flex-grow-1')
+      expect(codeArea.style.height).toMatch(/px$/)
     })
 
     it('says it is commissioned once a controller has it', async () => {
