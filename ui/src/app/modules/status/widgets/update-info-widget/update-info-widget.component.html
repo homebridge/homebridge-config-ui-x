@@ -37,27 +37,31 @@
             </div>
             <div class="hb-version-text align-self-center px-3">
               <div>
-                @if (runningInDocker) {
-                  Docker-Homebridge
-                } @else if (packageInfo() && isAdmin) {
+                @let packageName =
+                  runningInDocker ? 'Docker-Homebridge' : ('status.widget.info.apt_package' | translate);
+                @if (packageInfo() && isAdmin) {
                   <button
                     type="button"
                     class="btn btn-link p-0 text-decoration-none card-link card-link-title"
-                    (click)="aptPackageModal()"
+                    (click)="packageUpdateModal()"
                   >
-                    {{ 'status.widget.info.apt_package' | translate }}
+                    {{ packageName }}
                   </button>
                 } @else {
-                  {{ 'status.widget.info.apt_package' | translate }}
+                  {{ packageName }}
                 }
               </div>
               <div>
                 @if (!packageInfo()) {
                   <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
                 } @else {
-                  <span class="grey-text small"
-                    >{{ runningInDocker ? '' : 'v' }}{{ packageInfo()!.currentVersion }}</span
-                  >
+                  <span class="grey-text small">
+                    @if (packageInfo()!.currentVersion) {
+                      {{ runningInDocker ? '' : 'v' }}{{ packageInfo()!.currentVersion }}
+                    } @else {
+                      {{ 'accessories.control.unknown' | translate }}
+                    }
+                  </span>
                   @if (packageInfo()!.updateAvailable && isAdmin) {
                     &middot;
                     <button
