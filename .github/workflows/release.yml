@@ -114,7 +114,8 @@ jobs:
     with:
       # Coverage can only be reported from one job, so only one machine of the full set has it on
       enable_coverage: ${{ matrix.coverage == true }}
-      runs_on: ${{ matrix.os }}
+      # The org variable MACOS26_RUNNER is set by hand while our own macOS 26 runner is on
+      runs_on: ${{ matrix.os == 'macos-26' && vars.MACOS26_RUNNER || matrix.os }}
       install_cmd: npm i && cd ui && npm i
       node_versions: ${{ toJSON(matrix.node_versions) }}
     secrets:
@@ -136,7 +137,8 @@ jobs:
         include: ${{ fromJSON(needs.determine-release-type.outputs.service_matrix) }}
     uses: ./.github/workflows/hb-service-check.yml
     with:
-      runs_on: ${{ matrix.os }}
+      # The org variable MACOS26_RUNNER is set by hand while our own macOS 26 runner is on
+      runs_on: ${{ matrix.os == 'macos-26' && vars.MACOS26_RUNNER || matrix.os }}
       node_version: ${{ matrix.node }}
 
   publish:
