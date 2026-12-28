@@ -886,6 +886,88 @@ describe('the plugins page', () => {
       expect(page.installedPlugins().map(p => p.name)).toEqual(['homebridge-example'])
     })
 
+    describe('sorting the results', () => {
+      const found = (name: string, overrides: Partial<Plugin> = {}) => plugin(name, { installedVersion: undefined as any, ...overrides })
+      const searchFor = async (results: Plugin[]) => {
+        const page = create()
+        api.respond('get', /plugins\/search/, results)
+        page.isSearchMode.set(true)
+        page.form.setValue({ query: 'hue' })
+        await page.search()
+        return page
+      }
+      const names = (page: PluginsComponent) => page.shownPlugins().map(x => x.name)
+      const results = () => [
+        found('match', { lastUpdated: '2026-01-01T00:00:00.000Z', weeklyDownloads: 5 }),
+        found('popular', {
+          lastUpdated: '2025-01-01T00:00:00.000Z',
+          weeklyDownloads: 900,
+          totalDownloads: 1000,
+          stars: 0,
+        }),
+        found('liked', { lastUpdated: '2026-12-01T00:00:00.000Z', stars: 70, totalDownloads: 2000 }),
+      ]
+
+      it('keeps the order of the server until the user picks another one', async () => {
+        const page = await searchFor(results())
+        expect(names(page)).toEqual(['match', 'popular', 'liked'])
+
+        page.chosenSort.set('downloads')
+        expect(names(page)).toEqual(['popular', 'match', 'liked'])
+        page.chosenSort.set('total')
+        expect(names(page)).toEqual(['liked', 'popular', 'match'])
+        page.chosenSort.set('stars')
+        expect(names(page)).toEqual(['liked', 'popular', 'match'])
+        page.chosenSort.set('updated')
+        expect(names(page)).toEqual(['liked', 'match', 'popular'])
+        page.chosenSort.set('best')
+        expect(names(page)).toEqual(['match', 'popular', 'liked'])
+      })
+
+      it('sorts all results before it shows the first 30', async () => {
+        const page = await searchFor([
+          ...Array.from({ length: 40 }, (_, i) => found(`plugin-${i}`, { stars: 1 })),
+          found('best-known', { stars: 1000 }),
+        ])
+        expect(names(page)).toHaveLength(30)
+        expect(names(page)).not.toContain('best-known')
+
+        page.chosenSort.set('stars')
+        expect(names(page)).toHaveLength(30)
+        expect(names(page)[0]).toBe('best-known')
+      })
+
+      it('leaves out a way to sort that says nothing about these results', async () => {
+        const page = await searchFor([
+          found('a', { weeklyDownloads: 1 }),
+          found('b', { weeklyDownloads: 2 }),
+        ])
+        page.chosenSort.set('stars')
+
+        expect(page.sortOptions().map(x => x.value)).toEqual(['best', 'downloads'])
+        expect(page.sortBy()).toBe('best')
+        expect(names(page)).toEqual(['a', 'b'])
+      })
+
+      it('offers the menu for results, and not for the installed plugins', async () => {
+        const page = await searchFor(results())
+        const button = () => fixture.nativeElement.querySelector('.plugins-sort-button')
+        fixture.detectChanges()
+        expect(button()).not.toBeNull()
+
+        const option = fixture.nativeElement.querySelector('[role="menuitemradio"][data-value="stars"]')
+        option.click()
+        fixture.detectChanges()
+        expect(page.sortBy()).toBe('stars')
+        expect(option.getAttribute('aria-checked')).toBe('true')
+
+        page.isSearchMode.set(false)
+        fixture.detectChanges()
+        expect(button()).toBeNull()
+        expect(names(page)).toEqual(['match', 'popular', 'liked'])
+      })
+    })
+
     describe('a plugin that has moved to the homebridge scope', () => {
       /** The two names the same plugin can go by. */
       const unscoped = (overrides: Partial<Plugin> = {}) => plugin('homebridge-foo', {

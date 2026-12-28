@@ -23,6 +23,67 @@
           <i aria-hidden="true" class="fas fa-arrow-alt-circle-up"></i>
         </button>
       }
+      @if (tab() === 'main' && isSearchMode() && installedPlugins().length > 1) {
+        <div
+          ngbDropdown
+          class="d-inline-block me-2"
+          container="body"
+          placement="bottom-end"
+          (openChange)="sortTip.close(); sortMenuOpen.set($event)"
+        >
+          <button
+            #sortTip="ngbTooltip"
+            id="plugins-sort-toggle"
+            type="button"
+            class="btn btn-elegant my-0 plugins-sort-button"
+            ngbDropdownToggle
+            container="body"
+            placement="bottom"
+            triggers="hover"
+            [class.active]="sortMenuOpen()"
+            [disableTooltip]="sortMenuOpen()"
+            [openDelay]="150"
+            [ngbTooltip]="'accessories.toolbar.sort_by' | translate"
+            [attr.aria-label]="'accessories.toolbar.sort_by' | translate"
+          >
+            <i
+              aria-hidden="true"
+              class="fas fa-arrow-down-wide-short"
+              [class.primary-text]="sortMenuOpen() || sortBy() !== 'best'"
+            ></i>
+          </button>
+          <div ngbDropdownMenu class="hb-menu p-0" role="menu" aria-labelledby="plugins-sort-toggle">
+            <div class="hb-menu-body px-2 pt-2 pb-2">
+              <section class="hb-menu-section" role="group" aria-labelledby="plugins-sort-title">
+                <h6
+                  class="hb-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+                  id="plugins-sort-title"
+                >
+                  {{ 'accessories.toolbar.sort_by' | translate }}
+                </h6>
+                @for (option of sortOptions(); track option.value) {
+                  <button
+                    type="button"
+                    ngbDropdownItem
+                    class="hb-menu-option"
+                    role="menuitemradio"
+                    [attr.data-value]="option.value"
+                    [attr.aria-checked]="sortBy() === option.value"
+                    (click)="chosenSort.set(option.value)"
+                  >
+                    <span class="hb-menu-check" aria-hidden="true">
+                      @if (sortBy() === option.value) {
+                        <i class="fas fa-check primary-text"></i>
+                      }
+                    </span>
+                    <span class="hb-menu-label">{{ option.labelKey | translate }}</span>
+                  </button>
+                }
+              </section>
+            </div>
+          </div>
+        </div>
+      }
       <div class="btn-group me-2 view-toggles" role="group">
         <button
           #searchTip="ngbTooltip"
@@ -100,12 +161,13 @@
   }
   @if (!loading()) {
     <div class="d-flex flex-wrap justify-content-between">
-      @for (plugin of installedPlugins(); track plugin) {
+      @for (plugin of shownPlugins(); track plugin) {
         <div class="hb-plugin-space-between">
           <app-plugin-card
             [plugin]="plugin"
             [childBridges]="getPluginChildBridges(plugin)"
             [isSearchResult]="isSearchMode()"
+            [sortedBy]="sortBy()"
           />
         </div>
       }

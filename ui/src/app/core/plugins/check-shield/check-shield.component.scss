@@ -1,0 +1,18 @@
+// The size follows the font size, so each place that shows the shield sets its own
+.check-shield {
+  display: inline-block;
+  position: relative;
+  line-height: 1;
+}
+
+.check-shield-symbol {
+  position: absolute;
+  inset: 0;
+  // Font Awesome gives each icon a fixed width, which would put the symbol to the left
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.55em;
+  color: #ffffff;
+}

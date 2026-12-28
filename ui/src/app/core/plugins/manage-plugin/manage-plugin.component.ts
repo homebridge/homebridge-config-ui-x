@@ -81,8 +81,6 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
   public isDisabled = this.modalData.isDisabled ?? false
   public action = this.modalData.action
   public onRefreshPluginList = this.modalData.onRefreshPluginList ?? (() => {})
-  public verifiedPlugin = this.modalData.verifiedPlugin ?? false
-  public verifiedPlusPlugin = this.modalData.verifiedPlusPlugin ?? false
   public funding = this.modalData.funding ?? null
   public backToVersionModal = this.modalData.backToVersionModal ?? null
 
@@ -270,7 +268,7 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
     }
 
     // Check if plugin qualifies for donation message and randomly decide to show it
-    if ((this.verifiedPlugin || this.verifiedPlusPlugin) && this.funding && Math.random() < 0.5) {
+    if (this.funding && Math.random() < 0.5) {
       // Extract random donation URL from funding data
       let donationUrl: string | null = null
       if (typeof this.funding === 'string') {
@@ -486,8 +484,6 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
             isDisabled: this.isDisabled,
             isConfigured: this.initialIsConfigured,
             onRefreshPluginList: this.onRefreshPluginList,
-            verifiedPlugin: this.verifiedPlugin,
-            verifiedPlusPlugin: this.verifiedPlusPlugin,
             funding: this.funding,
             backToVersionModal: this.backToVersionModal,
           },

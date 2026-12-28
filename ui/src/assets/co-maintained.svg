@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="co-maintained-p" gradientUnits="userSpaceOnUse" x1="56" y1="92" x2="304" y2="370">
+      <stop offset="0" stop-color="#A56BE0" />
+      <stop offset="1" stop-color="#7440A6" />
+    </linearGradient>
+    <linearGradient id="co-maintained-t" gradientUnits="userSpaceOnUse" x1="208" y1="146" x2="456" y2="430">
+      <stop offset="0" stop-color="#2BC4B6" />
+      <stop offset="1" stop-color="#179AA8" />
+    </linearGradient>
+    <mask id="co-maintained-n" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff" />
+      <g clip-path="url(#co-maintained-d)">
+        <path
+          fill="none"
+          stroke="#000"
+          stroke-width="68"
+          stroke-linejoin="round"
+          d="M332 146l-124 104v142a26 26 0 0 0 26 26h196a26 26 0 0 0 26-26v-142Z"
+        />
+      </g>
+    </mask>
+    <clipPath id="co-maintained-d">
+      <rect x="225" y="60" width="140" height="190" />
+    </clipPath>
+    <mask id="co-maintained-m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff" />
+      <g clip-path="url(#co-maintained-c)">
+        <path
+          fill="none"
+          stroke="#000"
+          stroke-width="68"
+          stroke-linejoin="round"
+          d="M180 92l-124 104v142a26 26 0 0 0 26 26h196a26 26 0 0 0 26-26v-142Z"
+        />
+      </g>
+    </mask>
+    <clipPath id="co-maintained-c">
+      <rect x="150" y="290" width="110" height="140" />
+    </clipPath>
+  </defs>
+  <path
+    fill="none"
+    stroke-width="40"
+    stroke-linejoin="round"
+    stroke="url(#co-maintained-p)"
+    d="M180 92l-124 104v142a26 26 0 0 0 26 26h196a26 26 0 0 0 26-26v-142Z"
+    mask="url(#co-maintained-n)"
+  />
+  <path
+    fill="none"
+    stroke-width="40"
+    stroke-linejoin="round"
+    stroke="url(#co-maintained-t)"
+    d="M332 146l-124 104v142a26 26 0 0 0 26 26h196a26 26 0 0 0 26-26v-142Z"
+    mask="url(#co-maintained-m)"
+  />
+</svg>

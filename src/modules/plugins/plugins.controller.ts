@@ -70,6 +70,17 @@ export class PluginsController {
   }
 
   @UseGuards(AdminGuard)
+  @ApiOperation({
+    summary: 'Get the number of npm downloads of a plugin in the last week.',
+    description: '`downloads` is `null` when npm did not answer.',
+  })
+  @ApiParam({ name: 'pluginName', type: 'string' })
+  @Get('lookup/:pluginName/downloads')
+  getWeeklyDownloads(@Param('pluginName') pluginName) {
+    return this.pluginsService.getWeeklyDownloads(pluginName)
+  }
+
+  @UseGuards(AdminGuard)
   @ApiOperation({ summary: 'Get the `config.schema.json` for a plugin.' })
   @ApiParam({ name: 'pluginName', type: 'string' })
   @Get('config-schema/:pluginName')

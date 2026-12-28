@@ -20,6 +20,12 @@
   line-height: 0;
 }
 
+// Each line stays one line, also on a small screen. What does not fit is cut off
+.card-line {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
 .heart-muted {
   opacity: 0.5;
 }

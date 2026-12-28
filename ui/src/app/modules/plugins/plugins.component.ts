@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, i
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms'
 import { NavigationEnd, Router, Event as RouterEvent } from '@angular/router'
+import { NgbDropdown, NgbDropdownButtonItem, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap/dropdown'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
@@ -16,7 +17,7 @@ import { listenUntilDestroyed } from '@/app/core/communication/socket-listener'
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 import { RestartHomebridgeComponent } from '@/app/core/components/restart-homebridge/restart-homebridge.component'
 import { SpinnerComponent } from '@/app/core/components/spinner/spinner.component'
-import { ChildBridge, Plugin } from '@/app/core/plugins/manage-plugins.interfaces'
+import { ChildBridge, Plugin, PluginSort } from '@/app/core/plugins/manage-plugins.interfaces'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { PluginCardComponent } from '@/app/modules/plugins/plugin-card/plugin-card.component'
@@ -26,6 +27,16 @@ export interface CanComponentDeactivate {
   canDeactivate: (nextUrl?: string) => Observable<boolean> | Promise<boolean> | boolean
 }
 
+const MAX_SEARCH_RESULTS = 30
+
+const SORT_OPTIONS: { value: PluginSort, labelKey: string }[] = [
+  { value: 'best', labelKey: 'plugins.sort.best' },
+  { value: 'downloads', labelKey: 'plugins.sort.downloads_week' },
+  { value: 'total', labelKey: 'plugins.sort.downloads_total' },
+  { value: 'stars', labelKey: 'plugins.sort.stars' },
+  { value: 'updated', labelKey: 'plugins.sort.updated' },
+]
+
 @Component({
   selector: 'app-plugins',
   imports: [
@@ -34,6 +45,11 @@ export interface CanComponentDeactivate {
     ReactiveFormsModule,
     PluginCardComponent,
     TranslatePipe,
+    NgbDropdown,
+    NgbDropdownButtonItem,
+    NgbDropdownItem,
+    NgbDropdownMenu,
+    NgbDropdownToggle,
     NgbTooltip,
   ],
   standalone: true,
@@ -71,6 +87,29 @@ export class PluginsComponent implements OnInit, OnDestroy, CanComponentDeactiva
   // True while the grid is showing search results rather than the installed
   // list. Read by the template to decide what a plugin card may show.
   public readonly isSearchMode = signal(false)
+  public readonly sortMenuOpen = signal(false)
+  public readonly chosenSort = signal<PluginSort>('best')
+
+  /** Only what these results can be sorted by: the plugins of a small search may all have no stars */
+  public readonly sortOptions = computed(() => SORT_OPTIONS.filter(({ value }) => value === 'best'
+    || this.installedPlugins().some(plugin => this.getSortValue(plugin, value) !== undefined)))
+
+  public readonly sortBy = computed<PluginSort>(() => this.sortOptions().some(x => x.value === this.chosenSort())
+    ? this.chosenSort()
+    : 'best')
+
+  /** The cards on the page. The server sends all results of a search, with the best match first. */
+  public readonly shownPlugins = computed(() => {
+    const plugins = this.installedPlugins()
+    if (!this.isSearchMode()) {
+      return plugins
+    }
+    const sortBy = this.sortBy()
+    const value = (plugin: Plugin) => this.getSortValue(plugin, sortBy) ?? -1
+    return (sortBy === 'best'
+      ? plugins
+      : [...plugins].sort((a, b) => value(b) - value(a))).slice(0, MAX_SEARCH_RESULTS)
+  })
 
   /**
    * How many installed packages show an update, gating the Update All button
@@ -467,6 +506,24 @@ export class PluginsComponent implements OnInit, OnDestroy, CanComponentDeactiva
       return undefined
     } finally {
       this.loading.set(false)
+    }
+  }
+
+  /** The number to sort by, with the highest first. Not set when nobody knows it. */
+  private getSortValue(plugin: Plugin, sortBy: PluginSort): number | undefined {
+    switch (sortBy) {
+      case 'downloads':
+        return plugin.weeklyDownloads
+      case 'total':
+        return plugin.totalDownloads
+      case 'stars':
+        return plugin.stars
+      case 'updated':
+        return plugin.lastUpdated
+          ? Date.parse(plugin.lastUpdated)
+          : undefined
+      default:
+        return undefined
     }
   }
 

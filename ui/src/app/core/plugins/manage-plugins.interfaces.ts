@@ -51,8 +51,23 @@ export interface Plugin {
     node?: string
   }
   updateTag: null | string
-  verifiedPlugin: boolean
-  verifiedPlusPlugin: boolean
+  checks?: {
+    // The newest version that was checked. Without `ok`, someone of the team still has to look at it
+    last?: { version: string, date: string, ok?: boolean, why?: string[] }
+    // The newest version that passed, when it is not the last one
+    passed?: { version: string, date: string }
+    hold?: string
+    reviewed?: string
+    forkOf?: string
+    forkNote?: string
+    warnings?: ('held' | 'deprecated' | 'archived' | 'old' | 'security')[]
+  }
+  // Of its GitHub repo. Only for plugins on the plugin list
+  stars?: number
+  // From npm and of its bundles. Only for search results
+  weeklyDownloads?: number
+  // From npm and of its bundles. Only for plugins on the plugin list
+  totalDownloads?: number
   supportsMatter?: boolean
   supportsHap?: boolean
   // Present when the plugin came from GET /plugins?include=config (admin
@@ -60,6 +75,8 @@ export interface Plugin {
   // reads it instead of fetching per-plugin via /config-editor/plugin/:name.
   config?: any[]
 }
+
+export type PluginSort = 'best' | 'downloads' | 'total' | 'stars' | 'updated'
 
 export interface ChildBridge {
   identifier: string

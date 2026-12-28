@@ -1,5 +1,5 @@
-import { DatePipe } from '@angular/common'
-import { ChangeDetectionStrategy, Component, createEnvironmentInjector, effect, EnvironmentInjector, inject, input, OnInit, signal } from '@angular/core'
+import { DatePipe, NgTemplateOutlet } from '@angular/common'
+import { ChangeDetectionStrategy, Component, computed, createEnvironmentInjector, effect, EnvironmentInjector, inject, input, OnInit, signal } from '@angular/core'
 import { NgbDropdown, NgbDropdownButtonItem, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap/dropdown'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
@@ -14,19 +14,40 @@ import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 import { ConfirmComponent } from '@/app/core/components/confirm/confirm.component'
 import { RestartHomebridgeComponent } from '@/app/core/components/restart-homebridge/restart-homebridge.component'
 import { CONFIRM_MODAL_DATA, DISABLE_PLUGIN_MODAL_DATA, PLUGIN_LOGS_MODAL_DATA, PLUGIN_MODAL_DATA } from '@/app/core/modal-data-tokens'
+import { CheckShieldComponent } from '@/app/core/plugins/check-shield/check-shield.component'
 import { DisablePluginComponent } from '@/app/core/plugins/disable-plugin/disable-plugin.component'
 import { DonateComponent } from '@/app/core/plugins/donate/donate.component'
-import { ChildBridge, Plugin } from '@/app/core/plugins/manage-plugins.interfaces'
+import { ChildBridge, Plugin, PluginSort } from '@/app/core/plugins/manage-plugins.interfaces'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
+import { getCheckResult, getCheckWarnings } from '@/app/core/plugins/plugin-checks'
 import { PluginInfoComponent } from '@/app/core/plugins/plugin-info/plugin-info.component'
 import { PluginLogsComponent } from '@/app/core/plugins/plugin-logs/plugin-logs.component'
 import { RE_HOMEBRIDGE_PREFIX } from '@/app/core/regex.constants'
 import { SettingsService } from '@/app/core/ui/settings.service'
+import { describeAge } from '@/app/core/utilities/age'
 import { MobileDetectService } from '@/app/core/utilities/mobile-detect.service'
+
+interface CardNumber {
+  sort: PluginSort
+  /** The number on the card */
+  short: string
+  exact: string
+  labelKey?: string
+  infoKey: string
+}
+
+/** Short from 10,000 on, as three long numbers do not fit on the card of a phone */
+function shorten(count: number): string {
+  return count < 10000
+    ? count.toLocaleString()
+    : count.toLocaleString(undefined, { notation: 'compact', maximumSignificantDigits: 3 })
+}
 
 @Component({
   selector: 'app-plugin-card',
   imports: [
+    CheckShieldComponent,
+    NgTemplateOutlet,
     NgbTooltip,
     NgbDropdown,
     NgbDropdownToggle,
@@ -65,6 +86,9 @@ export class PluginCardComponent implements OnInit {
   // bridge rows below already say which transports it is actually using.
   readonly isSearchResult = input<boolean>(false)
 
+  // The number that the search results are sorted by stands out on the card
+  readonly sortedBy = input<PluginSort>('best')
+
   // Other properties
   private io!: IoNamespace
   public readonly defaultIcon = 'assets/hb-icon.png'
@@ -98,11 +122,42 @@ export class PluginCardComponent implements OnInit {
     return this.supportsHap ? 'plugins.tooltip_can' : 'plugins.tooltip_yes'
   }
 
+  public readonly checkResult = computed(() => getCheckResult(this.plugin()))
+  public readonly checkWarnings = computed(() => getCheckWarnings(this.plugin()))
+
+  // Like the transport icons, these help someone choosing a plugin to install. Not all are known for each plugin
+  public readonly stars = computed(() => this.getNumber('stars', this.plugin().stars, 'plugins.sort.stars_count'))
+  public readonly downloads = computed(() => {
+    const { weeklyDownloads, totalDownloads } = this.plugin()
+    return [
+      this.getNumber('downloads', weeklyDownloads, 'plugins.checks.downloads', 'plugins.card.downloads_week'),
+      this.getNumber('total', totalDownloads, 'plugins.checks.downloads_total', 'plugins.card.downloads_total'),
+    ].filter(x => x !== null)
+  })
+
+  /** The exact date is in the tooltip */
+  public readonly releaseAge = computed(() => {
+    const { lastUpdated } = this.plugin()
+    return lastUpdated && describeAge(lastUpdated, this.$translate.currentLang() ?? undefined)
+  })
+
   // Signals
   public readonly hasChildBridges = signal(false)
   public readonly allChildBridgesStopped = signal(false)
   public readonly childBridgeStatus = signal('pending')
   public readonly childBridgeRestartInProgress = signal(false)
+
+  private getNumber(sort: PluginSort, count: number | undefined, infoKey: string, labelKey?: string): CardNumber | null {
+    return this.isSearchResult() && count !== undefined
+      ? {
+          sort,
+          short: shorten(count),
+          exact: count.toLocaleString(),
+          infoKey,
+          labelKey,
+        }
+      : null
+  }
 
   /**
    * Installed, not part-way through a move to a new scope, with no update

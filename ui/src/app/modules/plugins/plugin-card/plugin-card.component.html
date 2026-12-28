@@ -1,3 +1,22 @@
+<ng-template #numberText let-number="number">
+  <span
+    container="body"
+    triggers="hover"
+    [class.fw-semibold]="sortedBy() === number.sort"
+    [attr.data-number]="number.sort"
+    [openDelay]="150"
+    [ngbTooltip]="number.infoKey | translate: { count: number.exact }"
+    ><span aria-hidden="true">{{
+      number.labelKey ? (number.labelKey | translate: { count: number.short }) : number.short
+    }}</span
+    ><span class="visually-hidden">{{ number.infoKey | translate: { count: number.exact } }}</span></span
+  >
+</ng-template>
+<ng-template #warningTexts>
+  @for (warning of checkWarnings(); track warning) {
+    <div>{{ warning | translate }}</div>
+  }
+</ng-template>
 <div class="card card-body mb-3">
   <div class="d-flex flex-row justify-content-between">
     <div class="d-flex flex-column me-3 align-items-center justify-content-between">
@@ -192,58 +211,87 @@
           </div>
           <!-- // -->
           <!-- plugin npm name/info modal -->
-          <p class="card-text mb-2 text-truncate">
+          <p class="card-text mb-2 card-line">
             <button
               type="button"
               class="card-link btn btn-link p-0 text-decoration-none"
-              [attr.aria-label]="'plugins.button_info' | translate"
               (click)="pluginInfoModal(plugin())"
             >
-              <i
-                class="fas fa-shield-alt fa-lg me-1"
-                aria-hidden="true"
-                [class.purple-text]="plugin().isHbScoped"
-                [class.green-text]="!plugin().isHbScoped && (plugin().verifiedPlugin || plugin().verifiedPlusPlugin)"
-                [class.orange-text]="!plugin().isHbScoped && !plugin().verifiedPlugin && !plugin().verifiedPlusPlugin"
-              ></i>
+              <span class="visually-hidden">{{ 'plugins.button_info' | translate }}</span>
+              <app-check-shield
+                class="fa-lg me-1"
+                container="body"
+                triggers="hover"
+                [result]="checkResult()"
+                [warning]="checkWarnings().length > 0"
+                [disableTooltip]="!checkWarnings().length"
+                [openDelay]="150"
+                [ngbTooltip]="warningTexts"
+              />
+              @if (checkWarnings().length) {
+                <span class="visually-hidden"><ng-container [ngTemplateOutlet]="warningTexts" /></span>
+              }
               <span class="grey-text" aria-hidden="true">{{ plugin().name }}</span>
             </button>
           </p>
           <!-- // -->
-          <!-- plugin author, linked to their page, and the donate modal on the heart -->
-          <p class="card-text mb-2">
-            @if ((plugin().verifiedPlugin || plugin().verifiedPlusPlugin) && plugin().funding) {
-              <button
-                type="button"
-                class="card-link btn btn-link p-0 text-decoration-none"
-                [attr.aria-label]="'plugins.donate.tile_donate_to' | translate: { author: plugin().author }"
-                (click)="openFundingModal(plugin())"
-              >
-                <i class="fas fa-heart fa-lg me-1 pink-text" aria-hidden="true"></i>
-              </button>
-            } @else {
-              <i class="fas fa-heart fa-lg me-1 grey-text heart-muted" aria-hidden="true"></i>
+          <!-- plugin author, linked to their page, and the donate modal on the heart. a long name makes room for the stars -->
+          <p class="card-text mb-2 card-line d-flex author-line">
+            <span class="card-line">
+              @if (plugin().funding) {
+                <button
+                  type="button"
+                  class="card-link btn btn-link p-0 text-decoration-none"
+                  [attr.aria-label]="'plugins.donate.tile_donate_to' | translate: { author: plugin().author }"
+                  (click)="openFundingModal(plugin())"
+                >
+                  <i class="fas fa-heart fa-lg me-1 pink-text" aria-hidden="true"></i>
+                </button>
+              } @else {
+                <i class="fas fa-heart fa-lg me-1 grey-text heart-muted" aria-hidden="true"></i>
+              }
+              @if (plugin().links.author) {
+                <a class="grey-text" rel="noopener noreferrer" target="_blank" [href]="plugin().links.author"
+                  >&#64;{{ plugin().author }}</a
+                >
+              } @else {
+                <span class="grey-text">&#64;{{ plugin().author }}</span>
+              }
+            </span>
+            <!-- stars, when choosing a plugin to install. left out when unknown -->
+            @if (stars(); as number) {
+              <span class="ms-3 flex-shrink-0">
+                <i class="fas fa-star fa-lg me-1 yellow-text" aria-hidden="true"></i>
+                <ng-container [ngTemplateOutlet]="numberText" [ngTemplateOutletContext]="{ number }" />
+              </span>
             }
-            @if (plugin().links.author) {
-              <a class="grey-text" rel="noopener noreferrer" target="_blank" [href]="plugin().links.author"
-                >&#64;{{ plugin().author }}</a
-              >
-            } @else {
-              <span class="grey-text">&#64;{{ plugin().author }}</span>
-            }
+            <!-- // -->
           </p>
           <!-- // -->
           <!-- the plugin is looking for a new maintainer -->
           @if (plugin().isUnmaintained) {
-            <p class="card-text mb-2 orange-text unmaintained-label">
+            <p class="card-text mb-2 orange-text card-line unmaintained-label">
               <i class="fas fa-user-slash fa-lg me-1" aria-hidden="true"></i>
               {{ 'plugins.label_unmaintained' | translate }}
             </p>
           }
           <!-- // -->
+          <!-- downloads, when choosing a plugin to install. unknown numbers are left out -->
+          @if (downloads().length) {
+            <p class="card-text mb-2 grey-text card-line">
+              <i class="fas fa-download fa-lg me-1" aria-hidden="true"></i>
+              @for (number of downloads(); track number.sort) {
+                @if (!$first) {
+                  <span aria-hidden="true"> &middot; </span>
+                }
+                <ng-container [ngTemplateOutlet]="numberText" [ngTemplateOutletContext]="{ number }" />
+              }
+            </p>
+          }
+          <!-- // -->
           <!-- plugin versioning and actions dropdown -->
           <div class="d-flex flex-row">
-            <p class="card-text mb-0 grey-text">
+            <p class="card-text mb-0 grey-text card-line">
               <!-- not installed -->
               @if (plugin().publicPackage && !plugin().installedVersion) {
                 <span>
@@ -251,7 +299,15 @@
                   <span class="grey-text"
                     >v{{ plugin().latestVersion }}
                     @if (plugin().lastUpdated) {
-                      <span>({{ plugin().lastUpdated | date: 'yyyy-MM-dd' }})</span>
+                      <span
+                        class="release-age"
+                        container="body"
+                        triggers="hover"
+                        [openDelay]="150"
+                        [ngbTooltip]="plugin().lastUpdated | date: 'yyyy-MM-dd'"
+                        ><span aria-hidden="true">({{ releaseAge() }})</span
+                        ><span class="visually-hidden">({{ plugin().lastUpdated | date: 'yyyy-MM-dd' }})</span></span
+                      >
                     }
                   </span>
                 </span>
@@ -259,7 +315,9 @@
               <!-- // -->
               <!-- installed -->
               @if (plugin().installedVersion) {
-                <i class="far fa-circle-check fa-lg me-1" aria-hidden="true"></i>v{{ plugin().installedVersion }}
+                <span>
+                  <i class="far fa-circle-check fa-lg me-1" aria-hidden="true"></i>v{{ plugin().installedVersion }}
+                </span>
               }
               <!-- // -->
             </p>

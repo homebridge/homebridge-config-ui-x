@@ -4,8 +4,16 @@ export interface HomebridgePlugin {
   displayName?: string
   description?: string
   keywords?: string[]
+  /** A person of the Homebridge project reviewed it. Custom plugin UIs can read this. */
   verifiedPlugin?: boolean
-  verifiedPlusPlugin?: boolean
+  /** What the plugin list says about the plugin, for the shield and the info box. Not set when it says nothing. */
+  checks?: PluginChecks
+  /** Stars of its GitHub repo. Only for plugins on the plugin list. */
+  stars?: number
+  /** Downloads in the last week, from npm and of its bundles. Only for search results. */
+  weeklyDownloads?: number
+  /** All downloads, from npm and of its bundles. Only for plugins on the plugin list. */
+  totalDownloads?: number
   supportsMatter?: boolean
   supportsHap?: boolean
   icon?: string
@@ -57,6 +65,22 @@ export interface HomebridgePlugin {
    * the field is omitted.
    */
   config?: any[]
+}
+
+export type PluginWarning = 'held' | 'deprecated' | 'archived' | 'old' | 'security'
+
+export interface PluginChecks {
+  /** The newest version that was checked. Without `ok`, someone of the team still has to look at it. */
+  last?: { version: string, date: string, ok?: boolean, why?: string[] }
+  /** The newest version that passed, when it is not the last one. */
+  passed?: { version: string, date: string }
+  /** Why the team put the plugin on hold. */
+  hold?: string
+  /** The day a person reviewed it. */
+  reviewed?: string
+  forkOf?: string
+  forkNote?: string
+  warnings?: PluginWarning[]
 }
 
 export interface HomebridgePluginUiMetadata {
@@ -219,9 +243,19 @@ export interface PluginListItem {
   a?: string // author
   n?: string // name
   s?: PluginListNewScopeItem // has new scope
-  v?: 1 // verified
-  p?: 1 // verified plus
-  u?: 1 // unmaintained
+  care?: 'team' | 'needs-maintainer' // who looks after it, when that is not only the author
+  reviewed?: string // the day a person reviewed it
+  check?: PluginChecks['last']
+  passed?: PluginChecks['passed']
+  hold?: string
+  forkOf?: string
+  forkNote?: string
+  warn?: PluginWarning[]
+  stars?: number
+  /** All downloads, from npm and of its bundles */
+  downloads?: number
+  /** Downloads of its bundles in the last week. npm does not see these */
+  bundleWeek?: number
 }
 
 export interface PluginListData {

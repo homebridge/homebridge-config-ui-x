@@ -16,40 +16,28 @@
     <p class="grey-text mb-0 font-monospace">{{ plugin.name }}</p>
     <p class="grey-text mb-1 font-monospace">&#64;{{ plugin.author }}</p>
     <p class="mb-3">{{ plugin.description }}</p>
-    <i
-      aria-hidden="true"
-      class="fas fa-shield-alt mb-3 shield-icon"
-      [class.orange-text]="!plugin.verifiedPlugin && !plugin.verifiedPlusPlugin"
-      [class.grey-text]="plugin.verifiedPlugin || plugin.verifiedPlusPlugin"
-      [class.opacity-muted]="plugin.verifiedPlugin || plugin.verifiedPlusPlugin"
-    ></i>
-    <i
-      aria-hidden="true"
-      class="fas fa-shield-alt mb-3 shield-icon"
-      [class.green-text]="!plugin.isHbScoped && (plugin.verifiedPlugin || plugin.verifiedPlusPlugin)"
-      [class.grey-text]="plugin.isHbScoped || (!plugin.verifiedPlugin && !plugin.verifiedPlusPlugin)"
-      [class.opacity-muted]="plugin.isHbScoped || (!plugin.verifiedPlugin && !plugin.verifiedPlusPlugin)"
-    ></i>
-    <i
-      aria-hidden="true"
-      class="fas fa-shield-alt mb-3 shield-icon"
-      [class.purple-text]="plugin.isHbScoped"
-      [class.grey-text]="!plugin.isHbScoped"
-      [class.opacity-muted]="!plugin.isHbScoped"
-    ></i>
-    @if (plugin.isHbScoped) {
-      <h6 class="mb-2">{{ 'plugins.manage.scoped_subtitle' | translate }}</h6>
-      <p class="mb-1 grey-text">{{ 'plugins.manage.scoped_message' | translate }}</p>
-      <p class="mb-1 grey-text">{{ 'plugins.manage.verified_message' | translate }}</p>
+    <app-check-shield class="check-result-icon d-block mb-2" [result]="result" [warning]="warnings.length > 0" />
+    <!-- the result, about the newest version that was checked -->
+    @if (plugin.checks?.hold) {
+      <h6 class="mb-2">{{ 'plugins.checks.warning_held' | translate }}</h6>
+      <p class="mb-1 grey-text">{{ plugin.checks?.hold }}</p>
+    } @else {
+      <h6 class="mb-2" aria-hidden="true">{{ `plugins.checks.${result}` | translate }}</h6>
+      <!-- what was wrong is in the table -->
+      @if (result === 'passed' && !warnings.length) {
+        <p class="mb-1 grey-text">{{ 'plugins.checks.passed_message' | translate }}</p>
+      } @else if (result === 'unknown') {
+        <p class="mb-1 grey-text">
+          {{ (plugin.checks?.last ? 'plugins.checks.waiting_message' : 'plugins.checks.unknown_message') | translate }}
+        </p>
+      }
     }
-    @if (!plugin.isHbScoped && (plugin.verifiedPlugin || plugin.verifiedPlusPlugin)) {
-      <h6 class="mb-2">{{ 'plugins.manage.verified_subtitle' | translate }}</h6>
-      <p class="mb-1 grey-text">{{ 'plugins.manage.verified_message' | translate }}</p>
+    <!-- // -->
+    <!-- the warnings. a hold is already shown above -->
+    @for (warning of warnings; track warning) {
+      <p class="mb-1 orange-text check-warning">{{ warning | translate }}</p>
     }
-    @if (!plugin.verifiedPlugin && !plugin.verifiedPlusPlugin) {
-      <h6 class="mb-2">{{ 'plugins.manage.unverified_subtitle' | translate }}</h6>
-      <p class="mb-1 grey-text">{{ 'plugins.manage.unverified_message' | translate }}</p>
-    }
+    <!-- // -->
     @if (plugin.isUnmaintained) {
       <h6 class="mt-3 mb-2 unmaintained-subtitle">{{ 'plugins.manage.unmaintained_subtitle' | translate }}</h6>
       <p
@@ -57,10 +45,31 @@
         [innerHTML]="'plugins.manage.unmaintained_message' | translate: { link: linkUnmaintained }"
       ></p>
     }
-    <p
-      class="mb-0 grey-text"
-      [innerHTML]="'plugins.manage.more_info' | translate: { scopedLink: linkScoped, verifiedLink: linkVerified }"
-    ></p>
+    <!-- the facts, also to help choose between two plugins -->
+    @if (rows().length) {
+      <ul class="list-group list-group-box my-3 plugin-info-rows">
+        @for (row of rows(); track row.label) {
+          <li class="list-group-item d-flex justify-content-between align-items-left flex-column flex-md-row">
+            <span class="text-start me-md-4">{{ row.label | translate }}</span>
+            <span class="text-start text-md-end grey-text font-monospace">
+              @for (line of row.lines; track line) {
+                <div>{{ line }}</div>
+              }
+              @for (key of row.keys; track key) {
+                <div>
+                  @if (row.logo) {
+                    <img alt="" class="row-logo me-1" [src]="row.logo" />
+                  }
+                  {{ key | translate }}
+                </div>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    }
+    <!-- // -->
+    <p class="mb-0 grey-text" [innerHTML]="'plugins.manage.more_info' | translate: { link: linkChecks }"></p>
   </div>
   <div class="modal-footer justify-content-between">
     <div class="text-start">

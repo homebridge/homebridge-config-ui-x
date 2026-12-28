@@ -1,0 +1,18 @@
+<span
+  class="check-shield"
+  aria-hidden="true"
+  [class.green-text]="symbol() === 'passed'"
+  [class.orange-text]="symbol() === 'warning'"
+  [class.red-text]="symbol() === 'failed'"
+  [class.grey-text]="symbol() === 'unknown'"
+>
+  <i class="fas fa-shield"></i>
+  <i
+    class="fas check-shield-symbol"
+    [class.fa-check]="symbol() === 'passed'"
+    [class.fa-exclamation]="symbol() === 'warning'"
+    [class.fa-xmark]="symbol() === 'failed'"
+    [class.fa-minus]="symbol() === 'unknown'"
+  ></i>
+</span>
+<span class="visually-hidden">{{ `plugins.checks.${result()}` | translate }}</span>
