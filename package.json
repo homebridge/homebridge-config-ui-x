@@ -112,7 +112,7 @@
     "fs-extra": "11.4.1",
     "jsonwebtoken": "9.0.3",
     "node-cache": "5.1.2",
-    "node-forge": "1.4.5",
+    "node-forge": "1.5.0",
     "node-schedule": "2.1.2",
     "ora": "10.0.0",
     "otplib": "13.6.0",
