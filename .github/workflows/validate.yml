@@ -49,7 +49,8 @@ jobs:
       # Coverage can only be reported from one job (Coveralls closes the build after the first),
       # so it is reported by the latest release in release.yml, not here
       enable_coverage: false
-      runs_on: ${{ matrix.os }}
+      # The org variable MACOS26_RUNNER is set by hand while our own macOS 26 runner is on
+      runs_on: ${{ matrix.os == 'macos-26' && vars.MACOS26_RUNNER || matrix.os }}
       install_cmd: npm i && cd ui && npm i
       node_versions: ${{ toJSON(matrix.node_versions) }}
     secrets:
@@ -65,7 +66,8 @@ jobs:
         include: ${{ fromJSON(needs.matrix.outputs.service) }}
     uses: ./.github/workflows/hb-service-check.yml
     with:
-      runs_on: ${{ matrix.os }}
+      # The org variable MACOS26_RUNNER is set by hand while our own macOS 26 runner is on
+      runs_on: ${{ matrix.os == 'macos-26' && vars.MACOS26_RUNNER || matrix.os }}
       node_version: ${{ matrix.node }}
 
   # The UI unit tests run in jsdom, so a single platform is enough
