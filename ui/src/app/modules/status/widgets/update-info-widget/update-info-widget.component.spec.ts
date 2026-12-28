@@ -655,6 +655,23 @@ describe('UpdateInfoWidgetComponent', () => {
         expect(element.querySelector('.hb-package')).not.toBeNull()
       })
 
+      it('keeps the outline clear of the settings button, which grows a little under the mouse', async () => {
+        create({ env: DOCKER, showPackage: false })
+        await settle()
+        detectChanges()
+
+        // The title is 40px high. The settings button is 44px, and 46px under the mouse
+        const content = element.querySelector('.gridster-item-content')!
+        expect(content.classList).toContain('mt-1')
+        expect(content.classList).not.toContain('mt-2')
+
+        setShowPackage(true)
+        detectChanges()
+
+        expect(content.classList).toContain('mt-2')
+        expect(content.classList).not.toContain('mt-1')
+      })
+
       it.each([
         [
           'another kind of install',
