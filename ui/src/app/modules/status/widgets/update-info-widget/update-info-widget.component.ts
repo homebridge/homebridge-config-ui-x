@@ -432,6 +432,7 @@ export class UpdateInfoWidgetComponent implements OnInit {
       })
   }
 
+  /** The window of the Docker image or apt package. It opens from the name too, so also when there is no update. */
   public packageUpdateModal(): void {
     if (this.runningInDocker) {
       this.dockerUpdateModal()
@@ -446,12 +447,16 @@ export class UpdateInfoWidgetComponent implements OnInit {
       {
         provide: INFORMATION_MODAL_DATA,
         useValue: {
-          title: this.$translate.instant('status.widget.info.docker_update_title'),
+          title: dockerInfo.updateAvailable
+            ? this.$translate.instant('status.widget.info.docker_update_title')
+            : 'Docker-Homebridge',
           message: this.$translate.instant('status.widget.info.docker_update_message'),
-          markdownMessage2: dockerInfo.latestReleaseBody,
-          subtitle: (dockerInfo.currentVersion && dockerInfo.latestVersion)
+          markdownMessage2: dockerInfo.updateAvailable
+            ? dockerInfo.latestReleaseBody
+            : undefined,
+          subtitle: dockerInfo.updateAvailable
             ? `${dockerInfo.currentVersion} &rarr; ${dockerInfo.latestVersion}`
-            : this.$translate.instant('accessories.control.unknown'),
+            : dockerInfo.currentVersion || this.$translate.instant('accessories.control.unknown'),
           ctaButtonLabel: this.$translate.instant('form.button_more_info'),
           faIconClass: 'fab fa-docker primary-text',
           ctaButtonLink: 'https://github.com/homebridge/docker-homebridge/wiki/How-To-Update-Docker-Homebridge',

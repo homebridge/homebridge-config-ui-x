@@ -561,9 +561,31 @@ describe('UpdateInfoWidgetComponent', () => {
 
         expect(modal.lastOpened()!.content).toBe(InformationComponent)
         expect(modal.dataFor(INFORMATION_MODAL_DATA)).toMatchObject({
+          title: 'status.widget.info.docker_update_title',
           markdownMessage2: 'what changed',
           subtitle: '1.0.0 &rarr; 2.0.0',
         })
+      })
+
+      it('shows only the installed version when there is no update', async () => {
+        const widget = create({
+          payload: {
+            serverInfo: { homebridgeRunningInDocker: true },
+            docker: {
+              currentVersion: '2026-12-22',
+              latestVersion: '2026-12-22',
+              latestReleaseBody: 'what changed',
+              updateAvailable: false,
+            },
+          },
+        })
+        await settle()
+
+        widget.dockerUpdateModal()
+
+        const data = modal.dataFor(INFORMATION_MODAL_DATA)
+        expect(data).toMatchObject({ title: 'Docker-Homebridge', subtitle: '2026-12-22' })
+        expect(data?.markdownMessage2).toBeFalsy()
       })
 
       it('says the versions are unknown rather than showing an empty arrow', async () => {
@@ -757,6 +779,45 @@ describe('UpdateInfoWidgetComponent', () => {
         updateButton()!.click()
 
         expect(modal.dataFor(INFORMATION_MODAL_DATA)).toMatchObject({ markdownMessage2: 'docker notes' })
+      })
+
+      it('opens the docker window from the name, also when there is no update', async () => {
+        const payload = {
+          serverInfo: { homebridgeRunningInDocker: true },
+          docker: {
+            currentVersion: '2026-12-22',
+            latestVersion: '2026-12-22',
+            latestReleaseBody: '',
+            updateAvailable: false,
+          },
+        }
+        create({ env: DOCKER, payload, admin: false })
+        await settle()
+        detectChanges()
+        expect(nameButton()).toBeNull()
+        expect(text('.hb-package-header .hb-version-text')).toEqual(['Docker-Homebridge 2026-12-22'])
+
+        create({ env: DOCKER, payload })
+        await settle()
+        detectChanges()
+        nameButton()!.click()
+
+        expect(modal.lastOpened()!.content).toBe(InformationComponent)
+        expect(modal.dataFor(INFORMATION_MODAL_DATA)).toMatchObject({ subtitle: '2026-12-22' })
+      })
+
+      it('says that the docker version is unknown rather than showing an empty line', async () => {
+        create({
+          env: DOCKER,
+          payload: {
+            serverInfo: { homebridgeRunningInDocker: true },
+            docker: { latestVersion: '2026-12-22', latestReleaseBody: '', updateAvailable: false },
+          },
+        })
+        await settle()
+        detectChanges()
+
+        expect(text('.hb-package-header .hb-version-text')).toEqual(['Docker-Homebridge accessories.control.unknown'])
       })
 
       it.each([
