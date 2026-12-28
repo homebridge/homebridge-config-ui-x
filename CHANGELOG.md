@@ -32,6 +32,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(status): centre the icon in the hap and matter code widgets when there is no code
 - fix(status): keep the settings button of the updates widget clear of the docker and apt outline
 - feat(status): open the docker image from its name in the updates widget, like the apt package
+- fix(status): compare a docker image only with releases of its own kind
 
 ### Other Changes
 

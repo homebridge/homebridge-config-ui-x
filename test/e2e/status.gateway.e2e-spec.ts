@@ -13,7 +13,7 @@ import { Test } from '@nestjs/testing'
 import { WsException } from '@nestjs/websockets'
 import { copy, pathExists, readFile, remove, writeFile } from 'fs-extra'
 import { of } from 'rxjs'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { WsAdminGuard } from '../../src/core/auth/guards/ws-admin-guard.js'
 import { ConfigService } from '../../src/core/config/config.service.js'
@@ -824,6 +824,70 @@ describe('StatusGateway (e2e)', () => {
       expect(rawReleases).toEqual([])
 
       vi.mocked(globalThis.fetch).mockRestore()
+    })
+
+    describe('each kind of image', () => {
+      const original = process.env.DOCKER_HOMEBRIDGE_VERSION
+      const release = (tag_name: string) => ({
+        tag_name,
+        published_at: `${tag_name.slice(-10)}T00:00:00Z`,
+        prerelease: false,
+        body: `Notes of ${tag_name}`,
+      })
+
+      beforeEach(() => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+          ok: true,
+          json: async () => [
+            '2026-12-22',
+            '2026-12-10',
+            'alpha-2026-12-20',
+            'alpha-2026-12-24',
+            'beta-2026-12-27',
+            'legacy-2026-12-02',
+            'legacy-2026-12-15',
+            'synology-2026-12-19',
+          ].map(release),
+        } as Response)
+      })
+
+      afterEach(() => {
+        vi.mocked(globalThis.fetch).mockRestore()
+        if (original === undefined) {
+          delete process.env.DOCKER_HOMEBRIDGE_VERSION
+        } else {
+          process.env.DOCKER_HOMEBRIDGE_VERSION = original
+        }
+      })
+
+      it.each([
+        ['2026-12-10', '2026-12-22'],
+        ['alpha-2026-12-20', 'alpha-2026-12-24'],
+        ['beta-2026-12-23', 'beta-2026-12-27'],
+        ['legacy-2026-12-02', 'legacy-2026-12-15'],
+        ['synology-2026-12-03', 'synology-2026-12-19'],
+      ])('offers %s an update to its own kind only', async (current, latest) => {
+        process.env.DOCKER_HOMEBRIDGE_VERSION = current
+
+        expect(await statusService.getDockerDetails()).toEqual({
+          currentVersion: current,
+          latestVersion: latest,
+          latestReleaseBody: `Notes of ${latest}`,
+          updateAvailable: true,
+        })
+      })
+
+      it.each([
+        ['the newest of its kind', 'legacy-2026-12-15', 'legacy-2026-12-15'],
+        ['of a kind with no releases in the list', 'other-2026-01-01', null],
+      ])('offers no update to an image that is %s', async (_label, current, latest) => {
+        process.env.DOCKER_HOMEBRIDGE_VERSION = current
+
+        expect(await statusService.getDockerDetails()).toMatchObject({
+          latestVersion: latest,
+          updateAvailable: false,
+        })
+      })
     })
 
     it('getDockerDetails should return no update when no DOCKER_HOMEBRIDGE_VERSION set', async () => {

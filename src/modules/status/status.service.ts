@@ -36,7 +36,7 @@ import { ConfigService } from '../../core/config/config.service.js'
 import { HomebridgeIpcService } from '../../core/homebridge-ipc/homebridge-ipc.service.js'
 import { Logger } from '../../core/logger/logger.service.js'
 import { isNodeMajorSupported } from '../../core/node-version.constants.js'
-import { RE_BETA_DATE, RE_STABLE_DATE, RE_TEST_DATE, RE_TRAILING_DATE } from '../../core/regex.constants.js'
+import { RE_STABLE_DATE, RE_STREAM_DATE, RE_TRAILING_DATE } from '../../core/regex.constants.js'
 import { bridgeStatusFor } from '../../core/response-fields.js'
 import { AptPackageService } from '../platform-tools/linux/apt-package.service.js'
 import { PluginsService } from '../plugins/plugins.service.js'
@@ -44,6 +44,11 @@ import { ServerService } from '../server/server.service.js'
 import { HomebridgeStatus } from './status.interfaces.js'
 
 const execAsync = promisify(exec)
+
+/** The kind of a Docker image, such as `legacy` for `legacy-2026-12-22`. Undefined for a stable image, which is only a date. */
+function getDockerStream(version: string): string | undefined {
+  return version.match(RE_STREAM_DATE)?.[1].toLowerCase()
+}
 
 @Injectable()
 export class StatusService {
@@ -825,8 +830,8 @@ export class StatusService {
 
   /**
    * Fetches Docker package details, including version information, release body, and system details.
-   * Accounts for version tag formats: YYYY-MM-DD (stable), beta-YYYY-MM-DD or test-YYYY-MM-DD (test).
-   * If currentVersion is beta/test, latestVersion is the latest beta/test version; otherwise, it's the latest stable.
+   * Accounts for version tag formats: YYYY-MM-DD (stable), and <stream>-YYYY-MM-DD such as beta, alpha, legacy or synology.
+   * If currentVersion has a stream, latestVersion is the latest version of that stream; otherwise, it's the latest stable.
    * @returns A promise resolving to the Docker details object.
    */
   public async getDockerDetails() {
@@ -840,19 +845,12 @@ export class StatusService {
 
       // Determine the type of currentVersion and select the appropriate latest version
       if (currentVersion) {
-        const lowerCurrentVersion = currentVersion.toLowerCase()
-        let targetReleases: DockerReleaseInfo[] = []
+        const stream = getDockerStream(currentVersion)
 
-        if (lowerCurrentVersion.startsWith('beta-')) {
-          // Current version is beta; select latest beta version
-          targetReleases = releases
-            .filter(release => release.testTag === 'beta' && RE_BETA_DATE.test(release.version))
-            .sort((a, b) => b.version.localeCompare(a.version)) // Sort by date descending
-          latestVersion = targetReleases[0]?.version || null
-        } else if (lowerCurrentVersion.startsWith('test-')) {
-          // Current version is test; select latest test version
-          targetReleases = releases
-            .filter(release => release.testTag === 'test' && RE_TEST_DATE.test(release.version))
+        if (stream) {
+          // Only look at the same kind of image: a legacy image has Homebridge 1.x, and the stable one does not
+          const targetReleases = releases
+            .filter(release => getDockerStream(release.version) === stream)
             .sort((a, b) => b.version.localeCompare(a.version)) // Sort by date descending
           latestVersion = targetReleases[0]?.version || null
         } else {
