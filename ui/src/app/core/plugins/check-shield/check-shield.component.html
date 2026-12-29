@@ -1,0 +1,18 @@
+<span
+  class="check-shield"
+  aria-hidden="true"
+  [class.green-text]="result() === 'passed'"
+  [class.awaiting]="result() === 'awaiting'"
+  [class.grey-text]="result() === 'unknown'"
+  [class.local]="result() === 'local'"
+>
+  <i class="fas fa-shield"></i>
+  <i
+    class="fas check-shield-symbol"
+    [class.fa-check]="result() === 'passed'"
+    [class.fa-ellipsis]="result() === 'awaiting'"
+    [class.fa-question]="result() === 'unknown'"
+    [class.fa-house]="result() === 'local'"
+  ></i>
+</span>
+<span class="visually-hidden">{{ text() | translate }}</span>

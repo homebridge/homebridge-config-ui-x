@@ -9,6 +9,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs/operators'
 
 import { AuthService } from '@/app/core/auth/auth.service'
 import { LogViewComponent } from '@/app/core/components/log-view/log-view.component'
+import { MenuKeysDirective } from '@/app/core/directives/menu-keys.directive'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { LogService } from '@/app/core/utilities/log.service'
 
@@ -19,6 +20,7 @@ export interface CanComponentDeactivate {
 @Component({
   selector: 'app-logs',
   imports: [
+    MenuKeysDirective,
     LogViewComponent,
     NgbDropdown,
     NgbDropdownItem,

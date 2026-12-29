@@ -12,6 +12,7 @@ import { debounceTime, Subject } from 'rxjs'
 
 import { ACCESSORY_CATEGORIES, ACCESSORY_SUBCATEGORIES, getAccessorySubcategory } from '@/app/core/accessories/filters/accessory-categories'
 import { DEFAULT_FILTER_STATE, isFilterActive, matchesFilter } from '@/app/core/accessories/filters/accessory-filters'
+import { MenuKeysDirective } from '@/app/core/directives/menu-keys.directive'
 import { scopeFromFilter } from '@/app/modules/kiosk/kiosk-scope'
 import { KioskStartComponent } from '@/app/modules/kiosk/kiosk-start/kiosk-start.component'
 
@@ -110,6 +111,7 @@ function facetCountState(current: AccessoryFilterState, key: FacetKey, value: st
 @Component({
   selector: 'app-accessories-toolbar',
   imports: [
+    MenuKeysDirective,
     NgbDropdown,
     NgbDropdownToggle,
     NgbDropdownMenu,

@@ -1,5 +1,9 @@
 import type { MatterFabricInfo } from '../server.interfaces'
 
+// The lines of the official list of checks, see `CHECKS.md` in the plugins repo
+export type PluginCheckLine = 'install' | 'versions' | 'start' | 'crash' | 'settings' | 'safe' | 'open' | 'details'
+  | 'current' | 'review'
+
 export interface PluginFundingOption {
   type: string
   url: string
@@ -51,8 +55,27 @@ export interface Plugin {
     node?: string
   }
   updateTag: null | string
-  verifiedPlugin: boolean
-  verifiedPlusPlugin: boolean
+  checks?: {
+    // What is not fine yet. Empty means certified, and not set means that the plugin is not in the program
+    open?: string[]
+    // The open points that wait for the Homebridge team, and not for the author
+    wait?: string[]
+    // The newest version that was checked, and the day that it was last looked at
+    version?: string
+    checked?: string
+    hold?: string
+    reviewed?: string
+    forkOf?: string
+    forkNote?: string
+    // The lines that are not fine. All others are
+    list?: Partial<Record<PluginCheckLine, 'fix' | 'wait'>>
+  }
+  // Of its GitHub repo. Only for plugins on the plugin list
+  stars?: number
+  // From npm and of its bundles. Only for search results
+  weeklyDownloads?: number
+  // From npm and of its bundles. Only for plugins on the plugin list
+  totalDownloads?: number
   supportsMatter?: boolean
   supportsHap?: boolean
   // Present when the plugin came from GET /plugins?include=config (admin
@@ -60,6 +83,8 @@ export interface Plugin {
   // reads it instead of fetching per-plugin via /config-editor/plugin/:name.
   config?: any[]
 }
+
+export type PluginSort = 'best' | 'downloads' | 'total' | 'stars' | 'updated'
 
 export interface ChildBridge {
   identifier: string

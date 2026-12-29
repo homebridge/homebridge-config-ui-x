@@ -203,6 +203,7 @@ export default antfu(
           assertFunctionNames: [
             'expect',
             'assert',
+            'expectMenuKeys',
             'expectOneLineHeader',
             'expectDividerLines',
             'expectCornerReset',

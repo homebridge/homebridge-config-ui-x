@@ -1,7 +1,7 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify'
 import type { TestingModule } from '@nestjs/testing'
 
-import type { HomebridgePlugin } from '../../src/modules/plugins/plugins.interfaces.js'
+import type { HomebridgePlugin, PluginChecks, PluginListItem } from '../../src/modules/plugins/plugins.interfaces.js'
 
 import * as childProcess from 'node:child_process'
 import { EventEmitter } from 'node:events'
@@ -18,7 +18,7 @@ import { validate } from 'class-validator'
 import { copy, pathExists, readJson, remove } from 'fs-extra'
 import { of, throwError } from 'rxjs'
 import { gt as semverGt } from 'semver'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { AuthModule } from '../../src/core/auth/auth.module.js'
 import { ConfigService } from '../../src/core/config/config.service.js'
@@ -253,6 +253,59 @@ describe('PluginController (e2e)', () => {
     expect(res.json()[0].private).toBe(false)
   })
 
+  /** Sets what the plugin list says about the stars and downloads of plugins, for one test. */
+  const setNumbers = (numbers: Record<string, Pick<PluginListItem, 'stars' | 'downloads' | 'bundleWeek'>>) => {
+    const before = (pluginsService as any).pluginNumbers
+    ;(pluginsService as any).pluginNumbers = numbers
+    onTestFinished(() => {
+      ;(pluginsService as any).pluginNumbers = before
+    })
+  }
+
+  describe('GET /plugins/lookup/:plugin-name/downloads', () => {
+    const getDownloads = (name: string) => app.inject({
+      method: 'GET',
+      path: `/plugins/lookup/${encodeURIComponent(name)}/downloads`,
+      headers: { authorization },
+    })
+
+    it('gives the downloads of the last week, and asks npm once', async () => {
+      const get = vi.spyOn(httpService, 'get').mockReturnValue(of({
+        data: { downloads: 2818 },
+      }) as any)
+
+      expect((await getDownloads('@scope/homebridge-downloads')).json()).toEqual({ downloads: 2818 })
+      expect((await getDownloads('@scope/homebridge-downloads')).json()).toEqual({ downloads: 2818 })
+
+      expect(get).toHaveBeenCalledTimes(1)
+      expect(get.mock.calls[0][0]).toBe('https://api.npmjs.org/downloads/point/last-week/@scope%2Fhomebridge-downloads')
+      get.mockRestore()
+    })
+
+    it('adds the downloads of the bundles, as npm does not see them', async () => {
+      const get = vi.spyOn(httpService, 'get').mockReturnValue(of({
+        data: { downloads: 2818 },
+      }) as any)
+      setNumbers({
+        'homebridge-bundled': { bundleWeek: 1000 },
+      })
+
+      expect((await getDownloads('homebridge-bundled')).json()).toEqual({ downloads: 3818 })
+      expect((await getDownloads('homebridge-bundled')).json()).toEqual({ downloads: 3818 })
+      get.mockRestore()
+    })
+
+    it('gives no number when npm does not answer', async () => {
+      const get = vi.spyOn(httpService, 'get').mockReturnValue(throwError(() => new Error('No network')))
+
+      const res = await getDownloads('homebridge-no-downloads')
+
+      expect(res.statusCode).toBe(200)
+      expect(res.json()).toEqual({ downloads: null })
+      get.mockRestore()
+    })
+  })
+
   it('GET /plugins/search/:query (blacklisted - exact plugin name)', async () => {
     const res = await app.inject({
       method: 'GET',
@@ -330,6 +383,7 @@ describe('PluginController (e2e)', () => {
     }
 
     let scopedPluginNames: string[]
+    let pluginChecks: Record<string, PluginChecks>
 
     beforeEach(() => {
       vi.spyOn(pluginsService, 'getInstalledPlugins').mockImplementation(async () => {
@@ -338,6 +392,9 @@ describe('PluginController (e2e)', () => {
       })
       scopedPluginNames = (pluginsService as any).scopedPluginNames
       ;(pluginsService as any).scopedPluginNames = []
+      // The real results change every day, and the order of the search uses them
+      pluginChecks = (pluginsService as any).pluginChecks
+      ;(pluginsService as any).pluginChecks = {}
     })
 
     afterEach(() => {
@@ -345,6 +402,7 @@ describe('PluginController (e2e)', () => {
       vi.mocked(pluginsService.getInstalledPlugins).mockRestore()
       ;(pluginsService as any).installedPlugins = null
       ;(pluginsService as any).scopedPluginNames = scopedPluginNames
+      ;(pluginsService as any).pluginChecks = pluginChecks
     })
 
     it('does not match inside a word', async () => {
@@ -496,7 +554,11 @@ describe('PluginController (e2e)', () => {
       it('only marks a plugin as scoped when it is on the plugin list', async () => {
         const listed = '@homebridge-plugins/homebridge-listed'
         const unlisted = '@homebridge-plugins/homebridge-unlisted'
-        ;(pluginsService as any).scopedPluginNames = [listed]
+        const before = (pluginsService as any).teamPlugins
+        ;(pluginsService as any).teamPlugins = [listed]
+        onTestFinished(() => {
+          ;(pluginsService as any).teamPlugins = before
+        })
         mockNpm([
           searchHit(unlisted, 'Test lights'),
           searchHit(listed, 'Test lights'),
@@ -514,10 +576,10 @@ describe('PluginController (e2e)', () => {
           return res.json().map((x: HomebridgePlugin) => [x.name, x.isHbScoped])
         }
 
-        // From the npm search, then from the lookup of one exact name
+        // From the npm search, in the order of npm, then from the lookup of one exact name
         expect(await scopedFlags('lights')).toEqual([
-          [listed, true],
           [unlisted, false],
+          [listed, true],
         ])
         expect(await scopedFlags(listed)).toEqual([
           [listed, true],
@@ -529,6 +591,240 @@ describe('PluginController (e2e)', () => {
         // An installed plugin
         const installed = await (pluginsService as any).parsePackageJson({ name: unlisted, version: '1.0.0' }, pluginsPath)
         expect(installed.isHbScoped).toBe(false)
+      })
+    })
+
+    describe('the numbers to sort by', () => {
+      it('gives the numbers from the plugin list, and the downloads that npm sends with the results', async () => {
+        setNumbers({
+          'homebridge-a-known': { stars: 595, downloads: 255939, bundleWeek: 1000 },
+        })
+        mockNpm([
+          {
+            ...searchHit('homebridge-a-known', 'Test lamps'),
+            downloads: { weekly: 2818, monthly: 9000 },
+          } as any,
+          searchHit('homebridge-b-unknown', 'Test lamps'),
+        ])
+
+        const res = await app.inject({
+          method: 'GET',
+          path: '/plugins/search/lamps',
+          headers: { authorization },
+        })
+        const [known, unknown] = res.json()
+        expect(known).toMatchObject({ stars: 595, weeklyDownloads: 3818, totalDownloads: 255939 })
+        expect(unknown).not.toHaveProperty('stars')
+        expect(unknown).not.toHaveProperty('totalDownloads')
+        expect(unknown).not.toHaveProperty('weeklyDownloads')
+      })
+
+      it('sends all results, so that the page can sort them before it shows the first ones', async () => {
+        mockNpm(Array.from({ length: 45 }, (_, i) => searchHit(`homebridge-lamp-${i}`, 'Test lamps')))
+
+        expect(await search('lamps')).toHaveLength(45)
+      })
+    })
+
+    describe('order', () => {
+      const setChecks = (checks: Record<string, PluginChecks>) => {
+        const before = (pluginsService as any).pluginChecks
+        ;(pluginsService as any).pluginChecks = checks
+        onTestFinished(() => {
+          ;(pluginsService as any).pluginChecks = before
+        })
+      }
+      const checked = (...open: string[]) => ({ version: '1.0.0', open })
+
+      it('puts certified plugins first, then the others of the program, and a serious problem last', async () => {
+        setChecks({
+          'homebridge-a-held': {
+            ...checked('on-hold'),
+            hold: 'Broken',
+          },
+          'homebridge-b-archived': checked('not-archived'),
+          'homebridge-d-small': checked('licence'),
+          'homebridge-e-waiting': checked('first-check'),
+          'homebridge-f-certified': checked(),
+        })
+        mockNpm([
+          'homebridge-a-held',
+          'homebridge-b-archived',
+          'homebridge-c-unknown',
+          'homebridge-d-small',
+          'homebridge-e-waiting',
+          'homebridge-f-certified',
+        ].map(name => searchHit(name, 'Test lamps')))
+
+        expect(await search('lamps')).toEqual([
+          'homebridge-f-certified',
+          'homebridge-d-small',
+          'homebridge-e-waiting',
+          'homebridge-c-unknown',
+          'homebridge-a-held',
+          'homebridge-b-archived',
+        ])
+      })
+
+      it('puts a plugin with no release in two years after the others, and then keeps the order of npm', async () => {
+        setChecks({})
+        const old = searchHit('homebridge-a-old', 'Test lamps')
+        old.package.date = '2020-01-01T00:00:00.000Z'
+        const lately = (name: string) => {
+          const hit = searchHit(name, 'Test lamps')
+          hit.package.date = new Date().toISOString()
+          return hit
+        }
+        const older = lately('homebridge-z-first')
+        older.package.date = new Date(Date.now() - 300 * 24 * 60 * 60 * 1000).toISOString()
+        mockNpm([
+          old,
+          older,
+          lately('homebridge-b-second'),
+        ])
+
+        expect(await search('lamps')).toEqual(['homebridge-z-first', 'homebridge-b-second', 'homebridge-a-old'])
+      })
+
+      it('puts a fork right after the plugin it was made from, unless the fork is better', async () => {
+        const fork = { forkOf: 'homebridge-original' }
+        const hits = ['homebridge-fork', 'homebridge-original', 'homebridge-third'].map(name => searchHit(name, 'Test lamps'))
+        setChecks({ 'homebridge-fork': fork })
+        mockNpm(hits)
+        expect(await search('lamps')).toEqual(['homebridge-original', 'homebridge-fork', 'homebridge-third'])
+
+        ;(pluginsService as any).pluginChecks = {
+          'homebridge-fork': {
+            ...fork,
+            ...checked(),
+          },
+        }
+        expect(await search('lamps')).toEqual(['homebridge-fork', 'homebridge-original', 'homebridge-third'])
+      })
+
+      it('puts a match in the name or keywords before one in the description, whatever the checks say', async () => {
+        setChecks({
+          'homebridge-smart-bulbs': checked(),
+        })
+        mockNpm([
+          searchHit('homebridge-smart-bulbs', 'Bulbs, also from Hue'),
+          searchHit('homebridge-hue', 'Philips bridge'),
+        ])
+
+        expect(await search('hue')).toEqual(['homebridge-hue', 'homebridge-smart-bulbs'])
+      })
+
+      it('puts a plugin that passed before one that only has a closer name', async () => {
+        setChecks({
+          'homebridge-tuya-plus': checked(),
+        })
+        mockNpm([
+          searchHit('@someone/homebridge-tuya', 'Tuya'),
+          searchHit('homebridge-tuya-plus', 'Tuya'),
+          searchHit('homebridge-tuya', 'Tuya'),
+        ])
+
+        expect(await search('tuya')).toEqual(['homebridge-tuya-plus', '@someone/homebridge-tuya', 'homebridge-tuya'])
+      })
+    })
+
+    describe('the plugin list', () => {
+      const listFields = [
+        'pluginIcons',
+        'pluginChecks',
+        'teamPlugins',
+        'hiddenPlugins',
+        'hiddenScopes',
+        'unmaintainedPlugins',
+        'pluginAuthors',
+        'pluginNames',
+        'pluginChangelogs',
+        'newScopePlugins',
+        'scopedPluginNames',
+      ]
+      const readInstalled = (name: string, pkgJson = {}) => (pluginsService as any).parsePackageJson({
+        name,
+        version: '1.0.0',
+        funding: 'https://example.com/donate',
+        ...pkgJson,
+      }, pluginsPath)
+
+      it('gives each plugin its result, and a donation link only when it is certified or was reviewed', async () => {
+        const before = Object.fromEntries(listFields.map(x => [x, (pluginsService as any)[x]]))
+        onTestFinished(() => {
+          Object.assign(pluginsService as any, before)
+        })
+        const waits = {
+          open: ['code-review', 'licence'],
+          wait: ['code-review'],
+          version: '2.5.0',
+          checked: '2026-12-24',
+          list: { open: 'fix', review: 'wait' },
+          forkOf: 'homebridge-original',
+          forkNote: 'Adds fans',
+        }
+        const get = vi.spyOn(httpService, 'get').mockReturnValue(of({
+          data: {
+            'homebridge-waits': { ...waits, stars: 5 },
+            'homebridge-certified': {
+              i: 'homebridge-certified',
+              open: [],
+              version: '1.0.0',
+              checked: '2026-12-24',
+            },
+            'homebridge-reviewed': { reviewed: '2021-02-14', care: 'needs-maintainer' },
+            '@homebridge-plugins/homebridge-team': { care: 'team' },
+          },
+        }) as any)
+
+        await (pluginsService as any).loadPluginList()
+
+        expect(get.mock.calls[0][0]).toMatch(/\/assets\/plugins-v3\.min\.json$/)
+        const waiting = await readInstalled('homebridge-waits')
+        expect(waiting).toMatchObject({
+          verifiedPlugin: false,
+          checks: waits,
+          stars: 5,
+          funding: undefined,
+        })
+        const good = await readInstalled('homebridge-certified')
+        expect(good).toMatchObject({
+          verifiedPlugin: false,
+          checks: { open: [] },
+          funding: 'https://example.com/donate',
+        })
+        expect(good.icon).toMatch(/icons\/homebridge-certified\.png$/)
+        expect(await readInstalled('homebridge-reviewed')).toMatchObject({
+          verifiedPlugin: true,
+          checks: { reviewed: '2021-02-14' },
+          isUnmaintained: true,
+          funding: 'https://example.com/donate',
+        })
+        expect(await readInstalled('@homebridge-plugins/homebridge-team')).toMatchObject({ isHbScoped: true, checks: undefined })
+        expect((await readInstalled('homebridge-other')).checks).toBeUndefined()
+
+        // A private package only shares the name and picture with the published plugin
+        const local = await readInstalled('homebridge-certified', { private: true })
+        expect(local).toMatchObject({ private: true, verifiedPlugin: false, icon: good.icon })
+        expect(local.checks).toBeUndefined()
+        expect(local.stars).toBeUndefined()
+        expect(local.funding).toBeFalsy()
+        expect((await readInstalled('homebridge-reviewed', { private: true })).verifiedPlugin).toBe(false)
+      })
+
+      it.each([
+        ['a name', 'Jane Doe', 'Jane Doe'],
+        ['a name with an email address and link', 'Jane Doe <jane@example.com> (https://example.com)', 'Jane Doe'],
+        [
+          'an object',
+          { name: 'Jane Doe', email: 'jane@example.com' },
+          'Jane Doe',
+        ],
+        ['only an email address', '<jane@example.com>', undefined],
+        ['nothing', undefined, undefined],
+      ])('reads the author of a private package from %s', async (_case, author, expected) => {
+        mockNpm([])
+        expect((await readInstalled('homebridge-local', { private: true, author })).author).toBe(expected)
       })
     })
 

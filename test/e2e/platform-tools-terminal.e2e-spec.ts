@@ -108,17 +108,13 @@ describe('PlatformToolsTerminal (e2e)', () => {
   })
 
   it('ON /platform-tools/terminal/start-session', async () => {
-    terminalGateway.startTerminalSession(client, size)
-
-    await new Promise(res => setTimeout(res, 100))
+    await terminalGateway.startTerminalSession(client, size)
 
     expect(nodePtyService.spawn).toHaveBeenCalled()
   })
 
   it('ON /platform-tools/terminal/start-session (cleanup)', async () => {
-    terminalGateway.startTerminalSession(client, size)
-
-    await new Promise(res => setTimeout(res, 100))
+    await terminalGateway.startTerminalSession(client, size)
 
     expect(nodePtyService.spawn).toHaveBeenCalled()
 
@@ -143,9 +139,7 @@ describe('PlatformToolsTerminal (e2e)', () => {
   })
 
   it('ON /platform-tools/terminal/start-session (stdin)', async () => {
-    terminalGateway.startTerminalSession(client, size)
-
-    await new Promise(res => setTimeout(res, 100))
+    await terminalGateway.startTerminalSession(client, size)
 
     expect(nodePtyService.spawn).toHaveBeenCalled()
 
@@ -208,8 +202,7 @@ describe('PlatformToolsTerminal (e2e)', () => {
 
   it('ON /platform-tools/terminal/start-session (stdin that is not text is ignored)', async () => {
     // node-pty's write throws for a non-string, and inside a socket listener that ends the whole process
-    terminalGateway.startTerminalSession(client, size)
-    await new Promise(res => setTimeout(res, 100))
+    await terminalGateway.startTerminalSession(client, size)
     vi.mocked(mockTerm.write).mockClear()
 
     for (const data of [
@@ -228,9 +221,7 @@ describe('PlatformToolsTerminal (e2e)', () => {
   })
 
   it('ON /platform-tools/terminal/start-session (resize)', async () => {
-    terminalGateway.startTerminalSession(client, size)
-
-    await new Promise(res => setTimeout(res, 100))
+    await terminalGateway.startTerminalSession(client, size)
 
     expect(nodePtyService.spawn).toHaveBeenCalled()
 
@@ -240,9 +231,7 @@ describe('PlatformToolsTerminal (e2e)', () => {
   })
 
   it('ON /platform-tools/terminal/start-session (resize failure is tolerated)', async () => {
-    terminalGateway.startTerminalSession(client, size)
-
-    await new Promise(res => setTimeout(res, 100))
+    await terminalGateway.startTerminalSession(client, size)
 
     expect(nodePtyService.spawn).toHaveBeenCalled()
 
@@ -350,9 +339,7 @@ describe('PlatformToolsTerminal (e2e)', () => {
 
       vi.spyOn(nodePtyService, 'spawn').mockReturnValue(mockTerm)
 
-      terminalGateway.startTerminalSession(client, size)
-
-      await new Promise(res => setTimeout(res, 100))
+      await terminalGateway.startTerminalSession(client, size)
 
       expect(nodePtyService.spawn).toHaveBeenCalled()
       expect(terminalService.hasPersistentSession()).toBe(true)
@@ -363,9 +350,7 @@ describe('PlatformToolsTerminal (e2e)', () => {
 
       vi.spyOn(nodePtyService, 'spawn').mockReturnValue(mockTerm)
 
-      terminalGateway.startTerminalSession(client, size)
-
-      await new Promise(res => setTimeout(res, 100))
+      await terminalGateway.startTerminalSession(client, size)
 
       // Disconnect client
       client.emit('disconnect')
@@ -380,9 +365,7 @@ describe('PlatformToolsTerminal (e2e)', () => {
 
       vi.spyOn(nodePtyService, 'spawn').mockReturnValue(mockTerm)
 
-      terminalGateway.startTerminalSession(client, size)
-
-      await new Promise(res => setTimeout(res, 100))
+      await terminalGateway.startTerminalSession(client, size)
 
       expect(terminalService.hasPersistentSession()).toBe(true)
 

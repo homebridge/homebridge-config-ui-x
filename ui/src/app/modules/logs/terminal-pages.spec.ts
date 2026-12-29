@@ -13,7 +13,7 @@ import { TerminalNavigationGuardService } from '@/app/core/utilities/terminal-na
 import { TerminalService } from '@/app/core/utilities/terminal.service'
 import { LogsComponent } from '@/app/modules/logs/logs.component'
 import { TerminalComponent } from '@/app/modules/platform-tools/terminal/terminal.component'
-import { expectOneLineHeader, makeAuth, makeSettings, toastrStub } from '@/testing'
+import { expectMenuKeys, expectOneLineHeader, makeAuth, makeSettings, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -521,6 +521,15 @@ describe('the terminal pages', () => {
       }
       // The full name is still there on hover when "…" cuts it short
       expect(items(fixture)[1].querySelector('.hb-menu-label')!.getAttribute('title')).toBe('Homebridge')
+    })
+
+    it('moves through the menu with the arrow keys', async () => {
+      const { fixture } = await open(LogsComponent, {
+        arrange: () => log.sources.set(['Homebridge', 'Kitchen']),
+      })
+      toggle(fixture).click()
+      fixture.detectChanges()
+      expectMenuKeys(fixture.nativeElement.querySelector('.logs-sources-menu.show'))
     })
 
     it('hides the filter tooltip while its menu is open, so it does not cover the menu', async () => {

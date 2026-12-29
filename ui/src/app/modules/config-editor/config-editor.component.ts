@@ -16,6 +16,7 @@ import { ApiService } from '@/app/core/communication/api.service'
 import { ConfirmComponent } from '@/app/core/components/confirm/confirm.component'
 import { RestartChildBridgesComponent } from '@/app/core/components/restart-child-bridges/restart-child-bridges.component'
 import { RestartHomebridgeComponent } from '@/app/core/components/restart-homebridge/restart-homebridge.component'
+import { MenuKeysDirective } from '@/app/core/directives/menu-keys.directive'
 import { createChildBridgeSchema } from '@/app/core/helpers/child-bridges-schema.helper'
 import { redactConfig } from '@/app/core/helpers/config-redaction.helper'
 import { createHapSchema } from '@/app/core/helpers/hap-schema.helper'
@@ -65,6 +66,7 @@ function readStoredFlag(key: string): boolean {
 @Component({
   selector: 'app-config-editor',
   imports: [
+    MenuKeysDirective,
     DatePipe,
     NgbDropdown,
     NgbDropdownToggle,

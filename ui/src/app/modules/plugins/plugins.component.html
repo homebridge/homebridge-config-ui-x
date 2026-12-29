@@ -23,6 +23,102 @@
           <i aria-hidden="true" class="fas fa-arrow-alt-circle-up"></i>
         </button>
       }
+      @if (tab() === 'main' && isSearchMode() && installedPlugins().length) {
+        <div
+          ngbDropdown
+          autoClose="outside"
+          class="d-inline-block me-2"
+          container="body"
+          placement="bottom-end"
+          (openChange)="sortTip.close(); sortMenuOpen.set($event)"
+        >
+          <button
+            #sortTip="ngbTooltip"
+            id="plugins-sort-toggle"
+            type="button"
+            class="btn btn-elegant my-0 plugins-sort-button"
+            ngbDropdownToggle
+            container="body"
+            placement="bottom"
+            triggers="hover"
+            [class.active]="sortMenuOpen()"
+            [disableTooltip]="sortMenuOpen()"
+            [openDelay]="150"
+            [ngbTooltip]="
+              (searchView().filter === 'all' ? 'plugins.filter.menu' : 'plugins.filter.menu_active')
+                | translate: { filter: chosenFilter().labelKey | translate }
+            "
+            [attr.aria-label]="
+              (searchView().filter === 'all' ? 'plugins.filter.menu' : 'plugins.filter.menu_active')
+                | translate: { filter: chosenFilter().labelKey | translate }
+            "
+          >
+            <i
+              aria-hidden="true"
+              class="fas fa-arrow-down-wide-short"
+              [class.primary-text]="sortMenuOpen() || sortBy() !== 'best' || searchView().filter !== 'all'"
+            ></i>
+          </button>
+          <div ngbDropdownMenu class="hb-menu p-0" role="menu" aria-labelledby="plugins-sort-toggle">
+            <div class="hb-menu-body px-2 pt-2 pb-2">
+              <section class="hb-menu-section" role="group" aria-labelledby="plugins-sort-title">
+                <h6
+                  class="hb-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+                  id="plugins-sort-title"
+                >
+                  {{ 'accessories.toolbar.sort_by' | translate }}
+                </h6>
+                @for (option of sortOptions(); track option.value) {
+                  <button
+                    type="button"
+                    ngbDropdownItem
+                    class="hb-menu-option"
+                    role="menuitemradio"
+                    [attr.data-value]="option.value"
+                    [attr.aria-checked]="sortBy() === option.value"
+                    (click)="setSearchView({ sortBy: option.value })"
+                  >
+                    <span class="hb-menu-check" aria-hidden="true">
+                      @if (sortBy() === option.value) {
+                        <i class="fas fa-check primary-text"></i>
+                      }
+                    </span>
+                    <span class="hb-menu-label">{{ option.labelKey | translate }}</span>
+                  </button>
+                }
+              </section>
+              <div class="dropdown-divider m-0"></div>
+              <section class="hb-menu-section" role="group" aria-labelledby="plugins-filter-title">
+                <h6
+                  class="hb-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+                  id="plugins-filter-title"
+                >
+                  {{ 'accessories.toolbar.filters' | translate }}
+                </h6>
+                @for (option of filterOptions; track option.value) {
+                  @let isOn = searchView().filter === option.value;
+                  <button
+                    type="button"
+                    ngbDropdownItem
+                    class="hb-menu-option"
+                    role="menuitemradio"
+                    [attr.data-value]="option.value"
+                    [attr.aria-checked]="isOn"
+                    (click)="setSearchView({ filter: option.value })"
+                  >
+                    <span class="hb-menu-check" aria-hidden="true">
+                      @if (isOn) {
+                        <i class="fas fa-check primary-text"></i>
+                      }
+                    </span>
+                    <span class="hb-menu-label">{{ option.labelKey | translate }}</span>
+                  </button>
+                }
+              </section>
+            </div>
+          </div>
+        </div>
+      }
       <div class="btn-group me-2 view-toggles" role="group">
         <button
           #searchTip="ngbTooltip"
@@ -100,12 +196,13 @@
   }
   @if (!loading()) {
     <div class="d-flex flex-wrap justify-content-between">
-      @for (plugin of installedPlugins(); track plugin) {
+      @for (plugin of shownPlugins(); track plugin) {
         <div class="hb-plugin-space-between">
           <app-plugin-card
             [plugin]="plugin"
             [childBridges]="getPluginChildBridges(plugin)"
             [isSearchResult]="isSearchMode()"
+            [sortedBy]="sortBy()"
           />
         </div>
       }
@@ -122,6 +219,19 @@
               (showExitButton() ? 'plugins.placeholder_search_none' : 'plugins.placeholder_search_first') | translate
             }}
           </p>
+        </div>
+      } @else if (installedPlugins().length && !shownPlugins().length) {
+        <!-- There are results, but the filter hides all of them -->
+        <div class="alert alert-info mt-4 text-center w-100" role="status" aria-live="polite">
+          <i aria-hidden="true" class="fas fa-filter primary-text my-3 icon-xl"></i>
+          <p>{{ 'plugins.filter.no_matches' | translate }}</p>
+          <button
+            type="button"
+            class="btn btn-elegant mt-0 mb-3 plugins-clear-filter"
+            (click)="setSearchView({ filter: 'all' })"
+          >
+            {{ 'accessories.toolbar.show_all' | translate }}
+          </button>
         </div>
       }
     </div>

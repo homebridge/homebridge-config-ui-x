@@ -1,0 +1,14 @@
+<div ngbDropdown autoClose="outside">
+  <button type="button" id="toggle" ngbDropdownToggle>Menu</button>
+  <div ngbDropdownMenu class="hb-menu">
+    @for (section of sections(); track $index) {
+      <section>
+        @for (option of section; track option) {
+          <button type="button" ngbDropdownItem class="hb-menu-option" [disabled]="option === disabled()">
+            {{ option }}
+          </button>
+        }
+      </section>
+    }
+  </div>
+</div>

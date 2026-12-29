@@ -7,18 +7,19 @@ import { TestBed } from '@angular/core/testing'
 import { By } from '@angular/platform-browser'
 import { provideRouter, Router } from '@angular/router'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
-import { TranslatePipe } from '@ngx-translate/core'
 import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PluginsCacheService } from '@/app/core/caching/plugins-cache.service'
 import { ServerPairingsCacheService } from '@/app/core/caching/server-pairings-cache.service'
 import { RestartHomebridgeComponent } from '@/app/core/components/restart-homebridge/restart-homebridge.component'
+import { SpinnerComponent } from '@/app/core/components/spinner/spinner.component'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
 import { UpdateAllModalComponent } from '@/app/core/update-all/update-all-modal.component'
+import { PluginCardComponent } from '@/app/modules/plugins/plugin-card/plugin-card.component'
 import { PluginSupportComponent } from '@/app/modules/plugins/plugin-support/plugin-support.component'
 import { PluginsComponent } from '@/app/modules/plugins/plugins.component'
-import { cacheStub, expectOneLineHeader, fakeApi, fakeWs, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
+import { cacheStub, expectMenuKeys, expectOneLineHeader, fakeApi, fakeWs, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -129,8 +130,10 @@ describe('the plugins page', () => {
     })
 
     TestBed.overrideComponent(PluginsComponent, {
-      set: {
-        imports: [TranslatePipe, NgbTooltip],
+      remove: {
+        imports: [PluginCardComponent, SpinnerComponent],
+      },
+      add: {
         schemas: [NO_ERRORS_SCHEMA],
       },
     })
@@ -884,6 +887,321 @@ describe('the plugins page', () => {
       expect(page.isSearchMode()).toBe(false)
       expect(toastr.error).toHaveBeenCalled()
       expect(page.installedPlugins().map(p => p.name)).toEqual(['homebridge-example'])
+    })
+
+    const found = (name: string, overrides: Partial<Plugin> = {}) => plugin(name, { installedVersion: undefined as any, ...overrides })
+    const searchFor = async (results: Plugin[]) => {
+      const page = create()
+      api.respond('get', /plugins\/search/, results)
+      page.isSearchMode.set(true)
+      page.form.setValue({ query: 'hue' })
+      await page.search()
+      return page
+    }
+    const names = (page: PluginsComponent) => page.shownPlugins().map(x => x.name)
+
+    describe('sorting the results', () => {
+      const results = () => [
+        found('match', { lastUpdated: '2026-01-01T00:00:00.000Z', weeklyDownloads: 5 }),
+        found('popular', {
+          lastUpdated: '2025-01-01T00:00:00.000Z',
+          weeklyDownloads: 900,
+          totalDownloads: 1000,
+          stars: 0,
+        }),
+        found('liked', { lastUpdated: '2026-12-01T00:00:00.000Z', stars: 70, totalDownloads: 2000 }),
+      ]
+
+      it('keeps the order of the server until the user picks another one', async () => {
+        const page = await searchFor(results())
+        expect(names(page)).toEqual(['match', 'popular', 'liked'])
+
+        page.setSearchView({ sortBy: 'downloads' })
+        expect(names(page)).toEqual(['popular', 'match', 'liked'])
+        page.setSearchView({ sortBy: 'total' })
+        expect(names(page)).toEqual(['liked', 'popular', 'match'])
+        page.setSearchView({ sortBy: 'stars' })
+        expect(names(page)).toEqual(['liked', 'popular', 'match'])
+        page.setSearchView({ sortBy: 'updated' })
+        expect(names(page)).toEqual(['liked', 'match', 'popular'])
+        page.setSearchView({ sortBy: 'best' })
+        expect(names(page)).toEqual(['match', 'popular', 'liked'])
+      })
+
+      it('sorts all results before it shows the first 30', async () => {
+        const page = await searchFor([
+          ...Array.from({ length: 40 }, (_, i) => found(`plugin-${i}`, { stars: 1 })),
+          found('best-known', { stars: 1000 }),
+        ])
+        expect(names(page)).toHaveLength(30)
+        expect(names(page)).not.toContain('best-known')
+
+        page.setSearchView({ sortBy: 'stars' })
+        expect(names(page)).toHaveLength(30)
+        expect(names(page)[0]).toBe('best-known')
+      })
+
+      it('leaves out a way to sort that says nothing about these results', async () => {
+        const page = await searchFor([
+          found('a', { weeklyDownloads: 1 }),
+          found('b', { weeklyDownloads: 2 }),
+        ])
+        page.setSearchView({ sortBy: 'stars' })
+
+        expect(page.sortOptions().map(x => x.value)).toEqual(['best', 'downloads'])
+        expect(page.sortBy()).toBe('best')
+        expect(names(page)).toEqual(['a', 'b'])
+      })
+
+      it('offers the menu for results, and not for the installed plugins', async () => {
+        const page = await searchFor(results())
+        const button = () => fixture.nativeElement.querySelector('.plugins-sort-button')
+        fixture.detectChanges()
+        expect(button()).not.toBeNull()
+
+        const option = fixture.nativeElement.querySelector('[role="menuitemradio"][data-value="stars"]')
+        option.click()
+        fixture.detectChanges()
+        expect(page.sortBy()).toBe('stars')
+        expect(option.getAttribute('aria-checked')).toBe('true')
+
+        page.isSearchMode.set(false)
+        fixture.detectChanges()
+        expect(button()).toBeNull()
+        expect(names(page)).toEqual(['match', 'popular', 'liked'])
+      })
+    })
+
+    it('moves through the sort and filter menu with the arrow keys', async () => {
+      await searchFor([
+        found('a', { stars: 1 }),
+      ])
+      fixture.detectChanges()
+      fixture.nativeElement.querySelector('.plugins-sort-button').click()
+      fixture.detectChanges()
+      expectMenuKeys(document.querySelector('.hb-menu.show')!)
+    })
+
+    describe('filtering the results', () => {
+      const passed = { version: '1.0.0', open: [] }
+      const results = () => [
+        found('green', { checks: passed, stars: 1 }),
+        found('orange', {
+          checks: {
+            ...passed,
+            open: ['recent-version'],
+          },
+          stars: 2,
+        }),
+        found('on-hold', {
+          checks: {
+            ...passed,
+            open: ['on-hold'],
+            hold: 'reason',
+          },
+          stars: 4,
+        }),
+        found('first-check', {
+          checks: {
+            open: ['first-check'],
+          },
+          stars: 5,
+        }),
+        found('reviewed-before', {
+          checks: { reviewed: '2021-02-14' },
+          stars: 6,
+        }),
+        found('@homebridge-plugins/homebridge-green', { checks: passed, stars: 7 }),
+        found('@homebridge-plugins/homebridge-grey', { stars: 8 }),
+        found('@someone/homebridge-plugins', { stars: 9 }),
+        // Installed from local files, with the name of a plugin on npm
+        found('local', { private: true, stars: 10 }),
+      ]
+      const saved = () => JSON.parse(localStorage.getItem('plugins-search-v1') ?? 'null')
+      const query = <T extends HTMLElement>(selector: string) => fixture.nativeElement.querySelector(selector) as T | null
+      const option = (value: string) => query(`[role="menuitemradio"][data-value="${value}"]`)!
+
+      it('shows only plugins of the program', async () => {
+        const page = await searchFor(results())
+        page.setSearchView({ filter: 'checked' })
+        expect(names(page)).toEqual([
+          'green',
+          'orange',
+          'on-hold',
+          'first-check',
+          '@homebridge-plugins/homebridge-green',
+        ])
+
+        page.setSearchView({ filter: 'all' })
+        expect(names(page)).toHaveLength(results().length)
+      })
+
+      it('counts only a green shield as certified', async () => {
+        const page = await searchFor(results())
+        page.setSearchView({ filter: 'certified' })
+        expect(names(page)).toEqual(['green', '@homebridge-plugins/homebridge-green'])
+      })
+
+      it('counts only names in the homebridge scope as co-maintained', async () => {
+        const page = await searchFor(results())
+        page.setSearchView({ filter: 'coMaintained' })
+        expect(names(page)).toEqual(['@homebridge-plugins/homebridge-green', '@homebridge-plugins/homebridge-grey'])
+      })
+
+      it('filters all results before it shows the first 30, in the chosen order', async () => {
+        const page = await searchFor([
+          ...Array.from({ length: 40 }, (_, i) => found(`grey-${i}`, { stars: 100 })),
+          ...Array.from({ length: 35 }, (_, i) => found(`green-${i}`, { checks: passed, stars: i })),
+        ])
+        page.setSearchView({ filter: 'certified' })
+        expect(names(page)).toHaveLength(30)
+        expect(names(page)[0]).toBe('green-0')
+
+        page.setSearchView({ sortBy: 'stars' })
+        expect(names(page)).toHaveLength(30)
+        expect(names(page)[0]).toBe('green-34')
+      })
+
+      it('leaves the installed plugins alone', async () => {
+        const page = await searchFor(results())
+        page.setSearchView({ filter: 'certified' })
+        expect(names(page)).toHaveLength(2)
+
+        page.isSearchMode.set(false)
+        expect(names(page)).toHaveLength(results().length)
+      })
+
+      it('has one filter on at a time, next to the sorting, and says which one', async () => {
+        const page = await searchFor(results())
+        const button = () => query('.plugins-sort-button')!
+        const isOn = () => [
+          ...fixture.nativeElement.querySelectorAll('[role="menuitemradio"][aria-checked="true"]'),
+        ].map(x => x.dataset.value)
+        fixture.detectChanges()
+        expect(isOn()).toEqual(['best', 'all'])
+        expect(button().getAttribute('aria-label')).toBe('plugins.filter.menu')
+        expect(button().querySelector('.primary-text')).toBeNull()
+
+        option('certified').click()
+        fixture.detectChanges()
+        expect(isOn()).toEqual(['best', 'certified'])
+        expect(names(page)).toEqual(['green', '@homebridge-plugins/homebridge-green'])
+        expect(button().getAttribute('aria-label')).toBe('plugins.filter.menu_active')
+        expect(button().querySelector('.primary-text')).not.toBeNull()
+
+        // It replaces the first one
+        option('coMaintained').click()
+        option('stars').click()
+        fixture.detectChanges()
+        expect(isOn()).toEqual(['stars', 'coMaintained'])
+        expect(names(page)).toEqual(['@homebridge-plugins/homebridge-grey', '@homebridge-plugins/homebridge-green'])
+
+        option('all').click()
+        fixture.detectChanges()
+        expect(isOn()).toEqual(['stars', 'all'])
+        expect(names(page)).toHaveLength(results().length)
+      })
+
+      it('says why the list is empty, and can turn the filter off there', async () => {
+        const page = await searchFor([
+          found('grey'),
+        ])
+        page.setSearchView({ filter: 'certified' })
+        page.setSearchView({ sortBy: 'updated' })
+        fixture.detectChanges()
+        expect(query('[role="status"]')!.textContent).toContain('plugins.filter.no_matches')
+        // Also with a single result, so that a saved filter can always be found
+        expect(option('certified')).not.toBeNull()
+
+        query('.plugins-clear-filter')!.click()
+        fixture.detectChanges()
+        expect(names(page)).toEqual(['grey'])
+        expect(query('[role="status"]')).toBeNull()
+        expect(saved()).toEqual({ sortBy: 'updated', filter: 'all' })
+      })
+
+      it('does not blame the filter when the search found nothing', async () => {
+        const page = await searchFor([])
+        page.setSearchView({ filter: 'certified' })
+        fixture.detectChanges()
+        expect(query('[role="status"]')!.textContent).toContain('plugins.placeholder_search_none')
+        expect(query('.plugins-clear-filter')).toBeNull()
+      })
+
+      it('keeps the sorting and filter for the next visit and the next search', async () => {
+        const first = await searchFor(results())
+        first.setSearchView({ sortBy: 'stars' })
+        first.setSearchView({ filter: 'certified' })
+
+        const next = await searchFor(results())
+        expect(next).not.toBe(first)
+        expect(next.sortBy()).toBe('stars')
+        expect(names(next)).toEqual(['@homebridge-plugins/homebridge-green', 'green'])
+
+        next.onClearSearch()
+        await settle()
+        next.isSearchMode.set(true)
+        await next.search()
+        expect(next.sortBy()).toBe('stars')
+        expect(names(next)).toEqual(['@homebridge-plugins/homebridge-green', 'green'])
+      })
+
+      it('keeps the saved sorting when these results cannot be sorted by it', async () => {
+        const first = await searchFor(results())
+        first.setSearchView({ sortBy: 'stars' })
+
+        const next = await searchFor([
+          found('a', { checks: passed }),
+        ])
+        expect(next.sortBy()).toBe('best')
+        next.setSearchView({ filter: 'certified' })
+        expect(saved()).toEqual({
+          sortBy: 'stars',
+          filter: 'certified',
+        })
+      })
+
+      it.each([
+        ['not json', '{', 'best', 'all'],
+        ['null', 'null', 'best', 'all'],
+        ['another type', '7', 'best', 'all'],
+        [
+          'values of the wrong type',
+          '{"sortBy":1,"filter":["certified"]}',
+          'best',
+          'all',
+        ],
+        [
+          'a sorting that is not known',
+          '{"sortBy":"price","filter":"certified"}',
+          'best',
+          'certified',
+        ],
+        [
+          'a filter that is not known',
+          '{"sortBy":"stars","filter":"cheap"}',
+          'stars',
+          'all',
+        ],
+      ])('starts without what it cannot read: %s', async (_, raw, sortBy, filter) => {
+        localStorage.setItem('plugins-search-v1', raw)
+        const page = await searchFor(results())
+        expect(page.searchView()).toEqual({ sortBy, filter })
+        expect(names(page)).toHaveLength(filter === 'all'
+          ? results().length
+          : 2)
+      })
+
+      it('still filters when the browser does not let it save', async () => {
+        const page = await searchFor(results())
+        const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+          throw new Error('blocked')
+        })
+        page.setSearchView({ filter: 'certified' })
+        expect(setItem).toHaveBeenCalled()
+        setItem.mockRestore()
+        expect(names(page)).toHaveLength(2)
+      })
     })
 
     describe('a plugin that has moved to the homebridge scope', () => {
