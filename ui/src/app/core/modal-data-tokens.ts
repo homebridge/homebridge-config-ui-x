@@ -109,8 +109,6 @@ export interface ManagePluginModalData {
   childBridges?: any[]
   isUpdating?: boolean
   onRefreshPluginList?: () => void
-  verifiedPlugin?: boolean
-  verifiedPlusPlugin?: boolean
   funding?: PluginFundingOption[] | PluginFundingOption
   backToVersionModal?: any
 }

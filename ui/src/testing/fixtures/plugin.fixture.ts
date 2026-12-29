@@ -35,8 +35,6 @@ export function makePlugin(overrides: Partial<Plugin> = {}): Plugin {
     settingsSchema: true,
     updateAvailable: false,
     updateTag: null,
-    verifiedPlugin: true,
-    verifiedPlusPlugin: false,
     ...overrides,
   }
 }

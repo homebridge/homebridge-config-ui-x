@@ -13,6 +13,7 @@ import type {
   IPackageJson,
   PackageUpdateResult,
   PluginAlias,
+  PluginChecks,
   PluginListData,
   PluginListItem,
   PluginListNewScopeItem,
@@ -88,6 +89,16 @@ export function latestStableInSameMajor(available: string[], installed: string):
     .filter(version => valid(version) && !prerelease(version) && major(version) === installedMajor && gt(version, installed))
     .sort(rcompare)[0]
 }
+
+/** With these, a plugin comes after all others in the search. The other warnings are about small things */
+const SERIOUS_POINTS: ReadonlySet<string> = new Set([
+  'on-hold',
+  'not-deprecated',
+  'not-archived',
+  'recent-version',
+  'no-critical-vulnerabilities',
+  'no-high-vulnerabilities',
+])
 
 @Injectable()
 export class PluginsService implements BeforeApplicationShutdown, OnModuleDestroy {
@@ -267,7 +278,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
 
   // Plugin list cache
   private pluginListUrl = 'https://raw.githubusercontent.com/homebridge/plugins/latest/'
-  private pluginListFile = `${this.pluginListUrl}assets/plugins-v2.min.json`
+  private pluginListFile = `${this.pluginListUrl}assets/plugins-v3.min.json`
   private pluginListRetryTimeout: NodeJS.Timeout
 
   private hiddenPlugins: string[] = []
@@ -278,11 +289,12 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   private pluginNames: { [key: string]: string } = {}
   private pluginChangelogs: { [key: string]: string } = {}
   private newScopePlugins: { [key: string]: PluginListNewScopeItem } = {}
-  // Scoped plugins on the plugin list. A package can be published in the scope before it is verified, so the
-  // name alone does not make it a scoped plugin.
+  // Co-maintained plugins on the plugin list. A package can be published in the scope before it is on the list, so
+  // the name alone does not make it a co-maintained plugin.
   private scopedPluginNames: string[] = []
-  private verifiedPlugins: string[] = []
-  private verifiedPlusPlugins: string[] = []
+  private teamPlugins: string[] = []
+  private pluginChecks: Record<string, PluginChecks> = {}
+  private pluginNumbers: Record<string, Pick<PluginListItem, 'stars' | 'downloads' | 'bundleWeek'>> = {}
 
   // Create a cache for storing plugin package.json from npm
   private npmPluginCache = new NodeCache({ stdTTL: 300 })
@@ -336,7 +348,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       return config
     })
 
-    // Load the verified plugins list on init, then update every 12 hours
+    // Load the plugin list on init, then update every 12 hours
     this.loadPluginList().catch((err) => {
       this.logger.error('Failed to load plugin list during initialization:', err)
     })
@@ -606,7 +618,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     }
 
     // There seems to be a new 64-character limit on the text query (which allows for 15 characters of a query)
-    // Get the top 99 plugins now, later we filter down to the top 30
+    // Get the top 99 plugins now. The page sorts them and shows the top 30
     const searchUrl = 'https://registry.npmjs.org/-/v1/search'
     const q = `${normalizedQuery.substring(0, 15)}+keywords:homebridge-plugin+not:deprecated&size=99`
     let searchResults: INpmSearchResults
@@ -652,6 +664,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           return {
             ...isInstalled,
             lastUpdated: pkg.package.date,
+            weeklyDownloads: this.addBundleDownloads(pkg.package.name, pkg.downloads?.weekly),
             keywords: pkg.package.keywords || [],
           }
         }
@@ -672,6 +685,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           installedVersion: null,
           latestVersion: pkg.package.version,
           lastUpdated: pkg.package.date,
+          weeklyDownloads: this.addBundleDownloads(pkg.package.name, pkg.downloads?.weekly),
           description: (pkg.package.description || pkg.package.name).replace(RE_URL_WITH_OPTIONAL_PAREN, '').trim(),
           keywords: pkg.package.keywords || [],
           links: {
@@ -685,16 +699,9 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
             }),
           },
           author: this.pluginAuthors[pkg.package.name] || npmUsername,
-          verifiedPlugin: this.verifiedPlugins.includes(pkg.package.name),
-          verifiedPlusPlugin: this.verifiedPlusPlugins.includes(pkg.package.name),
+          ...this.getListDetails(pkg.package.name),
           supportsMatter: this.supportsMatter(pkg.package.keywords),
           supportsHap: this.supportsHap(pkg.package.keywords),
-          icon: this.pluginIcons[pkg.package.name]
-            ? `${this.pluginListUrl}${this.pluginIcons[pkg.package.name]}`
-            : null,
-          isHbScoped: this.scopedPluginNames.includes(pkg.package.name),
-          newHbScope: this.newScopePlugins[pkg.package.name],
-          isUnmaintained: this.unmaintainedPlugins.includes(pkg.package.name),
         }
       })
 
@@ -722,14 +729,16 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
 
     if (scopedLookups.length > 0) {
       const scopedResults = await Promise.all(scopedLookups)
-      for (const results of scopedResults) {
-        for (const plugin of results) {
-          if (!resultNames.has(plugin.name)) {
-            plugins.push(plugin)
-            resultNames.add(plugin.name)
-          }
-        }
-      }
+      const missing = new Map(scopedResults.flat()
+        .filter(plugin => !resultNames.has(plugin.name))
+        .map(plugin => [plugin.name, plugin]))
+      plugins.push(...await Promise.all([
+        ...missing.values(),
+      ].map(async plugin => ({
+        ...plugin,
+        // Only the search of npm gives this for all plugins at once
+        weeklyDownloads: (await this.getWeeklyDownloads(plugin.name)).downloads ?? undefined,
+      }))))
     }
 
     const matchGroups = {
@@ -745,36 +754,118 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       }
     }
 
-    const orderPlugins = (arr: HomebridgePlugin[]) =>
-      [...arr].sort((a, b) => {
-        const aPlus = a.verifiedPlusPlugin ? 1 : 0
-        const bPlus = b.verifiedPlusPlugin ? 1 : 0
-        if (aPlus !== bPlus) {
-          return bPlus - aPlus
-        }
-        const aVerified = a.verifiedPlugin ? 1 : 0
-        const bVerified = b.verifiedPlugin ? 1 : 0
-        if (aVerified !== bVerified) {
-          return bVerified - aVerified
-        }
-        return (b.lastUpdated ?? '').localeCompare(a.lastUpdated ?? '')
-      })
-
-    // Separate scoped plugins so they always appear first
-    const allResults = [
-      ...matchGroups.exactName,
-      ...matchGroups.exactKeyword,
-      ...matchGroups.partial,
-    ]
-    const scopedResults = allResults.filter(p => p.isHbScoped)
-    const unscopedResults = allResults.filter(p => !p.isHbScoped)
-
     return [
-      ...orderPlugins(scopedResults),
-      ...orderPlugins(unscopedResults),
+      // Together, so that a plugin does not come first only because it has the same name as another one, in its own scope
+      ...this.orderSearchResults([
+        ...matchGroups.exactName,
+        ...matchGroups.exactKeyword,
+      ]),
+      ...this.orderSearchResults(matchGroups.partial),
     ]
-      .slice(0, 30)
       .map(plugin => this.fixDisplayName(plugin))
+  }
+
+  /**
+   * The best plugins first, for results that match the search equally well: without a serious problem, then the certified
+   * ones, then the others of the program, then a release in the last two years, and then the order of npm.
+   */
+  private orderSearchResults(plugins: HomebridgePlugin[]): HomebridgePlugin[] {
+    const twoYearsAgo = new Date()
+    twoYearsAgo.setFullYear(twoYearsAgo.getFullYear() - 2)
+    const rank = ({ checks, lastUpdated }: HomebridgePlugin) => [
+      checks?.open?.some(x => SERIOUS_POINTS.has(x))
+        ? 1
+        : 0,
+      checks?.open
+        ? (checks.open.length ? 1 : 0)
+        : 2,
+      new Date(lastUpdated) >= twoYearsAgo
+        ? 0
+        : 1,
+    ].join('')
+
+    const ranked = plugins.map((plugin, index) => ({
+      plugin,
+      index,
+      rank: rank(plugin),
+    }))
+    return ranked
+      .map((item) => {
+        // With an equal rank, a fork comes right after the plugin it was made from
+        const original = ranked.find(x => x.plugin.name === item.plugin.checks?.forkOf && x.rank === item.rank)
+        return {
+          ...item,
+          index: Math.max(item.index, (original?.index ?? -1) + 0.5),
+        }
+      })
+      .sort((a, b) => a.rank.localeCompare(b.rank) || a.index - b.index)
+      .map(x => x.plugin)
+  }
+
+  /**
+   * Everything that the plugin list says about a plugin
+   */
+  private getListDetails(name: string) {
+    return {
+      verifiedPlugin: !!this.pluginChecks[name]?.reviewed,
+      checks: this.pluginChecks[name],
+      stars: this.pluginNumbers[name]?.stars,
+      totalDownloads: this.pluginNumbers[name]?.downloads,
+      icon: this.getIcon(name),
+      isHbScoped: this.teamPlugins.includes(name),
+      newHbScope: this.newScopePlugins[name],
+      isUnmaintained: this.unmaintainedPlugins.includes(name),
+    }
+  }
+
+  private getIcon(name: string): string | null {
+    return this.pluginIcons[name]
+      ? `${this.pluginListUrl}${this.pluginIcons[name]}`
+      : null
+  }
+
+  /**
+   * Donation links are only for plugins that are certified, or were certified or reviewed before
+   */
+  private canShowFunding(name: string): boolean {
+    const checks = this.pluginChecks[name]
+    return !!checks?.reviewed || checks?.open?.length === 0
+  }
+
+  /**
+   * npm does not see the downloads of the bundles, which most installs from the UI use
+   */
+  private addBundleDownloads(name: string, npmDownloads: number | undefined): number | undefined {
+    return npmDownloads === undefined
+      ? undefined
+      : npmDownloads + (this.pluginNumbers[name]?.bundleWeek ?? 0)
+  }
+
+  /**
+   * How often a plugin was downloaded in the last week. This is not the number of users
+   */
+  async getWeeklyDownloads(pluginName: string): Promise<{ downloads: number | null }> {
+    const cacheKey = `downloads-${pluginName}`
+    const fromCache = this.npmPluginCache.get<number>(cacheKey)
+    if (fromCache !== undefined) {
+      return {
+        downloads: this.addBundleDownloads(pluginName, fromCache),
+      }
+    }
+
+    try {
+      const { data } = await firstValueFrom(this.httpService.get<{ downloads: number }>(
+        `https://api.npmjs.org/downloads/point/last-week/${encodeURIComponent(pluginName).replace(RE_ENCODED_AT, '@')}`,
+        { timeout: 5000 },
+      ))
+      this.npmPluginCache.set(cacheKey, data.downloads, 3600)
+      return {
+        downloads: this.addBundleDownloads(pluginName, data.downloads),
+      }
+    } catch (e) {
+      this.logger.debug(`Could not get the weekly downloads of ${pluginName} as ${e.message}.`)
+      return { downloads: null }
+    }
   }
 
   /**
@@ -817,14 +908,9 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
         description: (pkg.description)
           ? pkg.description.replace(RE_URL, '').trim()
           : pkg.name,
-        verifiedPlugin: this.verifiedPlugins.includes(pkg.name),
-        verifiedPlusPlugin: this.verifiedPlusPlugins.includes(pkg.name),
+        ...this.getListDetails(pkg.name),
         supportsMatter: this.supportsMatter(pkg.keywords),
         supportsHap: this.supportsHap(pkg.keywords),
-        icon: this.pluginIcons[pkg.name],
-        isHbScoped: this.scopedPluginNames.includes(pkg.name),
-        newHbScope: this.newScopePlugins[pkg.name],
-        isUnmaintained: this.unmaintainedPlugins.includes(pkg.name),
       } as HomebridgePlugin
 
       // It's not installed; finish building the response
@@ -852,16 +938,6 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
         repository: pkg.repository,
       })
       plugin.author = this.pluginAuthors[pkg.name] || npmUsername
-      plugin.verifiedPlugin = this.verifiedPlugins.includes(pkg.name)
-      plugin.verifiedPlusPlugin = this.verifiedPlusPlugins.includes(pkg.name)
-      plugin.supportsMatter = this.supportsMatter(pkg.keywords)
-      plugin.supportsHap = this.supportsHap(pkg.keywords)
-      plugin.icon = this.pluginIcons[pkg.name]
-        ? `${this.pluginListUrl}${this.pluginIcons[pkg.name]}`
-        : null
-      plugin.isHbScoped = this.scopedPluginNames.includes(pkg.name)
-      plugin.newHbScope = this.newScopePlugins[pkg.name]
-      plugin.isUnmaintained = this.unmaintainedPlugins.includes(pkg.name)
 
       return [
         this.fixDisplayName(plugin),
@@ -1020,7 +1096,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       installPath = existingPlugin.installPath
     }
 
-    // If the plugin is verified, check to see if we can do a bundled update
+    // Plugins on the plugin list have a bundle, so check to see if we can do a bundled update
     if (action === 'install' && await this.isPluginBundleAvailable(pluginAction)) {
       try {
         await this.doPluginBundleUpdate(pluginAction, client)
@@ -1467,22 +1543,15 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       description: (pkgJson.description)
         ? pkgJson.description.replace(RE_URL, '').trim()
         : pkgJson.name,
-      verifiedPlugin: this.verifiedPlugins.includes(pkgJson.name),
-      verifiedPlusPlugin: this.verifiedPlusPlugins.includes(pkgJson.name),
+      ...this.getListDetails(pkgJson.name),
       supportsMatter: this.supportsMatter(pkgJson.keywords),
       supportsHap: this.supportsHap(pkgJson.keywords),
-      icon: this.pluginIcons[pkgJson.name]
-        ? `${this.pluginListUrl}${this.pluginIcons[pkgJson.name]}`
-        : null,
-      isHbScoped: this.scopedPluginNames.includes(pkgJson.name),
-      newHbScope: this.newScopePlugins[pkgJson.name],
-      isUnmaintained: this.unmaintainedPlugins.includes(pkgJson.name),
       installedVersion: pkgJson.version || '0.0.1',
       globalInstall: (uiModule.path !== this.configService.customPluginPath),
       settingsSchema: await pathExists(resolve(uiModule.path, pkgJson.name, 'config.schema.json')),
       engines: pkgJson.engines,
       installPath: uiModule.path,
-      funding: (this.verifiedPlugins.includes(pkgJson.name) || this.verifiedPlusPlugins.includes(pkgJson.name))
+      funding: this.canShowFunding(pkgJson.name)
         ? pkgJson.funding
         : undefined,
       directories: pkgJson.directories,
@@ -2607,16 +2676,15 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       description: (pkgJson.description)
         ? pkgJson.description.replace(RE_URL, '').trim()
         : pkgJson.name,
-      verifiedPlugin: this.verifiedPlugins.includes(pkgJson.name),
-      verifiedPlusPlugin: this.verifiedPlusPlugins.includes(pkgJson.name),
+      author: this.getPackageAuthor(pkgJson),
+      ...(pkgJson.private
+        ? {
+            verifiedPlugin: false,
+            icon: this.getIcon(pkgJson.name),
+          }
+        : this.getListDetails(pkgJson.name)),
       supportsMatter: this.supportsMatter(pkgJson.keywords),
       supportsHap: this.supportsHap(pkgJson.keywords),
-      icon: this.pluginIcons[pkgJson.name]
-        ? `${this.pluginListUrl}${this.pluginIcons[pkgJson.name]}`
-        : null,
-      isHbScoped: this.scopedPluginNames.includes(pkgJson.name),
-      newHbScope: this.newScopePlugins[pkgJson.name],
-      isUnmaintained: this.unmaintainedPlugins.includes(pkgJson.name),
       installedVersion: installPath
         ? (pkgJson.version || '0.0.1')
         : null,
@@ -2626,8 +2694,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       installPath,
     }
 
-    // Only verified plugins can show donation links
-    plugin.funding = (plugin.verifiedPlugin || plugin.verifiedPlusPlugin)
+    plugin.funding = !pkgJson.private && this.canShowFunding(pkgJson.name)
       ? pkgJson.funding
       : undefined
 
@@ -2644,6 +2711,20 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     }
 
     return this.getPluginFromNpm(plugin)
+  }
+
+  /**
+   * The author for when npm does not give one. A private package can have the name of a published plugin,
+   * so the plugin list says nothing about it.
+   */
+  private getPackageAuthor({ author, name, private: isPrivate }: IPackageJson): string | undefined {
+    const person = typeof author === 'string'
+      ? author
+      : author?.name
+    return (!isPrivate && this.pluginAuthors[name])
+      // Without the email address and link of 'Name <email> (link)'
+      || person?.split(/[<(]/)[0].trim()
+      || undefined
   }
 
   /**
@@ -3217,7 +3298,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
 
   /**
    * Loads the list of plugins from GitHub
-   * This is verified plugins, verified plus plugins, plugin icons and hidden plugins
+   * This is the result of the checks, plugin icons, hidden plugins and more
    */
   private async loadPluginList() {
     clearTimeout(this.pluginListRetryTimeout)
@@ -3234,8 +3315,9 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       // them in-place would let any concurrent reader observe the cache
       // mid-rebuild (the windows are narrow but real on reload paths
       // that fan out to several callers).
-      const verifiedPlugins: string[] = []
-      const verifiedPlusPlugins: string[] = []
+      const pluginChecks: Record<string, PluginChecks> = {}
+      const pluginNumbers: typeof this.pluginNumbers = {}
+      const teamPlugins: string[] = []
       const pluginIcons: Record<string, string> = {}
       const hiddenPlugins: string[] = []
       const hiddenScopes: string[] = []
@@ -3261,7 +3343,10 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
             hiddenPlugins.push(key)
           }
         }
-        if (plugin.u) {
+        if (plugin.care === 'team') {
+          teamPlugins.push(key)
+        }
+        if (plugin.care === 'needs-maintainer') {
           unmaintainedPlugins.push(key)
         }
         if (plugin.a) {
@@ -3273,19 +3358,30 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
         if (plugin.s) {
           newScopePlugins[key] = plugin.s
         }
-        if (plugin.v) {
-          verifiedPlugins.push(key)
+        const { open, wait, version, checked, hold, reviewed, forkOf, forkNote, list } = plugin
+        if (open || reviewed) {
+          pluginChecks[key] = {
+            open,
+            wait,
+            version,
+            checked,
+            hold,
+            reviewed,
+            forkOf,
+            forkNote,
+            list,
+          }
         }
-        if (plugin.p) {
-          verifiedPlusPlugins.push(key)
-        }
+        const { stars, downloads, bundleWeek } = plugin
+        pluginNumbers[key] = { stars, downloads, bundleWeek }
         if (plugin.c) {
           pluginChangelogs[key] = plugin.c
         }
       })
 
-      this.verifiedPlugins = verifiedPlugins
-      this.verifiedPlusPlugins = verifiedPlusPlugins
+      this.pluginChecks = pluginChecks
+      this.pluginNumbers = pluginNumbers
+      this.teamPlugins = teamPlugins
       this.pluginIcons = pluginIcons
       this.hiddenPlugins = hiddenPlugins
       this.hiddenScopes = hiddenScopes

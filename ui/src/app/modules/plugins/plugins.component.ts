@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, i
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms'
 import { NavigationEnd, Router, Event as RouterEvent } from '@angular/router'
+import { NgbDropdown, NgbDropdownButtonItem, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap/dropdown'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
@@ -16,24 +17,34 @@ import { listenUntilDestroyed } from '@/app/core/communication/socket-listener'
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 import { RestartHomebridgeComponent } from '@/app/core/components/restart-homebridge/restart-homebridge.component'
 import { SpinnerComponent } from '@/app/core/components/spinner/spinner.component'
-import { ChildBridge, Plugin } from '@/app/core/plugins/manage-plugins.interfaces'
+import { MenuKeysDirective } from '@/app/core/directives/menu-keys.directive'
+import { ChildBridge, Plugin, PluginSort } from '@/app/core/plugins/manage-plugins.interfaces'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { PluginCardComponent } from '@/app/modules/plugins/plugin-card/plugin-card.component'
+import { FILTER_OPTIONS, loadSearchView, PluginSearchView, saveSearchView, SORT_OPTIONS } from '@/app/modules/plugins/plugin-search-view'
 import { PluginSupportComponent } from '@/app/modules/plugins/plugin-support/plugin-support.component'
 
 export interface CanComponentDeactivate {
   canDeactivate: (nextUrl?: string) => Observable<boolean> | Promise<boolean> | boolean
 }
 
+const MAX_SEARCH_RESULTS = 30
+
 @Component({
   selector: 'app-plugins',
   imports: [
+    MenuKeysDirective,
     SpinnerComponent,
     FormsModule,
     ReactiveFormsModule,
     PluginCardComponent,
     TranslatePipe,
+    NgbDropdown,
+    NgbDropdownButtonItem,
+    NgbDropdownItem,
+    NgbDropdownMenu,
+    NgbDropdownToggle,
     NgbTooltip,
   ],
   standalone: true,
@@ -71,6 +82,34 @@ export class PluginsComponent implements OnInit, OnDestroy, CanComponentDeactiva
   // True while the grid is showing search results rather than the installed
   // list. Read by the template to decide what a plugin card may show.
   public readonly isSearchMode = signal(false)
+  public readonly sortMenuOpen = signal(false)
+  /** What the user chose, which stays the same for each search and visit */
+  public readonly searchView = signal<PluginSearchView>(loadSearchView())
+  public readonly filterOptions = FILTER_OPTIONS
+
+  public readonly chosenFilter = computed(() => FILTER_OPTIONS.find(x => x.value === this.searchView().filter)!)
+
+  /** Only what these results can be sorted by: the plugins of a small search may all have no stars */
+  public readonly sortOptions = computed(() => SORT_OPTIONS.filter(({ value }) => value === 'best'
+    || this.installedPlugins().some(plugin => this.getSortValue(plugin, value) !== undefined)))
+
+  public readonly sortBy = computed<PluginSort>(() => this.sortOptions().some(x => x.value === this.searchView().sortBy)
+    ? this.searchView().sortBy
+    : 'best')
+
+  /** The cards on the page. The server sends all results of a search, with the best match first. */
+  public readonly shownPlugins = computed(() => {
+    const plugins = this.installedPlugins()
+    if (!this.isSearchMode()) {
+      return plugins
+    }
+    const matches = plugins.filter(this.chosenFilter().matches)
+    const sortBy = this.sortBy()
+    const value = (plugin: Plugin) => this.getSortValue(plugin, sortBy) ?? -1
+    return (sortBy === 'best'
+      ? matches
+      : matches.sort((a, b) => value(b) - value(a))).slice(0, MAX_SEARCH_RESULTS)
+  })
 
   /**
    * How many installed packages show an update, gating the Update All button
@@ -194,6 +233,14 @@ export class PluginsComponent implements OnInit, OnDestroy, CanComponentDeactiva
     } finally {
       this.loading.set(false)
     }
+  }
+
+  public setSearchView(change: Partial<PluginSearchView>): void {
+    this.searchView.update(view => ({
+      ...view,
+      ...change,
+    }))
+    saveSearchView(this.searchView())
   }
 
   public onClearSearch(): void {
@@ -467,6 +514,24 @@ export class PluginsComponent implements OnInit, OnDestroy, CanComponentDeactiva
       return undefined
     } finally {
       this.loading.set(false)
+    }
+  }
+
+  /** The number to sort by, with the highest first. Not set when nobody knows it. */
+  private getSortValue(plugin: Plugin, sortBy: PluginSort): number | undefined {
+    switch (sortBy) {
+      case 'downloads':
+        return plugin.weeklyDownloads
+      case 'total':
+        return plugin.totalDownloads
+      case 'stars':
+        return plugin.stars
+      case 'updated':
+        return plugin.lastUpdated
+          ? Date.parse(plugin.lastUpdated)
+          : undefined
+      default:
+        return undefined
     }
   }
 

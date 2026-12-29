@@ -75,8 +75,6 @@ describe('managePluginsService', () => {
       latestVersion: '1.1.0',
       isConfigured: true,
       settingsSchema: true,
-      verifiedPlugin: true,
-      verifiedPlusPlugin: false,
       disabled: false,
       ...overrides,
     } as Plugin
@@ -130,7 +128,6 @@ describe('managePluginsService', () => {
   describe('installing a plugin', () => {
     it('opens the manage modal with everything it needs to show', async () => {
       const plugin = makePlugin({
-        verifiedPlusPlugin: true,
         funding: [
           { type: 'github', url: 'https://x' },
         ] as any,
@@ -145,7 +142,6 @@ describe('managePluginsService', () => {
         pluginName: 'homebridge-example',
         pluginDisplayName: 'Example',
         targetVersion: '1.1.0',
-        verifiedPlusPlugin: true,
       })
     })
 

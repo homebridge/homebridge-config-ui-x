@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildBatteryIndex } from '@/app/core/accessories/filters/accessory-battery'
 import { DEFAULT_FILTER_STATE } from '@/app/core/accessories/filters/accessory-filters'
 import { KioskStartComponent } from '@/app/modules/kiosk/kiosk-start/kiosk-start.component'
+import { expectMenuKeys } from '@/testing'
 import { provideTestTranslate } from '@/testing/providers'
 
 import { AccessoriesToolbarComponent } from './accessories-toolbar.component'
@@ -958,6 +959,18 @@ describe('accessoriesToolbarComponent', () => {
       await clickOutside()
       expect(sortButton().classList).not.toContain('active')
       expect(sortButton().querySelector('i')!.classList).not.toContain('primary-text')
+    })
+
+    it('moves through both menus with the arrow keys', async () => {
+      setup()
+      filtersButton().click()
+      fixture.detectChanges()
+      expectMenuKeys(document.querySelector('.accessories-filters-menu.show')!)
+
+      await clickOutside()
+      sortButton().click()
+      fixture.detectChanges()
+      expectMenuKeys(document.querySelector('.accessories-sort-menu.show')!)
     })
 
     it('hides each button\'s tooltip while its menu is open, so it does not cover the menu', async () => {

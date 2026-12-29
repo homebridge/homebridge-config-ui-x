@@ -16,7 +16,7 @@ import { ChildBridgesService } from '@/app/core/utilities/child-bridges.service'
 import { MobileDetectService } from '@/app/core/utilities/mobile-detect.service'
 import { ConfigEditorComponent } from '@/app/modules/config-editor/config-editor.component'
 import { ConfigRestoreComponent } from '@/app/modules/config-editor/config-restore/config-restore.component'
-import { expectOneLineHeader, fakeApi, makeSettings, modalServiceSpy, resizeObserved, toastrStub } from '@/testing'
+import { expectMenuKeys, expectOneLineHeader, fakeApi, makeSettings, modalServiceSpy, resizeObserved, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 /**
@@ -246,6 +246,12 @@ describe('ConfigEditorComponent', () => {
         expect(option.classList).toContain('hb-menu-option')
         expect(option.querySelector('.hb-menu-check')).not.toBeNull()
       }
+    })
+
+    it('moves through the Editor Mode menu with the arrow keys', () => {
+      fixture.nativeElement.querySelector('.config-editor-mode-button').click()
+      fixture.detectChanges()
+      expectMenuKeys(fixture.nativeElement.querySelector('.config-editor-mode-menu.show'))
     })
 
     it('hides the Editor Mode tooltip while its menu is open, so it does not cover the menu', () => {

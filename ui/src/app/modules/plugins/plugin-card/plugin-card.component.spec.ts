@@ -101,6 +101,79 @@ describe('PluginCardComponent', () => {
     return fixture.nativeElement as HTMLElement
   }
 
+  describe('the stars and downloads', () => {
+    const numbers = (card: HTMLElement) => [
+      ...card.querySelectorAll('[data-number]'),
+    ]
+      .map(x => x.getAttribute('data-number'))
+
+    it('shows them on a search result, with short text for long numbers', () => {
+      expect(numbers(render({ stars: 0, weeklyDownloads: 9999, totalDownloads: 1572483 }, [], true)))
+        .toEqual(['stars', 'downloads', 'total'])
+      expect(fixture.componentInstance.stars()?.short).toBe('0')
+      expect(fixture.componentInstance.downloads().map(x => [x.short, x.exact])).toEqual([
+        ['9,999', '9,999'],
+        ['1.57M', '1,572,483'],
+      ])
+    })
+
+    it('shows the stars after the author, where only the name can be cut off', () => {
+      const line = render({ stars: 595 }, [], true).querySelector('.author-line') as HTMLElement
+      const [author, stars] = [...line.children]
+      expect(line.children).toHaveLength(2)
+      expect(author.textContent).toContain(fixture.componentInstance.plugin().author)
+      expect(author.classList).toContain('card-line')
+      expect(numbers(stars.parentElement!)).toEqual(['stars'])
+      expect(stars.classList).toContain('flex-shrink-0')
+      // The same grey as the author and the other lines
+      expect(stars.classList).toContain('grey-text')
+    })
+
+    it('shows how old the newest version is, with the date for screen readers', () => {
+      const lastUpdated = new Date(Date.now() - 5 * 86400000 - 60000).toISOString()
+      const age = render({
+        installedVersion: undefined,
+        publicPackage: true,
+        latestVersion: '1.2.3',
+        lastUpdated,
+      }, [], true)
+        .querySelector('.release-age')!
+      expect(age.querySelector('[aria-hidden]')!.textContent).toBe('(5 days ago)')
+      expect(age.querySelector('.visually-hidden')!.textContent).toMatch(/^\(\d{4}-\d\d-\d\d\)$/)
+    })
+
+    it('keeps each line of the card on one line', () => {
+      const card = render({ stars: 5, weeklyDownloads: 12, isUnmaintained: true }, [], true)
+      const lines = [
+        ...card.querySelectorAll('p.card-text'),
+      ]
+      expect(lines).toHaveLength(4)
+      expect(lines.filter(x => !x.classList.contains('card-line'))).toEqual([])
+    })
+
+    it('leaves out what nobody knows', () => {
+      expect(numbers(render({ weeklyDownloads: 12 }, [], true))).toEqual(['downloads'])
+      const card = render({}, [], true)
+      expect(numbers(card)).toEqual([])
+      expect(card.querySelector('.fa-star, .fa-download')).toBeNull()
+    })
+
+    it('does not show them on an installed plugin', () => {
+      expect(numbers(render({ stars: 5, weeklyDownloads: 12 }))).toEqual([])
+    })
+
+    it('lets the number that the results are sorted by stand out', () => {
+      const card = render({ stars: 5, weeklyDownloads: 12, totalDownloads: 90 }, [], true)
+      const bold = () => [
+        ...card.querySelectorAll('[data-number].fw-semibold'),
+      ].map(x => x.getAttribute('data-number'))
+      expect(bold()).toEqual([])
+      fixture.componentRef.setInput('sortedBy', 'total')
+      fixture.detectChanges()
+      expect(bold()).toEqual(['total'])
+    })
+  })
+
   /**
    * Which call-to-action icon the card is showing, if any.
    *
@@ -203,40 +276,94 @@ describe('PluginCardComponent', () => {
     })
   })
 
-  describe('the verification shield', () => {
-    it.each([
+  describe('the check shield', () => {
+    it.each<[string, Plugin['checks'], string, string, string]>([
       [
-        'a homebridge scoped plugin',
-        { isHbScoped: true, verifiedPlugin: false },
-        'purple-text',
-      ],
-      [
-        'a verified plugin',
-        { isHbScoped: false, verifiedPlugin: true },
+        'a certified plugin',
+        { version: '1.0.0', open: [] },
         'green-text',
+        'fa-check',
+        'passed',
       ],
       [
-        'a verified plus plugin',
-        { isHbScoped: false, verifiedPlugin: false, verifiedPlusPlugin: true },
-        'green-text',
+        'a plugin with something to change',
+        {
+          version: '1.0.0',
+          open: ['licence'],
+        },
+        'awaiting',
+        'fa-ellipsis',
+        'awaiting',
       ],
       [
-        'an unverified plugin',
-        { isHbScoped: false, verifiedPlugin: false, verifiedPlusPlugin: false },
-        'orange-text',
+        'a plugin on hold',
+        {
+          version: '1.0.0',
+          open: ['on-hold'],
+          wait: ['on-hold'],
+          hold: 'Broken',
+        },
+        'awaiting',
+        'fa-ellipsis',
+        'awaiting',
       ],
-    ])('is %s coloured %s', (_case, plugin, expected) => {
-      const shield = render(plugin).querySelector('.fa-shield-alt')!
+      [
+        'a plugin that waits for its first checks',
+        {
+          open: ['first-check'],
+          wait: ['first-check'],
+        },
+        'awaiting',
+        'fa-ellipsis',
+        'awaiting',
+      ],
+      [
+        'a plugin that is not in the program',
+        undefined,
+        'grey-text',
+        'fa-question',
+        'unknown',
+      ],
+    ])('for %s', (_case, checks, colour, symbol, text) => {
+      const shield = render({ checks }).querySelector('app-check-shield')!
 
-      expect(shield.classList.contains(expected)).toBe(true)
+      expect(shield.querySelector('.check-shield')!.classList.contains(colour)).toBe(true)
+      expect(shield.querySelectorAll(`.${symbol}`)).toHaveLength(1)
+      expect(shield.textContent).toContain(`plugins.checks.${text}`)
     })
 
-    it('shows the scoped colour even for a verified plugin', () => {
-      // Being in the homebridge scope is the stronger statement of the two
-      const shield = render({ isHbScoped: true, verifiedPlusPlugin: true }).querySelector('.fa-shield-alt')!
+    it('has its own shield for a private package, whatever the plugin list says about its name', () => {
+      const shield = render({
+        private: true,
+        checks: { version: '1.0.0', open: [] },
+      }).querySelector('app-check-shield')!
 
-      expect(shield.classList.contains('purple-text')).toBe(true)
-      expect(shield.classList.contains('green-text')).toBe(false)
+      expect(shield.querySelector('.check-shield')!.classList.contains('local')).toBe(true)
+      expect(shield.querySelectorAll('.fa-house')).toHaveLength(1)
+      expect(shield.querySelector('.fa-check')).toBeNull()
+      expect(shield.textContent).toContain('plugins.checks.local')
+    })
+
+    it('looks the same for a plugin of the homebridge team', () => {
+      const shield = render({ isHbScoped: true }).querySelector('.check-shield')!
+
+      expect(shield.classList.contains('grey-text')).toBe(true)
+    })
+
+    it('is the only icon, and says what the author has to change', () => {
+      const element = render({
+        checks: {
+          version: '1.0.0',
+          open: ['code-review', 'not-archived'],
+          wait: ['code-review'],
+          list: { current: 'fix', review: 'wait' },
+        },
+      })
+
+      expect(element.querySelector('.fa-triangle-exclamation')).toBeNull()
+      expect(element.textContent).toContain('plugins.checks.state_fix')
+      expect(element.textContent).toContain('plugins.checks.line_current')
+      expect(element.textContent).not.toContain('plugins.checks.line_review')
     })
   })
 
@@ -245,6 +372,34 @@ describe('PluginCardComponent', () => {
       const label = render({ isUnmaintained: true }).querySelector('.unmaintained-label')
 
       expect(label?.textContent).toContain('plugins.label_unmaintained')
+    })
+
+    it('has a heart that is only a picture, also when the plugin asks for donations', () => {
+      const funding = { type: 'github', url: 'https://github.com/sponsors/test-author' }
+      const line = render({ isUnmaintained: true, funding }).querySelector('.author-line')!
+
+      expect(line.querySelector('.orange-text .fa-heart')).not.toBeNull()
+      expect(line.querySelector('button, a')).toBeNull()
+    })
+
+    it('takes the place of the author, so that the card is not taller than the others, and keeps the stars', () => {
+      const lines = (isUnmaintained: boolean) => {
+        const card = render({
+          isUnmaintained,
+          stars: 5,
+          links: { author: 'https://github.com/test-author' },
+        }, [], true)
+        return [
+          ...card.querySelectorAll('p.card-text'),
+        ].map(x => x.textContent!)
+      }
+      const maintained = lines(false)
+      const unmaintained = lines(true)
+
+      expect(maintained.join()).toContain('@Test Author')
+      expect(unmaintained).toHaveLength(maintained.length)
+      expect(unmaintained.join()).not.toContain('@Test Author')
+      expect(fixture.nativeElement.querySelector('.author-line [data-number="stars"]')).not.toBeNull()
     })
 
     it('is left out for a maintained plugin', () => {
@@ -841,17 +996,8 @@ describe('PluginCardComponent', () => {
       return element.querySelector('.fa-heart')!.closest('button')
     }
 
-    it.each([
-      [
-        'verified',
-        { verifiedPlugin: true, verifiedPlusPlugin: false },
-      ],
-      [
-        'verified plus',
-        { verifiedPlugin: false, verifiedPlusPlugin: true },
-      ],
-    ])('opens the donate panel from the heart of a %s plugin with funding', (_case, verification) => {
-      const button = donateButton(render({ ...verification, funding }))!
+    it('opens the donate panel from the heart of a plugin with funding', () => {
+      const button = donateButton(render({ funding }))!
       expect(button.getAttribute('aria-label')).toBe('plugins.donate.tile_donate_to')
 
       button.click()
@@ -860,17 +1006,8 @@ describe('PluginCardComponent', () => {
       expect(modal.dataFor(PLUGIN_MODAL_DATA)?.plugin.name).toBe('homebridge-test')
     })
 
-    it.each([
-      [
-        'a verified plugin without funding',
-        { verifiedPlugin: true },
-      ],
-      [
-        'an unverified plugin, even with funding',
-        { verifiedPlugin: false, verifiedPlusPlugin: false, funding },
-      ],
-    ])('keeps the heart a muted picture for %s', (_case, plugin) => {
-      const element = render(plugin)
+    it('keeps the heart a muted picture without funding', () => {
+      const element = render()
 
       expect(donateButton(element)).toBeNull()
       expect(element.querySelector('.fa-heart')!.classList.contains('heart-muted')).toBe(true)
@@ -878,7 +1015,7 @@ describe('PluginCardComponent', () => {
 
     it('opens nothing from the author name', () => {
       // Only the heart donates, so the name is free to be a link of its own.
-      const element = render({ verifiedPlugin: true, funding })
+      const element = render({ funding })
 
       authorLine(element).querySelector<HTMLElement>('span.grey-text')!.click()
 
@@ -887,7 +1024,6 @@ describe('PluginCardComponent', () => {
 
     it('links the author to their page in a new tab', () => {
       const element = render({
-        verifiedPlugin: true,
         funding,
         links: { author: 'https://github.com/test-author' },
       })
@@ -900,27 +1036,22 @@ describe('PluginCardComponent', () => {
       expect(link.closest('button')).toBeNull()
     })
 
-    it('shows the author as plain text when there is no page to link to', () => {
+    it('shows the author from the package as plain text, and not as a username', () => {
       const line = authorLine(render({ links: {} }))
 
       expect(line.querySelector('a')).toBeNull()
-      expect(line.querySelector('span.grey-text')!.textContent!.trim()).toBe('@Test Author')
+      expect(line.querySelector('span.grey-text')!.textContent!.trim()).toBe('Test Author')
     })
 
-    it.each([
-      [
-        'with a link and a donate button',
-        {
-          funding,
-          links: { author: 'https://github.com/test-author' },
-        },
-      ],
-      [
-        'without either',
-        { links: {} },
-      ],
-    ])('shows the same author text %s', (_case, plugin) => {
-      expect(authorLine(render(plugin)).textContent!.trim()).toBe('@Test Author')
+    it('shows a linked author as a username, also with a donate button', () => {
+      const links = { author: 'https://github.com/test-author' }
+
+      expect(authorLine(render({ funding, links })).textContent!.trim()).toBe('@Test Author')
+      expect(authorLine(render({ links })).textContent!.trim()).toBe('@Test Author')
+    })
+
+    it('shows no lonely @ when the author is not known', () => {
+      expect(authorLine(render({ author: undefined, links: {} })).textContent!.trim()).toBe('')
     })
   })
 })

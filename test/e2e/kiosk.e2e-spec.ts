@@ -621,13 +621,16 @@ describe('Kiosk (e2e)', () => {
         headers: { authorization: `Kiosk ${token}` },
         remoteAddress: '10.0.0.7',
       })
+      // The request does not wait for this write, so the test has to
+      const writes = vi.spyOn(kioskService as any, 'mutate')
       await get()
-      await new Promise(r => setTimeout(r, 50))
+      expect(writes).toHaveBeenCalledTimes(1)
+      await writes.mock.results[0].value
       const first = (await kioskService.getDevice(created.id)).lastSeenAt
       expect(first).toBeTruthy()
       expect((await kioskService.getDevice(created.id)).lastSeenIp).toBe('10.0.0.7')
       await get()
-      await new Promise(r => setTimeout(r, 50))
+      expect(writes).toHaveBeenCalledTimes(1)
       expect((await kioskService.getDevice(created.id)).lastSeenAt).toBe(first)
     })
   })

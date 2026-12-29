@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Made from Font Awesome Free icons (https://fontawesome.com, CC BY 4.0), as shown in the Homebridge UI -->
+  <defs>
+    <clipPath id="co-maintained-c">
+      <path d="M256 0V178a56 56 0 1 1 0 112V512H0V0Z" />
+    </clipPath>
+    <mask id="co-maintained-m">
+      <path fill="#fff" d="M0 0H512V512H0Z" />
+      <path d="M256 0V178a56 56 0 1 1 0 112V512" fill="none" stroke="#000" stroke-width="20" />
+    </mask>
+  </defs>
+  <g mask="url(#co-maintained-m)">
+    <path
+      fill="#4caf50"
+      d="M256 0c4.6 0 9.2 1 13.4 2.9L457.8 82.8c22 9.3 38.4 31 38.3 57.2-.5 99.2-41.3 280.7-213.6 363.2-16.7 8-36.1 8-52.8 0-172.4-82.5-213.1-264-213.6-363.2-.1-26.2 16.3-47.9 38.3-57.2L242.7 2.9C246.9 1 251.4 0 256 0z"
+    />
+    <path
+      fill="#7b3fb0"
+      clip-path="url(#co-maintained-c)"
+      d="M256 0c4.6 0 9.2 1 13.4 2.9L457.8 82.8c22 9.3 38.4 31 38.3 57.2-.5 99.2-41.3 280.7-213.6 363.2-16.7 8-36.1 8-52.8 0-172.4-82.5-213.1-264-213.6-363.2-.1-26.2 16.3-47.9 38.3-57.2L242.7 2.9C246.9 1 251.4 0 256 0z"
+    />
+  </g>
+</svg>

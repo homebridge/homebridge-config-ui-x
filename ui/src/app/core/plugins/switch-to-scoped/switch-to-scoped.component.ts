@@ -61,7 +61,7 @@ export class SwitchToScopedComponent implements OnInit, OnDestroy {
   private webLinksAddon = this.$terminals.createWebLinksAddon()
   private errorLog = ''
 
-  public readonly moreInfo = '<a href="https://github.com/homebridge/plugins/wiki/Scoped-Plugins" target="_blank"><i class="fas fa-up-right-from-square primary-text"></i></a>'
+  public readonly moreInfo = '<a href="https://github.com/homebridge/plugins/wiki/Co-maintained-with-Homebridge" target="_blank"><i class="fas fa-up-right-from-square primary-text"></i></a>'
   public readonly prefix = '<span class="font-monospace">@homebridge-plugins/</span>'
 
   public get isLightTerminalTheme(): boolean {

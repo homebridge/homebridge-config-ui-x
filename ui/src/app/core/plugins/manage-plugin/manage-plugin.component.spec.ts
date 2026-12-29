@@ -635,7 +635,6 @@ describe('managePluginComponent', () => {
         action: 'Update',
         pluginName: 'homebridge-config-ui-x',
         targetVersion: 'latest',
-        verifiedPlugin: true,
         funding: [
           { type: 'github', url: 'https://github.com/sponsors/someone' },
         ],
@@ -646,12 +645,11 @@ describe('managePluginComponent', () => {
       expect(modalRef.supportMessageKey()).toBe('plugins.manage.support_github')
     })
 
-    it('asks for a donation for a verified plugin that has funding', async () => {
+    it('asks for a donation for a plugin that has funding', async () => {
       vi.mocked(Math.random).mockReturnValue(0.1)
       const modalRef = await open({
         action: 'Update',
         targetVersion: 'latest',
-        verifiedPlugin: true,
         funding: [
           { type: 'github', url: 'https://github.com/sponsors/someone' },
         ],
@@ -666,7 +664,6 @@ describe('managePluginComponent', () => {
       const modalRef = await open({
         action: 'Update',
         targetVersion: 'latest',
-        verifiedPlusPlugin: true,
         funding: 'https://ko-fi.com/someone',
       })
 
@@ -682,7 +679,6 @@ describe('managePluginComponent', () => {
       const modalRef = await open({
         action: 'Update',
         targetVersion: 'latest',
-        verifiedPlugin: true,
         funding: { type: 'github', url: 'https://github.com/sponsors/someone-else' },
       })
 
@@ -694,7 +690,6 @@ describe('managePluginComponent', () => {
       const modalRef = await open({
         action: 'Update',
         targetVersion: 'latest',
-        verifiedPlugin: true,
         funding: ['https://ko-fi.com/someone', 'https://github.com/sponsors/someone'],
       })
 
@@ -706,7 +701,6 @@ describe('managePluginComponent', () => {
       const modalRef = await open({
         action: 'Update',
         targetVersion: 'latest',
-        verifiedPlugin: true,
         funding: [
           { type: 'patreon' },
         ],
@@ -724,25 +718,11 @@ describe('managePluginComponent', () => {
         pluginName,
         action: 'Update',
         targetVersion: 'latest',
-        verifiedPlugin: true,
         funding: 'https://ko-fi.com/someone',
       })
 
       expect(modalRef.supportMessageKey()).toBe('plugins.manage.support_github')
       expect(modalRef.donationLink()).toBe('')
-    })
-
-    it('ignores funding on an unverified plugin', async () => {
-      vi.mocked(Math.random).mockReturnValue(0.1)
-      const modalRef = await open({
-        action: 'Update',
-        targetVersion: 'latest',
-        funding: [
-          { url: 'https://ko-fi.com/someone' },
-        ],
-      })
-
-      expect(modalRef.supportMessageKey()).toBe('plugins.manage.support_github')
     })
   })
 

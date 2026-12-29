@@ -5,10 +5,88 @@
   border: 1px solid #222222;
 }
 
-.shield-icon {
+.check-result-icon {
   font-size: 48px;
 }
 
-.opacity-muted {
-  opacity: 0.25;
+.check-line-icon {
+  font-size: 20px;
+}
+
+// The first and last line that can be seen get the round corners of the box
+.check-lines {
+  overflow: hidden;
+}
+
+.check-lines-toggle {
+  background: none;
+  border: 0;
+
+  // As wide as the shields below it, so that the texts line up
+  .check-line-icon {
+    display: inline-flex;
+    justify-content: center;
+    width: 1.25em;
+
+    i {
+      font-size: 14px;
+      transition: transform 600ms ease-in-out;
+    }
+  }
+
+  &:hover {
+    background-color: rgba(127, 127, 127, 0.12);
+  }
+
+  // Inside the row, as the box cuts off what is outside of it
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+}
+
+// The lines below it have their own separator
+.check-lines-toggle-row {
+  border-bottom: 0 !important;
+}
+
+// Slides open and closed, like the rows of the settings page
+.check-line {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 600ms ease-in-out,
+    opacity 600ms ease-in-out,
+    border-top-width 600ms ease-in-out;
+
+  // The separator is above a line, not below it: otherwise there is one under the last line that can be seen
+  border-bottom: 0 !important;
+
+  &:not(:first-child) {
+    border-top: 1px solid rgba(0, 0, 0, 0.125) !important;
+  }
+
+  &.check-line-hidden {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    border-top-width: 0 !important;
+  }
+}
+
+.check-line-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .check-line,
+  .check-lines-toggle .check-line-icon i {
+    transition: none;
+  }
+}
+
+.row-logo {
+  height: 20px;
+  width: 20px;
 }

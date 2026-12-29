@@ -20,6 +20,24 @@
   line-height: 0;
 }
 
+// Each line stays one line, also on a small screen. What does not fit is cut off
+.card-line {
+  overflow: hidden;
+  white-space: nowrap;
+
+  > .card-link {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+
+    // The line cuts off a ring around the button
+    &:focus-visible {
+      box-shadow: inset 0 0 0 2px rgb(var(--bs-btn-focus-shadow-rgb));
+    }
+  }
+}
+
 .heart-muted {
   opacity: 0.5;
 }
