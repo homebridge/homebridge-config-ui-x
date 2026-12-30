@@ -41,9 +41,15 @@ export class PluginCompatibilityComponent implements OnInit {
       return
     }
 
-    this.nodeMinVersion = minVersion(plugin.updateEngines?.node)
+    // A package can name only one of these (homebridge has no homebridge version), and minVersion throws on undefined
+    const engines = plugin.updateEngines
+    this.nodeMinVersion = engines?.node
+      ? minVersion(engines.node)
+      : null
     this.nodeInstalledVersion = this.$settings.env.nodeVersion
-    this.hbMinVersion = minVersion(plugin.updateEngines?.homebridge)
+    this.hbMinVersion = engines?.homebridge
+      ? minVersion(engines.homebridge)
+      : null
     this.hbInstalledVersion = this.$settings.env.homebridgeVersion!
   }
 
