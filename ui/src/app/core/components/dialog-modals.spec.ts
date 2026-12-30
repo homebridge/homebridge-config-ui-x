@@ -1,5 +1,6 @@
 import type { Plugin } from '@/app/core/plugins/manage-plugins.interfaces'
 import type { Type } from '@angular/core'
+import type { ComponentFixture } from '@angular/core/testing'
 
 import { TestBed } from '@angular/core/testing'
 import { provideRouter, Router } from '@angular/router'
@@ -33,6 +34,10 @@ describe('dialog modals', () => {
   let activeModal: ReturnType<typeof activeModalStub>
 
   function open<T>(component: Type<T>, data: Array<{ provide: any, useValue: any }> = []): T {
+    return render(component, data).componentInstance
+  }
+
+  function render<T>(component: Type<T>, data: Array<{ provide: any, useValue: any }> = []): ComponentFixture<T> {
     TestBed.resetTestingModule()
     activeModal = activeModalStub()
 
@@ -51,7 +56,7 @@ describe('dialog modals', () => {
 
     const fixture = TestBed.createComponent(component)
     fixture.detectChanges()
-    return fixture.componentInstance
+    return fixture
   }
 
   const plugin: Plugin = makePlugin()
@@ -217,6 +222,69 @@ describe('dialog modals', () => {
       modal.dismissModal()
 
       expect(activeModal.dismiss).toHaveBeenCalledWith('Dismiss')
+    })
+
+    // Most packages name only one of the two, and semver throws on a range that is not there.
+    // An error while the window opens leaves it blank, with no way to see why the update stopped.
+    it.each([
+      [
+        'homebridge, which names no homebridge version',
+        {
+          name: 'homebridge',
+          displayName: 'Homebridge',
+          updateEngines: { node: '^22.20.0 || ^24 || ^26' },
+        },
+        { isValidNode: false, isValidHb: true },
+        'plugins.compat.hb_node_too_low',
+        { node: '22.20.0', hb: undefined },
+      ],
+      [
+        'the ui when it names only a node version',
+        {
+          name: 'homebridge-config-ui-x',
+          displayName: 'Homebridge UI',
+          updateEngines: { node: '^22.20.0' },
+        },
+        { isValidNode: false, isValidHb: true },
+        'plugins.compat.hb_node_too_low',
+        { node: '22.20.0', hb: undefined },
+      ],
+      [
+        'a plugin that names only a node version',
+        {
+          updateEngines: { node: '>=24.0.0' },
+        },
+        { isValidNode: false, isValidHb: true },
+        'plugins.compat.node_too_low',
+        { node: '24.0.0', hb: undefined },
+      ],
+      [
+        'a plugin that names only a homebridge version',
+        {
+          updateEngines: { homebridge: '^2.0.0' },
+        },
+        { isValidNode: true, isValidHb: false },
+        'plugins.compat.hb_too_low',
+        { node: undefined, hb: '2.0.0' },
+      ],
+    ])('shows the reason and a close button for %s', (_name, overrides, result, message, versions) => {
+      const fixture = render(PluginCompatibilityComponent, [
+        {
+          provide: PLUGIN_COMPATIBILITY_MODAL_DATA,
+          useValue: {
+            plugin: makePlugin(overrides),
+            action: 'update',
+            ...result,
+          },
+        },
+      ])
+      const modal = fixture.componentInstance
+      const element: HTMLElement = fixture.nativeElement
+
+      expect(element.querySelector('.modal-body')!.textContent).toContain(message)
+      expect(element.querySelector('.modal-footer')!.textContent).toContain('form.button_close')
+      expect(modal.nodeMinVersion?.version).toBe(versions.node)
+      expect(modal.hbMinVersion?.version).toBe(versions.hb)
     })
   })
 
