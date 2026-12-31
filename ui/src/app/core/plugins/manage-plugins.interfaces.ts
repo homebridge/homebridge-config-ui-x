@@ -4,6 +4,12 @@ import type { MatterFabricInfo } from '../server.interfaces'
 export type PluginCheckLine = 'install' | 'versions' | 'start' | 'crash' | 'settings' | 'safe' | 'open' | 'details'
   | 'current' | 'review'
 
+// A version between the installed one and the new one, with its release notes
+export interface SkippedRelease {
+  version: string
+  notes: string
+}
+
 export interface PluginFundingOption {
   type: string
   url: string

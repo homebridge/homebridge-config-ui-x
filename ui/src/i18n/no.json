@@ -819,6 +819,7 @@
   "plugins.manage.notes_beta_2": "Du kan når som helst gå tilbake til den stabile versjonen med Homebridge UI.",
   "plugins.manage.notes_beta_3": "Husk at dette er en forhåndsversjon, og rapporter eventuelle problemer på pluginens GitHub-repo.",
   "plugins.manage.notes_latest": "Versjonsmerknader vises bare når du oppdaterer til nyeste versjon.",
+  "plugins.manage.notes_more": "Det finnes flere versjoner imellom. Merknadene til disse kan stå i fanen «{{ tab }}».",
   "plugins.manage.notes_none": "Kunne ikke hente versjonsmerknadene. Kanskje denne versjonen ikke har en GitHub-release.",
   "plugins.manage.notifications": "Oppdateringsinnstillinger",
   "plugins.manage.notifications_all": "Vanlige versjoner",

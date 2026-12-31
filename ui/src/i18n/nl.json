@@ -819,6 +819,7 @@
   "plugins.manage.notes_beta_2": "U kunt de Homebridge UI gebruiken om op elk moment terug te keren naar de stabiele versie.",
   "plugins.manage.notes_beta_3": "Vergeet niet dat dit een pre-release versie is, en rapporteer eventuele problemen op de GitHub repository pagina van de plugin.",
   "plugins.manage.notes_latest": "Release notities worden alleen getoond bij het updaten naar de laatste versie.",
+  "plugins.manage.notes_more": "Er zijn meer tussenliggende versies. De notities daarvan staan mogelijk op het tabblad \"{{ tab }}\".",
   "plugins.manage.notes_none": "Kon release notities niet ophalen, misschien heeft deze versie geen GitHub release.",
   "plugins.manage.notifications": "Update Voorkeuren",
   "plugins.manage.notifications_all": "Standaard Releases",

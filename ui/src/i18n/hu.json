@@ -819,6 +819,7 @@
   "plugins.manage.notes_beta_2": "A Homebridge UI-val bármikor visszatérhet a stabil verzióra.",
   "plugins.manage.notes_beta_3": "Ne feledje, hogy ez egy előzetes verzió, és minden hibát jelentsen a plugin GitHub-tárolójának oldalán.",
   "plugins.manage.notes_latest": "A kiadási megjegyzések csak a legújabb verzióra frissítéskor jelennek meg.",
+  "plugins.manage.notes_more": "Vannak további köztes verziók is. A megjegyzéseik a(z) „{{ tab }}” lapon lehetnek.",
   "plugins.manage.notes_none": "Nem sikerült lekérni a kiadási megjegyzéseket. Lehet, hogy ehhez a verzióhoz nincs GitHub-kiadás.",
   "plugins.manage.notifications": "Frissítési beállítások",
   "plugins.manage.notifications_all": "Normál kiadások",

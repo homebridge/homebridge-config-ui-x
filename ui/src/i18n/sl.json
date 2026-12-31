@@ -819,6 +819,7 @@
   "plugins.manage.notes_beta_2": "S Homebridge UI se lahko kadar koli vrnete na stabilno različico.",
   "plugins.manage.notes_beta_3": "Ne pozabite, da je to predizdaja, in morebitne težave sporočite na strani repozitorija vtičnika na GitHubu.",
   "plugins.manage.notes_latest": "Opombe ob izdaji so prikazane samo pri posodobitvi na najnovejšo različico.",
+  "plugins.manage.notes_more": "Vmes je še več različic. Njihove opombe so morda na zavihku »{{ tab }}«.",
   "plugins.manage.notes_none": "Opomb ob izdaji ni bilo mogoče pridobiti. Morda ta različica nima izdaje na GitHubu.",
   "plugins.manage.notifications": "Nastavitve posodobitev",
   "plugins.manage.notifications_all": "Standardne izdaje",
