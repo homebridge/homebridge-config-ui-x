@@ -141,6 +141,20 @@ export interface INpmRegistryModule {
   'readmeFilename': string
 }
 
+/** The parts of a GitHub release that are used here */
+export interface GitHubRelease {
+  tag_name: string
+  body?: string | null
+  draft?: boolean
+}
+
+/** The notes of the versions between the installed one and the one to update to */
+export interface SkippedReleases {
+  skippedReleases: Array<{ version: string, notes: string }>
+  /** There are more versions between the two than the ones in the list */
+  moreSkippedReleases: boolean
+}
+
 /**
  * A single result from the npm registry search endpoint
  * (`/-/v1/search`). Note this is a trimmed projection — it carries no

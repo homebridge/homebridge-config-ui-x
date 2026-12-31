@@ -819,6 +819,7 @@
   "plugins.manage.notes_beta_2": "Homebridge UI'yi kullanarak istediğiniz zaman kararlı sürüme geri dönebilirsiniz.",
   "plugins.manage.notes_beta_3": "Lütfen bunun bir ön sürüm olduğunu unutmayın ve sorunları eklentinin GitHub deposu sayfasına bildirin.",
   "plugins.manage.notes_latest": "Sürüm notları yalnızca en son sürüme güncellenirken gösterilir.",
+  "plugins.manage.notes_more": "Arada başka sürümler de var. Bunların notları \"{{ tab }}\" sekmesinde olabilir.",
   "plugins.manage.notes_none": "Sürüm notları alınamadı. Bu sürümün bir GitHub sürümü olmayabilir.",
   "plugins.manage.notifications": "Güncelleme Tercihleri",
   "plugins.manage.notifications_all": "Standart Sürümler",

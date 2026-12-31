@@ -819,6 +819,7 @@
   "plugins.manage.notes_beta_2": "Du kannst über die Homebridge UI jederzeit zur stabilen Version zurückkehren.",
   "plugins.manage.notes_beta_3": "Bitte denke daran, dass dies eine Vorabversion ist, und melde alle Probleme auf der GitHub-Repository-Seite des Plugins.",
   "plugins.manage.notes_latest": "Release Notes werden nur angezeigt, wenn auf die neueste Version aktualisiert wird.",
+  "plugins.manage.notes_more": "Dazwischen gibt es weitere Versionen. Ihre Release Notes stehen möglicherweise im Tab „{{ tab }}“.",
   "plugins.manage.notes_none": "Konnte Release Notes nicht abrufen, vielleicht hat diese Version kein GitHub-Release.",
   "plugins.manage.notifications": "Update-Einstellungen",
   "plugins.manage.notifications_all": "Standard-Releases",

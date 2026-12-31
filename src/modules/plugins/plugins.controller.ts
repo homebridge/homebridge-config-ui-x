@@ -109,9 +109,15 @@ export class PluginsController {
     required: false,
     description: 'Target version or dist-tag (e.g. "1.2.3", "beta", "latest")',
   })
+  @ApiQuery({
+    name: 'installed',
+    type: 'string',
+    required: false,
+    description: 'Installed version (e.g. "1.2.0"). Adds the notes of the versions between it and the target version.',
+  })
   @Get('release/:pluginName')
-  getPluginRelease(@Param('pluginName') pluginName, @Query('version') version?: string) {
-    return this.pluginsService.getPluginRelease(pluginName, version)
+  getPluginRelease(@Param('pluginName') pluginName, @Query('version') version?: string, @Query('installed') installed?: string) {
+    return this.pluginsService.getPluginRelease(pluginName, version, installed)
   }
 
   @UseGuards(AdminGuard)

@@ -819,6 +819,7 @@
   "plugins.manage.notes_beta_2": "您可以隨時使用 Homebridge UI 切換回穩定版本。",
   "plugins.manage.notes_beta_3": "請記得這是預先發行版本，並將任何問題回報至此外掛程式的 GitHub 儲存庫頁面。",
   "plugins.manage.notes_latest": "只有更新至最新版本時才會顯示發行說明。",
+  "plugins.manage.notes_more": "中間還有更多版本。其發行說明可能在「{{ tab }}」分頁中。",
   "plugins.manage.notes_none": "無法取得發行說明，此版本可能沒有 GitHub 發行版本。",
   "plugins.manage.notifications": "更新通知偏好設定",
   "plugins.manage.notifications_all": "標準版本",

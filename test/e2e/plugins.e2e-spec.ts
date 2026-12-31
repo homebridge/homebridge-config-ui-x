@@ -1454,6 +1454,358 @@ describe('PluginController (e2e)', () => {
 
       expect(res.json().changelog).toBe('## root')
     })
+
+    describe('with the installed version', () => {
+      const listUrl = 'https://api.github.com/repos/owner/repo/releases'
+
+      /** A release as GitHub lists it; its notes name its tag */
+      const release = (tag: string, extra: object = {}) => ({
+        tag_name: tag,
+        body: `Notes of ${tag}`,
+        draft: false,
+        ...extra,
+      })
+
+      /** Answers npm with these versions, and GitHub with this list (or an error when there is none) */
+      const mockReleases = (versions: string[], releases: object | null, responses: Record<string, any> = {}, name = pluginName) => {
+        const repo = name === pluginName
+          ? 'owner/repo'
+          : `homebridge/${name}`
+        mockHttp({
+          [`https://registry.npmjs.org/${encodeURIComponent(name).replace('%40', '@')}`]: {
+            'dist-tags': {
+              latest: versions[0],
+              beta: versions.find(version => version.includes('-')),
+            },
+            'versions': Object.fromEntries(versions.map(version => [
+              version,
+              { name },
+            ])),
+          },
+          ...(releases && { [`https://api.github.com/repos/${repo}/releases`]: releases }),
+          ...responses,
+        })
+      }
+
+      const update = async (installed: string, version = 'latest', name = pluginName) => {
+        const res = await app.inject({
+          method: 'GET',
+          path: `/plugins/release/${encodeURIComponent(name)}`,
+          query: { version, installed },
+          headers: { authorization },
+        })
+        expect(res.statusCode).toBe(200)
+        return res.json()
+      }
+
+      const versionsOf = (body: any) => body.skippedReleases.map((x: any) => x.version)
+
+      /** The requests that count for the limit of 60 an hour */
+      const githubRequests = () => vi.mocked(httpService.get).mock.calls.map(([url]) => url).filter(url => url.startsWith('https://api.github.com/'))
+
+      it('gives the notes of the versions between, newest first, with one request to the github api', async () => {
+        const versions = [
+          '1.3.1',
+          '1.3.0',
+          '1.2.10',
+          '1.2.4',
+          '1.2.3',
+          '1.2.2',
+        ]
+        // GitHub sorts by date, so a late fix for an old version comes first
+        mockReleases(versions, [
+          'v1.2.10',
+          'v1.3.1',
+          'v1.3.0',
+          'v1.2.4',
+          'v1.2.3',
+          'v1.2.2',
+        ].map(tag => release(tag)))
+
+        const body = await update('1.2.3')
+
+        expect(body).toEqual({
+          name: 'v1.3.1',
+          notes: 'Notes of v1.3.1',
+          changelog: null,
+          latestVersion: '1.3.1',
+          resolvedVersion: '1.3.1',
+          skippedReleases: [
+            { version: '1.3.0', notes: 'Notes of v1.3.0' },
+            { version: '1.2.10', notes: 'Notes of v1.2.10' },
+            { version: '1.2.4', notes: 'Notes of v1.2.4' },
+          ],
+          moreSkippedReleases: false,
+        })
+        expect(githubRequests()).toEqual([listUrl])
+      })
+
+      it('gives an empty list when there is no version between', async () => {
+        mockReleases(['1.2.4', '1.2.3'], [
+          release('v1.2.4'),
+          release('v1.2.3'),
+        ])
+
+        expect(await update('1.2.3')).toMatchObject({ notes: 'Notes of v1.2.4', skippedReleases: [], moreSkippedReleases: false })
+      })
+
+      it('falls back to the tag of the release when the list cannot be read', async () => {
+        mockReleases(['1.3.0', '1.2.4', '1.2.3'], null, {
+          'https://api.github.com/repos/owner/repo/releases/tags/v1.3.0': release('v1.3.0'),
+        })
+
+        expect(await update('1.2.3')).toMatchObject({
+          name: 'v1.3.0',
+          notes: 'Notes of v1.3.0',
+          skippedReleases: [],
+          moreSkippedReleases: false,
+        })
+      })
+
+      it('falls back to the tag of the release when the list is not a list', async () => {
+        mockReleases(['1.3.0', '1.2.4', '1.2.3'], { message: 'API rate limit exceeded' }, {
+          'https://api.github.com/repos/owner/repo/releases/tags/v1.3.0': release('v1.3.0'),
+        })
+
+        expect(await update('1.2.3')).toMatchObject({ notes: 'Notes of v1.3.0', skippedReleases: [] })
+      })
+
+      it('still gives the changelog when github allows no more requests', async () => {
+        mockReleases(['1.3.0', '1.2.4', '1.2.3'], null, {
+          'https://raw.githubusercontent.com/owner/repo/HEAD/CHANGELOG.md': '## root',
+        })
+
+        expect(await update('1.2.3')).toMatchObject({
+          name: null,
+          notes: null,
+          changelog: '## root',
+          skippedReleases: [],
+        })
+      })
+
+      it('does not ask for the tag of a release that is not in a complete list', async () => {
+        // 1.3.0 is only on npm
+        mockReleases(['1.3.0', '1.2.4', '1.2.3'], [
+          release('v1.2.4'),
+          release('v1.2.3'),
+        ])
+
+        const body = await update('1.2.3')
+
+        expect(body.notes).toBeNull()
+        expect(versionsOf(body)).toEqual(['1.2.4'])
+        expect(githubRequests()).toEqual([listUrl])
+      })
+
+      it.each([
+        ['a downgrade', '1.3.0', '1.2.3'],
+        ['a reinstall', '1.2.3', '1.2.3'],
+        ['an installed version that is not a version', 'main', '1.2.3'],
+      ])('answers as without it for %s', async (_, installed, target) => {
+        mockReleases(['1.3.0', '1.2.4', '1.2.3'], [
+          release('v1.3.0'),
+          release('v1.2.4'),
+          release('v1.2.3'),
+        ], {
+          [`${listUrl}/tags/v1.2.3`]: release('v1.2.3'),
+        })
+
+        expect(await update(installed, target)).toEqual({
+          name: 'v1.2.3',
+          notes: 'Notes of v1.2.3',
+          changelog: null,
+          latestVersion: '1.3.0',
+        })
+        expect(githubRequests()).toEqual([`${listUrl}/tags/v1.2.3`])
+      })
+
+      it('leaves out drafts and releases with no notes', async () => {
+        mockReleases([
+          '1.3.0',
+          '1.2.7',
+          '1.2.6',
+          '1.2.5',
+          '1.2.4',
+          '1.2.3',
+        ], [
+          release('v1.3.0'),
+          release('v1.2.7', { draft: true }),
+          release('v1.2.6', { body: null }),
+          release('v1.2.5', { body: ' \r\n' }),
+          release('v1.2.4'),
+        ])
+
+        expect(versionsOf(await update('1.2.3'))).toEqual(['1.2.4'])
+      })
+
+      it('reads all three kinds of tags', async () => {
+        mockReleases(['1.3.0', '1.2.5', '1.2.4', '1.2.3'], [
+          release('@scope/homebridge-foo@1.3.0'),
+          release('1.2.5'),
+          release('v1.2.4'),
+        ])
+
+        const body = await update('1.2.3')
+
+        expect(body.notes).toBe('Notes of @scope/homebridge-foo@1.3.0')
+        expect(body.skippedReleases.map((x: any) => x.notes)).toEqual(['Notes of 1.2.5', 'Notes of v1.2.4'])
+      })
+
+      it('leaves out the releases of other packages in the same repository', async () => {
+        mockReleases(['1.3.0', '1.2.4', '1.2.3'], [
+          release('@scope/homebridge-foo@1.3.0'),
+          release('homebridge-bar@1.2.9'),
+          // not a version of this plugin on npm, so it is of another package
+          release('v1.2.8'),
+          release('nightly'),
+          release('@scope/homebridge-foo@1.2.4'),
+        ])
+
+        expect(versionsOf(await update('1.2.3'))).toEqual(['1.2.4'])
+      })
+
+      it('keeps a version that never got to npm when the repository has one package', async () => {
+        mockReleases(['1.3.1', '1.2.3'], [
+          release('v1.3.1'),
+          release('v1.3.0'),
+          release('v1.2.3'),
+        ])
+
+        expect(versionsOf(await update('1.2.3'))).toEqual(['1.3.0'])
+      })
+
+      describe('pre-releases', () => {
+        const tags = [
+          'v2.1.0-beta.3',
+          'v2.1.0-beta.2',
+          'v2.1.0-beta.1',
+          'v2.0.0',
+          'v2.0.0-beta.2',
+          'v2.0.0-beta.1',
+          'v1.0.1',
+          'v1.0.0',
+        ]
+        const versions = [
+          '2.0.0',
+          ...tags.map(tag => tag.slice(1)).filter(version => version !== '2.0.0'),
+        ]
+
+        it.each([
+          [
+            'a stable version to a stable version',
+            '1.0.0',
+            '2.0.0',
+            ['1.0.1'],
+          ],
+          [
+            'a beta to its stable version',
+            '2.0.0-beta.1',
+            '2.0.0',
+            [],
+          ],
+          [
+            'a stable version to a beta',
+            '1.0.0',
+            '2.1.0-beta.3',
+            [
+              '2.1.0-beta.2',
+              '2.1.0-beta.1',
+              '2.0.0',
+              '1.0.1',
+            ],
+          ],
+          [
+            'a beta to a later beta',
+            '2.1.0-beta.1',
+            'beta',
+            ['2.1.0-beta.2'],
+          ],
+          [
+            'a beta to a beta of a later version',
+            '2.0.0-beta.1',
+            '2.1.0-beta.2',
+            ['2.1.0-beta.1', '2.0.0'],
+          ],
+        ])('from %s', async (_, installed, target, expected) => {
+          mockReleases(versions, tags.map(tag => release(tag)))
+
+          expect(versionsOf(await update(installed, target))).toEqual(expected)
+        })
+
+        it.each(['homebridge', 'homebridge-config-ui-x'])('are left out for %s, as each one repeats the notes before it', async (name) => {
+          mockReleases(versions, tags.map(tag => release(tag)), {}, name)
+
+          const body = await update('1.0.0', 'beta', name)
+
+          expect(body.notes).toBe('Notes of v2.1.0-beta.3')
+          expect(body.resolvedVersion).toBe('2.1.0-beta.3')
+          expect(versionsOf(body)).toEqual(['2.0.0', '1.0.1'])
+          expect(githubRequests().filter(url => !url.endsWith('/branches'))).toEqual([`https://api.github.com/repos/homebridge/${name}/releases`])
+        })
+      })
+
+      describe('many or long notes', () => {
+        const manyVersions = (count: number) => Array.from({ length: count }, (_, i) => `1.${count - i}.0`)
+
+        it('stops after 20 versions and says that there are more', async () => {
+          const versions = manyVersions(22)
+          mockReleases(versions, versions.map(version => release(`v${version}`)))
+
+          // 1.2.0 to 1.21.0 are between
+          const all = await update('1.1.0')
+          expect(all.skippedReleases).toHaveLength(20)
+          expect(all.moreSkippedReleases).toBe(false)
+
+          const some = await update('1.0.0')
+          expect(some.skippedReleases).toHaveLength(20)
+          expect(some.skippedReleases.at(-1).version).toBe('1.2.0')
+          expect(some.moreSkippedReleases).toBe(true)
+        })
+
+        it('starts no new notes after 50,000 characters, and never cuts one', async () => {
+          const versions = manyVersions(5)
+          mockReleases(versions, versions.map(version => release(`v${version}`, {
+            body: 'x'.repeat(30_000),
+          })))
+
+          const body = await update('1.0.0')
+
+          expect(body.skippedReleases.map((x: any) => x.notes.length)).toEqual([30_000, 30_000])
+          expect(body.moreSkippedReleases).toBe(true)
+        })
+
+        it('says that there are more when the full page does not go back to the installed version', async () => {
+          const versions = manyVersions(120)
+          const page = versions.slice(0, 100).map(version => release(`v${version}`, { body: null }))
+          page[1].body = 'Notes of v1.119.0'
+          mockReleases(versions, page)
+
+          // the page ends at 1.21.0
+          expect(await update('1.20.0')).toMatchObject({
+            skippedReleases: [
+              { version: '1.119.0' },
+            ],
+            moreSkippedReleases: false,
+          })
+          expect(await update('1.19.0')).toMatchObject({
+            skippedReleases: [
+              { version: '1.119.0' },
+            ],
+            moreSkippedReleases: true,
+          })
+        })
+
+        it('asks for the tag when the release is not on the full page', async () => {
+          const versions = manyVersions(120)
+          mockReleases(versions, versions.slice(0, 100).map(version => release(`v${version}`)), {
+            [`${listUrl}/tags/v1.10.0`]: release('v1.10.0'),
+          })
+
+          expect(await update('1.9.0', '1.10.0')).toMatchObject({ notes: 'Notes of v1.10.0', skippedReleases: [], moreSkippedReleases: false })
+          expect(githubRequests()).toEqual([listUrl, `${listUrl}/tags/v1.10.0`])
+        })
+      })
+    })
   })
 
   it('GET /plugins/alias/:plugin-name (with config.schema.json)', async () => {

@@ -819,6 +819,7 @@
   "plugins.manage.notes_beta_2": "Anda dapat menggunakan Homebridge UI untuk kembali ke versi stabil kapan saja.",
   "plugins.manage.notes_beta_3": "Harap ingat bahwa ini adalah versi pra-rilis, dan laporkan masalah apa pun ke halaman repositori GitHub plugin tersebut.",
   "plugins.manage.notes_latest": "Catatan rilis hanya ditampilkan saat memperbarui ke versi terbaru.",
+  "plugins.manage.notes_more": "Ada versi lain di antaranya. Catatannya mungkin ada di tab \"{{ tab }}\".",
   "plugins.manage.notes_none": "Tidak dapat mengambil catatan rilis. Mungkin versi ini tidak memiliki rilis GitHub.",
   "plugins.manage.notifications": "Preferensi Pembaruan",
   "plugins.manage.notifications_all": "Rilis Standar",

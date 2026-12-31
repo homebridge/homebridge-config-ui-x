@@ -819,6 +819,7 @@
   "plugins.manage.notes_beta_2": "Puedes usar la interfaz de Homebridge para volver a la versión estable en cualquier momento.",
   "plugins.manage.notes_beta_3": "Recuerda que esta es una versión preliminar y comunica cualquier problema en la página del repositorio de GitHub del plugin.",
   "plugins.manage.notes_latest": "Las notas de la versión solo se muestran al actualizar a la última versión.",
+  "plugins.manage.notes_more": "Hay más versiones intermedias. Es posible que sus notas estén en la pestaña «{{ tab }}».",
   "plugins.manage.notes_none": "No se pudieron obtener las notas de la versión, quizá esta versión no tenga una versión publicada en GitHub.",
   "plugins.manage.notifications": "Preferencias de actualización",
   "plugins.manage.notifications_all": "Versiones estándar",

@@ -1,4 +1,5 @@
 import type { FakeApi, FakeCache, FakeIoNamespace, FakeModalService, FakeSettings, FakeWs } from '@/testing'
+import type { ComponentFixture } from '@angular/core/testing'
 
 import { TestBed } from '@angular/core/testing'
 import { provideRouter, Router } from '@angular/router'
@@ -47,6 +48,7 @@ describe('managePluginComponent', () => {
   let navigate: ReturnType<typeof vi.fn>
   let onRefreshPluginList: ReturnType<typeof vi.fn>
   let termTarget: HTMLElement
+  let fixture: ComponentFixture<ManagePluginComponent>
 
   /**
    * Build the modal.
@@ -117,7 +119,7 @@ describe('managePluginComponent', () => {
 
     arrange?.()
 
-    const fixture = TestBed.createComponent(ManagePluginComponent)
+    fixture = TestBed.createComponent(ManagePluginComponent)
     fixture.detectChanges()
     await fixture.whenStable()
 
@@ -504,6 +506,115 @@ describe('managePluginComponent', () => {
       // A missing changelog must not leave a spinner over the update button
       expect(modalRef.fullChangelogLoaded()).toBe(true)
       expect(modalRef.versionNotesLoaded()).toBe(true)
+    })
+
+    describe('of the versions that were skipped', () => {
+      const update = {
+        action: 'Update',
+        targetVersion: 'latest',
+        latestVersion: '1.3.1',
+        installedVersion: '1.2.3',
+      }
+      const response = {
+        notes: 'Notes of the new version',
+        changelog: '## 1.3.1',
+        latestVersion: '1.3.1',
+        resolvedVersion: '1.3.1',
+        skippedReleases: [
+          { version: '1.3.0', notes: 'Notes of 1.3.0' },
+          { version: '1.2.4', notes: 'Notes of 1.2.4 <img src=x onerror="alert(1)">' },
+        ],
+        moreSkippedReleases: false,
+      }
+
+      /** Open the modal with this answer from the server, and give back its notes panel */
+      async function openNotes(answer: object, data = {}): Promise<HTMLElement> {
+        await open({
+          ...update,
+          ...data,
+        }, () => {
+          api.respond('get', '/plugins/release/homebridge-test', answer)
+        })
+        fixture.detectChanges()
+        return fixture.nativeElement.querySelector('.release-notes')
+      }
+
+      const headings = (panel: HTMLElement) => [
+        ...panel.querySelectorAll('.release-version'),
+      ].map(x => x.textContent)
+
+      it('tells the server which version is installed', async () => {
+        await openNotes(response)
+
+        expect(api.lastCall('get', '/plugins/release/homebridge-test')?.options).toEqual({
+          params: { version: 'latest', installed: '1.2.3' },
+        })
+      })
+
+      it('shows each version as a heading above its notes, the new one first', async () => {
+        const panel = await openNotes(response)
+
+        expect(headings(panel)).toEqual(['v1.3.1', 'v1.3.0', 'v1.2.4'])
+        expect([
+          ...panel.querySelectorAll('markdown'),
+        ].map(x => x.textContent?.trim())).toEqual([
+          'Notes of the new version',
+          'Notes of 1.3.0',
+          'Notes of 1.2.4',
+        ])
+        expect(panel.textContent).not.toContain('plugins.manage.notes_more')
+      })
+
+      it('renders the notes as safely as those of the new version', async () => {
+        const panel = await openNotes(response)
+
+        expect(panel.querySelector('img')).not.toBeNull()
+        expect(panel.innerHTML).not.toContain('onerror')
+      })
+
+      it('names the real version of a beta, not its tag', async () => {
+        const panel = await openNotes({ ...response, resolvedVersion: '1.4.0-beta.2' }, { targetVersion: 'beta' })
+
+        expect(headings(panel)[0]).toBe('v1.4.0-beta.2')
+      })
+
+      it('says so when the new version has no notes, and still shows the others', async () => {
+        const panel = await openNotes({ ...response, notes: null })
+
+        expect(headings(panel)).toEqual(['v1.3.1', 'v1.3.0', 'v1.2.4'])
+        expect(panel.textContent).toContain('plugins.manage.notes_none')
+      })
+
+      it('says when there are more', async () => {
+        const panel = await openNotes({ ...response, moreSkippedReleases: true })
+
+        expect(panel.textContent).toContain('plugins.manage.notes_more')
+      })
+
+      it.each([
+        [
+          'nothing was skipped',
+          { ...response, skippedReleases: [] },
+        ],
+        [
+          'the server does not know about skipped versions',
+          { notes: response.notes, changelog: '', latestVersion: '1.3.1' },
+        ],
+      ])('has no headings when %s', async (_, answer) => {
+        const panel = await openNotes(answer)
+
+        expect(headings(panel)).toEqual([])
+        expect(panel.textContent?.trim()).toBe('Notes of the new version')
+      })
+
+      it('keeps the update button when the notes cannot be used', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        await openNotes(null as any)
+
+        const button = fixture.nativeElement.querySelector('.modal-footer .btn-primary') as HTMLButtonElement
+        expect(button.textContent).toContain('form.button_continue')
+        expect(button.disabled).toBe(false)
+      })
     })
   })
 

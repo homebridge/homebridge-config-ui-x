@@ -5,6 +5,7 @@ import type { BeforeApplicationShutdown, OnModuleDestroy } from '@nestjs/common'
 
 import type { HomebridgeConfig } from '../../core/config/config.interfaces.js'
 import type {
+  GitHubRelease,
   HomebridgePlugin,
   HomebridgePluginUiMetadata,
   HomebridgePluginVersions,
@@ -17,6 +18,7 @@ import type {
   PluginListData,
   PluginListItem,
   PluginListNewScopeItem,
+  SkippedReleases,
 } from './plugins.interfaces.js'
 
 import { Buffer } from 'node:buffer'
@@ -88,6 +90,87 @@ export function latestStableInSameMajor(available: string[], installed: string):
   return available
     .filter(version => valid(version) && !prerelease(version) && major(version) === installedMajor && gt(version, installed))
     .sort(rcompare)[0]
+}
+
+/** GitHub gives at most this many releases in one request */
+const GITHUB_RELEASES_PER_PAGE = 100
+
+/** The update window shows the notes of at most this many skipped versions, and starts no new one after this length */
+const MAX_SKIPPED_RELEASES = 20
+const MAX_SKIPPED_NOTES_LENGTH = 50_000
+
+/**
+ * The releases with notes that are newer than the installed version and older than the target version, newest first.
+ * Pre-releases are only included on the way to a pre-release, and only until their stable version is out:
+ * from 1.0.0 to 2.1.0-beta.3 that is 2.1.0-beta.2, 2.1.0-beta.1 and 2.0.0, but not 2.0.0-beta.1.
+ * @param releases - one page of releases of the repository, as GitHub gives them (the last one made comes first)
+ * @param options
+ * @param options.findRelease - the release of one version of this plugin in that page
+ * @param options.npmVersions - all versions of the plugin on npm
+ * @param options.pluginName
+ * @param options.installed
+ * @param options.target
+ * @param options.withPrereleases - false when the notes of each pre-release already repeat those of the ones before it
+ */
+export function findSkippedReleases(releases: GitHubRelease[], options: {
+  findRelease: (version: string) => GitHubRelease | undefined
+  npmVersions: string[]
+  pluginName: string
+  installed: string
+  target: string
+  withPrereleases: boolean
+}): SkippedReleases {
+  const { findRelease, npmVersions, pluginName, installed, target } = options
+  const withPrereleases = options.withPrereleases && !!prerelease(target)
+  const isSkipped = (version: string) => gt(version, installed)
+    && lt(version, target)
+    && (withPrereleases || !prerelease(version))
+
+  // In a repository with more than one package, a plain `v1.2.3` tag can belong to another package
+  const isMonorepo = releases.some(({ tag_name: tag }) => tag.lastIndexOf('@') > 0)
+  const ownPrefix = `${pluginName}@`
+  const ownVersions = releases
+    .map(({ tag_name: tag }) => {
+      if (tag.startsWith(ownPrefix)) {
+        return valid(tag.slice(ownPrefix.length))
+      }
+      const version = valid(tag)
+      return !isMonorepo || npmVersions.includes(version)
+        ? version
+        : null
+    })
+    .filter(version => version !== null)
+
+  const withNotes = [
+    ...new Set(ownVersions),
+  ]
+    .filter(isSkipped)
+    .map(version => ({ version, notes: findRelease(version)?.body }))
+    .filter(({ notes }) => notes?.trim())
+    .sort((a, b) => rcompare(a.version, b.version))
+  const stableVersions = new Set(withNotes.map(({ version }) => version).filter(version => !prerelease(version)))
+  const skipped = withNotes.filter(({ version }) => !prerelease(version) || !stableVersions.has(coerce(version).version))
+
+  const skippedReleases: SkippedReleases['skippedReleases'] = []
+  let length = 0
+  for (const release of skipped) {
+    if (skippedReleases.length === MAX_SKIPPED_RELEASES || length >= MAX_SKIPPED_NOTES_LENGTH) {
+      break
+    }
+    skippedReleases.push(release)
+    length += release.notes.length
+  }
+
+  // A full page may not go back to the installed version. Then npm knows if there are versions before its last release
+  const oldest = ownVersions.at(-1)
+  const pageEndsTooEarly = releases.length >= GITHUB_RELEASES_PER_PAGE
+    && !!oldest
+    && npmVersions.some(version => valid(version) && isSkipped(version) && lt(version, oldest))
+
+  return {
+    skippedReleases,
+    moreSkippedReleases: skippedReleases.length < skipped.length || pageEndsTooEarly,
+  }
 }
 
 /** With these, a plugin comes after all others in the search. The other warnings are about small things */
@@ -1921,11 +2004,13 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * Get the GitHub release notes and changelog for a specific version of a plugin
    * @param pluginName
    * @param version - A specific semver (e.g. "1.2.3", "1.2.3-beta.8") or dist-tag (e.g. "latest", "beta")
+   * @param installedVersion - When older than the version, the notes of the versions between the two are added
    */
-  public async getPluginRelease(pluginName: string, version?: string) {
+  public async getPluginRelease(pluginName: string, version?: string, installedVersion?: string) {
     let latestVersion: string | null = null
     let resolvedVersion: string | null = null
     let repositoryDirectory: string | null = null
+    let npmVersions: string[] = []
 
     try {
       const pkg: INpmRegistryModule = (await firstValueFrom((
@@ -1945,6 +2030,8 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
         resolvedVersion = version
       }
 
+      npmVersions = Object.keys(pkg.versions ?? {})
+
       // monorepo plugins declare their package folder in repository.directory
       const repository = pkg.versions?.[resolvedVersion]?.repository
       if (typeof repository === 'object' && repository?.directory) {
@@ -1954,16 +2041,70 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       throw new NotFoundException()
     }
 
-    // Helper to fetch a GitHub release by tag, trying v-prefixed first, then bare version,
-    // then <plugin-name>@<version>
-    const fetchReleaseByVersion = async (owner: string, repo: string, ver: string) => {
-      for (const tag of [`v${ver}`, ver, `${pluginName}@${ver}`]) {
+    const isCorePackage = ['homebridge', 'homebridge-config-ui-x'].includes(pluginName)
+
+    // The tags a version can have: v-prefixed first, then bare version, then <plugin-name>@<version>
+    const tagsOf = (ver: string) => isCorePackage
+      ? [`v${ver}`]
+      : [`v${ver}`, ver, `${pluginName}@${ver}`]
+
+    // Helper to fetch a GitHub release by its tag
+    const fetchReleaseByVersion = async (owner: string, repo: string, ver: string): Promise<GitHubRelease | null> => {
+      for (const tag of tagsOf(ver)) {
         try {
           const release = await firstValueFrom(this.httpService.get(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${tag}`))
           return release.data
         } catch { }
       }
       return null
+    }
+
+    // Helper to get the release of the requested version, and for an update also those of the skipped versions.
+    // GitHub allows 60 requests an hour, so an update reads all of them from one list, and only asks for a tag when
+    // there is no list or the release may be on a later page of it.
+    const fetchReleases = async (owner: string, repo: string): Promise<{ release: GitHubRelease | null, skipped?: SkippedReleases & { resolvedVersion: string } }> => {
+      if (!valid(installedVersion) || !valid(resolvedVersion) || !gt(resolvedVersion, installedVersion)) {
+        return {
+          release: resolvedVersion
+            ? await fetchReleaseByVersion(owner, repo, resolvedVersion)
+            : null,
+        }
+      }
+
+      let releases: GitHubRelease[] | null = null
+      try {
+        const { data } = await firstValueFrom(this.httpService.get(`https://api.github.com/repos/${owner}/${repo}/releases`, {
+          params: { per_page: GITHUB_RELEASES_PER_PAGE },
+        }))
+        releases = Array.isArray(data)
+          ? data
+          : null
+      } catch { }
+
+      const published = releases?.filter(release => !release.draft) ?? []
+      const findRelease = (ver: string) => tagsOf(ver)
+        .map(tag => published.find(release => release.tag_name === tag))
+        .find(Boolean)
+      const isWholeList = releases && releases.length < GITHUB_RELEASES_PER_PAGE
+
+      return {
+        release: findRelease(resolvedVersion)
+          ?? (isWholeList
+            ? null
+            : await fetchReleaseByVersion(owner, repo, resolvedVersion)),
+        skipped: {
+          resolvedVersion,
+          ...findSkippedReleases(published, {
+            findRelease,
+            npmVersions,
+            pluginName,
+            installed: installedVersion,
+            target: resolvedVersion,
+            // Each beta of these two repeats everything since the last stable version in its notes
+            withPrereleases: !isCorePackage,
+          }),
+        },
+      }
     }
 
     // Determine if this is a prerelease version (e.g. "1.2.3-beta.1") and extract the prerelease type
@@ -1990,9 +2131,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
           const tag = resolvedVersion
             ? `v${resolvedVersion}`
             : null
-          const release = tag
-            ? await firstValueFrom(this.httpService.get(`https://api.github.com/repos/homebridge/${pluginName}/releases/tags/${tag}`)).then(r => r.data).catch(() => null)
-            : null
+          const { release, skipped } = await fetchReleases('homebridge', pluginName)
 
           // Fetch changelog: try prerelease branch first for beta/alpha/test, then tag, then HEAD
           let changelogData: string | null = null
@@ -2023,6 +2162,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
             notes: release?.body ?? null,
             changelog: changelogData,
             latestVersion,
+            ...skipped,
           }
         } catch {
           return {
@@ -2072,9 +2212,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
         }
 
         try {
-          const release = resolvedVersion
-            ? await fetchReleaseByVersion(github.owner, github.repo, resolvedVersion)
-            : null
+          const { release, skipped } = await fetchReleases(github.owner, github.repo)
 
           const releaseTag = release?.tag_name
 
@@ -2098,6 +2236,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
             notes: release?.body ?? null,
             changelog: changelogData,
             latestVersion,
+            ...skipped,
           }
         } catch (e) {
           // No releases found — try prerelease branch, then fall back to default branch

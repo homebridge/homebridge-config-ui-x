@@ -101,6 +101,9 @@ hb-service start</pre>
                   <i class="fas fa-circle-notch fa-spin icon-xl" aria-hidden="true"></i>
                 </div>
               } @else {
+                @if (skippedReleases().length > 0) {
+                  <h5 class="release-version">{{ versionNotesHeading() }}</h5>
+                }
                 @if (versionNotes()) {
                   <markdown class="plugin-md" [data]="versionNotes()" />
                 } @else {
@@ -125,6 +128,15 @@ hb-service start</pre>
                       </div>
                     }
                   }
+                }
+                @for (release of skippedReleases(); track release.version) {
+                  <h5 class="release-version">v{{ release.version }}</h5>
+                  <markdown class="plugin-md" [data]="release.notes" />
+                }
+                @if (moreSkippedReleases()) {
+                  <div class="w-100 text-center grey-text mt-3 mb-4">
+                    {{ 'plugins.manage.notes_more' | translate: { tab: 'plugins.manage.changelog' | translate } }}
+                  </div>
                 }
               }
             </div>

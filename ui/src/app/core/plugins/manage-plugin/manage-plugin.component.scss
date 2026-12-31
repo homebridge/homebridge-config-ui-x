@@ -8,6 +8,19 @@
     border-top-right-radius: 0;
   }
 
+  // The version above its notes, when there are notes of more than one version
+  .release-version {
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.4);
+    font-weight: 600;
+    text-align: left;
+
+    &:not(:first-child) {
+      margin-top: 2rem;
+    }
+  }
+
   .release-tab {
     font-size: 1rem;
     color: lightgrey;

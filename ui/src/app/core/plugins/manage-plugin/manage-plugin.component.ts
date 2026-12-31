@@ -19,7 +19,7 @@ import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 import { MarkdownComponent } from '@/app/core/components/markdown/markdown.component'
 import { RestartHomebridgeComponent } from '@/app/core/components/restart-homebridge/restart-homebridge.component'
 import { HB_V2_MODAL_DATA, MANAGE_PLUGIN_MODAL_DATA, MANAGE_VERSION_MODAL_DATA, PLUGIN_LOGS_MODAL_DATA } from '@/app/core/modal-data-tokens'
-import { ChildBridge } from '@/app/core/plugins/manage-plugins.interfaces'
+import { ChildBridge, SkippedRelease } from '@/app/core/plugins/manage-plugins.interfaces'
 import { ManageVersionComponent } from '@/app/core/plugins/manage-version/manage-version.component'
 import { PluginLogsComponent } from '@/app/core/plugins/plugin-logs/plugin-logs.component'
 import { SettingsService } from '@/app/core/ui/settings.service'
@@ -96,6 +96,9 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
   public readonly versionNotes = signal('')
   public readonly versionNotesLoaded = signal(false)
   public readonly versionNotesShow = signal(false)
+  public readonly versionNotesHeading = signal('')
+  public readonly skippedReleases = signal<SkippedRelease[]>([])
+  public readonly moreSkippedReleases = signal(false)
   public readonly fullChangelog = signal('')
   public readonly fullChangelogLoaded = signal(false)
   public readonly releaseNotesShow = signal(false)
@@ -307,6 +310,7 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
     // Hide the release notes
     this.releaseNotesShow.set(false)
     this.versionNotes.set('')
+    this.skippedReleases.set([])
     this.fullChangelog.set('')
 
     if (!this.onlineUpdateOk()) {
@@ -655,7 +659,11 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
 
     try {
       const reqChangelog = await this.$api.get(`/plugins/release/${encodeURIComponent(this.pluginName)}`, {
-        params: { version: this.targetVersion },
+        params: {
+          version: this.targetVersion,
+          // Also gives the notes of the versions between the installed one and the new one
+          ...(this.installedVersion && { installed: this.installedVersion }),
+        },
       })
       this.fullChangelog.set(reqChangelog.changelog)
 
@@ -671,6 +679,10 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
         const isPrerelease = ['beta', 'alpha', 'test', 'next'].includes(this.targetVersion) || this.targetVersion.includes('-')
         this.versionNotesShow.set(!isPrerelease)
       }
+
+      this.versionNotesHeading.set(`v${reqChangelog.resolvedVersion}`)
+      this.skippedReleases.set(reqChangelog.skippedReleases ?? [])
+      this.moreSkippedReleases.set(reqChangelog.moreSkippedReleases ?? false)
     } catch (error) {
       console.error('Error loading release notes:', error)
     }
