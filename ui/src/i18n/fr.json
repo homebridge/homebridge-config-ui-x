@@ -818,7 +818,6 @@
   "plugins.manage.notes_beta_1": "Merci d'aider à améliorer {{ pluginName }} en testant une préversion.",
   "plugins.manage.notes_beta_2": "Vous pouvez utiliser Homebridge UI pour revenir à la version stable à tout moment.",
   "plugins.manage.notes_beta_3": "N'oubliez pas qu'il s'agit d'une préversion, et signalez tout problème sur la page du dépôt GitHub du plugin.",
-  "plugins.manage.notes_latest": "Les notes de version ne sont affichées que lors d'une mise à jour vers la dernière version.",
   "plugins.manage.notes_more": "Il y a d'autres versions intermédiaires. Leurs notes se trouvent peut-être dans l'onglet « {{ tab }} ».",
   "plugins.manage.notes_none": "Impossible de récupérer les notes de version. Cette version n'a peut-être pas de release GitHub.",
   "plugins.manage.notifications": "Préférences de mise à jour",

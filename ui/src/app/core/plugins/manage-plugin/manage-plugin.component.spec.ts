@@ -508,6 +508,64 @@ describe('managePluginComponent', () => {
       expect(modalRef.versionNotesLoaded()).toBe(true)
     })
 
+    describe('when there are none to show', () => {
+      const none = 'plugins.manage.notes_none'
+      const prerelease = 'plugins.manage.notes_beta_1'
+
+      // Regression: the first three said that notes are only shown for the latest version, which is not true
+      it.each([
+        [
+          'the request fails',
+          '2.0.0',
+          true,
+          none,
+        ],
+        [
+          'the request fails for a downgrade',
+          '0.9.0',
+          true,
+          none,
+        ],
+        [
+          'a release candidate has none',
+          '2.0.0-rc.1',
+          false,
+          prerelease,
+        ],
+        [
+          'the release has none',
+          '2.0.0',
+          false,
+          none,
+        ],
+        [
+          'a beta has none',
+          '2.0.0-beta.1',
+          false,
+          prerelease,
+        ],
+        [
+          'the request fails for a beta',
+          '2.0.0-beta.1',
+          true,
+          prerelease,
+        ],
+      ])('says what is true when %s', async (_, targetVersion, fails, message) => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        await open({ action: 'Update', targetVersion, installedVersion: '1.0.0' }, () => {
+          if (fails) {
+            api.fail('get', '/plugins/release/homebridge-test', new Error('github rate limit'))
+          } else {
+            api.respond('get', '/plugins/release/homebridge-test', { changelog: '', notes: null, latestVersion: '2.0.0' })
+          }
+        })
+        fixture.detectChanges()
+
+        const text = fixture.nativeElement.querySelector('.release-notes').textContent.trim()
+        expect(text.startsWith(message)).toBe(true)
+      })
+    })
+
     describe('of the versions that were skipped', () => {
       const update = {
         action: 'Update',

@@ -818,7 +818,6 @@
   "plugins.manage.notes_beta_1": "Děkujeme, že testováním předběžné verze pomáháte vylepšit {{ pluginName }}.",
   "plugins.manage.notes_beta_2": "Pomocí Homebridge UI se můžete kdykoli vrátit ke stabilní verzi.",
   "plugins.manage.notes_beta_3": "Nezapomeňte, že jde o předběžnou verzi, a jakékoli problémy nahlaste na stránce repozitáře pluginu na GitHubu.",
-  "plugins.manage.notes_latest": "Poznámky k vydání se zobrazují pouze při aktualizaci na nejnovější verzi.",
   "plugins.manage.notes_more": "Mezi nimi jsou další verze. Jejich poznámky mohou být na kartě „{{ tab }}“.",
   "plugins.manage.notes_none": "Poznámky k vydání se nepodařilo načíst. Tato verze možná nemá vydání na GitHubu.",
   "plugins.manage.notifications": "Předvolby aktualizací",

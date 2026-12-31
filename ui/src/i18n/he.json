@@ -818,7 +818,6 @@
   "plugins.manage.notes_beta_1": "תודה על שעזרת לשפר את {{ pluginName }} על ידי בדיקת גרסת טרום-שחרור.",
   "plugins.manage.notes_beta_2": "אתה יכול להשתמש ב-Homebridge UI כדי לחזור לגרסה היציבה בכל עת.",
   "plugins.manage.notes_beta_3": "אנא זכור שזוהי גרסת טרום-שחרור, ודווח על כל בעיות לעמוד מאגר GitHub של התוסף.",
-  "plugins.manage.notes_latest": "הערות שחרור מוצגות רק כאשר מעדכנים לגרסה האחרונה.",
   "plugins.manage.notes_more": "יש גרסאות נוספות ביניהן. ייתכן שההערות שלהן נמצאות בלשונית \"{{ tab }}\".",
   "plugins.manage.notes_none": "לא ניתן לאחזר הערות שחרור, יתכן שלגרסה זו אין שחרור GitHub.",
   "plugins.manage.notifications": "העדפות עדכון",

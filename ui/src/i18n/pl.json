@@ -818,7 +818,6 @@
   "plugins.manage.notes_beta_1": "Dziękujemy za pomoc w ulepszeniu {{ pluginName }} poprzez przetestowanie wersji przedpremierowej.",
   "plugins.manage.notes_beta_2": "Możesz użyć interfejsu użytkownika Homebridge, aby powrócić do stabilnej wersji w dowolnym momencie.",
   "plugins.manage.notes_beta_3": "Pamiętaj, że jest to wersja przedpremierowa i zgłaszaj wszelkie problemy na stronie repozytorium wtyczki GitHub.",
-  "plugins.manage.notes_latest": "Informacje o wydaniu są wyświetlane tylko podczas aktualizacji do najnowszej wersji.",
   "plugins.manage.notes_more": "Pomiędzy nimi jest więcej wersji. Informacje o nich mogą być na karcie „{{ tab }}”.",
   "plugins.manage.notes_none": "Nie można pobrać informacji o wydaniu, być może ta wersja nie ma wydania GitHub.",
   "plugins.manage.notifications": "Preferencje aktualizacji",
