@@ -818,7 +818,6 @@
   "plugins.manage.notes_beta_1": "Obrigado por ajudar a melhorar o {{ pluginName }} ao testar uma versão de pré-lançamento.",
   "plugins.manage.notes_beta_2": "Pode usar o Homebridge UI para voltar à versão estável a qualquer momento.",
   "plugins.manage.notes_beta_3": "Lembre-se de que esta é uma versão de pré-lançamento e comunique quaisquer problemas na página do repositório GitHub do plugin.",
-  "plugins.manage.notes_latest": "As notas de lançamento só são apresentadas ao atualizar para a versão mais recente.",
   "plugins.manage.notes_more": "Existem mais versões intermédias. As respetivas notas podem estar no separador \"{{ tab }}\".",
   "plugins.manage.notes_none": "Não foi possível obter as notas de lançamento. Talvez esta versão não tenha um lançamento no GitHub.",
   "plugins.manage.notifications": "Preferências de Atualização",

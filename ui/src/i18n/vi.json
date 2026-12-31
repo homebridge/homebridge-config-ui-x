@@ -818,7 +818,6 @@
   "plugins.manage.notes_beta_1": "Cảm ơn bạn đã giúp cải thiện {{ pluginName }} bằng cách thử nghiệm phiên bản phát hành trước.",
   "plugins.manage.notes_beta_2": "Bạn có thể sử dụng Homebridge UI để quay lại phiên bản ổn định bất kỳ lúc nào.",
   "plugins.manage.notes_beta_3": "Lưu ý đây là phiên bản phát hành trước, vui lòng báo cáo mọi sự cố trên trang GitHub của plugin.",
-  "plugins.manage.notes_latest": "Ghi chú phát hành chỉ hiển thị khi cập nhật lên phiên bản mới nhất.",
   "plugins.manage.notes_more": "Còn có các phiên bản khác ở giữa. Ghi chú của chúng có thể nằm trong thẻ \"{{ tab }}\".",
   "plugins.manage.notes_none": "Không thể lấy ghi chú phát hành, có thể phiên bản này không có bản phát hành trên GitHub.",
   "plugins.manage.notifications": "Tùy chọn thông báo cập nhật",

@@ -818,7 +818,6 @@
   "plugins.manage.notes_beta_1": "Tack för att du hjälper till att förbättra {{ pluginName }} genom att testa en förhandsversion.",
   "plugins.manage.notes_beta_2": "Du kan när som helst använda Homebridge UI för att återgå till den stabila versionen.",
   "plugins.manage.notes_beta_3": "Kom ihåg att detta är en förhandsversion, och rapportera eventuella problem på pluginets GitHub-sida.",
-  "plugins.manage.notes_latest": "Versionsinformation visas bara när du uppdaterar till den senaste versionen.",
   "plugins.manage.notes_more": "Det finns fler versioner däremellan. Information om dem kan finnas på fliken ”{{ tab }}”.",
   "plugins.manage.notes_none": "Det gick inte att hämta versionsinformationen. Den här versionen har kanske ingen release på GitHub.",
   "plugins.manage.notifications": "Uppdateringsinställningar",

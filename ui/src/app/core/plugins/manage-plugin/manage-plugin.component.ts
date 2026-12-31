@@ -657,6 +657,10 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
   private async getVersionNotes(): Promise<void> {
     this.releaseNotesShow.set(true)
 
+    // Set before the request, so that the tab also has the right message when the request fails
+    const isPrerelease = ['beta', 'alpha', 'test', 'next'].includes(this.targetVersion) || this.targetVersion.includes('-')
+    this.versionNotesShow.set(!isPrerelease)
+
     try {
       const reqChangelog = await this.$api.get(`/plugins/release/${encodeURIComponent(this.pluginName)}`, {
         params: {
@@ -675,9 +679,6 @@ export class ManagePluginComponent implements OnInit, OnDestroy {
       if (reqChangelog.notes) {
         this.versionNotes.set(reqChangelog.notes)
         this.versionNotesShow.set(true)
-      } else {
-        const isPrerelease = ['beta', 'alpha', 'test', 'next'].includes(this.targetVersion) || this.targetVersion.includes('-')
-        this.versionNotesShow.set(!isPrerelease)
       }
 
       this.versionNotesHeading.set(`v${reqChangelog.resolvedVersion}`)

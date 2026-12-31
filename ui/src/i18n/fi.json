@@ -818,7 +818,6 @@
   "plugins.manage.notes_beta_1": "Kiitos, että autat parantamaan laajennusta {{ pluginName }} testaamalla esijulkaisuversiota.",
   "plugins.manage.notes_beta_2": "Voit palata vakaaseen versioon milloin tahansa Homebridge UI:n avulla.",
   "plugins.manage.notes_beta_3": "Muista, että tämä on esijulkaisuversio, ja ilmoita mahdollisista ongelmista laajennuksen GitHub-sivulla.",
-  "plugins.manage.notes_latest": "Julkaisutiedot näytetään vain, kun päivität uusimpaan versioon.",
   "plugins.manage.notes_more": "Välissä on muitakin versioita. Niiden tiedot saattavat löytyä välilehdeltä ”{{ tab }}”.",
   "plugins.manage.notes_none": "Julkaisutietoja ei voitu hakea. Ehkä tällä versiolla ei ole GitHub-julkaisua.",
   "plugins.manage.notifications": "Päivitysasetukset",

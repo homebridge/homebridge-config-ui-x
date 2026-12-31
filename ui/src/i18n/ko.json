@@ -818,7 +818,6 @@
   "plugins.manage.notes_beta_1": "사전 릴리스 버전을 테스트하여 {{ pluginName }} 개선에 도움을 주셔서 감사합니다.",
   "plugins.manage.notes_beta_2": "언제든지 Homebridge UI를 사용하여 안정 버전으로 되돌릴 수 있습니다.",
   "plugins.manage.notes_beta_3": "사전 릴리스 버전임을 기억하시고, 문제가 있으면 플러그인의 GitHub 저장소 페이지에 보고해 주세요.",
-  "plugins.manage.notes_latest": "릴리스 노트는 최신 버전으로 업데이트할 때만 표시됩니다.",
   "plugins.manage.notes_more": "그 사이에 다른 버전이 더 있습니다. 해당 릴리스 노트는 \"{{ tab }}\" 탭에 있을 수 있습니다.",
   "plugins.manage.notes_none": "릴리스 노트를 가져올 수 없습니다. 이 버전에 GitHub 릴리스가 없을 수 있습니다.",
   "plugins.manage.notifications": "업데이트 기본 설정",

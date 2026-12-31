@@ -818,7 +818,6 @@
   "plugins.manage.notes_beta_1": "{{ pluginName }}のプレリリース版テストにご協力ありがとうございます。",
   "plugins.manage.notes_beta_2": "Homebridge UIからいつでも安定版に戻せます。",
   "plugins.manage.notes_beta_3": "これはプレリリース版ですので、問題があればプラグインのGitHubリポジトリで報告してください。",
-  "plugins.manage.notes_latest": "リリースノートは最新バージョンへ更新したときのみ表示されます。",
   "plugins.manage.notes_more": "この間には他にもバージョンがあります。そのリリースノートは「{{ tab }}」タブにある場合があります。",
   "plugins.manage.notes_none": "リリースノートを取得できませんでした。このバージョンにはGitHubリリースがない可能性があります。",
   "plugins.manage.notifications": "更新の設定",

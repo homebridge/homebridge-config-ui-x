@@ -818,7 +818,6 @@
   "plugins.manage.notes_beta_1": "感谢您通过测试预发布版本来帮助改进 {{ pluginName }}。",
   "plugins.manage.notes_beta_2": "您可以随时通过 Homebridge UI 恢复到稳定版本。",
   "plugins.manage.notes_beta_3": "请记住这是一版预发布版本，如遇问题请在该插件的 GitHub 仓库页面反馈。",
-  "plugins.manage.notes_latest": "仅在更新到最新版本时显示发布说明。",
   "plugins.manage.notes_more": "中间还有更多版本。其更新说明可能在“{{ tab }}”标签页中。",
   "plugins.manage.notes_none": "无法获取发布说明，可能此版本没有 GitHub 发布。",
   "plugins.manage.notifications": "更新偏好",

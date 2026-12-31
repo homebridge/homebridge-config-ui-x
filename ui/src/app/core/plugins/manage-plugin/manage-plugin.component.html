@@ -112,21 +112,11 @@ hb-service start</pre>
                       {{ 'plugins.manage.notes_none' | translate }}
                     </div>
                   } @else {
-                    @if (
-                      targetVersion.includes('beta') ||
-                      targetVersion.includes('alpha') ||
-                      targetVersion.includes('next')
-                    ) {
-                      <div class="w-100 text-center grey-text mt-3 mb-4">
-                        {{ 'plugins.manage.notes_beta_1' | translate: { pluginName: pluginDisplayName } }}<br />
-                        {{ 'plugins.manage.notes_beta_2' | translate }}<br />
-                        {{ 'plugins.manage.notes_beta_3' | translate }}<br />
-                      </div>
-                    } @else {
-                      <div class="w-100 text-center grey-text mt-3 mb-4">
-                        {{ 'plugins.manage.notes_latest' | translate }}
-                      </div>
-                    }
+                    <div class="w-100 text-center grey-text mt-3 mb-4">
+                      {{ 'plugins.manage.notes_beta_1' | translate: { pluginName: pluginDisplayName } }}<br />
+                      {{ 'plugins.manage.notes_beta_2' | translate }}<br />
+                      {{ 'plugins.manage.notes_beta_3' | translate }}<br />
+                    </div>
                   }
                 }
                 @for (release of skippedReleases(); track release.version) {

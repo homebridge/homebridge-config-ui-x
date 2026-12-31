@@ -818,7 +818,6 @@
   "plugins.manage.notes_beta_1": "Thank you for helping improve {{ pluginName }} by testing a pre-release version.",
   "plugins.manage.notes_beta_2": "You can use the Homebridge UI to revert to the stable version at any time.",
   "plugins.manage.notes_beta_3": "Please remember this is a pre-release version, and report any issues to the plugin's GitHub repository page.",
-  "plugins.manage.notes_latest": "Release notes are only shown when updating to the latest version.",
   "plugins.manage.notes_more": "There are more versions in between. Their notes may be in the \"{{ tab }}\" tab.",
   "plugins.manage.notes_none": "Could not retrieve the release notes. Perhaps this version does not have a GitHub release.",
   "plugins.manage.notifications": "Update Preferences",
