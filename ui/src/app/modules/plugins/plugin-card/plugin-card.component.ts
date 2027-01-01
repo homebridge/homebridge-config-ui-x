@@ -20,7 +20,6 @@ import { DonateComponent } from '@/app/core/plugins/donate/donate.component'
 import { ChildBridge, Plugin, PluginSort } from '@/app/core/plugins/manage-plugins.interfaces'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
 import { getCheckResult, getLinesToFix } from '@/app/core/plugins/plugin-checks'
-import { PluginInfoComponent } from '@/app/core/plugins/plugin-info/plugin-info.component'
 import { PluginLogsComponent } from '@/app/core/plugins/plugin-logs/plugin-logs.component'
 import { RE_HOMEBRIDGE_PREFIX } from '@/app/core/regex.constants'
 import { SettingsService } from '@/app/core/ui/settings.service'
@@ -235,18 +234,7 @@ export class PluginCardComponent implements OnInit {
   }
 
   public pluginInfoModal(plugin: Plugin) {
-    const injector = createEnvironmentInjector([
-      {
-        provide: PLUGIN_MODAL_DATA,
-        useValue: { plugin },
-      },
-    ], this.injector)
-
-    this.$modal.open(PluginInfoComponent, {
-      size: 'lg',
-      backdrop: 'static',
-      injector,
-    })
+    this.$plugin.pluginInfo(plugin)
   }
 
   public async disablePlugin(plugin: Plugin): Promise<void> {

@@ -51,7 +51,7 @@ describe('the plugins page', () => {
   let toastr: FakeToastr
   let pluginsCache: FakeCache<Plugin[]>
   let pairingsCache: FakeCache<any[]>
-  let managePlugins: { onPluginListRefresh: Subject<void>, settings: ReturnType<typeof vi.fn>, openUpdateAllModal: ReturnType<typeof vi.fn> }
+  let managePlugins: { onPluginListRefresh: Subject<void> } & Record<'settings' | 'openUpdateAllModal' | 'pluginInfo' | 'installAlternateVersion', ReturnType<typeof vi.fn>>
   let fixture: ComponentFixture<PluginsComponent>
 
   /**
@@ -101,6 +101,8 @@ describe('the plugins page', () => {
     managePlugins = {
       onPluginListRefresh: new Subject<void>(),
       settings: vi.fn(),
+      pluginInfo: vi.fn(),
+      installAlternateVersion: vi.fn(),
       // routes through the fake modal service so the specs can reach the ref
       openUpdateAllModal: vi.fn(() => modal.open(UpdateAllModalComponent)),
     }
@@ -1718,7 +1720,7 @@ describe('the plugins page', () => {
         settings.theme = 'blue-grey'
         page.tab.set('stats')
         fixture.detectChanges()
-        expect(address()).toBe(`https://developers.homebridge.io/analytics/?insideUi=true&theme=${mode}&color=blue-grey`)
+        expect(address()).toBe(`https://developers.homebridge.io/analytics/?insideUi=true&theme=${mode}&color=blue-grey&actions=true`)
 
         page.tab.set('main')
         fixture.detectChanges()
@@ -1749,6 +1751,153 @@ describe('the plugins page', () => {
       page.showStats()
 
       expect(page.tab()).toBe('main')
+    })
+  })
+
+  /**
+   * The buttons next to each plugin on the statistics page.
+   *
+   * ⚠️ **that page is another website.** Only messages from its own iframe and address count, they only open a window,
+   * and a plugin that the UI hides in a search must stay hidden here too.
+   */
+  describe('a message from the statistics page', () => {
+    const origin = 'https://developers.homebridge.io'
+    const name = 'homebridge-example'
+
+    /** Show the statistics to an admin, with this plugin as the only search result */
+    async function openStats(results: Plugin[], options: Parameters<typeof create>[0] = {}) {
+      const page = create(options)
+      await vi.waitFor(() => expect(page.loading()).toBe(false))
+      api.get.mockResolvedValue(results)
+      page.showStats()
+      fixture.detectChanges()
+      return page
+    }
+
+    /** Send it as the iframe does, and wait until the page is done with it */
+    async function send(data: unknown, overrides: { origin?: string, source?: Window } = {}) {
+      const source = fixture.nativeElement.querySelector('#stats-iframe').contentWindow
+      window.dispatchEvent(new MessageEvent('message', { data, origin, source, ...overrides }))
+      await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false))
+    }
+
+    function expectNothingOpened() {
+      expect(managePlugins.pluginInfo).not.toHaveBeenCalled()
+      expect(managePlugins.installAlternateVersion).not.toHaveBeenCalled()
+    }
+
+    it('opens the information or the version window of the plugin', async () => {
+      const result = plugin(name, { installedVersion: undefined })
+      await openStats([
+        plugin('homebridge-example-two'),
+        result,
+      ])
+
+      await send({ type: 'homebridge-plugin', action: 'info', name })
+      expect(api.get).toHaveBeenCalledWith(`/plugins/search/${name}`)
+      expect(managePlugins.pluginInfo).toHaveBeenCalledExactlyOnceWith(result)
+      expect(managePlugins.installAlternateVersion).not.toHaveBeenCalled()
+
+      await send({ type: 'homebridge-plugin', action: 'install', name })
+      expect(managePlugins.installAlternateVersion).toHaveBeenCalledExactlyOnceWith(result)
+    })
+
+    it('takes the new plugin when the search gives that one for a plugin that moved', async () => {
+      const moved = plugin('@homebridge-plugins/homebridge-example', { installedVersion: undefined })
+      await openStats([moved])
+
+      await send({
+        type: 'homebridge-plugin',
+        action: 'install',
+        name,
+        movedTo: moved.name,
+      })
+
+      expect(managePlugins.installAlternateVersion).toHaveBeenCalledExactlyOnceWith(moved)
+    })
+
+    it('takes the installed old plugin and not its new one, as they would clash', async () => {
+      const to = '@homebridge-plugins/homebridge-example'
+      const old = plugin(name, {
+        newHbScope: { from: name, switch: '1.0.0', to },
+      })
+      await openStats([
+        plugin(to),
+      ], {
+        installed: [old],
+      })
+
+      await send({ type: 'homebridge-plugin', action: 'install', name: to })
+
+      expect(managePlugins.installAlternateVersion).toHaveBeenCalledExactlyOnceWith(old)
+    })
+
+    it('opens nothing for a plugin that the search leaves out', async () => {
+      await openStats([
+        plugin('homebridge-example-two'),
+      ])
+
+      await send({ type: 'homebridge-plugin', action: 'install', name })
+
+      expectNothingOpened()
+      expect(toastr.error).toHaveBeenCalledOnce()
+    })
+
+    it('ignores another website, another window and another message', async () => {
+      await openStats([
+        plugin(name),
+      ])
+      api.get.mockClear()
+      const message = { type: 'homebridge-plugin', action: 'install', name }
+
+      await send(message, { origin: 'https://example.com' })
+      await send(message, { source: window })
+      await send({ ...message, type: 'something-else' })
+      await send({ ...message, action: 'uninstall' })
+      await send({ ...message, name: undefined })
+      await send(null)
+
+      expect(api.get).not.toHaveBeenCalled()
+      expectNothingOpened()
+    })
+
+    it('opens one window at a time', async () => {
+      await openStats([
+        plugin(name),
+      ])
+      modal.hasOpenModals.mockReturnValue(true)
+
+      await send({ type: 'homebridge-plugin', action: 'install', name })
+
+      expect(managePlugins.installAlternateVersion).not.toHaveBeenCalled()
+    })
+
+    it('does nothing for a user that is not an admin, who also gets no buttons', async () => {
+      await openStats([
+        plugin(name),
+      ], { admin: false })
+
+      expect(fixture.nativeElement.querySelector('#stats-iframe').getAttribute('src')).not.toContain('actions')
+      await send({ type: 'homebridge-plugin', action: 'install', name })
+
+      expectNothingOpened()
+    })
+
+    it('stops listening when the page is left', async () => {
+      await openStats([
+        plugin(name),
+      ])
+      const source = fixture.nativeElement.querySelector('#stats-iframe').contentWindow
+      api.get.mockClear()
+      fixture.destroy()
+
+      window.dispatchEvent(new MessageEvent('message', {
+        data: { type: 'homebridge-plugin', action: 'info', name },
+        origin,
+        source,
+      }))
+
+      expect(api.get).not.toHaveBeenCalled()
     })
   })
 

@@ -64,6 +64,10 @@ form {
   width: 100%;
   overflow: hidden;
 
+  &.hb-stats-no-note {
+    height: calc(100% - 94px);
+  }
+
   @media (max-width: 767px) {
     height: calc(100% - 60px);
   }

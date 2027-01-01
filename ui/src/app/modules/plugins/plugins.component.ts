@@ -26,6 +26,7 @@ import { FILTER_OPTIONS, loadSearchView, PluginSearchView, saveSearchView, SORT_
 import { PluginSupportComponent } from '@/app/modules/plugins/plugin-support/plugin-support.component'
 
 const MAX_SEARCH_RESULTS = 30
+const STATS_ORIGIN = 'https://developers.homebridge.io'
 
 @Component({
   selector: 'app-plugins',
@@ -67,6 +68,7 @@ export class PluginsComponent implements OnInit, OnDestroy {
 
   // ViewChild queries
   readonly searchInput = viewChild<ElementRef>('searchInput')
+  private readonly statsFrame = viewChild<ElementRef<HTMLIFrameElement>>('statsFrame')
 
   // Signals
   public readonly mainError = signal(false)
@@ -139,7 +141,9 @@ export class PluginsComponent implements OnInit, OnDestroy {
     }
     const { actualLightingMode, theme } = this.$settings
     return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `https://developers.homebridge.io/analytics/?insideUi=true&theme=${actualLightingMode}&color=${encodeURIComponent(theme)}`,
+      `${STATS_ORIGIN}/analytics/?insideUi=true&theme=${actualLightingMode}&color=${encodeURIComponent(theme)}${this.isAdmin
+        ? '&actions=true'
+        : ''}`,
     )
   })
 
@@ -167,6 +171,9 @@ export class PluginsComponent implements OnInit, OnDestroy {
         void this.loadInstalledPlugins()
         this.getChildBridgeMetadata()
       })
+
+    // The statistics page asks for a window of a plugin with a message
+    window.addEventListener('message', this.handleStatsMessage)
 
     this.io = this.$ws.connectToNamespace('child-bridges')
 
@@ -333,11 +340,61 @@ export class PluginsComponent implements OnInit, OnDestroy {
   }
 
   public ngOnDestroy() {
+    window.removeEventListener('message', this.handleStatsMessage)
     this.io?.end?.()
   }
 
   public getPluginChildBridges(plugin: Plugin): ChildBridge[] {
     return this.childBridges().filter(x => x.plugin === plugin.name)
+  }
+
+  /**
+   * A button next to a plugin on the statistics page. That page is on another website, so a message can only open a
+   * window here, and the user still has to choose to install something in that window.
+   */
+  private handleStatsMessage = (event: MessageEvent): void => {
+    const source = this.statsFrame()?.nativeElement.contentWindow
+    if (!source || event.source !== source || event.origin !== STATS_ORIGIN || !this.isAdmin) {
+      return
+    }
+    const { type, action, name, movedTo } = event.data ?? {}
+    if (type !== 'homebridge-plugin' || !['info', 'install'].includes(action) || typeof name !== 'string') {
+      return
+    }
+    // One at a time: a second click would put a second window on top of the first
+    if (!this.loading() && !this.$modal.hasOpenModals()) {
+      void this.openFromStats(action, name, movedTo)
+    }
+  }
+
+  private async openFromStats(action: 'info' | 'install', name: string, movedTo: unknown): Promise<void> {
+    this.loading.set(true)
+    try {
+      // With the old version of a plugin installed, the new one in our scope would clash with it, so show the old one
+      const installed = (await this.$pluginsCache.get()).find(x => x.newHbScope?.to === name)
+      // Like in a search, this leaves out the hidden plugins, and gives the new one for a plugin that moved
+      const plugin = installed
+        ?? (await this.$api.get<Plugin[]>(`/plugins/search/${encodeURIComponent(name)}`)).find(x => x.name === name || x.name === movedTo)
+      if (!plugin) {
+        throw new Error(`${this.$translate.instant('plugins.toast_failed_to_search_plugins')}: ${name}`)
+      }
+      await this.appendMetaInfo([plugin])
+      if (action === 'info') {
+        this.$plugin.pluginInfo(plugin)
+      } else {
+        void this.$plugin.installAlternateVersion(plugin)
+      }
+    } catch (error) {
+      console.error(error)
+      this.$toastr.error(
+        error instanceof Error
+          ? error.message
+          : this.$translate.instant('plugins.toast_failed_to_search_plugins'),
+        this.$translate.instant('toast.title_error'),
+      )
+    } finally {
+      this.loading.set(false)
+    }
   }
 
   private async initialize(): Promise<void> {

@@ -12,7 +12,6 @@ import { CONFIRM_MODAL_DATA, DISABLE_PLUGIN_MODAL_DATA, PLUGIN_LOGS_MODAL_DATA, 
 import { DisablePluginComponent } from '@/app/core/plugins/disable-plugin/disable-plugin.component'
 import { DonateComponent } from '@/app/core/plugins/donate/donate.component'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
-import { PluginInfoComponent } from '@/app/core/plugins/plugin-info/plugin-info.component'
 import { PluginLogsComponent } from '@/app/core/plugins/plugin-logs/plugin-logs.component'
 import { MobileDetectService } from '@/app/core/utilities/mobile-detect.service'
 import { PluginCardComponent } from '@/app/modules/plugins/plugin-card/plugin-card.component'
@@ -59,6 +58,7 @@ describe('PluginCardComponent', () => {
       uninstallPlugin: vi.fn(),
       switchToScoped: vi.fn(),
       installAlternateVersion: vi.fn(),
+      pluginInfo: vi.fn(),
       jsonEditor: vi.fn(),
       externalAccessories: vi.fn(),
       resetChildBridges: vi.fn(),
@@ -836,8 +836,7 @@ describe('PluginCardComponent', () => {
 
       card().pluginInfoModal(card().plugin())
 
-      expect(modal.lastOpened()!.content).toBe(PluginInfoComponent)
-      expect(modal.dataFor(PLUGIN_MODAL_DATA)?.plugin.name).toBe('homebridge-example')
+      expect(managePlugins.pluginInfo).toHaveBeenCalledExactlyOnceWith(card().plugin())
     })
   })
 
