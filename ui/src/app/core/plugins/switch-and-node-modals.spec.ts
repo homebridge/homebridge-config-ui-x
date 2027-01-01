@@ -124,8 +124,22 @@ describe('the switch-to-scoped and node version modals', () => {
       const fixture = TestBed.createComponent(SwitchToScopedComponent)
       fixture.detectChanges()
       await settle()
-      return { modal: fixture.componentInstance, target }
+      return { modal: fixture.componentInstance, target, fixture }
     }
+
+    it('shows an empty circle at each step that has not started', async () => {
+      const { modal, fixture } = await open()
+      const circles = () => [
+        ...fixture.nativeElement.querySelectorAll('.switch-steps-list i'),
+      ]
+        .map((icon: HTMLElement) => icon.matches('.far.fa-circle'))
+
+      expect(circles()).toEqual([true, true, true])
+
+      modal.installing.set(true)
+      fixture.detectChanges()
+      expect(circles()).toEqual([false, true, true])
+    })
 
     it('installs the new name, then removes the old one, in that order', async () => {
       // The other way round would leave the user with no working plugin if the
