@@ -6,6 +6,7 @@ import { TranslateService } from '@ngx-translate/core'
 import { ServerUnreachableComponent } from '@/app/core/components/server-unreachable/server-unreachable.component'
 import { chooseStartupLanguage, supportedLocales } from '@/app/core/locales'
 import { SettingsService } from '@/app/core/ui/settings.service'
+import { ignoreTapsForButtonTooltips } from '@/app/core/utilities/touch-tooltips'
 
 @Component({
   selector: 'app-root',
@@ -45,6 +46,8 @@ export class AppComponent {
     this.destroyRef.onDestroy(() => {
       colorSchemeQueryList.removeEventListener('change', setLightingMode)
     })
+
+    this.destroyRef.onDestroy(ignoreTapsForButtonTooltips(document))
 
     // Every language the UI ships, taken from the locale table rather than
     // listed again here: the two used to be maintained by hand side by side, and
