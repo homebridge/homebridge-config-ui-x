@@ -38,6 +38,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(plugins): show the release notes of the skipped versions when updating (#3252)
 - fix(plugins): show the right message when the release notes cannot be loaded
 - fix(plugins): show an empty circle at each step not yet started when switching to a scoped plugin
+- fix(ui): close the hint of a button after a tap on a touch screen
 
 ### Other Changes
 
