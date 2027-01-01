@@ -89,6 +89,11 @@ const NON_GLYPH = new Set([
   'classic',
   'sharp',
   'blank',
+  // Our own: two icons (custom-icons.scss) and two animations
+  'hap',
+  'matter',
+  'spin-slow',
+  'beat-scale-lg',
 ])
 
 async function collectIconNames(dir, found) {
@@ -151,11 +156,28 @@ const before = Object.fromEntries(
   ]),
 )
 
-// Feed the same name list to every family; fontawesome-subset only emits an
-// icon into a family's font if that family actually contains it, and silently
-// skips the rest — so over-inclusion is safe and guarantees no missing glyph.
+// Ask for each icon in every free style that has it, whichever one the UI uses,
+// so no glyph can be missing. A name that Font Awesome does not know goes to
+// solid, where fontawesome-subset lists it in a warning: that icon shows nothing.
+const metadata = JSON.parse(await readFile(resolve(faWebfontsDir, '../metadata/icon-families.json'), 'utf8'))
+const stylesByName = new Map()
+for (const [name, icon] of Object.entries(metadata)) {
+  const styles = icon.familyStylesByLicense.free.map(x => x.style)
+  for (const known of [
+    name,
+    ...(icon.aliases?.names ?? []),
+  ]) {
+    stylesByName.set(known, styles)
+  }
+}
+const namesIn = style => names.filter(name => (stylesByName.get(name) ?? ['solid']).includes(style))
+
 await fontawesomeSubset(
-  { solid: names, regular: names, brands: names },
+  {
+    solid: namesIn('solid'),
+    regular: namesIn('regular'),
+    brands: namesIn('brands'),
+  },
   faWebfontsDir,
 )
 
