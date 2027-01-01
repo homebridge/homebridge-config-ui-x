@@ -42,6 +42,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(status): on synology, leave node.js updates to package center, not nodejs.org
 - fix(status): on synology, do not ask users on node.js v22 to move to v24
 - feat(plugins): add plugins page to browse and install plugins, in place of search and statistics
+- feat(plugins): a plugin that states liveConfig in its settings schema is saved without a restart prompt.
 
 ### Other Changes
 

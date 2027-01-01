@@ -53,7 +53,7 @@ export class ConfigEditorController {
   @UseGuards(AdminGuard)
   @ApiOperation({
     summary: 'Update the Homebridge `config.json` file.',
-    description: 'Pass `?include=restart-info` to receive `{ config, affectedBridges }` instead of the bare config — used by the editor to skip the follow-up `/status/homebridge/child-bridges` fetch after every save. Default response shape is unchanged.',
+    description: 'Pass `?include=restart-info` to receive `{ config, affectedBridges, liveBlocks }` instead of the bare config, which the editor uses to skip the follow-up `/status/homebridge/child-bridges` fetch after every save. `liveBlocks` lists the `accessory` and `platform` values of the blocks whose running plugins take up a saved change, which needs no restart. Default response shape is unchanged.',
   })
   @ApiBody({ description: 'Homebridge config.json', type: 'json', isArray: false })
   @ApiQuery({
@@ -89,7 +89,7 @@ export class ConfigEditorController {
   @UseGuards(AdminGuard)
   @ApiOperation({
     summary: 'Replace the config for a specific plugin.',
-    description: 'An array of all config blocks for the plugin must be provided, missing blocks will be removed. Sending an empty array will remove all plugin config. Pass `?include=restart-info` to receive `{ config, affectedBridges }` with only this plugin\'s bridges in `affectedBridges` — the plugin settings modals use this to skip the follow-up `/status/homebridge/child-bridges` fetch.',
+    description: 'An array of all config blocks for the plugin must be provided, missing blocks will be removed. Sending an empty array will remove all plugin config. Pass `?include=restart-info` to receive `{ config, affectedBridges, restartRequired }` with only this plugin\'s bridges in `affectedBridges`, which the plugin settings modals use to skip the follow-up `/status/homebridge/child-bridges` fetch. `restartRequired` is `false` when the running plugin takes up the saved change, and `true` when it needs a restart.',
   })
   @Post('/plugin/:pluginName')
   @ApiBody({ description: 'Array of plugin config blocks', type: 'json', isArray: true })

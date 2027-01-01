@@ -644,8 +644,8 @@ describe('ConfigEditorComponent', () => {
    * accessory in the house off the network for a minute.** A save that only
    * touched a plugin running on its own child bridge should restart that bridge
    * alone; anything that could affect Homebridge itself must restart the lot. The
-   * eight checks below are the whole of that decision, and each one is a case
-   * where guessing "child" would leave the change unapplied.
+   * checks below are the whole of that decision, and each one is a case where
+   * guessing "child" would leave the change unapplied.
    */
   describe('deciding what has to restart', () => {
     const bridged = (platform: string, username = '0E:11:22:33:44:55', extra: Record<string, any> = {}) => ({
@@ -661,6 +661,9 @@ describe('ConfigEditorComponent', () => {
      * @param options.saved - the config as last saved
      * @param options.edited - the config in the editor now
      * @param options.bridges - the child bridges the save response reported
+     * @param options.live - the blocks the save response listed as taken up by a running plugin
+     * @param options.live.accessory - the accessory blocks among them
+     * @param options.live.platform - the platform blocks among them
      * @param options.pending - whether homebridge is already awaiting a restart
      * @param options.queued - bridges already queued for restart
      */
@@ -668,6 +671,7 @@ describe('ConfigEditorComponent', () => {
       saved: Record<string, any>
       edited?: Record<string, any>
       bridges?: any[]
+      live?: { accessory?: string[], platform?: string[] }
       pending?: boolean
       queued?: any[]
     }): Promise<string> {
@@ -676,7 +680,7 @@ describe('ConfigEditorComponent', () => {
       page.hbPendingRestart = options.pending ?? false
       page.childBridgesToRestart = options.queued ?? []
       component.homebridgeConfig.set(JSON.stringify(options.edited ?? options.saved, null, 4))
-      return page.determineRestartType(options.bridges)
+      return page.determineRestartType(options.bridges, { accessory: [], platform: [], ...options.live })
     }
 
     it('restarts everything when homebridge is already waiting to restart', async () => {
@@ -1263,6 +1267,324 @@ describe('ConfigEditorComponent', () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
 
       expect(await restartFor({ saved, edited })).toBe('full')
+    })
+
+    /**
+     * A block whose plugin takes a change up while it runs, which the server
+     * lists on its answer to the save.
+     *
+     * ⚠️ **Only a change of the block itself is taken up.** The plugin cannot
+     * move to another bridge as it runs, and every other change in the same save
+     * still needs what it needed.
+     */
+    describe('when a running plugin takes a change up', () => {
+      const bridges = [
+        { name: 'Example Bridge', username: '0E:11:22:33:44:55' },
+        { name: 'Other Bridge', username: 'AA:BB:CC:DD:EE:FF' },
+      ]
+      const queued = [
+        { name: 'Other Bridge', username: 'AA:BB:CC:DD:EE:FF' },
+      ]
+      const other = (extra: Record<string, any> = {}) => bridged('other', 'AA:BB:CC:DD:EE:FF', extra)
+      const changed = bridged('example', '0E:11:22:33:44:55', { debug: true })
+      const saved = {
+        bridge: {},
+        platforms: [
+          bridged('example'),
+          other(),
+        ],
+      }
+
+      it('restarts nothing for its change alone, and says the config is saved', async () => {
+        const decision = await restartFor({
+          saved,
+          edited: {
+            bridge: {},
+            platforms: [
+              changed,
+              other(),
+            ],
+          },
+          bridges,
+          live: {
+            platform: ['example'],
+          },
+        })
+
+        expect(decision).toBe('none')
+        expect((component as any).childBridgesToRestart).toEqual([])
+        expect(toastr.at('success').at(-1)).toMatchObject({ message: 'config.config_saved', title: 'toast.title_success' })
+      })
+
+      it('opens no prompt for a save with no child bridge in the file', async () => {
+        // The whole way through, from the button to the toast: the list comes off
+        // the answer to the save
+        const edited = {
+          ...validConfig,
+          platforms: [
+            ...validConfig.platforms,
+            { platform: 'example', name: 'Changed' },
+          ],
+        }
+        ;(component as any).latestSavedConfig = {
+          ...validConfig,
+          platforms: [
+            ...validConfig.platforms,
+            { platform: 'example', name: 'Example' },
+          ],
+        }
+        api.respond('post', /^\/config-editor/, {
+          config: edited,
+          affectedBridges: [],
+          liveBlocks: {
+            accessory: [],
+            platform: ['example'],
+          },
+        })
+
+        await save(JSON.stringify(edited))
+
+        expect(modal.lastOpened()).toBeUndefined()
+        expect(toastr.at('success')).toHaveLength(1)
+      })
+
+      it('still prompts for a save that only puts the blocks in another order', async () => {
+        // No block changed, and there is no change for the running plugin to take
+        // up...Homebridge starts the plugins in the order the file names them
+        const blocks = [
+          bridged('example'),
+          other(),
+        ]
+        const edited = {
+          ...validConfig,
+          platforms: [
+            ...validConfig.platforms,
+            ...blocks.toReversed(),
+          ],
+        }
+        ;(component as any).latestSavedConfig = {
+          ...validConfig,
+          platforms: [
+            ...validConfig.platforms,
+            ...blocks,
+          ],
+        }
+        api.respond('post', /^\/config-editor/, {
+          config: edited,
+          affectedBridges: bridges,
+          liveBlocks: {
+            accessory: [],
+            platform: ['example'],
+          },
+        })
+
+        const saving = save(JSON.stringify(edited))
+        await settleRestore()
+
+        expect(modal.lastOpened()?.content).toBe(RestartHomebridgeComponent)
+        expect(toastr.at('success')).toEqual([])
+
+        modal.lastOpened()!.ref.close()
+        await saving
+      })
+
+      it('restarts nothing for the change of an accessory block', async () => {
+        const accessory = { accessory: 'Sensor', name: 'Sensor' }
+
+        expect(await restartFor({
+          saved: {
+            bridge: {},
+            accessories: [accessory],
+          },
+          edited: {
+            bridge: {},
+            accessories: [
+              { ...accessory, debug: true },
+            ],
+          },
+          live: {
+            accessory: ['Sensor'],
+          },
+        })).toBe('none')
+      })
+
+      it('restarts the bridge of a block that is listed as the other kind', async () => {
+        expect(await restartFor({
+          saved,
+          edited: {
+            bridge: {},
+            platforms: [
+              changed,
+              other(),
+            ],
+          },
+          bridges,
+          live: {
+            accessory: ['example'],
+          },
+        })).toBe('child')
+      })
+
+      it('restarts everything when its bridge changed', async () => {
+        expect(await restartFor({
+          saved,
+          edited: {
+            bridge: {},
+            platforms: [
+              {
+                ...changed,
+                _bridge: { ...changed._bridge, port: 52100 },
+              },
+              other(),
+            ],
+          },
+          bridges,
+          live: {
+            platform: ['example'],
+          },
+        })).toBe('full')
+      })
+
+      it('restarts a bridge that accessories share when they trade its settings', async () => {
+        // Each block keeps the username it had, and the settings in the file are
+        // the same ones, which leaves the block's own bridge to tell them apart
+        const one = {
+          accessory: 'Sensor',
+          name: 'One',
+          _bridge: { username: '0E:11:22:33:44:55', port: 52100 },
+        }
+        const two = {
+          accessory: 'Sensor',
+          name: 'Two',
+          _bridge: { username: '0E:11:22:33:44:55' },
+        }
+
+        expect(await restartFor({
+          saved: {
+            bridge: {},
+            accessories: [one, two],
+          },
+          edited: {
+            bridge: {},
+            accessories: [
+              { ...one, _bridge: two._bridge },
+              { ...two, _bridge: one._bridge },
+            ],
+          },
+          bridges,
+          live: {
+            accessory: ['Sensor'],
+          },
+        })).toBe('child')
+      })
+
+      it('restarts every bridge that such blocks trade', async () => {
+        // ⚠️ The bridges in the file are the same ones, and each block pairs with
+        // the other one by its username
+        const decision = await restartFor({
+          saved,
+          edited: {
+            bridge: {},
+            platforms: [
+              bridged('example', 'AA:BB:CC:DD:EE:FF'),
+              bridged('other', '0E:11:22:33:44:55'),
+            ],
+          },
+          bridges,
+          live: {
+            platform: ['example', 'other'],
+          },
+        })
+
+        expect(decision).toBe('child')
+        expect((component as any).childBridgesToRestart.map((b: any) => b.name)).toEqual(['Example Bridge', 'Other Bridge'])
+      })
+
+      it('restarts only the bridge of the other plugin that changed', async () => {
+        const decision = await restartFor({
+          saved,
+          edited: {
+            bridge: {},
+            platforms: [
+              changed,
+              other({ debug: true }),
+            ],
+          },
+          bridges,
+          live: {
+            platform: ['example'],
+          },
+        })
+
+        expect(decision).toBe('child')
+        expect((component as any).childBridgesToRestart.map((b: any) => b.name)).toEqual(['Other Bridge'])
+        expect(toastr.at('success')).toEqual([])
+      })
+
+      it('restarts everything when a plugin on the main bridge changed too', async () => {
+        const main = { platform: 'main', name: 'Main' }
+
+        expect(await restartFor({
+          saved: {
+            bridge: {},
+            platforms: [
+              bridged('example'),
+              main,
+            ],
+          },
+          edited: {
+            bridge: {},
+            platforms: [
+              changed,
+              { ...main, debug: true },
+            ],
+          },
+          bridges,
+          live: {
+            platform: ['example'],
+          },
+        })).toBe('full')
+      })
+
+      it('still restarts a bridge that waits from an earlier save', async () => {
+        const decision = await restartFor({
+          saved,
+          edited: {
+            bridge: {},
+            platforms: [
+              changed,
+              other(),
+            ],
+          },
+          bridges,
+          live: {
+            platform: ['example'],
+          },
+          queued: [...queued],
+        })
+
+        expect(decision).toBe('child')
+        expect((component as any).childBridgesToRestart).toEqual(queued)
+        expect(toastr.at('success')).toEqual([])
+      })
+
+      it('still restarts everything when that was put off', async () => {
+        expect(await restartFor({
+          saved,
+          edited: {
+            bridge: {},
+            platforms: [
+              changed,
+              other(),
+            ],
+          },
+          bridges,
+          live: {
+            platform: ['example'],
+          },
+          pending: true,
+        })).toBe('full')
+      })
     })
   })
 

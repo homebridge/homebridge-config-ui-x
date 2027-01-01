@@ -107,6 +107,45 @@ describe('deciding what to restart', () => {
     })
   })
 
+  describe('what a saved plugin shows', () => {
+    it('says it is saved, and asks for nothing, when the running plugin takes the change up', () => {
+      service.afterPluginSave({
+        config: [],
+        affectedBridges: [
+          bridge(),
+        ],
+        restartRequired: false,
+      })
+
+      expect(toastr.success).toHaveBeenCalledExactlyOnceWith('plugins.settings.plugin_config_saved', 'toast.title_success')
+      expect(modal.lastOpened()).toBeUndefined()
+    })
+
+    it('asks for a restart when the server says one is needed', () => {
+      service.afterPluginSave({
+        config: [],
+        affectedBridges: [
+          bridge(),
+        ],
+        restartRequired: true,
+      })
+
+      expect(modal.lastOpened()!.content).toBe(RestartChildBridgesComponent)
+      expect(modal.dataFor(RESTART_CHILD_BRIDGES_MODAL_DATA)?.bridges).toEqual([
+        { name: 'Example Bridge', username: '0E:11:22:33:44:55', matterSerialNumber: undefined },
+      ])
+      expect(toastr.success).not.toHaveBeenCalled()
+    })
+
+    it('asks for a restart when the server says nothing of one', () => {
+      // ⚠️ Only the server's word that none is needed may take the prompt away
+      service.afterPluginSave({ config: [], affectedBridges: [] })
+
+      expect(modal.lastOpened()!.content).toBe(RestartHomebridgeComponent)
+      expect(toastr.success).not.toHaveBeenCalled()
+    })
+  })
+
   describe('looking up the bridges of one plugin', () => {
     it('offers a child bridge restart for a plugin that has one', async () => {
       api.respond('get', '/status/homebridge/child-bridges', [
