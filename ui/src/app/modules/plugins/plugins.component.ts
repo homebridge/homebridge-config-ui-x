@@ -21,12 +21,15 @@ import { MenuKeysDirective } from '@/app/core/directives/menu-keys.directive'
 import { ChildBridge, Plugin, PluginSort } from '@/app/core/plugins/manage-plugins.interfaces'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
+import { ADD_PLUGINS_TEXTS } from '@/app/modules/plugins/add-plugins-texts'
 import { PluginCardComponent } from '@/app/modules/plugins/plugin-card/plugin-card.component'
 import { FILTER_OPTIONS, loadSearchView, PluginSearchView, saveSearchView, SORT_OPTIONS } from '@/app/modules/plugins/plugin-search-view'
 import { PluginSupportComponent } from '@/app/modules/plugins/plugin-support/plugin-support.component'
 
 const MAX_SEARCH_RESULTS = 30
-const STATS_ORIGIN = 'https://developers.homebridge.io'
+const ADD_PLUGINS_ORIGIN = 'https://developers.homebridge.io'
+// How long the Add Plugins page has to answer, before the search bar takes its place
+const ADD_PLUGINS_TIMEOUT = 8000
 
 @Component({
   selector: 'app-plugins',
@@ -68,12 +71,12 @@ export class PluginsComponent implements OnInit, OnDestroy {
 
   // ViewChild queries
   readonly searchInput = viewChild<ElementRef>('searchInput')
-  private readonly statsFrame = viewChild<ElementRef<HTMLIFrameElement>>('statsFrame')
+  private readonly addFrame = viewChild<ElementRef<HTMLIFrameElement>>('addFrame')
 
   // Signals
   public readonly mainError = signal(false)
   public readonly loading = signal(true)
-  public readonly tab = signal<'main' | 'stats'>('main')
+  public readonly tab = signal<'main' | 'add'>('main')
   public readonly installedPlugins = signal<Plugin[]>([])
   public readonly childBridges = signal<ChildBridge[]>([])
   public readonly showSearchBar = signal(false)
@@ -131,24 +134,28 @@ export class PluginsComponent implements OnInit, OnDestroy {
    */
   private readonly uiUpdateAvailable = signal(false)
 
+  /** The user is looking for a plugin to add: on the Add Plugins page, or with the search bar when that page is not there */
+  public readonly isAdding = computed(() => this.tab() === 'add' || this.showSearchBar())
+
   /**
-   * The analytics page without its own top bar and footer, in the lighting mode and the theme of the UI. Reading the tab
-   * gives a new address each time the tab opens, as these settings are not signals.
+   * The Add Plugins page is part of our website, so that it can improve without an update of the UI. It looks like the UI,
+   * in the same lighting mode and theme. Reading the tab gives a new address each time the page opens, as these settings
+   * are not signals.
    */
-  public readonly statsUrl = computed(() => {
-    if (this.tab() !== 'stats') {
+  public readonly addPluginsUrl = computed(() => {
+    if (this.tab() !== 'add') {
       return null
     }
     const { actualLightingMode, theme } = this.$settings
     return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `${STATS_ORIGIN}/analytics/?insideUi=true&theme=${actualLightingMode}&color=${encodeURIComponent(theme)}${this.isAdmin
-        ? '&actions=true'
-        : ''}`,
+      `${ADD_PLUGINS_ORIGIN}/analytics/?insideUi=true&theme=${actualLightingMode}&color=${encodeURIComponent(theme)}&actions=true&view=addPlugins`,
     )
   })
 
   // Other properties
   private io!: IoNamespace
+  private addPluginsTimeout?: ReturnType<typeof setTimeout>
+  private isAddPluginsReady = false
   // Dedupes concurrent loads — without this, the websocket-connected subscriber
   // and the router NavigationEnd subscriber both fire `loadInstalledPlugins()`
   // on a fresh mount, doubling the work and (worse) sometimes leaving the grid
@@ -172,8 +179,8 @@ export class PluginsComponent implements OnInit, OnDestroy {
         this.getChildBridgeMetadata()
       })
 
-    // The statistics page asks for a window of a plugin with a message
-    window.addEventListener('message', this.handleStatsMessage)
+    // The Add Plugins page asks for a window of a plugin with a message
+    window.addEventListener('message', this.handleAddPluginsMessage)
 
     this.io = this.$ws.connectToNamespace('child-bridges')
 
@@ -323,13 +330,28 @@ export class PluginsComponent implements OnInit, OnDestroy {
     }
   }
 
-  public showStats(): void {
-    if (this.tab() === 'stats') {
-      this.tab.set('main')
+  public toggleAddPlugins(): void {
+    if (this.tab() === 'add') {
+      this.closeAddPlugins()
+    } else if (this.showSearchBar()) {
+      this.showSearch()
     } else {
-      this.tab.set('stats')
-      this.showSearchBar.set(false)
+      this.isAddPluginsReady = false
+      this.tab.set('add')
+      this.addPluginsTimeout = setTimeout(() => this.searchWithoutAddPlugins(), ADD_PLUGINS_TIMEOUT)
     }
+  }
+
+  private closeAddPlugins(): void {
+    clearTimeout(this.addPluginsTimeout)
+    this.tab.set('main')
+  }
+
+  /** The browser has no internet, or something is wrong with the page. The server can often still search */
+  private searchWithoutAddPlugins(): void {
+    this.closeAddPlugins()
+    this.$toastr.info(this.$translate.instant('plugins.add.unavailable'), this.$translate.instant('plugins.add.title'))
+    this.showSearch()
   }
 
   public openSupport(): void {
@@ -340,7 +362,8 @@ export class PluginsComponent implements OnInit, OnDestroy {
   }
 
   public ngOnDestroy() {
-    window.removeEventListener('message', this.handleStatsMessage)
+    window.removeEventListener('message', this.handleAddPluginsMessage)
+    clearTimeout(this.addPluginsTimeout)
     this.io?.end?.()
   }
 
@@ -349,25 +372,64 @@ export class PluginsComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * A button next to a plugin on the statistics page. That page is on another website, so a message can only open a
-   * window here, and the user still has to choose to install something in that window.
+   * The Add Plugins page is on another website, so a message can only open a window here, and the user still has to choose
+   * to install something in that window.
    */
-  private handleStatsMessage = (event: MessageEvent): void => {
-    const source = this.statsFrame()?.nativeElement.contentWindow
-    if (!source || event.source !== source || event.origin !== STATS_ORIGIN || !this.isAdmin) {
+  private handleAddPluginsMessage = (event: MessageEvent): void => {
+    const source = this.addFrame()?.nativeElement.contentWindow
+    if (!source || event.source !== source || event.origin !== ADD_PLUGINS_ORIGIN || !this.isAdmin) {
       return
     }
     const { type, action, name, movedTo } = event.data ?? {}
+    if (type === 'homebridge-plugins-ready') {
+      clearTimeout(this.addPluginsTimeout)
+      this.isAddPluginsReady = true
+      // The browser only lets the page put the cursor in its search field when its frame has the focus
+      this.addFrame()?.nativeElement.focus({ preventScroll: true })
+      void this.tellAddPlugins()
+      return
+    }
+    if (type === 'homebridge-plugins-failed') {
+      this.searchWithoutAddPlugins()
+      return
+    }
     if (type !== 'homebridge-plugin' || !['info', 'install'].includes(action) || typeof name !== 'string') {
       return
     }
     // One at a time: a second click would put a second window on top of the first
     if (!this.loading() && !this.$modal.hasOpenModals()) {
-      void this.openFromStats(action, name, movedTo)
+      void this.openFromAddPlugins(action, name, movedTo)
     }
   }
 
-  private async openFromStats(action: 'info' | 'install', name: string, movedTo: unknown): Promise<void> {
+  /**
+   * The page has no texts of its own in the language of the user, and does not know what is installed. This only goes to
+   * our own website, and the page keeps it in the browser.
+   */
+  private async tellAddPlugins(): Promise<void> {
+    const installed = await this.$pluginsCache.get()
+    const source = this.addFrame()?.nativeElement.contentWindow
+    if (!source || !this.isAddPluginsReady) {
+      return
+    }
+    const hideUpdatesFor = this.$settings.env.plugins?.hideUpdatesFor ?? []
+    source.postMessage({
+      type: 'homebridge-ui',
+      language: this.$translate.currentLang() ?? undefined,
+      // The page fills in the values, such as {{ count }}
+      texts: Object.fromEntries(Object.entries(ADD_PLUGINS_TEXTS).map(([key, textKey]) => [
+        key,
+        this.$translate.instant(textKey, { count: '{{ count }}', name: '{{ name }}' }),
+      ])),
+      installed: installed.map(({ name, installedVersion, updateAvailable }) => ({
+        name,
+        version: installedVersion,
+        update: !!updateAvailable && !hideUpdatesFor.includes(name),
+      })),
+    }, ADD_PLUGINS_ORIGIN)
+  }
+
+  private async openFromAddPlugins(action: 'info' | 'install', name: string, movedTo: unknown): Promise<void> {
     this.loading.set(true)
     try {
       // With the old version of a plugin installed, the new one in our scope would clash with it, so show the old one
@@ -404,8 +466,13 @@ export class PluginsComponent implements OnInit, OnDestroy {
     // Load list of installed plugins
     await this.loadInstalledPlugins()
 
-    if (!this.installedPlugins().length) {
-      this.showSearch()
+    // This also runs after the connection was lost, so leave a page that is open alone
+    if (!this.installedPlugins().length && !this.isAdding()) {
+      if (this.isAdmin) {
+        this.toggleAddPlugins()
+      } else {
+        this.showSearch()
+      }
     }
 
     // Get any query parameters
@@ -473,6 +540,10 @@ export class PluginsComponent implements OnInit, OnDestroy {
 
       const sortedList = this.sortPlugins(plugins)
       this.installedPlugins.set(sortedList)
+      // After an install, the page shows the plugin as installed
+      if (this.tab() === 'add') {
+        void this.tellAddPlugins()
+      }
       return sortedList
     } catch (error) {
       console.error(error)

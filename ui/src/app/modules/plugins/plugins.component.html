@@ -4,7 +4,9 @@
 
 <div class="row mb-3">
   <div class="col text-truncate">
-    <h3 class="primary-text m-0 text-truncate">{{ 'menu.label_plugins' | translate }}</h3>
+    <h3 class="primary-text m-0 text-truncate">
+      {{ (isAdding() ? 'plugins.add.title' : 'menu.label_plugins') | translate }}
+    </h3>
   </div>
   <div class="col-auto text-end text-nowrap page-header-buttons">
     @if (isAdmin) {
@@ -119,42 +121,24 @@
           </div>
         </div>
       }
-      <div class="btn-group me-2 view-toggles" role="group">
-        <button
-          #searchTip="ngbTooltip"
-          type="button"
-          class="btn btn-elegant my-0 plugins-search-button"
-          container="body"
-          placement="bottom"
-          triggers="hover"
-          [attr.aria-controls]="showSearchBar() && tab() === 'main' ? 'plugin-search-region' : null"
-          [class.active]="showSearchBar()"
-          [openDelay]="150"
-          [ngbTooltip]="'form.search' | translate"
-          [attr.aria-label]="'form.search' | translate"
-          [attr.aria-expanded]="showSearchBar()"
-          (click)="searchTip.close(); showSearch()"
-        >
-          <i aria-hidden="true" [class]="`fas fa-search${showSearchBar() ? ' primary-text' : ''}`"></i>
-        </button>
-        <button
-          #statsTip="ngbTooltip"
-          type="button"
-          class="btn btn-elegant my-0 plugins-stats-button"
-          container="body"
-          placement="bottom"
-          triggers="hover"
-          [attr.aria-controls]="tab() === 'stats' ? 'stats-iframe' : null"
-          [class.active]="tab() === 'stats'"
-          [openDelay]="150"
-          [ngbTooltip]="'plugins.browse' | translate"
-          [attr.aria-label]="'plugins.browse' | translate"
-          [attr.aria-expanded]="tab() === 'stats'"
-          (click)="statsTip.close(); showStats()"
-        >
-          <i aria-hidden="true" [class]="`fas fa-compass${tab() === 'stats' ? ' primary-text' : ''}`"></i>
-        </button>
-      </div>
+      <!-- Also switches off the search bar, which only shows when the Add Plugins page is not there -->
+      <button
+        #addTip="ngbTooltip"
+        type="button"
+        class="btn btn-elegant my-0 me-2 plugins-add-button"
+        container="body"
+        placement="bottom"
+        triggers="hover"
+        [attr.aria-controls]="tab() === 'add' ? 'add-plugins-frame' : showSearchBar() ? 'plugin-search-region' : null"
+        [class.active]="isAdding()"
+        [openDelay]="150"
+        [ngbTooltip]="'plugins.add.title' | translate"
+        [attr.aria-label]="'plugins.add.title' | translate"
+        [attr.aria-expanded]="isAdding()"
+        (click)="addTip.close(); toggleAddPlugins()"
+      >
+        <i aria-hidden="true" [class]="`fas ${isAdding() ? 'fa-xmark primary-text' : 'fa-plus'}`"></i>
+      </button>
     }
     <button
       type="button"
@@ -214,11 +198,19 @@
             [class.fa-magnifying-glass]="!showExitButton()"
             [class.fa-exclamation-circle]="showExitButton()"
           ></i>
-          <p>
-            {{
-              (showExitButton() ? 'plugins.placeholder_search_none' : 'plugins.placeholder_search_first') | translate
-            }}
-          </p>
+          @if (showSearchBar() || showExitButton()) {
+            <p>
+              {{
+                (showExitButton() ? 'plugins.placeholder_search_none' : 'plugins.placeholder_search_first') | translate
+              }}
+            </p>
+          } @else if (isAdmin) {
+            <p>
+              <button type="button" class="btn btn-elegant plugins-add-first" (click)="toggleAddPlugins()">
+                {{ 'plugins.add.title' | translate }}
+              </button>
+            </p>
+          }
         </div>
       } @else if (installedPlugins().length && !shownPlugins().length) {
         <!-- There are results, but the filter hides all of them -->
@@ -236,14 +228,15 @@
       }
     </div>
   }
-} @else if (tab() === 'stats') {
+} @else if (tab() === 'add') {
   <iframe
-    #statsFrame
-    class="hb-stats"
-    id="stats-iframe"
+    #addFrame
+    class="add-plugins-frame"
+    id="add-plugins-frame"
     sandbox="allow-scripts allow-same-origin allow-popups"
     referrerpolicy="no-referrer"
-    [src]="statsUrl()"
+    [title]="'plugins.add.title' | translate"
+    [src]="addPluginsUrl()"
   >
   </iframe>
 }

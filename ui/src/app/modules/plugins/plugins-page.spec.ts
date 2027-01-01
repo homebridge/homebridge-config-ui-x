@@ -16,6 +16,7 @@ import { RestartHomebridgeComponent } from '@/app/core/components/restart-homebr
 import { SpinnerComponent } from '@/app/core/components/spinner/spinner.component'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
 import { UpdateAllModalComponent } from '@/app/core/update-all/update-all-modal.component'
+import { ADD_PLUGINS_TEXTS } from '@/app/modules/plugins/add-plugins-texts'
 import { PluginCardComponent } from '@/app/modules/plugins/plugin-card/plugin-card.component'
 import { PluginSupportComponent } from '@/app/modules/plugins/plugin-support/plugin-support.component'
 import { PluginsComponent } from '@/app/modules/plugins/plugins.component'
@@ -1276,68 +1277,64 @@ describe('the plugins page', () => {
       expect(page.showSearchBar()).toBe(true)
     })
 
-    it('points the search and stats buttons at their panels only while they show', () => {
-      // Pointing at a bar that is not on the page would confuse a screen reader
+    it('points the button at what it opened, and only while that shows', () => {
+      // Pointing at something that is not on the page would confuse a screen reader
       const page = create({
         installed: [
           plugin('homebridge-example'),
         ],
       })
-      const searchButton = () => fixture.nativeElement.querySelector('.plugins-search-button') as HTMLButtonElement
-      const statsButton = () => fixture.nativeElement.querySelector('.plugins-stats-button') as HTMLButtonElement
-      expect(searchButton().hasAttribute('aria-controls')).toBe(false)
-      expect(statsButton().hasAttribute('aria-controls')).toBe(false)
+      const controls = () => fixture.nativeElement.querySelector('.plugins-add-button').getAttribute('aria-controls')
+      expect(controls()).toBeNull()
+
+      page.toggleAddPlugins()
+      fixture.detectChanges()
+      expect(controls()).toBe('add-plugins-frame')
+      expect(fixture.nativeElement.querySelector('#add-plugins-frame')).not.toBeNull()
 
       page.showSearch()
       fixture.detectChanges()
-      expect(searchButton().getAttribute('aria-controls')).toBe('plugin-search-region')
+      expect(controls()).toBe('plugin-search-region')
       expect(fixture.nativeElement.querySelector('#plugin-search-region')).not.toBeNull()
-
-      page.tab.set('stats')
-      fixture.detectChanges()
-      expect(searchButton().hasAttribute('aria-controls')).toBe(false)
-      expect(statsButton().getAttribute('aria-controls')).toBe('stats-iframe')
     })
 
-    it('shows the stats button on every screen size', () => {
+    it('shows the button on every screen size', () => {
       create({
         installed: [
           plugin('homebridge-example'),
         ],
       })
-      const { className } = fixture.nativeElement.querySelector('.plugins-stats-button') as HTMLButtonElement
+      const { className } = fixture.nativeElement.querySelector('.plugins-add-button') as HTMLButtonElement
       // Bootstrap hides an element with this class, such as \`d-none d-md-inline-block\` on a phone
       expect(className.split(' ')).not.toContain('d-none')
     })
 
-    it('closes the search and stats tooltips when clicked, so they do not cover what opens under them', () => {
+    it('closes the tooltip of the button when clicked, so it does not cover what opens under it', () => {
       create({
         installed: [
           plugin('homebridge-example'),
         ],
       })
-      for (const selector of ['.plugins-search-button', '.plugins-stats-button']) {
-        const button = fixture.debugElement.query(By.css(selector))
-        const tip = button.injector.get(NgbTooltip)
-        // Shown by the hover just before the click. No fade, so it closes at once
-        tip.animation = false
-        tip.open()
-        expect(tip.isOpen()).toBe(true)
+      const button = fixture.debugElement.query(By.css('.plugins-add-button'))
+      const tip = button.injector.get(NgbTooltip)
+      // Shown by the hover just before the click. No fade, so it closes at once
+      tip.animation = false
+      tip.open()
+      expect(tip.isOpen()).toBe(true)
 
-        ;(button.nativeElement as HTMLButtonElement).click()
-        fixture.detectChanges()
+      ;(button.nativeElement as HTMLButtonElement).click()
+      fixture.detectChanges()
 
-        expect(tip.isOpen()).toBe(false)
-      }
+      expect(tip.isOpen()).toBe(false)
     })
 
-    it('leaves the stats tab when it opens', () => {
+    it('leaves the add plugins page when it opens', () => {
       const page = create({
         installed: [
           plugin('homebridge-example'),
         ],
       })
-      page.tab.set('stats')
+      page.tab.set('add')
 
       page.showSearch()
 
@@ -1594,15 +1591,50 @@ describe('the plugins page', () => {
       expect(vi.mocked(TestBed.inject(Router).navigate)).not.toHaveBeenCalled()
     })
 
-    it('opens the search bar when nothing is installed', async () => {
+    it('opens the add plugins page when nothing is installed', async () => {
       // A brand new install: an empty grid with no way forward would be a dead end
       const page = create({ installed: [] })
       await settle()
 
+      expect(page.tab()).toBe('add')
+    })
+
+    it('has a button in the empty list after that page is closed, not a text about a search bar that is not there', async () => {
+      const page = create({ installed: [] })
+      await settle()
+      page.toggleAddPlugins()
+      fixture.detectChanges()
+      const list = fixture.nativeElement as HTMLElement
+      expect(list.textContent).not.toContain('plugins.placeholder_search_first')
+
+      list.querySelector<HTMLButtonElement>('.plugins-add-first')!.click()
+      expect(page.tab()).toBe('add')
+
+      page.showSearch()
+      fixture.detectChanges()
+      expect(list.textContent).toContain('plugins.placeholder_search_first')
+      expect(list.querySelector('.plugins-add-first')).toBeNull()
+    })
+
+    it('leaves that page open when the connection comes back', async () => {
+      const page = create({ installed: [] })
+      await settle()
+
+      io.connected!.next()
+      await settle()
+
+      expect(page.tab()).toBe('add')
+    })
+
+    it('opens the search bar for a user that is not an admin, who cannot add a plugin', async () => {
+      const page = create({ installed: [], admin: false })
+      await settle()
+
+      expect(page.tab()).toBe('main')
       expect(page.showSearchBar()).toBe(true)
     })
 
-    it('leaves the search bar closed when there is something to show', async () => {
+    it('opens neither when there is something to show', async () => {
       const page = create({
         installed: [
           plugin('homebridge-example'),
@@ -1610,7 +1642,7 @@ describe('the plugins page', () => {
       })
       await settle()
 
-      expect(page.showSearchBar()).toBe(false)
+      expect(page.isAdding()).toBe(false)
     })
   })
 
@@ -1632,63 +1664,37 @@ describe('the plugins page', () => {
       fixture.detectChanges()
     }
 
-    it('shows search as switched on while the search bar is open', () => {
+    it('has one button to add plugins, which is switched on while the page or the search bar is open', () => {
       // The same on look as Manage Layout on the status page
       const page = create({
         installed: [
           plugin('homebridge-example'),
         ],
       })
-      page.showSearchBar.set(false)
+      const button = () => headerButton('plugins.add.title')
+      const title = () => fixture.nativeElement.querySelector('h3').textContent.trim()
+      expect(button().classList).not.toContain('active')
+      expect(button().querySelector('i')!.classList).toContain('fa-plus')
+      expect(title()).toBe('menu.label_plugins')
+      expect(headerButton('form.search')).toBeUndefined()
+
+      for (const open of [
+        () => page.toggleAddPlugins(),
+        () => page.showSearch(),
+      ]) {
+        open()
+        render()
+        expect(button().classList).toContain('active')
+        expect(button().getAttribute('aria-expanded')).toBe('true')
+        expect(button().querySelector('i')!.classList).toContain('fa-xmark')
+        expect(title()).toBe('plugins.add.title')
+      }
+
+      // Also closes the search bar
+      button().click()
       render()
-      expect(headerButton('form.search').classList).not.toContain('active')
-
-      page.showSearchBar.set(true)
-      render()
-      expect(headerButton('form.search').classList).toContain('active')
-      expect(headerButton('form.search').getAttribute('aria-expanded')).toBe('true')
-    })
-
-    it('shows browse plugins as switched on while it is open', () => {
-      const page = create({
-        installed: [
-          plugin('homebridge-example'),
-        ],
-      })
-      expect(headerButton('plugins.browse').classList).not.toContain('active')
-
-      page.showStats()
-      render()
-      expect(headerButton('plugins.browse').classList).toContain('active')
-      expect(headerButton('plugins.browse').getAttribute('aria-expanded')).toBe('true')
-    })
-
-    it('draws browse plugins as a compass, not the sliders used for manage layout', () => {
-      create({
-        installed: [
-          plugin('homebridge-example'),
-        ],
-      })
-
-      const icon = headerButton('plugins.browse').querySelector('i')!
-      expect(icon.classList).toContain('fa-compass')
-      expect(icon.classList).not.toContain('fa-sliders')
-    })
-
-    it('joins search and browse plugins, and keeps help on its own', () => {
-      // Both change what the page shows, so they sit together as one group
-      create({
-        installed: [
-          plugin('homebridge-example'),
-        ],
-      })
-
-      const group = headerButton('form.search').closest('.btn-group')
-      expect(group).not.toBeNull()
-      expect(group!.getAttribute('role')).toBe('group')
-      expect(headerButton('plugins.browse').closest('.btn-group')).toBe(group)
-      expect(group!.querySelectorAll('button').length).toBe(2)
-      expect(headerButton('support.title').closest('.btn-group')).toBeNull()
+      expect(page.isAdding()).toBe(false)
+      expect(button().classList).not.toContain('active')
     })
 
     it('keeps the header buttons on one line, letting the title shrink instead', () => {
@@ -1703,91 +1709,88 @@ describe('the plugins page', () => {
     })
   })
 
-  describe('the stats tab', () => {
-    it('keeps the background of the page, also in light mode', () => {
+  describe('the add plugins page', () => {
+    it('is the page of our website, in the lighting mode and the theme of the UI', () => {
       const page = create({
         installed: [
           plugin('homebridge-example'),
         ],
       })
-      settings.actualLightingMode = 'light'
-
-      page.showStats()
-
-      expect(page.tab()).toBe('stats')
-      expect(document.body.classList.contains('bg-black')).toBe(false)
-    })
-
-    it('asks for the small version of the analytics page, in the lighting mode and the theme of the UI', () => {
-      const page = create({
-        installed: [
-          plugin('homebridge-example'),
-        ],
-      })
-      const address = () => fixture.nativeElement.querySelector('#stats-iframe').getAttribute('src')
+      const address = () => fixture.nativeElement.querySelector('#add-plugins-frame').getAttribute('src')
 
       for (const mode of ['dark', 'light'] as const) {
         settings.actualLightingMode = mode
         settings.theme = 'blue-grey'
-        page.tab.set('stats')
+        page.toggleAddPlugins()
         fixture.detectChanges()
-        expect(address()).toBe(`https://developers.homebridge.io/analytics/?insideUi=true&theme=${mode}&color=blue-grey&actions=true`)
+        expect(address()).toBe(`https://developers.homebridge.io/analytics/?insideUi=true&theme=${mode}&color=blue-grey&actions=true&view=addPlugins`)
 
-        page.tab.set('main')
+        page.toggleAddPlugins()
         fixture.detectChanges()
       }
     })
 
-    it('closes the search bar when it opens', () => {
+    it('goes back to the plugins when its button is used again', () => {
+      vi.useFakeTimers()
       const page = create({
         installed: [
           plugin('homebridge-example'),
         ],
       })
-      page.showSearchBar.set(true)
+      page.toggleAddPlugins()
 
-      page.showStats()
+      page.toggleAddPlugins()
 
+      expect(page.tab()).toBe('main')
+      // Nor does the search bar open later
+      vi.advanceTimersByTime(60000)
       expect(page.showSearchBar()).toBe(false)
     })
 
-    it('goes back to the plugins when its button is used again', () => {
+    it('opens the search bar when the page does not answer', () => {
+      vi.useFakeTimers()
       const page = create({
         installed: [
           plugin('homebridge-example'),
         ],
       })
-      page.showStats()
+      page.toggleAddPlugins()
 
-      page.showStats()
+      vi.advanceTimersByTime(7999)
+      expect(page.tab()).toBe('add')
 
+      vi.advanceTimersByTime(1)
       expect(page.tab()).toBe('main')
+      expect(page.showSearchBar()).toBe(true)
+      expect(toastr.info).toHaveBeenCalledExactlyOnceWith('plugins.add.unavailable', 'plugins.add.title')
     })
   })
 
   /**
-   * The buttons next to each plugin on the statistics page.
+   * The Add Plugins page asks for a window of a plugin, and tells how it is doing.
    *
    * ⚠️ **that page is another website.** Only messages from its own iframe and address count, they only open a window,
    * and a plugin that the UI hides in a search must stay hidden here too.
    */
-  describe('a message from the statistics page', () => {
+  describe('a message from the add plugins page', () => {
     const origin = 'https://developers.homebridge.io'
     const name = 'homebridge-example'
 
-    /** Show the statistics to an admin, with this plugin as the only search result */
-    async function openStats(results: Plugin[], options: Parameters<typeof create>[0] = {}) {
+    /** Open the page for an admin, with this plugin as the only search result */
+    async function openAddPlugins(results: Plugin[], options: Parameters<typeof create>[0] = {}) {
       const page = create(options)
       await vi.waitFor(() => expect(page.loading()).toBe(false))
       api.get.mockResolvedValue(results)
-      page.showStats()
+      if (page.tab() !== 'add') {
+        page.toggleAddPlugins()
+      }
       fixture.detectChanges()
       return page
     }
 
     /** Send it as the iframe does, and wait until the page is done with it */
     async function send(data: unknown, overrides: { origin?: string, source?: Window } = {}) {
-      const source = fixture.nativeElement.querySelector('#stats-iframe').contentWindow
+      const source = fixture.nativeElement.querySelector('#add-plugins-frame').contentWindow
       window.dispatchEvent(new MessageEvent('message', { data, origin, source, ...overrides }))
       await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false))
     }
@@ -1799,7 +1802,7 @@ describe('the plugins page', () => {
 
     it('opens the information or the version window of the plugin', async () => {
       const result = plugin(name, { installedVersion: undefined })
-      await openStats([
+      await openAddPlugins([
         plugin('homebridge-example-two'),
         result,
       ])
@@ -1815,7 +1818,7 @@ describe('the plugins page', () => {
 
     it('takes the new plugin when the search gives that one for a plugin that moved', async () => {
       const moved = plugin('@homebridge-plugins/homebridge-example', { installedVersion: undefined })
-      await openStats([moved])
+      await openAddPlugins([moved])
 
       await send({
         type: 'homebridge-plugin',
@@ -1832,7 +1835,7 @@ describe('the plugins page', () => {
       const old = plugin(name, {
         newHbScope: { from: name, switch: '1.0.0', to },
       })
-      await openStats([
+      await openAddPlugins([
         plugin(to),
       ], {
         installed: [old],
@@ -1844,7 +1847,7 @@ describe('the plugins page', () => {
     })
 
     it('opens nothing for a plugin that the search leaves out', async () => {
-      await openStats([
+      await openAddPlugins([
         plugin('homebridge-example-two'),
       ])
 
@@ -1855,7 +1858,7 @@ describe('the plugins page', () => {
     })
 
     it('ignores another website, another window and another message', async () => {
-      await openStats([
+      await openAddPlugins([
         plugin(name),
       ])
       api.get.mockClear()
@@ -1873,7 +1876,7 @@ describe('the plugins page', () => {
     })
 
     it('opens one window at a time', async () => {
-      await openStats([
+      await openAddPlugins([
         plugin(name),
       ])
       modal.hasOpenModals.mockReturnValue(true)
@@ -1883,22 +1886,118 @@ describe('the plugins page', () => {
       expect(managePlugins.installAlternateVersion).not.toHaveBeenCalled()
     })
 
-    it('does nothing for a user that is not an admin, who also gets no buttons', async () => {
-      await openStats([
+    it('does nothing for a user that is not an admin', async () => {
+      await openAddPlugins([
         plugin(name),
-      ], { admin: false })
+      ], {
+        admin: false,
+        installed: [
+          plugin('homebridge-other'),
+        ],
+      })
+      api.get.mockClear()
 
-      expect(fixture.nativeElement.querySelector('#stats-iframe').getAttribute('src')).not.toContain('actions')
       await send({ type: 'homebridge-plugin', action: 'install', name })
 
+      expect(api.get).not.toHaveBeenCalled()
       expectNothingOpened()
     })
 
+    /** What the UI told the page, each with the address that may read it */
+    function watchAnswers() {
+      const source = fixture.nativeElement.querySelector('#add-plugins-frame').contentWindow as Window
+      return vi.spyOn(source, 'postMessage').mockImplementation(() => {})
+    }
+
+    it('gives the page the texts and the installed plugins, and only to our website', async () => {
+      await openAddPlugins([], {
+        installed: [
+          plugin(name),
+        ],
+        env: {
+          plugins: {
+            hideUpdatesFor: ['homebridge-three'],
+          },
+        },
+      })
+      const answers = watchAnswers()
+      // The saved list became too old, so this is a new one from the server, without the changes that the page makes to it
+      pluginsCache.setValue([
+        plugin('homebridge-one', { updateAvailable: true }),
+        plugin('homebridge-two', { installedVersion: '2.0.0' }),
+        plugin('homebridge-three', { updateAvailable: true }),
+      ])
+
+      await send({ type: 'homebridge-plugins-ready' })
+      await vi.waitFor(() => expect(answers).toHaveBeenCalledOnce())
+
+      const [message, target] = answers.mock.calls[0] as unknown as [any, string]
+      expect(target).toBe(origin)
+      expect(message.type).toBe('homebridge-ui')
+      expect(message.installed).toEqual([
+        { name: 'homebridge-one', version: '1.0.0', update: true },
+        { name: 'homebridge-two', version: '2.0.0', update: false },
+        { name: 'homebridge-three', version: '1.0.0', update: false },
+      ])
+      expect(message.texts.title).toBe('plugins.add.title')
+      expect(Object.keys(message.texts)).toEqual(Object.keys(ADD_PLUGINS_TEXTS))
+    })
+
+    it('tells the page again when the list of installed plugins changed', async () => {
+      const page = await openAddPlugins([], {
+        installed: [
+          plugin(name),
+        ],
+      })
+      const answers = watchAnswers()
+      managePlugins.onPluginListRefresh.next()
+      await vi.waitFor(() => expect(page.loading()).toBe(false))
+      await settle()
+      // The page is not there yet, so it would miss the message
+      expect(answers).not.toHaveBeenCalled()
+
+      await send({ type: 'homebridge-plugins-ready' })
+      await vi.waitFor(() => expect(answers).toHaveBeenCalledTimes(1))
+      managePlugins.onPluginListRefresh.next()
+      await vi.waitFor(() => expect(answers).toHaveBeenCalledTimes(2))
+    })
+
+    it('keeps the page once it has answered', async () => {
+      const page = await openAddPlugins([])
+      page.toggleAddPlugins()
+      fixture.detectChanges()
+      vi.useFakeTimers()
+      page.toggleAddPlugins()
+      fixture.detectChanges()
+      const source = fixture.nativeElement.querySelector('#add-plugins-frame').contentWindow
+
+      window.dispatchEvent(new MessageEvent('message', {
+        data: { type: 'homebridge-plugins-ready' },
+        origin,
+        source,
+      }))
+      vi.advanceTimersByTime(60000)
+
+      expect(page.tab()).toBe('add')
+      expect(toastr.info).not.toHaveBeenCalled()
+    })
+
+    it('opens the search bar at once when the page says that it has no list', async () => {
+      const page = await openAddPlugins([])
+
+      await send({ type: 'homebridge-plugins-failed' }, { origin: 'https://example.com' })
+      expect(page.tab()).toBe('add')
+
+      await send({ type: 'homebridge-plugins-failed' })
+      expect(page.tab()).toBe('main')
+      expect(page.showSearchBar()).toBe(true)
+    })
+
     it('stops listening when the page is left', async () => {
-      await openStats([
+      await openAddPlugins([
         plugin(name),
       ])
-      const source = fixture.nativeElement.querySelector('#stats-iframe').contentWindow
+      const source = fixture.nativeElement.querySelector('#add-plugins-frame').contentWindow
       api.get.mockClear()
       fixture.destroy()
 
