@@ -1260,6 +1260,7 @@
   "status.widget.info.node_unsupp_message": "U gebruikt een versie van Node.js die niet officieel ondersteund wordt door Homebridge. Installatie van een ondersteunde versie wordt geadviseerd.",
   "status.widget.info.node_update_message": "Homebridge vereist dat Node.js is geïnstalleerd op uw systeem. Met enige regelmaat moet u de Node.js runtime bijwerken om nieuwe functionaliteit te ondersteunen. Homebridge (en gecertificeerde plugins) ondersteunen alle huidige Active en Maintenance LTS releases van Node.js.",
   "status.widget.info.node_update_message_2": "Voor Docker/Synology gebruikers wordt de Node.js versie beheerd door de Docker image of Synology package. U kunt Node.js update informatie verbergen met de widget instellingen.",
+  "status.widget.info.node_update_message_synology": "Op Synology komt Node.js uit het eigen Node.js-pakket van Synology. Updates worden hier niet getoond, omdat Synology de nieuwste versie mogelijk nog niet heeft. Kijk in plaats daarvan in Package Center.",
   "status.widget.info.nodejs_path": "Node.js Pad",
   "status.widget.info.os": "OS",
   "status.widget.info.plugin_path": "Plugin Pad",

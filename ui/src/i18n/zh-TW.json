@@ -1260,6 +1260,7 @@
   "status.widget.info.node_unsupp_message": "您執行的 Node.js 版本未受 Homebridge 官方支援，建議改用受支援的版本。",
   "status.widget.info.node_update_message": "Homebridge 必須在系統中安裝 Node.js 才能執行。您需要不時更新 Node.js 執行階段，才能使用新功能。Homebridge 與已認證的外掛程式支援目前所有作用中及維護中的 Node.js LTS 版本。",
   "status.widget.info.node_update_message_2": "Docker/Synology 使用者的 Node.js 版本由 Docker 映像檔或 Synology 套件管理。您可以在小工具設定中隱藏 Node.js 更新資訊。",
+  "status.widget.info.node_update_message_synology": "在 Synology 上，Node.js 來自 Synology 自己的 Node.js 套件。此處不會顯示更新，因為 Synology 可能還沒有最新版本。請改為在套件中心查看。",
   "status.widget.info.nodejs_path": "Node.js 路徑",
   "status.widget.info.os": "作業系統",
   "status.widget.info.plugin_path": "外掛程式路徑",

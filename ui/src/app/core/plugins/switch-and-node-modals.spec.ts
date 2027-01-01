@@ -1,7 +1,7 @@
 import type { FakeApi, FakeCache, FakeIoNamespace, FakeSettings, FakeToastr, FakeWs } from '@/testing'
 
 import { NO_ERRORS_SCHEMA } from '@angular/core'
-import { TestBed } from '@angular/core/testing'
+import { ComponentFixture, TestBed } from '@angular/core/testing'
 import { provideRouter, Router } from '@angular/router'
 import { TranslatePipe } from '@ngx-translate/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -256,6 +256,7 @@ describe('the switch-to-scoped and node version modals', () => {
   describe('the node version modal', () => {
     let plugins: FakeCache<any[]>
     let statusIo: FakeIoNamespace
+    let fixture: ComponentFixture<unknown>
 
     /**
      * Open the modal.
@@ -263,6 +264,8 @@ describe('the switch-to-scoped and node version modals', () => {
      * @param options.installed - the installed plugin list
      * @param options.nodeVersion - the version of node currently running
      * @param options.latestVersion - the version of node it could move to
+     * @param options.synology - whether this is the Synology package
+     * @param options.docker - whether this is the Docker image
      * @param options.policy - the saved node update policy
      * @param options.onUpdate - the callback the widget passes in
      * @param options.arrange - runs on the fresh fakes before the modal is built
@@ -271,6 +274,8 @@ describe('the switch-to-scoped and node version modals', () => {
       installed?: any[]
       nodeVersion?: string
       latestVersion?: string
+      synology?: boolean
+      docker?: boolean
       policy?: 'all' | 'major' | 'none'
       onUpdate?: () => Promise<void>
       arrange?: () => void
@@ -305,8 +310,8 @@ describe('the switch-to-scoped and node version modals', () => {
               nodeVersion: options.nodeVersion ?? 'v22.11.0',
               latestVersion: options.latestVersion ?? '24.0.0',
               showNodeUnsupportedWarning: false,
-              homebridgeRunningInSynologyPackage: false,
-              homebridgeRunningInDocker: false,
+              homebridgeRunningInSynologyPackage: options.synology ?? false,
+              homebridgeRunningInDocker: options.docker ?? false,
               homebridgePkg: {
                 engines: { node: '^20 || ^22 || ^24' },
               },
@@ -328,10 +333,11 @@ describe('the switch-to-scoped and node version modals', () => {
 
       options.arrange?.()
 
-      const fixture = TestBed.createComponent(NodeVersionModalComponent)
-      fixture.detectChanges()
+      const created = TestBed.createComponent(NodeVersionModalComponent)
+      fixture = created
+      created.detectChanges()
       await settle()
-      return fixture.componentInstance
+      return created.componentInstance
     }
 
     function plugin(name: string, node?: string) {
@@ -448,6 +454,30 @@ describe('the switch-to-scoped and node version modals', () => {
       const modal = await open({ nodeVersion: 'v24.0.0-rc.1' })
 
       expect(modal.hasNode24OrAbove).toBe(false)
+    })
+
+    describe('in the synology package', () => {
+      const shown = () => {
+        fixture.detectChanges()
+        return fixture.nativeElement as HTMLElement
+      }
+
+      it('points to package center, with no choice of update notifications', async () => {
+        // No update is shown there: Synology has other versions than nodejs.org
+        await open({ synology: true })
+
+        expect(shown().textContent).toContain('status.widget.info.node_update_message_synology')
+        expect(shown().textContent).not.toContain('status.widget.info.node_update_message_2')
+        expect(shown().querySelector('[role="radiogroup"]')).toBeNull()
+      })
+
+      it('keeps the message and the choice for docker', async () => {
+        await open({ docker: true })
+
+        expect(shown().textContent).toContain('status.widget.info.node_update_message_2')
+        expect(shown().textContent).not.toContain('status.widget.info.node_update_message_synology')
+        expect(shown().querySelector('[role="radiogroup"]')).not.toBeNull()
+      })
     })
 
     it('starts on the saved update policy', async () => {

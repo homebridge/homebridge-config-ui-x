@@ -1260,6 +1260,7 @@
   "status.widget.info.node_unsupp_message": "A Node.js olyan verzióját futtatja, amelyet a Homebridge hivatalosan nem támogat. Érdemes támogatott verzióra váltania.",
   "status.widget.info.node_update_message": "A Homebridge futtatásához a rendszeren telepített Node.js szükséges. Időnként frissítenie kell a Node.js futtatókörnyezetet az új funkciók támogatásához. A Homebridge (és az tanúsított pluginek) a Node.js összes aktuális Active és Maintenance LTS kiadását támogatják.",
   "status.widget.info.node_update_message_2": "Docker/Synology használata esetén a Node.js verzióját a Docker image vagy a Synology csomag kezeli. A Node.js frissítési információi a widget beállításaiban elrejthetők.",
+  "status.widget.info.node_update_message_synology": "Synology rendszeren a Node.js a Synology saját Node.js csomagjából származik. A frissítések itt nem jelennek meg, mert lehet, hogy a Synology még nem kínálja a legújabb verziót. Ellenőrizze inkább a Package Centerben.",
   "status.widget.info.nodejs_path": "Node.js útvonala",
   "status.widget.info.os": "OS",
   "status.widget.info.plugin_path": "Pluginek útvonala",

@@ -727,6 +727,13 @@ export class StatusService {
         }
       }
 
+      // Synology makes its own builds, later than nodejs.org and without v24, so an update here may not exist there.
+      // Package Center shows the updates that do
+      if (this.configService.runningInSynologyPackage) {
+        updateAvailable = false
+        latestVersion = process.version
+      }
+
       // Also return the npm version here
       let npmVersion = null
       try {

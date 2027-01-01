@@ -1260,6 +1260,7 @@
   "status.widget.info.node_unsupp_message": "Du kjører en versjon av Node.js som Homebridge ikke offisielt støtter. Du bør vurdere å bytte til en versjon som støttes.",
   "status.widget.info.node_update_message": "Homebridge trenger Node.js installert på systemet for å kjøre. Fra tid til annen må du oppdatere Node.js-kjøretiden for å få støtte for nye funksjoner. Homebridge (og sertifiserte plugins) støtter alle nåværende Active LTS- og Maintenance LTS-versjoner av Node.js.",
   "status.widget.info.node_update_message_2": "For brukere av Docker/Synology styres Node.js-versjonen av Docker-bildet eller Synology-pakken. Du kan skjule informasjon om Node.js-oppdateringer i widget-innstillingene.",
+  "status.widget.info.node_update_message_synology": "På Synology kommer Node.js fra Synologys egen Node.js-pakke. Oppdateringer vises ikke her, fordi Synology kanskje ikke har den nyeste versjonen ennå. Sjekk Package Center i stedet.",
   "status.widget.info.nodejs_path": "Sti til Node.js",
   "status.widget.info.os": "OS",
   "status.widget.info.plugin_path": "Plugin-sti",

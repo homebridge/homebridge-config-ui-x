@@ -1260,6 +1260,7 @@
   "status.widget.info.node_unsupp_message": "您正在运行的 Node.js 版本未被 Homebridge 官方支持。建议更换为受支持的版本。",
   "status.widget.info.node_update_message": "Homebridge 依赖系统中安装的 Node.js 运行。您需要不时更新 Node.js 运行时以启用新功能支持。Homebridge（以及已认证插件）支持 Node.js 所有当前处于 Active 和 Maintenance LTS 的版本。",
   "status.widget.info.node_update_message_2": "对于 Docker / 群晖用户，Node.js 版本由 Docker 镜像或群晖套件管理。您可以在小组件设置中隐藏 Node.js 更新信息。",
+  "status.widget.info.node_update_message_synology": "在群晖设备上，Node.js 来自群晖自己的 Node.js 套件。此处不显示更新，因为群晖可能还没有最新版本。请改为在套件中心查看。",
   "status.widget.info.nodejs_path": "Node.js 路径",
   "status.widget.info.os": "操作系统",
   "status.widget.info.plugin_path": "插件路径",

@@ -133,6 +133,38 @@ describe('StatusService - getNodeVersionInfo', () => {
     })
   })
 
+  // Regression: these were offered from nodejs.org, but Synology makes its own builds: later, and none of v24
+  describe('Synology package', () => {
+    it.each([
+      ['a newer v22', 'v22.12.0', 'all'],
+      ['a newer v22 with the major policy', 'v22.12.0', 'major'],
+      ['v24 when on the newest v22', 'v22.13.0', 'all'],
+      ['a newer v26', 'v26.1.0', 'all'],
+    ])('should not offer %s', async (_label, version, policy) => {
+      Object.defineProperty(process, 'version', { value: version, writable: true, configurable: true })
+      // @ts-expect-error - accessing private property for testing
+      Object.assign(statusService.configService, {
+        runningInSynologyPackage: true,
+        getNodeUpdatePolicy: () => policy,
+      })
+      const versions = [
+        { version: 'v26.2.0', lts: false },
+        ...mockNodeVersions,
+      ]
+      vi.spyOn(httpService, 'get').mockReturnValue(of(mockHttpResponse(versions)) as any)
+
+      try {
+        const result = await statusService.getNodeVersionInfo() as NodeJsVersionInfo
+
+        expect(result.updateAvailable).toBe(false)
+        expect(result.latestVersion).toBe(version)
+        expect(result.showNodeUnsupportedWarning).toBe(false)
+      } finally {
+        Object.defineProperty(process, 'version', { value: originalProcessVersion, writable: true, configurable: true })
+      }
+    })
+  })
+
   describe('Node.js v20 users', () => {
     it('should recommend v24 when on v20 with 64-bit architecture', async () => {
       const isNode24Supported = isNodeV24SupportedArchitecture()

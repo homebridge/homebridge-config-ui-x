@@ -1260,6 +1260,7 @@
   "status.widget.info.node_unsupp_message": "Käytät Node.js-versiota, jota Homebridge ei tue virallisesti. Sinun tulisi harkita vaihtamista tuettuun versioon.",
   "status.widget.info.node_update_message": "Homebridge vaatii toimiakseen Node.js:n, joka on asennettu järjestelmään. Sinun on aika ajoin päivitettävä Node.js, jotta voit ottaa käyttöön tuen uusille ominaisuuksille. Homebridge (ja sertifioidut laajennukset) tukevat kaikkia Node.js:n nykyisiä Active- ja Maintenance LTS -julkaisuja.",
   "status.widget.info.node_update_message_2": "Docker- ja Synology-käyttäjillä Node.js-versiota hallitsee Docker-levykuva tai Synology-paketti. Voit piilottaa Node.js-päivitystiedot sovelman asetuksista.",
+  "status.widget.info.node_update_message_synology": "Synologyssa Node.js tulee Synologyn omasta Node.js-paketista. Päivityksiä ei näytetä tässä, koska Synologylla ei ehkä vielä ole uusinta versiota. Tarkista päivitykset Package Centeristä.",
   "status.widget.info.nodejs_path": "Node.js-polku",
   "status.widget.info.os": "Käyttöjärjestelmä",
   "status.widget.info.plugin_path": "Laajennusten polku",

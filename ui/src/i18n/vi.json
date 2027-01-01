@@ -1260,6 +1260,7 @@
   "status.widget.info.node_unsupp_message": "Bạn đang sử dụng phiên bản Node.js không được Homebridge hỗ trợ chính thức. Nên cân nhắc chuyển sang phiên bản được hỗ trợ.",
   "status.widget.info.node_update_message": "Homebridge yêu cầu Node.js được cài đặt trên hệ thống để hoạt động. Thỉnh thoảng bạn cần cập nhật Node.js để hỗ trợ các tính năng mới. Homebridge (và các plugin được chứng nhận) hỗ trợ tất cả các bản phát hành LTS đang ở trạng thái Active và Maintenance.",
   "status.widget.info.node_update_message_2": "Đối với người dùng Docker/Synology, phiên bản Node.js được quản lý bởi image Docker hoặc gói Synology. Bạn có thể ẩn thông tin cập nhật Node.js trong cài đặt widget.",
+  "status.widget.info.node_update_message_synology": "Trên Synology, Node.js đến từ gói Node.js của chính Synology. Các bản cập nhật không được hiển thị ở đây, vì Synology có thể chưa có phiên bản mới nhất. Vui lòng kiểm tra trong Package Center.",
   "status.widget.info.nodejs_path": "Đường dẫn Node.js",
   "status.widget.info.os": "Hệ điều hành",
   "status.widget.info.plugin_path": "Đường dẫn plugin",
