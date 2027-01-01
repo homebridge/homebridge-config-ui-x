@@ -388,6 +388,10 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   // Cache for installed plugins to avoid redundant file system operations
   private installedPluginsCache = new NodeCache({ stdTTL: 60 })
 
+  // Each plugin that a save or an install has changed, with the process count it was noted under. While that count holds,
+  // Homebridge still runs what it loaded as it started, and nothing saved for the plugin can count as taken up.
+  private readonly changedPlugins = new Map<string, number>()
+
   // Set while runNpmCommand is mid-flight so concurrent reads (notably
   // /auth/settings) can skip the synchronous filesystem walk that would
   // otherwise re-cache a mid-install snapshot.
@@ -1174,6 +1178,10 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     // Check if the plugin is currently installed
     const existingPlugin = this.installedPlugins.find(x => x.name === pluginAction.name)
 
+    // The running Homebridge never loaded a plugin that was not here before. An update is left out, because the person is
+    // asked for a restart by the update itself.
+    const isNewPlugin = action === 'install' && !existingPlugin
+
     // If the plugin is already installed, match the installation path
     if (existingPlugin) {
       installPath = existingPlugin.installPath
@@ -1183,6 +1191,9 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     if (action === 'install' && await this.isPluginBundleAvailable(pluginAction)) {
       try {
         await this.doPluginBundleUpdate(pluginAction, client)
+        if (isNewPlugin) {
+          this.notePluginChange(pluginAction.name)
+        }
         return true
       } catch (e) {
         client.emit('stdout', yellow('\r\nBundled install / update could not complete. Trying regular install / update using npm.\r\n\r\n'))
@@ -1233,6 +1244,10 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
 
     // Ensure the custom plugin dir was not deleted
     await this.ensureCustomPluginDirExists()
+
+    if (isNewPlugin) {
+      this.notePluginChange(pluginAction.name)
+    }
 
     return true
   }
@@ -1979,6 +1994,56 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   }
 
   /**
+   * Whether a plugin takes up a saved change to its config while it runs, which it states with `"liveConfig": true` in
+   * the `config.schema.json` it ships. That file alone is read...a dynamic schema is one the plugin writes on this
+   * machine, and a translated one is there for its wording. Nothing is kept between calls, because an update of the
+   * plugin can change the answer, and anything short of a strict `true` leaves the restart prompt in place.
+   */
+  public async statesLiveConfig(pluginName: string): Promise<boolean> {
+    try {
+      if (!this.installedPlugins) {
+        await this.getInstalledPlugins()
+      }
+      const plugin = this.installedPlugins.find(x => x.name === pluginName)
+      const schema = await readJson(resolve(plugin.installPath, pluginName, 'config.schema.json'))
+      return schema.liveConfig === true
+    } catch (e) {
+      // No such plugin, no schema, or one that cannot be read
+      return false
+    }
+  }
+
+  /**
+   * The names of the installed plugins that state `liveConfig`. This runs as config.json is saved, and a fresh listing
+   * can wait on npm for every plugin...the list already in memory is used, and it is only read where it never was.
+   */
+  public async getLiveConfigPluginNames(): Promise<string[]> {
+    if (!this.installedPlugins) {
+      await this.getInstalledPlugins()
+    }
+    const names = this.installedPlugins.map(plugin => plugin.name)
+    const states = await Promise.all(names.map(name => this.statesLiveConfig(name)))
+    return names.filter((_, index) => states[index])
+  }
+
+  /**
+   * Note that a plugin has changed in a way the running Homebridge only takes up as it starts again: how its blocks stand
+   * in config.json, or the plugin itself, where it was not installed before. Call this once the change is on disk, because
+   * the process count is read here...a Homebridge that started during the write may have missed the change, and a count
+   * read earlier would name the process ahead of that one.
+   */
+  public notePluginChange(pluginName: string): void {
+    this.changedPlugins.set(pluginName, this.homebridgeIpcService.processCount)
+  }
+
+  /**
+   * Whether a change of a plugin is noted under the Homebridge process that stands
+   */
+  public hasNotedChange(pluginName: string): boolean {
+    return this.changedPlugins.get(pluginName) === this.homebridgeIpcService.processCount
+  }
+
+  /**
    * Returns the changelog from the npm package for a plugin
    * @param pluginName
    */
@@ -2376,7 +2441,19 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     return this.filterConfigBlocksForPlugin(config, pluginName, alias)
   }
 
-  private filterConfigBlocksForPlugin(config: HomebridgeConfig, pluginName: string, alias: PluginAlias): any[] {
+  /**
+   * Whether a config block is a plugin's. Homebridge takes a block under the plugin's alias, or under the longer form
+   * that names the plugin ahead of it, `name.alias`.
+   */
+  public isPluginBlock(block: Record<string, any>, pluginName: string, alias: PluginAlias): boolean {
+    return block[alias.pluginType] === alias.pluginAlias
+      || block[alias.pluginType] === `${pluginName}.${alias.pluginAlias}`
+  }
+
+  /**
+   * The blocks of a config that are a plugin's, in the order they stand in
+   */
+  public filterConfigBlocksForPlugin(config: HomebridgeConfig, pluginName: string, alias: PluginAlias): any[] {
     if (!alias.pluginAlias) {
       return []
     }
@@ -2384,10 +2461,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       ? 'accessories'
       : 'platforms'
     const blocks = (config[arrayKey] ?? []) as any[]
-    return blocks.filter(block =>
-      block[alias.pluginType] === alias.pluginAlias
-      || block[alias.pluginType] === `${pluginName}.${alias.pluginAlias}`,
-    )
+    return blocks.filter(block => this.isPluginBlock(block, pluginName, alias))
   }
 
   /**
@@ -2437,20 +2511,10 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       // Read the config file
       const config: HomebridgeConfig = await readJson(this.configService.configPath)
 
-      const arrayKey = plugin.pluginType === 'accessory'
-        ? 'accessories'
-        : 'platforms'
       const usernamesSet = new Set<string>()
 
-      // Find all config blocks for this plugin that have a _bridge property
-      const pluginBlocks = config[arrayKey]?.filter((block) => {
-        const matchesPlugin = block[plugin.pluginType] === plugin.pluginAlias
-          || block[plugin.pluginType] === `${pluginName}.${plugin.pluginAlias}`
-        return matchesPlugin && block._bridge?.username
-      }) || []
-
       // Extract unique usernames
-      for (const block of pluginBlocks) {
+      for (const block of this.filterConfigBlocksForPlugin(config, pluginName, plugin)) {
         if (block._bridge?.username) {
           usernamesSet.add(block._bridge.username)
         }

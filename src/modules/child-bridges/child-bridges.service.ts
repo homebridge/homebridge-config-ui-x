@@ -22,10 +22,19 @@ export class ChildBridgesService {
    * Return an array of child bridges
    */
   public async getChildBridges(): Promise<ChildBridgeMetadata[]> {
+    return await this.askChildBridges() ?? []
+  }
+
+  /**
+   * Ask Homebridge for its child bridges, and answer null where it does not
+   * reply. An empty list is a reply too: a Homebridge that is up and runs no
+   * child bridge.
+   */
+  public async askChildBridges(): Promise<ChildBridgeMetadata[] | null> {
     try {
       return await this.homebridgeIpcService.requestResponse('childBridgeMetadataRequest', 'childBridgeMetadataResponse') as ChildBridgeMetadata[]
     } catch (e) {
-      return []
+      return null
     }
   }
 

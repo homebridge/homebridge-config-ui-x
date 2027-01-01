@@ -143,6 +143,16 @@ export interface DeviceInfo {
   _username: string
 }
 
+/** What the server answers to a save of config.json, or of one plugin's blocks in it, made with `?include=restart-info` */
+export interface ConfigSaveResponse<T = any[]> {
+  config: T
+  affectedBridges: ChildBridge[]
+  /** On a save of one plugin's blocks: false where the running plugin takes up the change, true where it needs a restart */
+  restartRequired?: boolean
+  /** On a save of the whole file: the `accessory` and `platform` values of the blocks whose plugins take up a change as they run */
+  liveBlocks?: { accessory: string[], platform: string[] }
+}
+
 export interface PluginConfigBlock {
   config: Record<string, any>
   name: string

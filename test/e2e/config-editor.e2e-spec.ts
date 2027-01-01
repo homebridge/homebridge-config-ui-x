@@ -3,6 +3,7 @@ import type { TestingModule } from '@nestjs/testing'
 
 import type { HomebridgeConfig } from '../../src/core/config/config.interfaces.js'
 
+import { EventEmitter } from 'node:events'
 import { resolve } from 'node:path'
 import process from 'node:process'
 
@@ -22,7 +23,7 @@ import {
   writeFile,
   writeJson,
 } from 'fs-extra'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthModule } from '../../src/core/auth/auth.module.js'
 import { ConfigService } from '../../src/core/config/config.service.js'
@@ -33,6 +34,7 @@ import { BackupService } from '../../src/modules/backup/backup.service.js'
 import { ChildBridgesService } from '../../src/modules/child-bridges/child-bridges.service.js'
 import { ConfigEditorModule } from '../../src/modules/config-editor/config-editor.module.js'
 import { ConfigEditorService } from '../../src/modules/config-editor/config-editor.service.js'
+import { PluginsService } from '../../src/modules/plugins/plugins.service.js'
 
 describe('ConfigEditorController (e2e)', () => {
   let app: NestFastifyApplication
@@ -195,9 +197,9 @@ describe('ConfigEditorController (e2e)', () => {
     expect(currentConfig).toEqual(await readJson(configFilePath))
   })
 
-  it('POST /config-editor?include=restart-info (still succeeds when child-bridge IPC throws)', async () => {
+  it('POST /config-editor?include=restart-info (still succeeds when Homebridge does not answer)', async () => {
     const childBridgesService = app.get(ChildBridgesService)
-    const spy = vi.spyOn(childBridgesService, 'getChildBridges').mockRejectedValue(new Error('IPC offline'))
+    const spy = vi.spyOn(childBridgesService, 'askChildBridges').mockResolvedValue(null)
 
     const currentConfig: HomebridgeConfig = await readJson(configFilePath)
     currentConfig.bridge.name = 'Renamed via wrapper'
@@ -906,7 +908,7 @@ describe('ConfigEditorController (e2e)', () => {
 
     beforeEach(() => {
       const childBridgesService = app.get(ChildBridgesService)
-      vi.spyOn(childBridgesService, 'getChildBridges').mockResolvedValue(mockBridges as any)
+      vi.spyOn(childBridgesService, 'askChildBridges').mockResolvedValue(mockBridges as any)
     })
 
     it('POST /config-editor wraps the response with all child bridges', async () => {
@@ -965,7 +967,7 @@ describe('ConfigEditorController (e2e)', () => {
 
       expect(res.statusCode).toBe(201)
       const body = res.json()
-      expect(body.restartRequired).toBeUndefined()
+      expect(body.restartRequired).toBe(true)
       expect(body.affectedBridges).toHaveLength(1)
       expect(body.affectedBridges[0].plugin).toBe('homebridge-mock-plugin')
       expect(Array.isArray(body.config)).toBe(true)
@@ -1013,9 +1015,9 @@ describe('ConfigEditorController (e2e)', () => {
       expect(body.config).toContain('homebridge-mock-plugin')
     })
 
-    it('POST /config-editor/plugin/:pluginName?include=restart-info still saves when IPC throws', async () => {
+    it('POST /config-editor/plugin/:pluginName?include=restart-info still saves when Homebridge does not answer', async () => {
       const childBridgesService = app.get(ChildBridgesService)
-      const spy = vi.spyOn(childBridgesService, 'getChildBridges').mockRejectedValue(new Error('IPC offline'))
+      const spy = vi.spyOn(childBridgesService, 'askChildBridges').mockResolvedValue(null)
       try {
         const res = await app.inject({
           method: 'POST',
@@ -1036,13 +1038,13 @@ describe('ConfigEditorController (e2e)', () => {
       }
     })
 
-    it('PUT /config-editor/plugin/:pluginName/enable?include=restart-info still saves when IPC throws', async () => {
+    it('PUT /config-editor/plugin/:pluginName/enable?include=restart-info still saves when Homebridge does not answer', async () => {
       const initialConfig: HomebridgeConfig = await readJson(configFilePath)
       initialConfig.disabledPlugins = ['homebridge-mock-plugin']
       await writeJson(configFilePath, initialConfig)
 
       const childBridgesService = app.get(ChildBridgesService)
-      const spy = vi.spyOn(childBridgesService, 'getChildBridges').mockRejectedValue(new Error('IPC offline'))
+      const spy = vi.spyOn(childBridgesService, 'askChildBridges').mockResolvedValue(null)
       try {
         const res = await app.inject({
           method: 'PUT',
@@ -1058,9 +1060,9 @@ describe('ConfigEditorController (e2e)', () => {
       }
     })
 
-    it('PUT /config-editor/plugin/:pluginName/disable?include=restart-info still saves when IPC throws', async () => {
+    it('PUT /config-editor/plugin/:pluginName/disable?include=restart-info still saves when Homebridge does not answer', async () => {
       const childBridgesService = app.get(ChildBridgesService)
-      const spy = vi.spyOn(childBridgesService, 'getChildBridges').mockRejectedValue(new Error('IPC offline'))
+      const spy = vi.spyOn(childBridgesService, 'askChildBridges').mockResolvedValue(null)
       try {
         const res = await app.inject({
           method: 'PUT',
@@ -1074,6 +1076,666 @@ describe('ConfigEditorController (e2e)', () => {
       } finally {
         spy.mockRestore()
       }
+    })
+
+    /**
+     * A plugin with `"liveConfig": true` in the schema it ships takes up a saved
+     * change while it runs, and its save needs no restart.
+     *
+     * ⚠️ **The risk is a prompt that goes missing.** A change that is not applied
+     * looks exactly like one that is, and nothing says otherwise. Each row below
+     * that answers true is a case where the plugin is not running with the config
+     * that was saved, whatever its schema states.
+     */
+    describe('a plugin that states liveConfig', () => {
+      const pluginName = 'homebridge-mock-plugin'
+      const username = '0E:AA:BB:CC:DD:EE'
+      const block = { platform: 'ExampleHomebridgePlugin', name: 'Example' }
+      const changed = { ...block, name: 'Changed' }
+      const bridgedBlock = {
+        ...block,
+        _bridge: { username, port: 51999 },
+      }
+      const changedOnBridge = { ...bridgedBlock, name: 'Changed' }
+      const runningBridge = {
+        plugin: pluginName,
+        username,
+        identifier: 'Living Room',
+        status: 'ok',
+      }
+
+      let ipcService: HomebridgeIpcService
+      let schemaPath: string
+      let translatedSchemaPath: string
+      let schema: Record<string, any>
+      let translatedSchema: Record<string, any>
+
+      /** Attach a new Homebridge process, as hb-service does each time it starts one. */
+      function startHomebridge() {
+        ipcService.setHomebridgeProcess(Object.assign(new EventEmitter(), { connected: false }) as any)
+      }
+
+      /** What Homebridge answers when it is asked for its child bridges, null where it does not answer. */
+      function answerWith(bridges: Record<string, any>[] | null) {
+        vi.spyOn(app.get(ChildBridgesService), 'askChildBridges').mockResolvedValue(bridges as any)
+      }
+
+      /**
+       * Write the plugin's blocks to config.json, as they stood when Homebridge started.
+       * @param blocks - the blocks of the plugin
+       * @param lists - the `plugins` and `disabledPlugins` lists, where the file has them
+       */
+      async function stand(blocks: Record<string, any>[], lists: Partial<HomebridgeConfig> = {}) {
+        const config: HomebridgeConfig = await readJson(configFilePath)
+        await writeJson(configFilePath, {
+          ...config,
+          ...lists,
+          platforms: [
+            ...config.platforms,
+            ...blocks,
+          ],
+        })
+      }
+
+      /** Save the plugin's blocks, as its settings window does. */
+      async function savePlugin(blocks: Record<string, any>[], query = '?include=restart-info') {
+        const res = await app.inject({
+          method: 'POST',
+          path: `/config-editor/plugin/${pluginName}${query}`,
+          headers: { authorization },
+          payload: blocks,
+        })
+        expect(res.statusCode).toBe(201)
+        return res.json()
+      }
+
+      /**
+       * Save the whole file with the plugin's blocks in it, as the JSON editor does.
+       * @param blocks - the blocks of the plugin
+       * @param query - what the save asks for
+       * @param lists - the file's other lists, `accessories`, `disabledPlugins` and `plugins`, where the save changes them
+       */
+      async function saveFile(blocks: Record<string, any>[], query = '?include=restart-info', lists: Partial<HomebridgeConfig> = {}) {
+        const config: HomebridgeConfig = await readJson(configFilePath)
+        const res = await app.inject({
+          method: 'POST',
+          path: `/config-editor${query}`,
+          headers: { authorization },
+          payload: {
+            ...config,
+            ...lists,
+            platforms: [
+              ...config.platforms.filter(x => x.platform === 'config'),
+              ...blocks,
+            ],
+          },
+        })
+        expect(res.statusCode).toBe(201)
+        return res.json()
+      }
+
+      beforeAll(async () => {
+        ipcService = app.get(HomebridgeIpcService)
+        schemaPath = resolve(pluginsPath, pluginName, 'config.schema.json')
+        translatedSchemaPath = resolve(pluginsPath, pluginName, 'i18n', 'config.schema.de.json')
+        schema = await readJson(schemaPath)
+        translatedSchema = await readJson(translatedSchemaPath)
+      })
+
+      beforeEach(async () => {
+        await writeJson(schemaPath, { ...schema, liveConfig: true })
+        // A block with a `_bridge` is only saved once the version of Homebridge is known
+        homebridgeConfigService.homebridgeVersion = '2.1.0'
+        answerWith([runningBridge])
+        // What one row changed under its process is not held against the next
+        startHomebridge()
+      })
+
+      afterEach(async () => {
+        vi.restoreAllMocks()
+        await writeJson(schemaPath, schema)
+        ;(ipcService as any).homebridge = undefined
+      })
+
+      it('needs no restart for a changed setting of a block that stands', async () => {
+        await stand([block])
+
+        const body = await savePlugin([changed])
+
+        expect(body.restartRequired).toBe(false)
+        expect(body.affectedBridges).toEqual([runningBridge])
+        expect(body).not.toHaveProperty('liveBlocks')
+      })
+
+      it('needs no restart on a child bridge that is up, whatever case its username is in', async () => {
+        const lowerCase = {
+          ...bridgedBlock,
+          _bridge: {
+            ...bridgedBlock._bridge,
+            username: username.toLowerCase(),
+          },
+        }
+        await stand([lowerCase])
+
+        expect((await savePlugin([
+          { ...lowerCase, name: 'Changed' },
+        ])).restartRequired).toBe(false)
+      })
+
+      it('needs one for a plugin that states nothing', async () => {
+        await writeJson(schemaPath, schema)
+        await stand([block])
+
+        expect((await savePlugin([changed])).restartRequired).toBe(true)
+      })
+
+      it('needs one where the schema states it as text', async () => {
+        await writeJson(schemaPath, { ...schema, liveConfig: 'true' })
+        await stand([block])
+
+        expect((await savePlugin([changed])).restartRequired).toBe(true)
+      })
+
+      it('needs one where only a translated schema states it', async () => {
+        const { lang } = homebridgeConfigService.ui
+        try {
+          await writeJson(schemaPath, schema)
+          await writeJson(translatedSchemaPath, { ...translatedSchema, liveConfig: true })
+          await stand([block])
+          const config: HomebridgeConfig = await readJson(configFilePath)
+          config.platforms.find(x => x.platform === 'config').lang = 'de'
+          await writeJson(configFilePath, config)
+
+          expect((await savePlugin([changed])).restartRequired).toBe(true)
+          // The translated schema is the one the settings form is drawn from in this language
+          expect((await app.get(PluginsService).getPluginConfigSchema(pluginName)).liveConfig).toBe(true)
+        } finally {
+          homebridgeConfigService.ui.lang = lang
+          await writeJson(translatedSchemaPath, translatedSchema)
+        }
+      })
+
+      it('needs one for the first save, and for the save after it', async () => {
+        expect((await savePlugin([block])).restartRequired).toBe(true)
+        expect((await savePlugin([changed])).restartRequired).toBe(true)
+      })
+
+      it('needs one after a first save that did not ask', async () => {
+        // The answer without the include is the saved blocks alone, as it is for every plugin
+        expect(await savePlugin([block], '')).toEqual([block])
+
+        expect((await savePlugin([changed])).restartRequired).toBe(true)
+      })
+
+      it('needs none again once Homebridge has started again', async () => {
+        expect((await savePlugin([block])).restartRequired).toBe(true)
+
+        startHomebridge()
+
+        expect((await savePlugin([changed])).restartRequired).toBe(false)
+      })
+
+      it('needs one for a save that leaves no block', async () => {
+        await stand([block])
+
+        expect((await savePlugin([])).restartRequired).toBe(true)
+
+        // Homebridge runs nothing of a plugin that has no block, and a save of none tells nobody
+        startHomebridge()
+        expect((await savePlugin([])).restartRequired).toBe(true)
+      })
+
+      it('needs one for a block that is added', async () => {
+        await stand([block])
+
+        expect((await savePlugin([
+          block,
+          { ...block, name: 'Second' },
+        ])).restartRequired).toBe(true)
+      })
+
+      it('needs one for a changed bridge, and for the save after it', async () => {
+        const moved = {
+          ...bridgedBlock,
+          _bridge: { ...bridgedBlock._bridge, port: 52000 },
+        }
+        await stand([bridgedBlock])
+
+        expect((await savePlugin([moved])).restartRequired).toBe(true)
+        expect((await savePlugin([
+          { ...moved, name: 'Changed' },
+        ])).restartRequired).toBe(true)
+      })
+
+      it('needs one for a plugin that is disabled', async () => {
+        await stand([block], {
+          disabledPlugins: [pluginName],
+        })
+
+        expect((await savePlugin([changed])).restartRequired).toBe(true)
+      })
+
+      it('needs one for a plugin left off the list of plugins to load', async () => {
+        await stand([block], {
+          plugins: ['homebridge-config-ui-x'],
+        })
+
+        expect((await savePlugin([changed])).restartRequired).toBe(true)
+      })
+
+      it('needs none for a plugin that is on the list of plugins to load', async () => {
+        await stand([block], {
+          plugins: ['homebridge-config-ui-x', pluginName],
+        })
+
+        expect((await savePlugin([changed])).restartRequired).toBe(false)
+      })
+
+      it('needs one for a plugin enabled since Homebridge started', async () => {
+        await stand([block], {
+          disabledPlugins: [pluginName],
+        })
+        const res = await app.inject({
+          method: 'PUT',
+          path: `/config-editor/plugin/${pluginName}/enable`,
+          headers: { authorization },
+          payload: {},
+        })
+        expect(res.json()).toEqual([])
+
+        expect((await savePlugin([changed])).restartRequired).toBe(true)
+      })
+
+      it('needs none after an enable that changed nothing', async () => {
+        await stand([block])
+        await app.inject({
+          method: 'PUT',
+          path: `/config-editor/plugin/${pluginName}/enable`,
+          headers: { authorization },
+          payload: {},
+        })
+
+        expect((await savePlugin([changed])).restartRequired).toBe(false)
+      })
+
+      it('needs one while its child bridge is down', async () => {
+        answerWith([
+          { ...runningBridge, status: 'down' },
+        ])
+        await stand([bridgedBlock])
+
+        expect((await savePlugin([changedOnBridge])).restartRequired).toBe(true)
+      })
+
+      it('needs one while its child bridge is still starting', async () => {
+        answerWith([
+          { ...runningBridge, status: 'pending' },
+        ])
+        await stand([bridgedBlock])
+
+        expect((await savePlugin([changedOnBridge])).restartRequired).toBe(true)
+      })
+
+      it('needs one where one of its child bridges is up and another is down', async () => {
+        const second = {
+          ...block,
+          _bridge: { username: '0E:11:22:33:44:55', port: 52000 },
+        }
+        answerWith([
+          runningBridge,
+          { ...runningBridge, username: second._bridge.username, status: 'down' },
+        ])
+        await stand([bridgedBlock, second])
+
+        expect((await savePlugin([changedOnBridge, second])).restartRequired).toBe(true)
+      })
+
+      it('needs one where Homebridge does not name its child bridge', async () => {
+        answerWith([
+          { ...runningBridge, username: '0E:11:22:33:44:55' },
+        ])
+        await stand([bridgedBlock])
+
+        expect((await savePlugin([changedOnBridge])).restartRequired).toBe(true)
+      })
+
+      it('needs one for a child bridge with no username', async () => {
+        const nameless = {
+          ...block,
+          _bridge: { port: 51999 },
+        }
+        await stand([nameless])
+
+        expect((await savePlugin([
+          { ...nameless, name: 'Changed' },
+        ])).restartRequired).toBe(true)
+      })
+
+      it('needs none on the main bridge of a Homebridge that runs no child bridge', async () => {
+        answerWith([])
+        await stand([block])
+
+        expect((await savePlugin([changed])).restartRequired).toBe(false)
+      })
+
+      it('needs one where Homebridge does not answer, with the block on the main bridge', async () => {
+        // The request itself, sent to a process whose link is closed
+        vi.mocked(app.get(ChildBridgesService).askChildBridges).mockRestore()
+        await stand([block])
+
+        const body = await savePlugin([changed])
+
+        expect(body.restartRequired).toBe(true)
+        expect(body.affectedBridges).toEqual([])
+      })
+
+      it.each([
+        [
+          'a bridge with no username',
+          { ...runningBridge, username: undefined },
+        ],
+        ['nothing where a bridge should be', null],
+      ])('is saved where Homebridge reports %s, which is passed over', async (_, reported) => {
+        answerWith([reported, runningBridge])
+        await stand([bridgedBlock])
+
+        // Each save expects a 201
+        expect((await savePlugin([changedOnBridge])).restartRequired).toBe(false)
+        expect((await saveFile([bridgedBlock])).liveBlocks.platform).toEqual(['ExampleHomebridgePlugin'])
+      })
+
+      it('is saved where the answer of Homebridge is no list, and needs one', async () => {
+        answerWith({} as any)
+        await stand([block])
+
+        const body = await savePlugin([changed])
+
+        expect(body.restartRequired).toBe(true)
+        expect(body.affectedBridges).toEqual([])
+      })
+
+      /**
+       * A plugin that arrives while Homebridge runs, with its block in config.json
+       * already: one put back after it was removed, or one set up ahead of its
+       * install. No save changes its blocks, and the install alone says that
+       * Homebridge never loaded it.
+       */
+      describe.each([
+        ['npm', false],
+        ['its bundle', true],
+      ])('installed by %s while Homebridge runs', (_, isBundled) => {
+        const bundleScript = 'upgrade-install-plugin.sh'
+
+        let pluginsService: any
+        let pluginPath: string
+        let listed: Record<string, any>
+        let npm: any
+
+        /** What npm and the bundle script each leave behind: the folder of the plugin, as it was published. */
+        async function putInPlace() {
+          await copy(resolve(__dirname, '../mocks', 'plugins', pluginName), pluginPath)
+          await writeJson(schemaPath, { ...schema, liveConfig: true })
+          pluginsService.clearInstalledPluginsCache()
+        }
+
+        /** Install the plugin and list the plugins again, as the plugins page does. */
+        async function install() {
+          await pluginsService.managePlugin('install', { name: pluginName, version: '1.0.0' }, new EventEmitter())
+          await pluginsService.getInstalledPlugins()
+          expect(npm).toHaveBeenCalledOnce()
+          expect(npm.mock.calls[0][0].some((part: string) => part.endsWith(bundleScript))).toBe(isBundled)
+        }
+
+        beforeEach(async () => {
+          pluginsService = app.get(PluginsService)
+          pluginPath = resolve(pluginsPath, pluginName)
+          listed = { _paths: pluginsService._paths, installedPlugins: pluginsService.installedPlugins }
+          // The test plugins alone are listed, and nothing here asks npm or GitHub for anything
+          pluginsService._paths = [pluginsPath]
+          pluginsService.clearInstalledPluginsCache()
+          vi.spyOn(pluginsService, 'getPluginFromNpm').mockImplementation(async plugin => plugin)
+          vi.spyOn(pluginsService, 'isPluginBundleAvailable').mockResolvedValue(isBundled)
+          vi.spyOn(pluginsService, 'applyAllowScripts').mockResolvedValue(undefined)
+          vi.spyOn(pluginsService, 'cleanNpmCache').mockResolvedValue(undefined)
+          npm = vi.spyOn(pluginsService, 'runNpmCommand').mockImplementation(putInPlace)
+          await stand([block])
+        })
+
+        afterEach(async () => {
+          await putInPlace()
+          Object.assign(pluginsService, listed)
+        })
+
+        it('needs one until Homebridge starts again', async () => {
+          await remove(pluginPath)
+
+          await install()
+
+          expect((await savePlugin([changed])).restartRequired).toBe(true)
+          expect((await saveFile([block])).liveBlocks).toEqual({ accessory: [], platform: [] })
+
+          startHomebridge()
+          expect((await savePlugin([changed])).restartRequired).toBe(false)
+        })
+
+        it('needs one where Homebridge was started again during the install', async () => {
+          // That Homebridge read the plugins before this one was in place
+          await remove(pluginPath)
+          npm.mockImplementation(async () => {
+            startHomebridge()
+            await putInPlace()
+          })
+
+          await install()
+
+          expect((await savePlugin([changed])).restartRequired).toBe(true)
+        })
+
+        it('needs none for an update of a plugin that was there', async () => {
+          await install()
+
+          expect((await savePlugin([changed])).restartRequired).toBe(false)
+        })
+      })
+
+      describe('in a save of the whole file', () => {
+        it('lists its blocks, each value once and as written', async () => {
+          const longForm = { ...block, platform: `${pluginName}.ExampleHomebridgePlugin` }
+          await stand([block, block, longForm])
+
+          const body = await saveFile([changed, block, longForm])
+
+          expect(body.liveBlocks).toEqual({
+            accessory: [],
+            platform: ['ExampleHomebridgePlugin', `${pluginName}.ExampleHomebridgePlugin`],
+          })
+          expect(body).not.toHaveProperty('restartRequired')
+          expect(body.affectedBridges).toEqual([runningBridge])
+        })
+
+        it('lists the blocks of an accessory plugin apart', async () => {
+          vi.spyOn(app.get(PluginsService), 'getPluginAlias').mockResolvedValue({ pluginAlias: 'ExampleAccessory', pluginType: 'accessory' })
+          const config: HomebridgeConfig = await readJson(configFilePath)
+          await writeJson(configFilePath, {
+            ...config,
+            accessories: [
+              { accessory: 'ExampleAccessory', name: 'Example' },
+            ],
+          })
+
+          expect((await saveFile([])).liveBlocks).toEqual({
+            accessory: ['ExampleAccessory'],
+            platform: [],
+          })
+        })
+
+        it('lists nothing for a plugin the save changes the standing of, and the next save prompts', async () => {
+          await stand([bridgedBlock])
+
+          expect((await saveFile([block])).liveBlocks).toEqual({ accessory: [], platform: [] })
+          expect((await saveFile([block])).liveBlocks).toEqual({ accessory: [], platform: [] })
+          expect((await savePlugin([changed])).restartRequired).toBe(true)
+        })
+
+        it('notes the change whether or not the save asked', async () => {
+          await stand([bridgedBlock])
+
+          expect(await saveFile([block], '')).not.toHaveProperty('liveBlocks')
+
+          expect((await savePlugin([changed])).restartRequired).toBe(true)
+        })
+
+        it('notes a plugin it puts back among those to load', async () => {
+          await stand([block], {
+            disabledPlugins: [pluginName],
+          })
+
+          await saveFile([block], '', { disabledPlugins: [] })
+
+          expect((await savePlugin([changed])).restartRequired).toBe(true)
+        })
+
+        it('notes the change where it asks nothing and the file it replaces cannot be read', async () => {
+          const config: HomebridgeConfig = await readJson(configFilePath)
+          await writeFile(configFilePath, '{ "bridge": ')
+
+          const res = await app.inject({
+            method: 'POST',
+            path: '/config-editor',
+            headers: { authorization },
+            payload: {
+              ...config,
+              platforms: [...config.platforms, block],
+            },
+          })
+
+          expect(res.statusCode).toBe(201)
+          expect((await savePlugin([changed])).restartRequired).toBe(true)
+          startHomebridge()
+          expect((await savePlugin([block])).restartRequired).toBe(false)
+        })
+
+        it('notes a changed bridge of an accessory block where it asks nothing', async () => {
+          vi.spyOn(app.get(PluginsService), 'getPluginAlias').mockResolvedValue({ pluginAlias: 'ExampleAccessory', pluginType: 'accessory' })
+          const accessory = {
+            accessory: 'ExampleAccessory',
+            name: 'Example',
+            _bridge: { username, port: 51999 },
+          }
+          const moved = {
+            ...accessory,
+            _bridge: { username, port: 52000 },
+          }
+          await stand([], {
+            accessories: [accessory],
+          })
+
+          await saveFile([], '', {
+            accessories: [moved],
+          })
+
+          expect((await savePlugin([
+            { ...moved, name: 'Changed' },
+          ])).restartRequired).toBe(true)
+          startHomebridge()
+          expect((await savePlugin([moved])).restartRequired).toBe(false)
+        })
+
+        it('notes a block that changes its name to one of the plugin where it asks nothing', async () => {
+          await stand([
+            { ...block, platform: 'AnotherPlatform' },
+          ])
+
+          await saveFile([block], '')
+
+          expect((await savePlugin([changed])).restartRequired).toBe(true)
+          startHomebridge()
+          expect((await savePlugin([block])).restartRequired).toBe(false)
+        })
+
+        it('looks up no plugin where it asks nothing and moves no block', async () => {
+          // The first listing of the plugins can wait on npm, and such a save has nothing to note
+          const lookup = vi.spyOn(app.get(PluginsService), 'getLiveConfigPluginNames')
+          await stand([bridgedBlock])
+
+          await saveFile([changedOnBridge], '')
+
+          expect(lookup).not.toHaveBeenCalled()
+        })
+
+        it('lists nothing where the file it replaces cannot be read', async () => {
+          const config: HomebridgeConfig = await readJson(configFilePath)
+          await writeFile(configFilePath, '{ "bridge": ')
+
+          const res = await app.inject({
+            method: 'POST',
+            path: '/config-editor?include=restart-info',
+            headers: { authorization },
+            payload: {
+              ...config,
+              platforms: [...config.platforms, block],
+            },
+          })
+
+          expect(res.statusCode).toBe(201)
+          expect(res.json().liveBlocks).toEqual({ accessory: [], platform: [] })
+        })
+
+        it('lists nothing where Homebridge does not answer', async () => {
+          answerWith(null)
+          await stand([block])
+
+          const body = await saveFile([changed])
+
+          expect(body.liveBlocks).toEqual({ accessory: [], platform: [] })
+          expect(body.affectedBridges).toEqual([])
+        })
+
+        it('is saved where the schema of a plugin is broken', async () => {
+          await writeFile(schemaPath, '{ "liveConfig": true')
+          await stand([block])
+
+          const body = await saveFile([changed])
+
+          expect(body.liveBlocks).toEqual({ accessory: [], platform: [] })
+          expect((await readJson(configFilePath)).platforms.at(-1).name).toBe('Changed')
+        })
+
+        it('is saved where the alias of a plugin cannot be read, and the next save prompts', async () => {
+          const aliasLookup = vi.spyOn(app.get(PluginsService), 'getPluginAlias').mockRejectedValue(new Error('broken schema'))
+          await stand([block])
+
+          expect((await saveFile([changed])).liveBlocks).toEqual({ accessory: [], platform: [] })
+
+          aliasLookup.mockRestore()
+          expect((await savePlugin([
+            { ...block, name: 'Again' },
+          ])).restartRequired).toBe(true)
+        })
+
+        it('is saved where the plugins cannot be listed', async () => {
+          vi.spyOn(app.get(PluginsService), 'getLiveConfigPluginNames').mockRejectedValue(new Error('no such folder'))
+          await stand([block])
+
+          expect((await saveFile([changed])).liveBlocks).toEqual({ accessory: [], platform: [] })
+        })
+      })
+
+      it('is enabled and disabled with no word of a restart in the answer', async () => {
+        await stand([block])
+
+        for (const action of ['disable', 'enable']) {
+          const res = await app.inject({
+            method: 'PUT',
+            path: `/config-editor/plugin/${pluginName}/${action}?include=restart-info`,
+            headers: { authorization },
+            payload: {},
+          })
+
+          expect(res.statusCode).toBe(200)
+          expect(Object.keys(res.json()).sort()).toEqual(['affectedBridges', 'config'])
+        }
+      })
     })
   })
 

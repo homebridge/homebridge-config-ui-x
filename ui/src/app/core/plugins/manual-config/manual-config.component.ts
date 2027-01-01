@@ -21,7 +21,7 @@ import { MarkdownComponent } from '@/app/core/components/markdown/markdown.compo
 import { createChildBridgeSchema } from '@/app/core/helpers/child-bridges-schema.helper'
 import { PLUGIN_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { InterpolateMdPipe } from '@/app/core/pipes/interpolate-md.pipe'
-import { ChildBridge } from '@/app/core/plugins/manage-plugins.interfaces'
+import { ConfigSaveResponse } from '@/app/core/plugins/manage-plugins.interfaces'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { ChildBridgesService } from '@/app/core/utilities/child-bridges.service'
@@ -285,7 +285,7 @@ export class ManualConfigComponent implements OnInit, OnDestroy {
       if (!plugin) {
         return
       }
-      const response = await this.$api.post<{ config: any[], affectedBridges: ChildBridge[] }>(
+      const response = await this.$api.post<ConfigSaveResponse>(
         `/config-editor/plugin/${encodeURIComponent(plugin.name)}?include=restart-info`,
         this.pluginConfig(),
       )
@@ -301,11 +301,9 @@ export class ManualConfigComponent implements OnInit, OnDestroy {
         return
       }
 
-      // This will show the child bridge restart modal if needed, otherwise the full restart homebridge modal.
-      // Phase 7: affected bridges come from the save response so we skip the
-      // follow-up /status/homebridge/child-bridges fetch.
+      // The save response says whether the running plugin takes up the change, and which bridges to restart where it does not
       this.$activeModal.close()
-      this.$cb.openCorrectRestartModalWithBridges(response.affectedBridges)
+      this.$cb.afterPluginSave(response)
     } catch (error) {
       console.error(error)
       this.$toastr.error(this.$translate.instant('config.failed_to_save_config'), this.$translate.instant('toast.title_error'))

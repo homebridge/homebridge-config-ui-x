@@ -1,3 +1,4 @@
+import type { ConfigSaveResponse } from '@/app/core/plugins/manage-plugins.interfaces'
 import type { ComponentFixture } from '@angular/core/testing'
 
 import { importProvidersFrom } from '@angular/core'
@@ -25,19 +26,24 @@ describe('pluginConfigComponent', () => {
   let fixture: ComponentFixture<PluginConfigComponent>
   /** The config each save posted, copied as it was posted because a form goes on writing to the same blocks. */
   let saves: any[]
+  let childBridges: { afterPluginSave: ReturnType<typeof vi.fn> }
 
   /**
    * Draw the window over a plugin's config, and let the reports its forms make as they are drawn go by.
    * @param config - the config blocks already saved for the plugin
    * @param singular - whether the plugin takes a single block, which is drawn with no panels
+   * @param answer - what the server says of a restart as it answers the save
    */
-  async function open(config: any[], singular: boolean) {
+  async function open(config: any[], singular: boolean, answer: Partial<ConfigSaveResponse> = {}) {
     saves = []
+    childBridges = {
+      afterPluginSave: vi.fn(),
+    }
     const api = fakeApi()
       .respond('get', '/config-editor/plugin/homebridge-test', config)
       .respond('post', /^\/config-editor\/plugin\//, (call: { body?: any }) => {
         saves.push(structuredClone(call.body))
-        return { config: call.body, affectedBridges: [] }
+        return { config: call.body, affectedBridges: [], ...answer }
       })
 
     TestBed.resetTestingModule()
@@ -53,9 +59,7 @@ describe('pluginConfigComponent', () => {
         }),
         {
           provide: ChildBridgesService,
-          useValue: {
-            openCorrectRestartModalWithBridges: vi.fn(),
-          },
+          useValue: childBridges,
         },
         {
           provide: ManagePluginsService,
@@ -160,5 +164,21 @@ describe('pluginConfigComponent', () => {
         { name: 'Cellar' },
       ],
     ])
+  })
+
+  it('hands on the answer to a save that needs no restart', async () => {
+    await open([
+      { name: 'Kitchen' },
+    ], true, { restartRequired: false })
+
+    await pressSave()
+
+    expect(childBridges.afterPluginSave).toHaveBeenCalledExactlyOnceWith({
+      config: [
+        { name: 'Kitchen' },
+      ],
+      affectedBridges: [],
+      restartRequired: false,
+    })
   })
 })

@@ -22,7 +22,7 @@ import { redactConfig } from '@/app/core/helpers/config-redaction.helper'
 import { createHapSchema } from '@/app/core/helpers/hap-schema.helper'
 import { createMatterSchema } from '@/app/core/helpers/matter-schema.helper'
 import { CONFIG_RESTORE_MODAL_DATA, CONFIRM_MODAL_DATA, RESTART_CHILD_BRIDGES_MODAL_DATA } from '@/app/core/modal-data-tokens'
-import { ChildBridge } from '@/app/core/plugins/manage-plugins.interfaces'
+import { ChildBridge, ConfigSaveResponse } from '@/app/core/plugins/manage-plugins.interfaces'
 import { RE_USERNAME } from '@/app/core/regex.constants'
 import { MonacoEditorService } from '@/app/core/ui/monaco-editor.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
@@ -1791,7 +1791,7 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private async saveConfig(config: HomebridgeConfig) {
     try {
-      const response = await this.$api.post<{ config: HomebridgeConfig, affectedBridges: ChildBridge[] }>(
+      const response = await this.$api.post<ConfigSaveResponse<HomebridgeConfig>>(
         '/config-editor?include=restart-info',
         config,
       )
@@ -1806,10 +1806,9 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       if (this.isMonacoActive) {
         this.monacoEditor.getModel()?.setValue(this.homebridgeConfig())
       }
-      // Phase 7: server returns affected bridges inline so we no longer
-      // need a follow-up /status/homebridge/child-bridges call to compute
-      // child-bridge restart targets.
-      await this.detectSavesChangesForRestart(response.affectedBridges)
+      // The response carries what the restart decision needs: the child bridges
+      // that run, and the blocks whose plugins take up a change as they run.
+      await this.detectSavesChangesForRestart(response.affectedBridges, response.liveBlocks)
       return true
     } catch (error) {
       console.error(error)
@@ -1889,6 +1888,42 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     return undefined
   }
 
+  /**
+   * Pair each original block with its counterpart after the save, and split the
+   * ones that changed into those a running plugin takes up and those that need a
+   * restart. A block is live where its counterpart stands, is of the same type,
+   * is listed by the server, and is on the same bridge. Pairing goes by
+   * `_bridge.username` first, which also pairs blocks of different types that
+   * traded bridges, and no such block is live.
+   */
+  private splitChangedEntries<T extends PlatformConfig | AccessoryConfig>(
+    originals: T[],
+    updated: T[],
+    typeKey: 'platform' | 'accessory',
+    liveTypes: string[] = [],
+  ): { live: T[], toRestart: T[] } {
+    const claimed = new Set<number>()
+    const live: T[] = []
+    const toRestart: T[] = []
+    for (const original of originals) {
+      const counterpart = this.findMatchingConfigEntry(original, updated, typeKey, claimed)
+      if (isEqual(original, counterpart)) {
+        continue
+      }
+      if (
+        counterpart
+        && counterpart[typeKey] === original[typeKey]
+        && liveTypes.includes(original[typeKey])
+        && isEqual(counterpart._bridge, original._bridge)
+      ) {
+        live.push(original)
+      } else {
+        toRestart.push(original)
+      }
+    }
+    return { live, toRestart }
+  }
+
   private detectConfigPlatformChanges(): boolean {
     try {
       const originalConfigJson = this.latestSavedConfig
@@ -1921,8 +1956,8 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  private async detectSavesChangesForRestart(affectedBridges?: ChildBridge[]) {
-    const restartType = await this.determineRestartType(affectedBridges)
+  private async detectSavesChangesForRestart(affectedBridges?: ChildBridge[], liveBlocks?: ConfigSaveResponse['liveBlocks']) {
+    const restartType = await this.determineRestartType(affectedBridges, liveBlocks)
 
     if (restartType === 'full') {
       // If any of the keys inside the platforms[].entry where entry.platform === 'config' have changed, we need a full service restart
@@ -1936,7 +1971,10 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     this.latestSavedConfig = JSON.parse(this.homebridgeConfig())
   }
 
-  private async determineRestartType(affectedBridges?: ChildBridge[]): Promise<'none' | 'child' | 'full'> {
+  private async determineRestartType(
+    affectedBridges?: ChildBridge[],
+    liveBlocks?: ConfigSaveResponse['liveBlocks'],
+  ): Promise<'none' | 'child' | 'full'> {
     // If homebridge is pending a restart, we don't even need to start with these checks
     if (this.hbPendingRestart) {
       return 'full'
@@ -1959,13 +1997,15 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       return 'full'
     }
 
-    // Check three: if the user has no child bridges, then there is no point in checking the rest
+    // Check three: if the user has no child bridges, and no plugin that takes up a change as it runs, then there is no point in checking the rest
     const platformsAndAccessories = [
       ...(updatedConfigJson.platforms || []),
       ...(updatedConfigJson.accessories || []),
     ]
+    const hasLiveBlock = platformsAndAccessories.some((entry: PlatformConfig | AccessoryConfig) =>
+      liveBlocks?.platform.includes(entry.platform) || liveBlocks?.accessory.includes(entry.accessory))
     // Check if no child bridges are present
-    if (platformsAndAccessories.every((entry: PlatformConfig | AccessoryConfig) => !entry._bridge || !Object.keys(entry._bridge).length)) {
+    if (!hasLiveBlock && platformsAndAccessories.every((entry: PlatformConfig | AccessoryConfig) => !entry._bridge || !Object.keys(entry._bridge).length)) {
       return 'full'
     }
 
@@ -2004,22 +2044,23 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       return 'full'
     }
 
-    // For the rest of the checks, we need to find out which entries have changed
-    const claimedPlatforms = new Set<number>()
-    const claimedAccessories = new Set<number>()
-    const changedPlatformEntries = originalPlatforms.filter((p: PlatformConfig) => {
-      return !isEqual(p, this.findMatchingConfigEntry(p, updatedPlatforms, 'platform', claimedPlatforms))
-    })
-    const changedAccessoryEntries = originalAccessories.filter((a: AccessoryConfig) => {
-      return !isEqual(a, this.findMatchingConfigEntry(a, updatedAccessories, 'accessory', claimedAccessories))
-    })
+    // For the rest of the checks, we need to find out which entries have changed, and which of those need a restart
+    const changedPlatforms = this.splitChangedEntries(originalPlatforms, updatedPlatforms, 'platform', liveBlocks?.platform)
+    const changedAccessories = this.splitChangedEntries(originalAccessories, updatedAccessories, 'accessory', liveBlocks?.accessory)
     const changedEntries = [
-      ...changedPlatformEntries,
-      ...changedAccessoryEntries,
+      ...changedPlatforms.toRestart,
+      ...changedAccessories.toRestart,
     ]
 
+    // Every change is taken up by a running plugin, and no child bridge still waits for a restart from an earlier save
+    const hasLiveChange = changedPlatforms.live.length > 0 || changedAccessories.live.length > 0
+    if (hasLiveChange && !changedEntries.length && !this.childBridgesToRestart.length) {
+      this.$toastr.success(this.$translate.instant('config.config_saved'), this.$translate.instant('toast.title_success'))
+      return 'none'
+    }
+
     // Check seven: we need a full restart if the homebridge ui config entry has changed
-    if (changedPlatformEntries.some((entry: PlatformConfig) => entry.platform === 'config')) {
+    if (changedPlatforms.toRestart.some((entry: PlatformConfig) => entry.platform === 'config')) {
       return 'full'
     }
 

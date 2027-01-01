@@ -1,4 +1,4 @@
-import type { ChildBridge } from '@/app/core/plugins/manage-plugins.interfaces'
+import type { ChildBridge, ConfigSaveResponse } from '@/app/core/plugins/manage-plugins.interfaces'
 
 import { createEnvironmentInjector, EnvironmentInjector, inject, Injectable } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
@@ -25,6 +25,23 @@ export class ChildBridgesService {
   private $toastr = inject(ToastrService)
   private $translate = inject(TranslateService)
   private injector = inject(EnvironmentInjector)
+
+  /**
+   * What the plugin settings windows show once a save is written. A strict
+   * `false` is the server's word that the running plugin takes up the change, and
+   * a toast says it is saved. Any other answer, one without the field among them,
+   * asks for the restart.
+   */
+  public afterPluginSave(response: ConfigSaveResponse) {
+    if (response.restartRequired === false) {
+      this.$toastr.success(
+        this.$translate.instant('plugins.settings.plugin_config_saved'),
+        this.$translate.instant('toast.title_success'),
+      )
+      return
+    }
+    this.openCorrectRestartModalWithBridges(response.affectedBridges)
+  }
 
   /**
    * Opens the correct restart modal based on whether the plugin has child bridges
