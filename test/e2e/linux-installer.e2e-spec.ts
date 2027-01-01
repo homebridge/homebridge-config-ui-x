@@ -271,6 +271,61 @@ describe('LinuxInstaller update-node', () => {
     })
   })
 
+  describe('rebuild --all', () => {
+    const rebuiltIn = () => execSync.mock.calls
+      .filter(([command]) => command === 'npm rebuild')
+      .map(([, options]) => options.cwd)
+
+    beforeEach(() => {
+      vi.stubEnv('HOMEBRIDGE_APT_PACKAGE', '')
+      vi.stubEnv('HOMEBRIDGE_SYNOLOGY_PACKAGE', '')
+      vi.stubEnv('UIX_BASE_PATH', '/app/lib/node_modules/homebridge-config-ui-x')
+      vi.stubEnv('UIX_CUSTOM_PLUGIN_PATH', undefined)
+      vi.spyOn(installer as any, 'checkForRoot').mockReturnValue(undefined)
+      vi.spyOn(installer as any, 'checkIsNotRoot').mockReturnValue(undefined)
+      vi.spyOn(installer as any, 'checkOwnsAptRuntime').mockReturnValue(undefined)
+      execSync.mockReset()
+      execSync.mockImplementation((command: string) => Buffer.from(command === 'node -v'
+        ? 'v26.13.1'
+        : '/app/lib/node_modules'))
+    })
+
+    // Regression: only the global folder was rebuilt, and these keep their plugins in the storage folder
+    it.each([
+      ['the synology package', 'HOMEBRIDGE_SYNOLOGY_PACKAGE'],
+      ['the apt package and the docker image', 'HOMEBRIDGE_APT_PACKAGE'],
+    ])('rebuilds the plugins in the storage folder of %s', async (_label, packageEnv) => {
+      vi.stubEnv(packageEnv, '1')
+      vi.stubEnv('UIX_CUSTOM_PLUGIN_PATH', '/storage/node_modules')
+
+      await installer.rebuild(true)
+
+      expect(rebuiltIn()).toEqual([
+        '/app/lib/node_modules/homebridge-config-ui-x',
+        '/storage/node_modules',
+        '/app/lib/node_modules',
+      ])
+      expect(logger.success.mock.calls[1][0]).toContain('Rebuilt plugins in /storage/node_modules')
+    })
+
+    it('rebuilds only the global folder when there is no other plugin folder', async () => {
+      await installer.rebuild(true)
+
+      expect(rebuiltIn()).toEqual([
+        '/app/lib/node_modules/homebridge-config-ui-x',
+        '/app/lib/node_modules',
+      ])
+    })
+
+    it('leaves the plugins alone without --all', async () => {
+      vi.stubEnv('UIX_CUSTOM_PLUGIN_PATH', '/storage/node_modules')
+
+      await installer.rebuild()
+
+      expect(rebuiltIn()).toEqual(['/app/lib/node_modules/homebridge-config-ui-x'])
+    })
+  })
+
   describe('from nodesource', () => {
     const target = `v${Number(process.versions.node.split('.')[0]) + 2}.0.0`
     const targetMajor = Number(process.versions.node.split('.')[0]) + 2

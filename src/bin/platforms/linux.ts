@@ -212,15 +212,22 @@ export class LinuxInstaller extends BasePlatform {
       this.hbService.logger.success(`Rebuilt homebridge-config-ui-x for Node.js ${targetNodeVersion}.`)
 
       if (all === true) {
-        // Rebuild all global node_modules
-        try {
-          execSync('npm rebuild', {
-            cwd: npmGlobalPath,
-            stdio: 'inherit',
-          })
-          this.hbService.logger.success(`Rebuilt plugins in ${npmGlobalPath} for Node.js ${targetNodeVersion}.`)
-        } catch (e) {
-          this.hbService.logger.warn('Could not rebuild all plugins - check logs.')
+        // The Synology and apt packages and the Docker image keep the plugins in the storage folder, not in the global one
+        const pluginPaths = [npmGlobalPath]
+        if (process.env.UIX_CUSTOM_PLUGIN_PATH) {
+          pluginPaths.unshift(process.env.UIX_CUSTOM_PLUGIN_PATH)
+        }
+
+        for (const pluginPath of pluginPaths) {
+          try {
+            execSync('npm rebuild', {
+              cwd: pluginPath,
+              stdio: 'inherit',
+            })
+            this.hbService.logger.success(`Rebuilt plugins in ${pluginPath} for Node.js ${targetNodeVersion}.`)
+          } catch (e) {
+            this.hbService.logger.warn(`Could not rebuild all plugins in ${pluginPath} - check logs.`)
+          }
         }
       }
     } catch (e) {
