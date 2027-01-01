@@ -266,6 +266,7 @@ describe('the switch-to-scoped and node version modals', () => {
      * @param options.latestVersion - the version of node it could move to
      * @param options.synology - whether this is the Synology package
      * @param options.docker - whether this is the Docker image
+     * @param options.supportsNodeJs24 - whether nodejs.org has v24 for this system
      * @param options.policy - the saved node update policy
      * @param options.onUpdate - the callback the widget passes in
      * @param options.arrange - runs on the fresh fakes before the modal is built
@@ -276,6 +277,7 @@ describe('the switch-to-scoped and node version modals', () => {
       latestVersion?: string
       synology?: boolean
       docker?: boolean
+      supportsNodeJs24?: boolean
       policy?: 'all' | 'major' | 'none'
       onUpdate?: () => Promise<void>
       arrange?: () => void
@@ -316,7 +318,7 @@ describe('the switch-to-scoped and node version modals', () => {
                 engines: { node: '^20 || ^22 || ^24' },
               },
               architecture: 'arm64',
-              supportsNodeJs24: true,
+              supportsNodeJs24: options.supportsNodeJs24 ?? true,
               onUpdate: options.onUpdate,
               statusIo,
             },
@@ -469,6 +471,23 @@ describe('the switch-to-scoped and node version modals', () => {
         expect(shown().textContent).toContain('status.widget.info.node_update_message_synology')
         expect(shown().textContent).not.toContain('status.widget.info.node_update_message_2')
         expect(shown().querySelector('[role="radiogroup"]')).toBeNull()
+      })
+
+      it.each([
+        ['64-bit', true],
+        ['32-bit', false],
+      ])('says nothing about v24 on a %s system', async (_label, supportsNodeJs24) => {
+        // Regression: Synology has no v24, but does have a newer version than v22 for 32-bit systems
+        await open({ synology: true, supportsNodeJs24, latestVersion: 'v22.11.0' })
+
+        expect(shown().textContent).not.toContain('v24')
+        expect(shown().textContent).not.toContain('status.widget.info.node_next')
+      })
+
+      it('still tells others about v24', async () => {
+        await open()
+
+        expect(shown().textContent).toContain('Node.js v24')
       })
 
       it('keeps the message and the choice for docker', async () => {
