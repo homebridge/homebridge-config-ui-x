@@ -1260,6 +1260,7 @@
   "status.widget.info.node_unsupp_message": "Homebridgeが正式にサポートしていないNode.jsバージョンを使用しています。サポートされているバージョンへの更新を検討してください。",
   "status.widget.info.node_update_message": "Homebridgeを使用するにはNode.jsが必要です。新機能のサポートのためにNode.jsを更新する必要がある場合があります。Homebridgeおよび認定プラグインはNode.jsのActiveおよびMaintenance LTSリリースをサポートしています。",
   "status.widget.info.node_update_message_2": "DockerやSynologyの場合、Node.jsのバージョンはDockerイメージやパッケージによって管理されます。ウィジェット設定でNode.js更新情報を非表示にできます。",
+  "status.widget.info.node_update_message_synology": "Synologyでは、Node.jsはSynology独自のNode.jsパッケージで提供されます。Synologyにはまだ最新バージョンがない場合があるため、ここには更新が表示されません。代わりにパッケージ センターを確認してください。",
   "status.widget.info.nodejs_path": "Node.jsのパス",
   "status.widget.info.os": "OS",
   "status.widget.info.plugin_path": "プラグインの場所",

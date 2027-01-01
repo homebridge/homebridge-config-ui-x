@@ -1260,6 +1260,7 @@
   "status.widget.info.node_unsupp_message": "אתה מריץ גרסה של Node.js שאינה נתמכת רשמית על ידי Homebridge. עליך לשקול לעבור לגרסה נתמכת.",
   "status.widget.info.node_update_message": "Homebridge דורש שיהיה מותקן Node.js במערכת שלך כדי לרוץ. מעת לעת, תצטרך לעדכן את סביבת הריצה של Node.js כדי לאפשר תמיכה בתכונות חדשות. Homebridge (ותוספים מוסמכים) תומכים בכל מהדורות ה-LTS הנוכחיות של Node.js, הפעילות ואלו שבתחזוקה.",
   "status.widget.info.node_update_message_2": "עבור משתמשי Docker/Synology, גרסת Node.js מנוהלת על ידי תמונת Docker או החבילה של Synology. אתה יכול להסתיר מידע עדכון Node.js באמצעות הגדרות הווידג'ט.",
+  "status.widget.info.node_update_message_synology": "ב-Synology, ‏Node.js מגיע מחבילת Node.js של Synology עצמה. עדכונים אינם מוצגים כאן, כי ייתכן שב-Synology עדיין אין את הגרסה החדשה ביותר. יש לבדוק במקום זאת ב-Package Center.",
   "status.widget.info.nodejs_path": "נתיב Node.js",
   "status.widget.info.os": "מערכת הפעלה",
   "status.widget.info.plugin_path": "נתיב לתוסף",

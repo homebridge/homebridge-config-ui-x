@@ -1260,6 +1260,7 @@
   "status.widget.info.node_unsupp_message": "현재 Homebridge가 공식적으로 지원하지 않는 버전의 Node.js를 실행 중입니다. 지원되는 버전으로 변경하는 것을 고려해보시기 바랍니다.",
   "status.widget.info.node_update_message": "Homebridge를 실행하려면 시스템에 Node.js가 설치되어 있어야 합니다. 새로운 기능을 지원하기 위해 때때로 Node.js 런타임을 업데이트해야 할 수 있습니다. Homebridge(및 인증된 플러그인)는 Node.js의 모든 현재 Active 및 Maintenance LTS 릴리스를 지원합니다.",
   "status.widget.info.node_update_message_2": "Docker/Synology 사용자의 경우 Node.js 버전은 Docker 이미지 또는 Synology 패키지에서 관리합니다. 위젯 설정에서 Node.js 업데이트 정보를 숨길 수 있습니다.",
+  "status.widget.info.node_update_message_synology": "Synology에서는 Node.js가 Synology 자체 Node.js 패키지로 제공됩니다. Synology에 아직 최신 버전이 없을 수 있으므로 여기에는 업데이트가 표시되지 않습니다. 대신 패키지 센터에서 확인하세요.",
   "status.widget.info.nodejs_path": "Node.js 경로",
   "status.widget.info.os": "OS",
   "status.widget.info.plugin_path": "플러그인 경로",

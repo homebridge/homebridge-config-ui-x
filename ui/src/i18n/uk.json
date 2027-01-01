@@ -1260,6 +1260,7 @@
   "status.widget.info.node_unsupp_message": "Ви використовуєте версію Node.js, яка офіційно не підтримується Homebridge. Слід розглянути можливість переходу на підтримувану версію.",
   "status.widget.info.node_update_message": "Для роботи Homebridge потрібен Node.js, встановлений у Вашій системі. Час від часу Вам потрібно буде оновлювати середовище виконання Node.js, щоб увімкнути підтримку нових функцій. Homebridge (та сертифіковані плагіни) підтримують усі поточні версії Node.js Active і Maintenance LTS.",
   "status.widget.info.node_update_message_2": "Для користувачів Docker/Synology версією Node.js керує образ Docker або пакет Synology. Ви можете приховати інформацію про оновлення Node.js за допомогою налаштувань віджета.",
+  "status.widget.info.node_update_message_synology": "На Synology Node.js надходить із власного пакета Node.js від Synology. Оновлення тут не показуються, оскільки Synology може ще не мати найновішої версії. Натомість перевірте в Package Center.",
   "status.widget.info.nodejs_path": "Шлях Node.js",
   "status.widget.info.os": "ОС",
   "status.widget.info.plugin_path": "Директорія плагінів",

@@ -1260,6 +1260,7 @@
   "status.widget.info.node_unsupp_message": "Homebridge tarafından resmi olarak desteklenmeyen bir Node.js sürümü çalıştırıyorsunuz. Desteklenen bir sürüme geçmeyi düşünmelisiniz.",
   "status.widget.info.node_update_message": "Homebridge'in çalışması için sisteminizde Node.js yüklü olması gerekir. Yeni özelliklerin desteklenmesi için zaman zaman Node.js çalışma zamanını güncellemeniz gerekecek. Homebridge (ve sertifikalı eklentiler), Node.js'in tüm güncel Active ve Maintenance LTS sürümlerini destekler.",
   "status.widget.info.node_update_message_2": "Docker/Synology kullanıcıları için Node.js sürümü Docker imajı veya Synology paketi tarafından yönetilir. Node.js güncelleme bilgilerini araç ayarlarından gizleyebilirsiniz.",
+  "status.widget.info.node_update_message_synology": "Synology'de Node.js, Synology'nin kendi Node.js paketinden gelir. Synology'de en yeni sürüm henüz bulunmayabileceği için güncellemeler burada gösterilmez. Bunun yerine lütfen Package Center'a bakın.",
   "status.widget.info.nodejs_path": "Node.js Konumu",
   "status.widget.info.os": "İS",
   "status.widget.info.plugin_path": "Eklentiler Konumu",

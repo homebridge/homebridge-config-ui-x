@@ -1260,6 +1260,7 @@
   "status.widget.info.node_unsupp_message": "Uporabljate različico Node.js, ki je Homebridge uradno ne podpira. Razmislite o prehodu na podprto različico.",
   "status.widget.info.node_update_message": "Homebridge za delovanje potrebuje Node.js, nameščen v vašem sistemu. Občasno boste morali posodobiti izvajalno okolje Node.js, da omogočite podporo za nove funkcije. Homebridge (in certificirani vtičniki) podpirajo vse trenutne izdaje Node.js Active LTS in Maintenance LTS.",
   "status.widget.info.node_update_message_2": "Pri uporabnikih Docker/Synology različico Node.js upravlja slika Docker oziroma paket Synology. Podatke o posodobitvah Node.js lahko skrijete v nastavitvah pripomočka.",
+  "status.widget.info.node_update_message_synology": "V sistemu Synology Node.js prihaja iz lastnega paketa Node.js podjetja Synology. Posodobitve tukaj niso prikazane, ker Synology morda še nima najnovejše različice. Namesto tega preverite v Package Center.",
   "status.widget.info.nodejs_path": "Pot do Node.js",
   "status.widget.info.os": "OS",
   "status.widget.info.plugin_path": "Pot vtičnika",
