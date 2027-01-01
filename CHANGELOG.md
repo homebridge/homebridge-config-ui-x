@@ -37,6 +37,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(plugins): show plugin check results, stars and downloads, and sort the search results
 - feat(plugins): show the release notes of the skipped versions when updating (#3252)
 - fix(plugins): show the right message when the release notes cannot be loaded
+- fix(plugins): show an empty circle at each step not yet started when switching to a scoped plugin
 
 ### Other Changes
 

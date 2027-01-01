@@ -38,7 +38,8 @@ hb-service start</pre>
           <li>
             <i
               class="fa"
-              [class.fa-circle-o]="!installing() && !installed() && !failure()"
+              [class.far]="!installing() && !installed() && !failure()"
+              [class.fa-circle]="!installing() && !installed() && !failure()"
               [class.fa-circle-notch]="installing()"
               [class.fa-spin]="installing()"
               [class.fa-check-circle]="installed() && !failure()"
@@ -52,7 +53,8 @@ hb-service start</pre>
           <li>
             <i
               class="fa"
-              [class.fa-circle-o]="!uninstalling() && !uninstalled() && !failure()"
+              [class.far]="!uninstalling() && !uninstalled() && !failure()"
+              [class.fa-circle]="!uninstalling() && !uninstalled() && !failure()"
               [class.fa-circle-notch]="uninstalling()"
               [class.fa-spin]="uninstalling()"
               [class.fa-check-circle]="uninstalled() && !failure()"
@@ -66,7 +68,8 @@ hb-service start</pre>
           <li>
             <i
               class="fa"
-              [class.fa-circle-o]="!restarting() && !failure()"
+              [class.far]="!restarting() && !failure()"
+              [class.fa-circle]="!restarting() && !failure()"
               [class.fa-circle-notch]="restarting()"
               [class.fa-spin]="restarting()"
               [class.fa-times-circle]="failure()"
