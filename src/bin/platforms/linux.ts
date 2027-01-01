@@ -267,12 +267,6 @@ export class LinuxInstaller extends BasePlatform {
    * Update Node.js
    */
   public async updateNodejs(job: { target: string, rebuild: boolean }) {
-    if (process.env.HOMEBRIDGE_SYNOLOGY_PACKAGE === '1') {
-      // The Synology package runs on Synology's own Node.js v22 package
-      this.hbService.logger.error('Cannot update Node.js here. On Synology DSM, Node.js comes from Synology\'s Node.js v22 package. Update it from Package Center.')
-      process.exit(1)
-    }
-
     if (this.isPackage()) {
       // Must not run as root in package mode
       this.checkIsNotRoot()
