@@ -7,8 +7,9 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 ### ⚠️ Update Info Widget Changes
 
 - For users of the Docker image, and of the newer APT packages:
-  - Updates for Homebridge, the Homebridge UI and Node.js are now hidden in the _Update Info Widget_, and _Update All_ leaves them out. They are updated with the image or package.
-  - To see and install these updates on their own again, turn on _Show Homebridge, UI and Node.js Updates_ in the settings of the widget.
+  - The _Update Info Widget_ can now show the image or package, with the versions of Homebridge, the Homebridge UI and Node.js inside it.
+  - The Docker image is shown by default. To hide it, turn off _Show Docker Package_ in the settings of the widget.
+  - To see the APT package, turn on _Show APT Package_ in the settings of the widget.
 
 ### UI Changes
 
