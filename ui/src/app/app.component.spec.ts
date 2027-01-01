@@ -208,6 +208,19 @@ describe('appComponent', () => {
     })
   })
 
+  it('does not open the tooltip of a button after a tap on a touch screen', () => {
+    create()
+    const button = document.body.appendChild(document.createElement('button'))
+    const onMouseEnter = vi.fn()
+    button.addEventListener('mouseenter', onMouseEnter)
+
+    button.dispatchEvent(Object.assign(new Event('pointerover', { bubbles: true }), { pointerType: 'touch' }))
+    button.dispatchEvent(new MouseEvent('mouseenter'))
+    button.remove()
+
+    expect(onMouseEnter).not.toHaveBeenCalled()
+  })
+
   describe('right to left languages', () => {
     it('turns the layout around for hebrew', () => {
       create()

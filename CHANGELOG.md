@@ -41,6 +41,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(plugins): show plugin statistics without the website header, in the lighting mode of the ui
 - feat(plugins): install plugins and see their information from the plugin statistics
 - feat(plugins): show the plugin statistics button on phones
+- fix(ui): close the hint of a button after a tap on a touch screen
 
 ### Other Changes
 
