@@ -44,6 +44,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(ui): close the hint of a button after a tap on a touch screen
 - feat(plugins): rename plugin statistics to browse plugins, with a new icon and no address box
 - fix(status): on synology, leave node.js updates to package center, not nodejs.org
+- fix(status): on synology, do not ask users on node.js v22 to move to v24
 
 ### Other Changes
 

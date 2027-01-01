@@ -134,7 +134,8 @@
           </li>
         </ul>
       }
-      @if (!hasNode24OrAbove) {
+      <!-- Synology has no Node.js v24, and makes builds of other versions for 32-bit systems itself -->
+      @if (!hasNode24OrAbove && !homebridgeRunningInSynologyPackage) {
         <ul class="list-group list-group-box mt-3 mb-0">
           <li class="list-group-item text-center">{{ 'status.widget.info.node_major' | translate }}</li>
           <li class="list-group-item d-flex justify-content-between align-items-center">
