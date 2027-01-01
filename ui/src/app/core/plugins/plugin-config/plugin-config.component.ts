@@ -1,4 +1,4 @@
-import type { ChildBridge, PluginConfigBlock } from '@/app/core/plugins/manage-plugins.interfaces'
+import type { ConfigSaveResponse, PluginConfigBlock } from '@/app/core/plugins/manage-plugins.interfaces'
 
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal, viewChildren } from '@angular/core'
 import {
@@ -117,7 +117,7 @@ export class PluginConfigComponent implements OnInit {
     }
 
     try {
-      const response = await this.$api.post<{ config: any[], affectedBridges: ChildBridge[] }>(
+      const response = await this.$api.post<ConfigSaveResponse>(
         `/config-editor/plugin/${encodeURIComponent(plugin.name)}?include=restart-info`,
         configBlocks,
       )
@@ -137,11 +137,9 @@ export class PluginConfigComponent implements OnInit {
         }
       }
 
-      // This will show the child bridge restart modal if needed, otherwise the full restart homebridge modal.
-      // Phase 7: affected bridges arrive inline on the save response so we
-      // skip the follow-up /status/homebridge/child-bridges fetch.
+      // The save response says whether the running plugin takes up the change, and which bridges to restart where it does not
       this.$activeModal.close()
-      this.$cb.openCorrectRestartModalWithBridges(response.affectedBridges)
+      this.$cb.afterPluginSave(response)
     } catch (error) {
       console.error(error)
       this.$toastr.error(this.$translate.instant('config.failed_to_save_config'), this.$translate.instant('toast.title_error'))

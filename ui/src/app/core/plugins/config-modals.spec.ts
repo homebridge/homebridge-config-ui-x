@@ -32,7 +32,7 @@ describe('plugin config modals', () => {
   let settings: FakeSettings
   let toastr: ReturnType<typeof toastrStub>
   let activeModal: ReturnType<typeof activeModalStub>
-  let childBridges: { openCorrectRestartModalWithBridges: ReturnType<typeof vi.fn>, invalidate: ReturnType<typeof vi.fn> }
+  let childBridges: { afterPluginSave: ReturnType<typeof vi.fn>, invalidate: ReturnType<typeof vi.fn> }
   let managePlugins: { bridgeSettings: ReturnType<typeof vi.fn> }
   let isMobile: boolean
   let navigate: ReturnType<typeof vi.fn>
@@ -69,7 +69,7 @@ describe('plugin config modals', () => {
     toastr = toastrStub()
     activeModal = activeModalStub()
     childBridges = {
-      openCorrectRestartModalWithBridges: vi.fn(),
+      afterPluginSave: vi.fn(),
       invalidate: vi.fn(),
     }
     managePlugins = {
@@ -278,11 +278,11 @@ describe('plugin config modals', () => {
           { platform: 'TestPlatform', name: 'Kitchen' },
         ])
       expect(activeModal.close).toHaveBeenCalled()
-      expect(childBridges.openCorrectRestartModalWithBridges).toHaveBeenCalled()
+      expect(childBridges.afterPluginSave).toHaveBeenCalled()
     })
 
     it('passes the affected bridges straight through from the save response', async () => {
-      const affected = [
+      const affectedBridges = [
         makeChildBridge(),
       ]
       const modal = await open(PluginConfigComponent, {}, () => {
@@ -293,7 +293,7 @@ describe('plugin config modals', () => {
           config: [
             { platform: 'TestPlatform' },
           ],
-          affectedBridges: affected,
+          affectedBridges,
         })
       })
 
@@ -301,7 +301,7 @@ describe('plugin config modals', () => {
 
       // These arrive on the save response rather than a second request, so the
       // restart prompt appears without another round trip
-      expect(childBridges.openCorrectRestartModalWithBridges).toHaveBeenCalledWith(affected)
+      expect(childBridges.afterPluginSave).toHaveBeenCalledWith(expect.objectContaining({ affectedBridges }))
     })
 
     it('offers a child bridge the first time a platform is configured', async () => {
@@ -319,7 +319,7 @@ describe('plugin config modals', () => {
 
       expect(managePlugins.bridgeSettings).toHaveBeenCalledWith(expect.objectContaining({ name: 'homebridge-test' }), true)
       // The bridge modal replaces the restart prompt rather than stacking on it
-      expect(childBridges.openCorrectRestartModalWithBridges).not.toHaveBeenCalled()
+      expect(childBridges.afterPluginSave).not.toHaveBeenCalled()
     })
 
     it('does not offer a child bridge when the setting is off', async () => {
@@ -337,7 +337,7 @@ describe('plugin config modals', () => {
       await modal.save()
 
       expect(managePlugins.bridgeSettings).not.toHaveBeenCalled()
-      expect(childBridges.openCorrectRestartModalWithBridges).toHaveBeenCalled()
+      expect(childBridges.afterPluginSave).toHaveBeenCalled()
     })
 
     it('does not offer a child bridge on a later save', async () => {
@@ -372,6 +372,28 @@ describe('plugin config modals', () => {
       // values up rather than wait for a reload
       expect(settings.getAppSettings).toHaveBeenCalled()
       expect(managePlugins.bridgeSettings).not.toHaveBeenCalled()
+    })
+
+    it('hands on the answer to a save of the ui config, as for any other plugin', async () => {
+      const response = {
+        config: [
+          { platform: 'config' },
+        ],
+        affectedBridges: [],
+        restartRequired: true,
+      }
+      const modal = await open(PluginConfigComponent, {
+        plugin: makePlugin({ name: 'homebridge-config-ui-x' }),
+      }, () => {
+        api.respond('get', '/config-editor/plugin/homebridge-config-ui-x', response.config)
+        api.respond('post', /^\/config-editor\/plugin\//, response)
+      })
+
+      await modal.save()
+
+      // The page picks its own settings up, and the rest of them still take a
+      // restart to apply
+      expect(childBridges.afterPluginSave).toHaveBeenCalledExactlyOnceWith(response)
     })
 
     it('stays open when the save fails', async () => {
@@ -856,6 +878,24 @@ describe('plugin config modals', () => {
       await modal.save()
 
       expect(managePlugins.bridgeSettings).toHaveBeenCalledWith(expect.objectContaining({ name: 'homebridge-test' }), true)
+    })
+
+    it('hands on the answer to a save that needs no restart', async () => {
+      const response = {
+        config: [
+          { platform: 'TestPlatform', name: 'Kitchen' },
+        ],
+        affectedBridges: [],
+        restartRequired: false,
+      }
+      const modal = await openEditor()
+      api.respond('post', /^\/config-editor\/plugin\//, response)
+      editorValue = '{ "platform": "TestPlatform", "name": "Kitchen" }'
+
+      await modal.save()
+
+      expect(activeModal.close).toHaveBeenCalled()
+      expect(childBridges.afterPluginSave).toHaveBeenCalledExactlyOnceWith(response)
     })
 
     it('stays open when the save fails', async () => {

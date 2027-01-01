@@ -11,6 +11,7 @@ import { Logger } from '../logger/logger.service.js'
 @Injectable()
 export class HomebridgeIpcService extends EventEmitter {
   private homebridge: ChildProcess
+  private attachedProcesses = 0
   // Tracks the active SIGKILL fallback timer so rapid restart() calls
   // don't stack independent timers and don't pile new `once('close')`
   // listeners onto the same ChildProcess.
@@ -31,11 +32,21 @@ export class HomebridgeIpcService extends EventEmitter {
   }
 
   /**
+   * How many Homebridge processes have been attached since the UI started.
+   * Homebridge reads config.json as it starts...a count that has moved means
+   * the file has been read again.
+   */
+  public get processCount(): number {
+    return this.attachedProcesses
+  }
+
+  /**
    * Set the current homebridge process.
    * This method is called from hb-service.
    */
   public setHomebridgeProcess(process: ChildProcess) {
     this.homebridge = process
+    this.attachedProcesses += 1
     // Drop any stale pending-shutdown timer belonging to the previous
     // process — otherwise the next restartHomebridge() call would be a
     // no-op and the new process would never get SIGTERM.

@@ -18,7 +18,7 @@ import { ApiService } from '@/app/core/communication/api.service'
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 import { SchemaFormComponent } from '@/app/core/components/schema-form/schema-form.component'
 import { CUSTOM_PLUGINS_MODAL_DATA } from '@/app/core/modal-data-tokens'
-import { ChildBridge } from '@/app/core/plugins/manage-plugins.interfaces'
+import { ConfigSaveResponse } from '@/app/core/plugins/manage-plugins.interfaces'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { ChildBridgesService } from '@/app/core/utilities/child-bridges.service'
@@ -249,7 +249,7 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
 
     this.saveInProgress.set(true)
     try {
-      const response = await this.$api.post<{ config: any[], affectedBridges: ChildBridge[] }>(
+      const response = await this.$api.post<ConfigSaveResponse>(
         `/config-editor/plugin/${encodeURIComponent(plugin.name)}?include=restart-info`,
         this.pluginConfig,
       )
@@ -267,12 +267,10 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
           return true
         }
 
-        // This will show the child bridge restart modal if needed, otherwise the full restart homebridge modal.
-        // Phase 7: affected bridges arrive inline on the save response so we
-        // skip the follow-up /status/homebridge/child-bridges fetch.
+        // The save response says whether the running plugin takes up the change, and which bridges to restart where it does not
         await this.revokeAssetSession()
         this.$activeModal.close()
-        this.$cb.openCorrectRestartModalWithBridges(response.affectedBridges)
+        this.$cb.afterPluginSave(response)
       }
       return true
     } catch (error) {

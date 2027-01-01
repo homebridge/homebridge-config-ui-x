@@ -4,10 +4,13 @@ import type { } from 'node:path'
 import type { AccessoryConfig, HomebridgeConfig, HomebridgeUiBridgeConfig, PlatformConfig } from '../../core/config/config.interfaces.js'
 import type { } from '../../core/logger/logger.service.js'
 import type { MatterConfig } from '../../core/matter/matter.interfaces.js'
+import type { ChildBridgeMetadata } from '../child-bridges/child-bridges.interfaces.js'
+import type { PluginAlias } from '../plugins/plugins.interfaces.js'
 
 import { randomInt } from 'node:crypto'
 import { copyFile, readdir, readFile, unlink } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common'
 import dayjs from 'dayjs'
@@ -26,7 +29,30 @@ import { PluginsService } from '../plugins/plugins.service.js'
 
 export interface ConfigEditorRestartInfo<T> {
   config: T
-  affectedBridges: Awaited<ReturnType<ChildBridgesService['getChildBridges']>>
+  affectedBridges: ChildBridgeMetadata[]
+  /** On a save of one plugin's blocks: false where the running plugin takes up the change, true where it needs a restart */
+  restartRequired?: boolean
+  /** On a save of the whole file: the `accessory` and `platform` values of the blocks whose plugins take up a change as they run */
+  liveBlocks?: { accessory: string[], platform: string[] }
+}
+
+/** What Homebridge settles for a plugin as it starts, which the plugin cannot take up a change of while it runs */
+interface PluginStanding {
+  /** Whether Homebridge would load the plugin */
+  loads: boolean
+  /** The `_bridge` of each of its blocks, in the order the blocks stand in, undefined for a block on the main bridge */
+  bridges: unknown[]
+}
+
+/** The lists of config.json that decide which plugins Homebridge loads */
+type PluginLists = Pick<HomebridgeConfig, 'disabledPlugins' | 'plugins'>
+
+/** A plugin that states `liveConfig`, with its blocks and its standing in the config just saved */
+interface LiveConfigPlugin {
+  alias: PluginAlias
+  blocks: Record<string, any>[]
+  name: string
+  standing: PluginStanding
 }
 
 @Injectable()
@@ -250,11 +276,28 @@ export class ConfigEditorService implements OnApplicationBootstrap {
    * Updates the config file
    */
   public async updateConfigFile(config: HomebridgeConfig) {
+    const { previous, saved } = await this.writeConfigFile(config)
+
+    // Most of what saves the whole file changes nothing of a plugin: a name, a port, a wallpaper. Looking up the plugins
+    // can wait on npm where the UI has not listed them yet...only a save that can have changed a standing does it.
+    if (!previous || !isDeepStrictEqual(this.standingsIn(previous), this.standingsIn(saved))) {
+      await this.notePluginStandings(previous, saved)
+    }
+    return saved
+  }
+
+  /**
+   * Write the whole config file, and answer it beside the file as it stood
+   */
+  private async writeConfigFile(config: HomebridgeConfig): Promise<{ previous: HomebridgeConfig | null, saved: HomebridgeConfig }> {
     // Wait until bootstrap-time migration has finished. Otherwise a save
     // landing during start() could race with the backup migration's
     // move/remove of legacy config.json.<ts> files.
     await this.ready
     const now = new Date()
+
+    // There is no file before the first save, and one broken by hand cannot be read
+    const previous = await this.getConfigFile().catch((): null => null)
 
     config = this.normaliseConfig(config)
 
@@ -286,7 +329,7 @@ export class ConfigEditorService implements OnApplicationBootstrap {
     const configCopy = JSON.parse(JSON.stringify(config))
     this.configService.parseConfig(configCopy)
 
-    return config
+    return { previous, saved: config }
   }
 
   /**
@@ -349,20 +392,29 @@ export class ConfigEditorService implements OnApplicationBootstrap {
       throw new BadRequestException('Plugin alias could not be determined.')
     }
 
-    const arrayKey = plugin.pluginType === 'accessory'
-      ? 'accessories'
-      : 'platforms'
-
-    return config[arrayKey].filter((block) => {
-      return block[plugin.pluginType] === plugin.pluginAlias
-        || block[plugin.pluginType] === `${pluginName}.${plugin.pluginAlias}`
-    })
+    return this.pluginsService.filterConfigBlocksForPlugin(config, pluginName, plugin)
   }
 
   /**
    * Update the config for a specific plugin
    */
   public async updateConfigForPlugin(pluginName: string, pluginConfig: Record<string, any>[]) {
+    const { saved } = await this.replacePluginBlocks(pluginName, pluginConfig)
+    return saved
+  }
+
+  /**
+   * Put a plugin's blocks in the place of the ones config.json holds for it, and
+   * answer the blocks taken out, the saved ones and the lists that decide whether
+   * Homebridge loads the plugin. Every save of a plugin's blocks comes through
+   * here, which notes a change of its standing whether or not the caller asks for
+   * the restart info.
+   */
+  private async replacePluginBlocks(pluginName: string, pluginConfig: Record<string, any>[]): Promise<{
+    lists: PluginLists
+    removed: Record<string, any>[]
+    saved: Record<string, any>[]
+  }> {
     // The alias lookup does plugin io, so it runs outside the config lock.
     const plugin = await this.pluginsService.getPluginAlias(pluginName)
 
@@ -422,14 +474,16 @@ export class ConfigEditorService implements OnApplicationBootstrap {
 
     // Remove the existing blocks and put the new ones back in the same
     // location, against a fresh read of the config inside the lock.
-    return this.mutateConfigFile((config) => {
+    const change = await this.mutateConfigFile((config) => {
+      const removed: Record<string, any>[] = []
       let positionIndices: number
 
       const removeExisting = (block: Record<string, any>, index: number) => {
-        if (block[plugin.pluginType] === plugin.pluginAlias || block[plugin.pluginType] === `${pluginName}.${plugin.pluginAlias}`) {
+        if (this.pluginsService.isPluginBlock(block, pluginName, plugin)) {
           // Where the plugin's first block was: nothing before it is removed, so the same index holds in the
           // filtered list. A later block's index would not (it counts the removed blocks before it).
           positionIndices ??= index
+          removed.push(block)
           return false
         } else {
           return true
@@ -452,8 +506,19 @@ export class ConfigEditorService implements OnApplicationBootstrap {
         }
       }
 
-      return pluginConfig
+      return {
+        lists: { disabledPlugins: config.disabledPlugins, plugins: config.plugins },
+        removed,
+        saved: pluginConfig,
+      }
     })
+
+    this.noteStanding(
+      pluginName,
+      this.standingOf(pluginName, change.lists, change.removed),
+      this.standingOf(pluginName, change.lists, change.saved),
+    )
+    return change
   }
 
   /**
@@ -813,7 +878,10 @@ export class ConfigEditorService implements OnApplicationBootstrap {
     // The mutator always runs and returns the (possibly untouched) list; the
     // write is a no-op change when the plugin was not in the list, which is
     // the price of doing the check against a fresh read inside the lock.
-    return this.mutateConfigFile((config) => {
+    const { after, before, disabledPlugins } = await this.mutateConfigFile((config) => {
+      // The blocks are left as they are, and only whether Homebridge would load the plugin can change
+      const before = this.standingOf(pluginName, config, [])
+
       if (!Array.isArray(config.disabledPlugins)) {
         config.disabledPlugins = []
       }
@@ -823,36 +891,125 @@ export class ConfigEditorService implements OnApplicationBootstrap {
         config.disabledPlugins.splice(idx, 1)
       }
 
-      return config.disabledPlugins
+      return {
+        after: this.standingOf(pluginName, config, []),
+        before,
+        disabledPlugins: config.disabledPlugins,
+      }
     })
+
+    this.noteStanding(pluginName, before, after)
+    return disabledPlugins
+  }
+
+  /**
+   * How a plugin stands in a config, by the blocks that are its own. Homebridge
+   * loads a plugin that is not in `disabledPlugins` and, where the file holds a
+   * `plugins` list, is in that one.
+   */
+  private standingOf(pluginName: string, { disabledPlugins, plugins }: PluginLists, blocks: Record<string, any>[]): PluginStanding {
+    return {
+      loads: !(Array.isArray(disabledPlugins) && disabledPlugins.includes(pluginName))
+        && (!Array.isArray(plugins) || plugins.includes(pluginName)),
+      bridges: blocks.map(block => block._bridge),
+    }
+  }
+
+  /**
+   * What decides how every plugin stands in a config: the lists, and the bridge
+   * of each block beside the name the block is there under.
+   */
+  private standingsIn({ accessories, disabledPlugins, platforms, plugins }: HomebridgeConfig) {
+    return {
+      accessories: accessories.map(block => [block?.accessory, block?._bridge]),
+      disabledPlugins,
+      platforms: platforms.map(block => [block?.platform, block?._bridge]),
+      plugins,
+    }
+  }
+
+  /**
+   * Note a save that changed how a plugin stands, once the file is written.
+   * `before` is null where the file as it stood could not be read, which counts
+   * as a change.
+   */
+  private noteStanding(pluginName: string, before: PluginStanding | null, after: PluginStanding): void {
+    if (!isDeepStrictEqual(before, after)) {
+      this.pluginsService.notePluginChange(pluginName)
+    }
+  }
+
+  /**
+   * Note each plugin that states `liveConfig` whose standing a save of the whole
+   * file changed, and answer every such plugin with its blocks in the saved file.
+   * That file is already written, and nothing here may fail the save: a plugin
+   * that cannot be read is left out, and its standing counts as changed.
+   */
+  private async notePluginStandings(previous: HomebridgeConfig | null, saved: HomebridgeConfig): Promise<LiveConfigPlugin[]> {
+    try {
+      const names = await this.pluginsService.getLiveConfigPluginNames()
+      const plugins = await Promise.all(names.map(async (name): Promise<LiveConfigPlugin | null> => {
+        try {
+          const alias = await this.pluginsService.getPluginAlias(name)
+          const blocksIn = (config: HomebridgeConfig) => this.pluginsService.filterConfigBlocksForPlugin(config, name, alias)
+          const blocks = blocksIn(saved)
+          const standing = this.standingOf(name, saved, blocks)
+          this.noteStanding(name, previous && this.standingOf(name, previous, blocksIn(previous)), standing)
+          return { alias, blocks, name, standing }
+        } catch (e) {
+          this.logger.warn(`Could not read the config blocks of ${name} after saving config.json as ${e.message}.`)
+          this.pluginsService.notePluginChange(name)
+          return null
+        }
+      }))
+      return plugins.filter(plugin => plugin !== null)
+    } catch (e) {
+      this.logger.warn(`Could not read the installed plugins after saving config.json as ${e.message}.`)
+      return []
+    }
+  }
+
+  /**
+   * Whether the running plugin takes up a save of its config, with no restart.
+   * It has to be running as the saved file has it: Homebridge answers, loaded the
+   * plugin with these blocks, and has each child bridge they name up. Anything
+   * that cannot be told keeps the restart prompt.
+   */
+  private async takesUpSave(
+    pluginName: string,
+    { bridges, loads }: PluginStanding,
+    childBridges: ChildBridgeMetadata[] | null,
+  ): Promise<boolean> {
+    if (!loads || !bridges.length || !Array.isArray(childBridges) || this.pluginsService.hasNotedChange(pluginName)) {
+      return false
+    }
+
+    // The answer is read as it came from the Homebridge process...an entry with no username can match no block, and it is
+    // passed over
+    const running = new Set(childBridges
+      .filter(bridge => bridge?.status === 'ok' && typeof bridge.username === 'string')
+      .map(({ username }) => username.toUpperCase()))
+    const isRunning = (bridge: any) => bridge === undefined
+      || (typeof bridge?.username === 'string' && running.has(bridge.username.toUpperCase()))
+
+    return bridges.every(isRunning) && await this.pluginsService.statesLiveConfig(pluginName)
   }
 
   /**
    * Compute the restart-info wrapper used by the mutation endpoints when
-   * the caller passes `?include=restart-info`. Pulls running child bridges
-   * via IPC and, for plugin-scoped mutations, filters to that plugin so
-   * the frontend can skip the follow-up `/status/homebridge/child-bridges`
-   * call it used to issue after every save.
+   * the caller passes `?include=restart-info`. Carries the child bridges
+   * Homebridge answered with and, for plugin-scoped mutations, only that
+   * plugin's, which spares the frontend a follow-up request to
+   * `/status/homebridge/child-bridges` after every save. The config is
+   * already on disk here, and nothing in the answer may fail the save: none
+   * at all (null), or one that is not a list, leaves `affectedBridges` empty.
    */
-  private async buildRestartInfo<T>(payload: T, pluginName: string | null): Promise<ConfigEditorRestartInfo<T>> {
-    // The config has already been persisted by the caller. Treat the IPC
-    // fetch as best-effort: if Homebridge is mid-restart or the IPC
-    // channel is missing (requestResponse times out after 3 s), surface
-    // an empty `affectedBridges` instead of rejecting the wrapped
-    // endpoint — otherwise a successful save returns 500 to the UI even
-    // though config.json on disk reflects the new state.
-    let affectedBridges: Awaited<ReturnType<ChildBridgesService['getChildBridges']>> = []
-    try {
-      const allBridges = await this.childBridgesService.getChildBridges()
-      affectedBridges = pluginName === null
-        ? allBridges
-        : allBridges.filter(bridge => bridge.plugin === pluginName)
-    } catch (e) {
-      this.logger.warn(`Could not fetch child bridges for restart-info wrapper as ${e.message}.`)
-    }
+  private buildRestartInfo<T>(payload: T, childBridges: ChildBridgeMetadata[] | null, pluginName: string | null): ConfigEditorRestartInfo<T> {
     return {
       config: payload,
-      affectedBridges,
+      affectedBridges: Array.isArray(childBridges)
+        ? childBridges.filter(bridge => pluginName === null || bridge?.plugin === pluginName)
+        : [],
     }
   }
 
@@ -861,28 +1018,53 @@ export class ConfigEditorService implements OnApplicationBootstrap {
    * the caller opts in via `?include=restart-info`.
    */
   public async updateConfigFileWithRestartInfo(config: HomebridgeConfig): Promise<ConfigEditorRestartInfo<HomebridgeConfig>> {
-    const saved = await this.updateConfigFile(config)
-    return this.buildRestartInfo(saved, null)
+    const { previous, saved } = await this.writeConfigFile(config)
+    const livePlugins = await this.notePluginStandings(previous, saved)
+    const childBridges = await this.childBridgesService.askChildBridges()
+
+    const accessory = new Set<string>()
+    const platform = new Set<string>()
+    for (const { alias, blocks, name, standing } of livePlugins) {
+      if (await this.takesUpSave(name, standing, childBridges)) {
+        const values = alias.pluginType === 'accessory'
+          ? accessory
+          : platform
+        blocks.forEach(block => values.add(block[alias.pluginType]))
+      }
+    }
+
+    return {
+      ...this.buildRestartInfo(saved, childBridges, null),
+      liveBlocks: {
+        accessory: [...accessory],
+        platform: [...platform],
+      },
+    }
   }
 
   public async updateConfigForPluginWithRestartInfo(pluginName: string, pluginConfig: Record<string, any>[]): Promise<ConfigEditorRestartInfo<Record<string, any>[]>> {
-    const saved = await this.updateConfigForPlugin(pluginName, pluginConfig)
-    return this.buildRestartInfo(saved, pluginName)
+    const { lists, saved } = await this.replacePluginBlocks(pluginName, pluginConfig)
+    const childBridges = await this.childBridgesService.askChildBridges()
+
+    return {
+      ...this.buildRestartInfo(saved, childBridges, pluginName),
+      restartRequired: !await this.takesUpSave(pluginName, this.standingOf(pluginName, lists, saved), childBridges),
+    }
   }
 
   public async disablePluginWithRestartInfo(pluginName: string): Promise<ConfigEditorRestartInfo<string[]>> {
     // Disable first, then capture the snapshot — mirrors the enable path
     // and avoids the case where an IPC failure (e.g. Homebridge
     // restarting) before mutation blocks the user-requested disable from
-    // ever running. buildRestartInfo treats the IPC fetch as best-effort
-    // so the disable still completes if IPC is unavailable.
+    // ever running. askChildBridges never throws, and the disable still
+    // completes where IPC is unavailable.
     const disabledPlugins = await this.disablePlugin(pluginName)
-    return this.buildRestartInfo(disabledPlugins, pluginName)
+    return this.buildRestartInfo(disabledPlugins, await this.childBridgesService.askChildBridges(), pluginName)
   }
 
   public async enablePluginWithRestartInfo(pluginName: string): Promise<ConfigEditorRestartInfo<string[]>> {
     const disabledPlugins = await this.enablePlugin(pluginName)
-    return this.buildRestartInfo(disabledPlugins, pluginName)
+    return this.buildRestartInfo(disabledPlugins, await this.childBridgesService.askChildBridges(), pluginName)
   }
 
   /**

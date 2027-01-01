@@ -46,7 +46,7 @@ describe('the custom plugin ui', () => {
   let activeModal: NgbActiveModal
   let accessoryCache: ReturnType<typeof cachedAccessoriesStub>
   let accessories: { rooms: ReturnType<typeof signal<any[]>>, labels: ReturnType<typeof signal<Record<string, string[]>>>, layoutSaved: Subject<void>, metadataSaved: Subject<void> }
-  let childBridges: { openCorrectRestartModalWithBridges: ReturnType<typeof vi.fn> }
+  let childBridges: { afterPluginSave: ReturnType<typeof vi.fn> }
   let managePlugins: { bridgeSettings: ReturnType<typeof vi.fn> }
 
   const plugin = { name: 'homebridge-example', installedVersion: '1.2.3' } as any
@@ -99,7 +99,7 @@ describe('the custom plugin ui', () => {
         metadataSaved: new Subject<void>(),
       }
       childBridges = {
-        openCorrectRestartModalWithBridges: vi.fn(),
+        afterPluginSave: vi.fn(),
       }
       managePlugins = {
         bridgeSettings: vi.fn(),
@@ -1405,7 +1405,7 @@ describe('the custom plugin ui', () => {
 
         expect(activeModal.close).toHaveBeenCalled()
         expect(managePlugins.bridgeSettings).toHaveBeenCalledWith(plugin, true)
-        expect(childBridges.openCorrectRestartModalWithBridges).not.toHaveBeenCalled()
+        expect(childBridges.afterPluginSave).not.toHaveBeenCalled()
       })
 
       it('goes straight to the restart prompt on a later save', async () => {
@@ -1425,8 +1425,27 @@ describe('the custom plugin ui', () => {
 
         await component.savePluginConfig(true)
 
-        expect(childBridges.openCorrectRestartModalWithBridges).toHaveBeenCalledWith(affectedBridges)
+        expect(childBridges.afterPluginSave).toHaveBeenCalledWith(expect.objectContaining({ affectedBridges }))
         expect(managePlugins.bridgeSettings).not.toHaveBeenCalled()
+      })
+
+      it('hands on the answer to a save that needs no restart', async () => {
+        const response = {
+          config: [
+            { platform: 'Example' },
+          ],
+          affectedBridges: [],
+          restartRequired: false,
+        }
+        await open({
+          arrange: () => api.respond('post', /config-editor\/plugin/, response),
+        })
+        await ready()
+
+        await component.savePluginConfig(true)
+
+        expect(activeModal.close).toHaveBeenCalled()
+        expect(childBridges.afterPluginSave).toHaveBeenCalledExactlyOnceWith(response)
       })
 
       it('does not offer a child bridge when the setting is off', async () => {
@@ -1445,7 +1464,7 @@ describe('the custom plugin ui', () => {
         await component.savePluginConfig(true)
 
         expect(managePlugins.bridgeSettings).not.toHaveBeenCalled()
-        expect(childBridges.openCorrectRestartModalWithBridges).toHaveBeenCalled()
+        expect(childBridges.afterPluginSave).toHaveBeenCalled()
       })
 
       it('stays open and toasts when the save fails', async () => {
@@ -1476,7 +1495,7 @@ describe('the custom plugin ui', () => {
         await component.savePluginConfig()
 
         expect(activeModal.close).not.toHaveBeenCalled()
-        expect(childBridges.openCorrectRestartModalWithBridges).not.toHaveBeenCalled()
+        expect(childBridges.afterPluginSave).not.toHaveBeenCalled()
       })
     })
 
