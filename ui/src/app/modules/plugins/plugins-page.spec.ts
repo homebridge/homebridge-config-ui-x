@@ -1296,7 +1296,7 @@ describe('the plugins page', () => {
       page.tab.set('stats')
       fixture.detectChanges()
       expect(searchButton().hasAttribute('aria-controls')).toBe(false)
-      expect(statsButton().getAttribute('aria-controls')).toBe('stats-header stats-iframe')
+      expect(statsButton().getAttribute('aria-controls')).toBe('stats-iframe')
     })
 
     it('shows the stats button on every screen size', () => {
@@ -1649,33 +1649,33 @@ describe('the plugins page', () => {
       expect(headerButton('form.search').getAttribute('aria-expanded')).toBe('true')
     })
 
-    it('shows statistics as switched on while the stats tab is open', () => {
+    it('shows browse plugins as switched on while it is open', () => {
       const page = create({
         installed: [
           plugin('homebridge-example'),
         ],
       })
-      expect(headerButton('plugins.stats').classList).not.toContain('active')
+      expect(headerButton('plugins.browse').classList).not.toContain('active')
 
       page.showStats()
       render()
-      expect(headerButton('plugins.stats').classList).toContain('active')
-      expect(headerButton('plugins.stats').getAttribute('aria-expanded')).toBe('true')
+      expect(headerButton('plugins.browse').classList).toContain('active')
+      expect(headerButton('plugins.browse').getAttribute('aria-expanded')).toBe('true')
     })
 
-    it('draws statistics as a chart, not the sliders used for manage layout', () => {
+    it('draws browse plugins as a compass, not the sliders used for manage layout', () => {
       create({
         installed: [
           plugin('homebridge-example'),
         ],
       })
 
-      const icon = headerButton('plugins.stats').querySelector('i')!
-      expect(icon.classList).toContain('fa-chart-simple')
+      const icon = headerButton('plugins.browse').querySelector('i')!
+      expect(icon.classList).toContain('fa-compass')
       expect(icon.classList).not.toContain('fa-sliders')
     })
 
-    it('joins search and statistics, and keeps help on its own', () => {
+    it('joins search and browse plugins, and keeps help on its own', () => {
       // Both change what the page shows, so they sit together as one group
       create({
         installed: [
@@ -1686,7 +1686,7 @@ describe('the plugins page', () => {
       const group = headerButton('form.search').closest('.btn-group')
       expect(group).not.toBeNull()
       expect(group!.getAttribute('role')).toBe('group')
-      expect(headerButton('plugins.stats').closest('.btn-group')).toBe(group)
+      expect(headerButton('plugins.browse').closest('.btn-group')).toBe(group)
       expect(group!.querySelectorAll('button').length).toBe(2)
       expect(headerButton('support.title').closest('.btn-group')).toBeNull()
     })

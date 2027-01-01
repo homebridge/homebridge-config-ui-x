@@ -51,38 +51,14 @@ form {
   }
 }
 
-// The statistics fill what is left of the page under the title and its buttons
-.hb-stats-panel {
-  display: flex;
-  flex-direction: column;
+// The list of all plugins fills what is left of the page under the title and its buttons
+.hb-stats {
+  display: block;
   height: calc(100% - 36px);
+  width: 100%;
+  overflow: hidden;
 
   @media (max-width: 767.98px) {
     height: calc(100% - 55px);
   }
-}
-
-.hb-stats-header {
-  flex-shrink: 0;
-
-  code {
-    border: 1px solid grey;
-    border-radius: 5px;
-    padding: 5px;
-    font-size: 0.8rem;
-    color: inherit;
-
-    // Small enough to keep the address on one line on a phone
-    @media (max-width: 400px) {
-      font-size: 0.65rem;
-      white-space: nowrap;
-    }
-  }
-}
-
-.hb-stats {
-  flex: 1 1 0;
-  min-height: 0;
-  width: 100%;
-  overflow: hidden;
 }
