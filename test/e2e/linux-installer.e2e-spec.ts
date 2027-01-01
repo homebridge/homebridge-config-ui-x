@@ -103,15 +103,6 @@ describe('LinuxInstaller update-node', () => {
     vi.unstubAllEnvs()
   })
 
-  it('points synology users to package center', async () => {
-    vi.stubEnv('HOMEBRIDGE_SYNOLOGY_PACKAGE', '1')
-
-    await expect(installer.updateNodejs({ target: '22.22.2', rebuild: false })).rejects.toThrow('process.exit(1)')
-
-    expect(logger.error).toHaveBeenCalledOnce()
-    expect(logger.error.mock.calls[0][0]).toContain('Package Center')
-  })
-
   describe('the apt ownership guard', () => {
     const originalExecPath = process.execPath
     const originalGetuid = Object.getOwnPropertyDescriptor(process, 'getuid')

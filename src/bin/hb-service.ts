@@ -1222,6 +1222,12 @@ export class HomebridgeServiceHelper {
    * If current version is > LTS, update to the latest version while retaining the major version number
    */
   private async checkForNodejsUpdates(requestedVersion: string) {
+    if (process.env.HOMEBRIDGE_SYNOLOGY_PACKAGE === '1') {
+      // Before nodejs.org is asked: Synology makes its own builds, for other versions and architectures
+      this.logger.error('Cannot update Node.js here. On Synology DSM, Node.js comes from Synology\'s own Node.js package. Update it from Package Center.')
+      process.exit(1)
+    }
+
     const versionList = (await axios.get('https://nodejs.org/dist/index.json')).data
 
     // Check response is valid array

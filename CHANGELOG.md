@@ -46,6 +46,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(server): give a child bridge with no port a new username and pin when it is reset
 - ci: run the macos-26 jobs on our own runner when it is on
 - chore: only warn about a missing icon in the build when font awesome does not have it
+- fix(hb-service): on synology, always point update-node to package center, without a version
 
 ### Homebridge Dependencies
 
