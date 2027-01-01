@@ -1258,6 +1258,7 @@
   "status.widget.info.node_unsupp_message": "คุณกำลังใช้งาน Node.js เวอร์ชันที่ Homebridge ไม่รองรับอย่างเป็นทางการ คุณควรพิจารณาเปลี่ยนเป็นเวอร์ชันที่รองรับ",
   "status.widget.info.node_update_message": "Homebridge จำเป็นต้องติดตั้ง Node.js บนระบบของคุณจึงจะทำงานได้ ในบางครั้ง คุณจะต้องอัปเดตรันไทม์ Node.js เพื่อเปิดใช้งานการรองรับคุณสมบัติใหม่ Homebridge (และปลั๊กอินที่ได้รับการรับรอง) รองรับ Node.js รุ่น Active และ Maintenance LTS ในปัจจุบันทั้งหมด",
   "status.widget.info.node_update_message_2": "สำหรับผู้ใช้ Docker/Synology เวอร์ชัน Node.js จะถูกจัดการโดยอิมเมจ Docker หรือแพ็กเกจ Synology คุณสามารถซ่อนข้อมูลการอัปเดต Node.js ได้โดยใช้การตั้งค่าวิดเจ็ต",
+  "status.widget.info.node_update_message_synology": "บน Synology นั้น Node.js มาจากแพ็กเกจ Node.js ของ Synology เอง ระบบไม่แสดงการอัปเดตที่นี่ เนื่องจาก Synology อาจยังไม่มีเวอร์ชันล่าสุด โปรดตรวจสอบใน Package Center แทน",
   "status.widget.info.nodejs_path": "พาธของ Node.js",
   "status.widget.info.os": "ระบบปฏิบัติการ",
   "status.widget.info.plugin_path": "เส้นทางปลั๊กอิน",

@@ -1258,6 +1258,7 @@
   "status.widget.info.node_unsupp_message": "Estàs executant una versió de Node.js que Homebridge no admet oficialment. Hauries de plantejar-te canviar a una versió compatible.",
   "status.widget.info.node_update_message": "Homebridge necessita Node.js instal·lat al sistema per funcionar. De tant en tant, hauràs d'actualitzar Node.js per tenir accés a funcions noves. Homebridge (i els plugins certificats) admeten totes les versions LTS actuals de Node.js, tant les actives com les de manteniment.",
   "status.widget.info.node_update_message_2": "Per als usuaris de Docker/Synology, la versió de Node.js la gestiona la imatge Docker o el paquet de Synology. Pots amagar la informació d'actualització de Node.js als ajustos del widget.",
+  "status.widget.info.node_update_message_synology": "A Synology, Node.js prové del paquet Node.js propi de Synology. Les actualitzacions no es mostren aquí perquè és possible que Synology encara no tingui la versió més recent. Comprova-ho al Package Center.",
   "status.widget.info.nodejs_path": "Ruta de Node.js",
   "status.widget.info.os": "Sistema operatiu",
   "status.widget.info.plugin_path": "Ruta plugins",

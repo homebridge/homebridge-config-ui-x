@@ -1258,6 +1258,7 @@
   "status.widget.info.node_unsupp_message": "Anda menjalankan versi Node.js yang tidak secara resmi didukung oleh Homebridge. Anda harus mempertimbangkan untuk mengubah ke versi yang didukung.",
   "status.widget.info.node_update_message": "Homebridge membutuhkan Node.js yang diinstal pada sistem Anda untuk dijalankan. Dari waktu ke waktu, Anda perlu memperbarui runtime Node.js untuk mengaktifkan dukungan untuk fitur baru. Homebridge (dan Plugin Tersertifikasi) mendukung semua rilis LTS aktif dan pemeliharaan saat ini dari Node.js.",
   "status.widget.info.node_update_message_2": "Untuk pengguna Docker/Synology, versi Node.js dikelola oleh image Docker atau paket Synology. Anda dapat menyembunyikan informasi pembaruan Node.js menggunakan pengaturan widget.",
+  "status.widget.info.node_update_message_synology": "Di Synology, Node.js berasal dari paket Node.js milik Synology sendiri. Pembaruan tidak ditampilkan di sini, karena Synology mungkin belum memiliki versi terbaru. Silakan periksa di Package Center.",
   "status.widget.info.nodejs_path": "Path Node.js",
   "status.widget.info.os": "OS",
   "status.widget.info.plugin_path": "Path Plugin",

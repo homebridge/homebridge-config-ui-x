@@ -1258,6 +1258,7 @@
   "status.widget.info.node_unsupp_message": "Používáte verzi Node.js, která není oficiálně podporována Homebridge. Doporučujeme přejít na podporovanou verzi.",
   "status.widget.info.node_update_message": "Homebridge vyžaduje nainstalovaný Node.js pro běh. Občas budete muset aktualizovat Node.js runtime, aby podporoval nové funkce. Homebridge (a certifikované pluginy) podporují všechny aktuální verze Active a Maintenance LTS Node.js.",
   "status.widget.info.node_update_message_2": "U uživatelů Dockeru a Synology spravuje verzi Node.js obraz Docker nebo balíček Synology. Informace o aktualizacích Node.js můžete skrýt v nastavení widgetu.",
+  "status.widget.info.node_update_message_synology": "Na zařízeních Synology pochází Node.js z vlastního balíčku Node.js od společnosti Synology. Aktualizace se zde nezobrazují, protože Synology ještě nemusí mít nejnovější verzi. Podívejte se místo toho do Centra balíčků.",
   "status.widget.info.nodejs_path": "Cesta k Node.js",
   "status.widget.info.os": "OS",
   "status.widget.info.plugin_path": "Cesta k pluginu",
