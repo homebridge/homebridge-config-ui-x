@@ -51,32 +51,38 @@ form {
   }
 }
 
-.hb-stats-header code {
-  border: 1px solid grey;
-  border-radius: 5px;
-  padding: 5px;
-  font-size: 0.8rem;
-  color: inherit;
+// The statistics fill what is left of the page under the title and its buttons
+.hb-stats-panel {
+  display: flex;
+  flex-direction: column;
+  height: calc(100% - 36px);
+
+  @media (max-width: 767.98px) {
+    height: calc(100% - 55px);
+  }
+}
+
+.hb-stats-header {
+  flex-shrink: 0;
+
+  code {
+    border: 1px solid grey;
+    border-radius: 5px;
+    padding: 5px;
+    font-size: 0.8rem;
+    color: inherit;
+
+    // Small enough to keep the address on one line on a phone
+    @media (max-width: 400px) {
+      font-size: 0.65rem;
+      white-space: nowrap;
+    }
+  }
 }
 
 .hb-stats {
-  height: calc(100% - 123px);
+  flex: 1 1 0;
+  min-height: 0;
   width: 100%;
   overflow: hidden;
-
-  &.hb-stats-no-note {
-    height: calc(100% - 94px);
-  }
-
-  @media (max-width: 767px) {
-    height: calc(100% - 60px);
-  }
-}
-
-// Search and Statistics are joined. Below the md breakpoint Statistics is
-// hidden, but Bootstrap still squares off the corners Search shares with it.
-@media (max-width: 767.98px) {
-  .view-toggles > .btn:first-child {
-    border-radius: 0.25rem;
-  }
 }

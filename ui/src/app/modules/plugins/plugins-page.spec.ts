@@ -1299,6 +1299,37 @@ describe('the plugins page', () => {
       expect(statsButton().getAttribute('aria-controls')).toBe('stats-header stats-iframe')
     })
 
+    it('shows the stats button on every screen size', () => {
+      create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+      const { className } = fixture.nativeElement.querySelector('.plugins-stats-button') as HTMLButtonElement
+      // Bootstrap hides an element with this class, such as \`d-none d-md-inline-block\` on a phone
+      expect(className.split(' ')).not.toContain('d-none')
+    })
+
+    it('keeps the stats tooltip closed while the stats show, as a tap on a phone opens it after the click', () => {
+      const page = create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+      const tip = fixture.debugElement.query(By.css('.plugins-stats-button')).injector.get(NgbTooltip)
+      tip.animation = false
+
+      page.showStats()
+      fixture.detectChanges()
+      tip.open()
+      expect(tip.isOpen()).toBe(false)
+
+      page.showStats()
+      fixture.detectChanges()
+      tip.open()
+      expect(tip.isOpen()).toBe(true)
+    })
+
     it('closes the search and stats tooltips when clicked, so they do not cover what opens under them', () => {
       create({
         installed: [

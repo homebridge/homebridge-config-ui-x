@@ -140,12 +140,13 @@
         <button
           #statsTip="ngbTooltip"
           type="button"
-          class="btn btn-elegant my-0 d-none d-md-inline-block plugins-stats-button"
+          class="btn btn-elegant my-0 plugins-stats-button"
           container="body"
           placement="bottom"
           triggers="hover"
           [attr.aria-controls]="tab() === 'stats' ? 'stats-header stats-iframe' : null"
           [class.active]="tab() === 'stats'"
+          [disableTooltip]="tab() === 'stats'"
           [openDelay]="150"
           [ngbTooltip]="'plugins.stats' | translate"
           [attr.aria-label]="'plugins.stats' | translate"
@@ -237,29 +238,30 @@
     </div>
   }
 } @else if (tab() === 'stats') {
-  <div class="card w-100 py-3 hb-stats-header text-center" id="stats-header">
-    <div>
-      <code
-        >https://developers.homebridge.io/analytics
-        <a
-          href="https://developers.homebridge.io/analytics"
-          target="_blank"
-          [attr.aria-label]="'plugins.stats_open_in_new_tab' | translate"
-          ><i aria-hidden="true" class="fas fa-up-right-from-square"></i></a
-      ></code>
+  <div class="hb-stats-panel">
+    <div class="card w-100 py-3 hb-stats-header text-center" id="stats-header">
+      <div>
+        <code
+          >https://developers.homebridge.io/analytics
+          <a
+            href="https://developers.homebridge.io/analytics"
+            target="_blank"
+            [attr.aria-label]="'plugins.stats_open_in_new_tab' | translate"
+            ><i aria-hidden="true" class="fas fa-up-right-from-square"></i></a
+        ></code>
+      </div>
+      @if (!isAdmin) {
+        <div class="small grey-text mt-2">{{ 'plugins.stats_note' | translate }}</div>
+      }
     </div>
-    @if (!isAdmin) {
-      <div class="small grey-text mt-2">{{ 'plugins.stats_note' | translate }}</div>
-    }
+    <iframe
+      #statsFrame
+      class="hb-stats"
+      id="stats-iframe"
+      sandbox="allow-scripts allow-same-origin allow-popups"
+      referrerpolicy="no-referrer"
+      [src]="statsUrl()"
+    >
+    </iframe>
   </div>
-  <iframe
-    #statsFrame
-    class="hb-stats"
-    id="stats-iframe"
-    sandbox="allow-scripts allow-same-origin allow-popups"
-    referrerpolicy="no-referrer"
-    [class.hb-stats-no-note]="isAdmin"
-    [src]="statsUrl()"
-  >
-  </iframe>
 }

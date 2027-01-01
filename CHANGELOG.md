@@ -40,6 +40,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(plugins): show an empty circle at each step not yet started when switching to a scoped plugin
 - feat(plugins): show plugin statistics without the website header, in the lighting mode of the ui
 - feat(plugins): install plugins and see their information from the plugin statistics
+- feat(plugins): show the plugin statistics button on phones
 
 ### Other Changes
 
