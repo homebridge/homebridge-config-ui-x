@@ -1691,17 +1691,38 @@ describe('the plugins page', () => {
   })
 
   describe('the stats tab', () => {
-    it('paints the page black behind the stats', () => {
+    it('keeps the background of the page, also in light mode', () => {
       const page = create({
         installed: [
           plugin('homebridge-example'),
         ],
       })
+      settings.actualLightingMode = 'light'
 
       page.showStats()
 
       expect(page.tab()).toBe('stats')
-      expect(document.body.classList.contains('bg-black')).toBe(true)
+      expect(document.body.classList.contains('bg-black')).toBe(false)
+    })
+
+    it('asks for the small version of the analytics page, in the lighting mode and the theme of the UI', () => {
+      const page = create({
+        installed: [
+          plugin('homebridge-example'),
+        ],
+      })
+      const address = () => fixture.nativeElement.querySelector('#stats-iframe').getAttribute('src')
+
+      for (const mode of ['dark', 'light'] as const) {
+        settings.actualLightingMode = mode
+        settings.theme = 'blue-grey'
+        page.tab.set('stats')
+        fixture.detectChanges()
+        expect(address()).toBe(`https://developers.homebridge.io/analytics/?insideUi=true&theme=${mode}&color=blue-grey`)
+
+        page.tab.set('main')
+        fixture.detectChanges()
+      }
     })
 
     it('closes the search bar when it opens', () => {
@@ -1717,134 +1738,17 @@ describe('the plugins page', () => {
       expect(page.showSearchBar()).toBe(false)
     })
 
-    it('goes straight back in dark mode', () => {
-      // Nothing to fade: the page is already dark
+    it('goes back to the plugins when its button is used again', () => {
       const page = create({
         installed: [
           plugin('homebridge-example'),
         ],
       })
-      settings.actualLightingMode = 'dark'
       page.showStats()
 
       page.showStats()
 
       expect(page.tab()).toBe('main')
-      expect(document.body.classList.contains('bg-black')).toBe(false)
-    })
-
-    it('fades out before going back in light mode', async () => {
-      vi.useFakeTimers()
-      const page = create({
-        installed: [
-          plugin('homebridge-example'),
-        ],
-      })
-      settings.actualLightingMode = 'light'
-      page.showStats()
-
-      page.showStats()
-      expect(page.tab()).toBe('stats')
-
-      await vi.advanceTimersByTimeAsync(500)
-      expect(page.tab()).toBe('main')
-      expect(document.body.classList.contains('bg-black')).toBe(false)
-    })
-
-    it('cleans the light mode class off the body when the page is left', () => {
-      create({
-        installed: [
-          plugin('homebridge-example'),
-        ],
-      })
-      settings.actualLightingMode = 'light'
-      document.body.classList.add('light-mode')
-
-      fixture.destroy()
-
-      expect(document.body.classList.contains('light-mode')).toBe(false)
-    })
-  })
-
-  describe('leaving the page', () => {
-    it('leaves at once from the plugin grid', () => {
-      const page = create({
-        installed: [
-          plugin('homebridge-example'),
-        ],
-      })
-
-      expect(page.canDeactivate()).toBe(true)
-    })
-
-    it('leaves at once from the stats tab in dark mode', async () => {
-      const page = create({
-        installed: [
-          plugin('homebridge-example'),
-        ],
-      })
-      settings.actualLightingMode = 'dark'
-      page.showStats()
-
-      await expect(page.canDeactivate()).resolves.toBe(true)
-      expect(document.body.classList.contains('bg-black')).toBe(false)
-    })
-
-    it('fades out first in light mode', async () => {
-      vi.useFakeTimers()
-      const page = create({
-        installed: [
-          plugin('homebridge-example'),
-        ],
-      })
-      settings.actualLightingMode = 'light'
-      page.showStats()
-
-      const leaving = page.canDeactivate('/accessories')
-      let left = false
-      void Promise.resolve(leaving).then(() => {
-        left = true
-      })
-
-      await vi.advanceTimersByTimeAsync(250)
-      expect(left).toBe(false)
-
-      await vi.advanceTimersByTimeAsync(250)
-      expect(left).toBe(true)
-    })
-
-    it('keeps the black background when the next page is black too', async () => {
-      // The terminal and the log page are both black; flashing white between
-      // them looks like a page fault
-      vi.useFakeTimers()
-      const page = create({
-        installed: [
-          plugin('homebridge-example'),
-        ],
-      })
-      settings.actualLightingMode = 'light'
-      page.showStats()
-
-      void page.canDeactivate('/platform-tools/terminal')
-      await vi.advanceTimersByTimeAsync(250)
-
-      expect(document.body.classList.contains('bg-black')).toBe(true)
-    })
-
-    it('does the same for the log page', async () => {
-      vi.useFakeTimers()
-      const page = create({
-        installed: [
-          plugin('homebridge-example'),
-        ],
-      })
-      settings.actualLightingMode = 'light'
-      page.showStats()
-
-      void page.canDeactivate('/logs')
-      await vi.advanceTimersByTimeAsync(250)
-
-      expect(document.body.classList.contains('bg-black')).toBe(true)
     })
   })
 

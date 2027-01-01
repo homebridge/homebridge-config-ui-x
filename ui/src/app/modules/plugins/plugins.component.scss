@@ -51,61 +51,21 @@ form {
   }
 }
 
-.hb-stats-header {
-  background: #242424;
-  border-top-left-radius: 0.5rem;
-  border-top-right-radius: 0.5rem;
-
-  &.light-mode {
-    opacity: 0;
-    animation: fadeIn 0.25s ease-in-out 0.25s forwards;
-
-    &.fade-out {
-      animation: fadeOut 0.25s ease-in-out forwards !important;
-      opacity: 1;
-    }
-  }
-
-  code {
-    border: 1px solid grey;
-    border-radius: 5px;
-    padding: 5px;
-    font-size: 0.8rem;
-    color: lightgrey;
-  }
+.hb-stats-header code {
+  border: 1px solid grey;
+  border-radius: 5px;
+  padding: 5px;
+  font-size: 0.8rem;
+  color: inherit;
 }
 
 .hb-stats {
-  height: calc(100% - 121px);
+  height: calc(100% - 123px);
   width: 100%;
   overflow: hidden;
-  border-bottom-left-radius: 0.5rem;
-  border-bottom-right-radius: 0.5rem;
-
-  &.light-mode {
-    opacity: 0;
-    animation: fadeIn 0.25s ease-in-out 0.25s forwards;
-
-    &.fade-out {
-      animation: fadeOut 0.25s ease-in-out forwards !important;
-      opacity: 1;
-    }
-  }
 
   @media (max-width: 767px) {
     height: calc(100% - 60px);
-  }
-}
-
-@keyframes fadeIn {
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes fadeOut {
-  to {
-    opacity: 0;
   }
 }
 

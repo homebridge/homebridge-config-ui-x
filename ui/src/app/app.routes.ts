@@ -65,11 +65,6 @@ export const routes: Routes = [
         path: 'plugins',
         loadComponent: () => import('@/app/modules/plugins/plugins.component').then(m => m.PluginsComponent),
         canActivate: [authGuard],
-        canDeactivate: [
-          (component: any, _currentRoute: any, _currentState: any, nextState?: any) => component.canDeactivate
-            ? component.canDeactivate(nextState?.url)
-            : true,
-        ],
       },
       {
         path: 'config',

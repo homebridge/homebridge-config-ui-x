@@ -594,7 +594,7 @@ export class ConfigEditorComponent implements OnInit, AfterViewInit, OnDestroy {
    * Route guard hook. Returns true to allow navigation away, or
    * resolves to false if the user picks "stay" on the unsaved-changes
    * prompt. The route is bound to this method through the same
-   * forwarding `canDeactivate` array used by `/plugins` and `/logs`.
+   * forwarding `canDeactivate` array used by `/logs`.
    */
   public canDeactivate(): Promise<boolean> | boolean {
     if (!this.latestSavedConfig) {

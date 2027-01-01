@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms'
+import { DomSanitizer } from '@angular/platform-browser'
 import { NavigationEnd, Router, Event as RouterEvent } from '@angular/router'
 import { NgbDropdown, NgbDropdownButtonItem, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap/dropdown'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { ToastrService } from 'ngx-toastr'
-import { Observable } from 'rxjs'
 
 import { AuthService } from '@/app/core/auth/auth.service'
 import { PluginsCacheService } from '@/app/core/caching/plugins-cache.service'
@@ -24,10 +24,6 @@ import { SettingsService } from '@/app/core/ui/settings.service'
 import { PluginCardComponent } from '@/app/modules/plugins/plugin-card/plugin-card.component'
 import { FILTER_OPTIONS, loadSearchView, PluginSearchView, saveSearchView, SORT_OPTIONS } from '@/app/modules/plugins/plugin-search-view'
 import { PluginSupportComponent } from '@/app/modules/plugins/plugin-support/plugin-support.component'
-
-export interface CanComponentDeactivate {
-  canDeactivate: (nextUrl?: string) => Observable<boolean> | Promise<boolean> | boolean
-}
 
 const MAX_SEARCH_RESULTS = 30
 
@@ -53,7 +49,7 @@ const MAX_SEARCH_RESULTS = 30
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 
-export class PluginsComponent implements OnInit, OnDestroy, CanComponentDeactivate {
+export class PluginsComponent implements OnInit, OnDestroy {
   // Injected dependencies
   private destroyRef = inject(DestroyRef)
   private $api = inject(ApiService)
@@ -67,6 +63,7 @@ export class PluginsComponent implements OnInit, OnDestroy, CanComponentDeactiva
   private $toastr = inject(ToastrService)
   private $translate = inject(TranslateService)
   private $ws = inject(WsService)
+  private sanitizer = inject(DomSanitizer)
 
   // ViewChild queries
   readonly searchInput = viewChild<ElementRef>('searchInput')
@@ -131,6 +128,20 @@ export class PluginsComponent implements OnInit, OnDestroy, CanComponentDeactiva
    * list filters it out for display
    */
   private readonly uiUpdateAvailable = signal(false)
+
+  /**
+   * The analytics page without its own top bar and footer, in the lighting mode and the theme of the UI. Reading the tab
+   * gives a new address each time the tab opens, as these settings are not signals.
+   */
+  public readonly statsUrl = computed(() => {
+    if (this.tab() !== 'stats') {
+      return null
+    }
+    const { actualLightingMode, theme } = this.$settings
+    return this.sanitizer.bypassSecurityTrustResourceUrl(
+      `https://developers.homebridge.io/analytics/?insideUi=true&theme=${actualLightingMode}&color=${encodeURIComponent(theme)}`,
+    )
+  })
 
   // Other properties
   private io!: IoNamespace
@@ -299,7 +310,6 @@ export class PluginsComponent implements OnInit, OnDestroy, CanComponentDeactiva
         void this.loadInstalledPlugins()
       }
     } else {
-      window.document.querySelector('body')?.classList.remove('bg-black')
       this.tab.set('main')
       this.showSearchBar.set(true)
       setTimeout(() => this.searchInput()?.nativeElement.focus(), 0)
@@ -308,53 +318,10 @@ export class PluginsComponent implements OnInit, OnDestroy, CanComponentDeactiva
 
   public showStats(): void {
     if (this.tab() === 'stats') {
-      // In dark mode, no animations needed
-      if (this.$settings.actualLightingMode !== 'light') {
-        window.document.querySelector('body')!.classList.remove('bg-black')
-        this.tab.set('main')
-        return
-      }
-
-      // Remove light-mode class from body
-      window.document.querySelector('body')!.classList.remove('light-mode')
-
-      // Fade out stats before switching to main
-      const statsHeader = document.getElementById('stats-header')
-      const statsIframe = document.getElementById('stats-iframe')
-
-      if (statsHeader && statsIframe) {
-        statsHeader.classList.add('fade-out')
-        statsIframe.classList.add('fade-out')
-      }
-
-      // Wait for fade-out animation (250ms)
-      setTimeout(() => {
-        // Remove body bg color to trigger background transition
-        window.document.querySelector('body')!.classList.remove('bg-black')
-
-        // Wait for background transition before switching tab
-        setTimeout(() => {
-          this.tab.set('main')
-        }, 250)
-      }, 250)
+      this.tab.set('main')
     } else {
-      // Set body bg color
-      window.document.querySelector('body')!.classList.add('bg-black')
       this.tab.set('stats')
       this.showSearchBar.set(false)
-
-      // Add light-mode class for animations (only in light mode)
-      if (this.$settings.actualLightingMode === 'light') {
-        window.document.querySelector('body')!.classList.add('light-mode')
-        setTimeout(() => {
-          const statsHeader = document.getElementById('stats-header')
-          const statsIframe = document.getElementById('stats-iframe')
-          if (statsHeader && statsIframe) {
-            statsHeader.classList.add('light-mode')
-            statsIframe.classList.add('light-mode')
-          }
-        }, 0)
-      }
     }
   }
 
@@ -365,61 +332,7 @@ export class PluginsComponent implements OnInit, OnDestroy, CanComponentDeactiva
     })
   }
 
-  public canDeactivate(nextUrl?: string): Promise<boolean> | boolean {
-    // Only animate if we're on the stats tab
-    if (this.tab() !== 'stats') {
-      return true
-    }
-
-    // If in dark mode, no animations needed - navigate immediately
-    if (this.$settings.actualLightingMode !== 'light') {
-      window.document.querySelector('body')!.classList.remove('bg-black')
-      return Promise.resolve(true)
-    }
-
-    // Remove light-mode class from body
-    window.document.querySelector('body')!.classList.remove('light-mode')
-
-    // Check if we're navigating to another black-background page
-    const stayingBlack = nextUrl && (
-      nextUrl.includes('/platform-tools/terminal')
-      || nextUrl.includes('/logs')
-    )
-
-    return new Promise((resolve) => {
-      // Fade out stats before leaving
-      const statsHeader = document.getElementById('stats-header')
-      const statsIframe = document.getElementById('stats-iframe')
-
-      if (statsHeader && statsIframe) {
-        statsHeader.classList.add('fade-out')
-        statsIframe.classList.add('fade-out')
-      }
-
-      if (stayingBlack) {
-        // Just fade out the stats, keep background black
-        setTimeout(() => {
-          resolve(true)
-        }, 250)
-      } else {
-        // Wait for fade-out animation (250ms) and body background transition (250ms)
-        setTimeout(() => {
-          // Remove body bg color to trigger background transition
-          window.document.querySelector('body')!.classList.remove('bg-black')
-        }, 250)
-
-        // Wait for both animations to complete before allowing navigation
-        setTimeout(() => {
-          resolve(true)
-        }, 500)
-      }
-    })
-  }
-
   public ngOnDestroy() {
-    // Clean up light-mode class
-    window.document.querySelector('body')!.classList.remove('light-mode')
-
     this.io?.end?.()
   }
 
