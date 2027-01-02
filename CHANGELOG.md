@@ -56,6 +56,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - ci: run the version script from this repo when publishing, not a downloaded one
 - ci: give the workflow tokens read access only, except in the jobs that write a release
 - ci: build the package in a job that cannot publish, and publish only the packed file
+- ci: run pull requests from forks on github's macos-26 machine, not on our own runner
 
 ### Homebridge Dependencies
 
