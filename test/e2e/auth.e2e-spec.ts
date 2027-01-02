@@ -846,6 +846,24 @@ describe('AuthController (e2e)', () => {
     expect(cookies.some(cookie => cookie?.startsWith('hb-session='))).toBe(false)
   })
 
+  it('POST /auth/noauth (auth disabled, no admin user)', async () => {
+    // Set auth mode to none
+    const thisConfigService: ConfigService = app.get(ConfigService)
+    thisConfigService.ui.auth = 'none'
+
+    // A users file with no admin. The setup wizard is open then, and there is nobody to sign in as
+    const users: object[] = await readJson(authFilePath)
+    await writeJson(authFilePath, users.map(user => ({ ...user, admin: false })))
+
+    const res = await app.inject({
+      method: 'POST',
+      path: '/auth/noauth',
+    })
+
+    expect(res.statusCode).toBe(401)
+    expect(res.json()).not.toHaveProperty('access_token')
+  })
+
   describe('POST /auth/noauth and the host name of the request', () => {
     let thisConfigService: ConfigService
 

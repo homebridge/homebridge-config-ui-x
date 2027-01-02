@@ -286,6 +286,10 @@ export class AuthService {
     // Load the first admin we can find
     const users = await this.getUsers()
     const user = users.find(x => x.admin === true)
+    if (!user) {
+      // No admin yet, so there is nobody to sign in as. The setup wizard makes the first one
+      throw new UnauthorizedException()
+    }
 
     // Generate a token
     const token = this.jwtService.sign({
