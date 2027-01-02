@@ -728,6 +728,7 @@
   "plugins.add.types": "何を追加しますか？",
   "plugins.add.unavailable": "ページを読み込めませんでした。ここでプラグインを検索できます。",
   "plugins.add.unknown_name": "このプラグインは一覧にありません。新しいものは、すでに npm にある場合があります。",
+  "plugins.add.voice": "音声操作",
   "plugins.add.works_with": "対応",
   "plugins.bridge.action_error_restart": "子ブリッジの再起動に失敗しました。",
   "plugins.bridge.action_error_start": "子ブリッジの開始に失敗しました。",

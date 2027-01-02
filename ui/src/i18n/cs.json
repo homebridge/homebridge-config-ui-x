@@ -728,6 +728,7 @@
   "plugins.add.types": "Co chcete přidat?",
   "plugins.add.unavailable": "Stránku se nepodařilo načíst. Pluginy můžete hledat zde.",
   "plugins.add.unknown_name": "Tento plugin není v seznamu. Pokud je nový, může už být na npm.",
+  "plugins.add.voice": "Hlasové ovládání",
   "plugins.add.works_with": "Funguje s",
   "plugins.bridge.action_error_restart": "Nepodařilo se restartovat podřízený most(y).",
   "plugins.bridge.action_error_start": "Nepodařilo se spustit podřízený most(y).",

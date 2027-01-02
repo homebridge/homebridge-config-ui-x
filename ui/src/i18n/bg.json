@@ -728,6 +728,7 @@
   "plugins.add.types": "Какво искате да добавите?",
   "plugins.add.unavailable": "Страницата не можа да се зареди. Можете да търсите добавки тук.",
   "plugins.add.unknown_name": "Тази добавка не е в списъка. Ако е нова, може вече да е в npm.",
+  "plugins.add.voice": "Гласово управление",
   "plugins.add.works_with": "Работи с",
   "plugins.bridge.action_error_restart": "Неуспешно рестартиране на дъщерния бридж(ове).",
   "plugins.bridge.action_error_start": "Неуспешно стартиране на дъщерния бридж(ове).",

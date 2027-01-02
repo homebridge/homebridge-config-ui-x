@@ -728,6 +728,7 @@
   "plugins.add.types": "Co chcesz dodać?",
   "plugins.add.unavailable": "Nie udało się załadować strony. Możesz szukać wtyczek tutaj.",
   "plugins.add.unknown_name": "Tej wtyczki nie ma na liście. Jeśli jest nowa, może już być w npm.",
+  "plugins.add.voice": "Sterowanie głosem",
   "plugins.add.works_with": "Działa z",
   "plugins.bridge.action_error_restart": "Nie udało się zrestartować mostka podrzędnego.",
   "plugins.bridge.action_error_start": "Nie udało się uruchomić mostka podrzędnego.",

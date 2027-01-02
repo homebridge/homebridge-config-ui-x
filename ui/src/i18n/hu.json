@@ -728,6 +728,7 @@
   "plugins.add.types": "Mit szeretne hozzáadni?",
   "plugins.add.unavailable": "Az oldalt nem sikerült betölteni. Itt kereshet plugineket.",
   "plugins.add.unknown_name": "Ez a plugin nincs a listán. Ha új, már fent lehet az npm-en.",
+  "plugins.add.voice": "Hangvezérlés",
   "plugins.add.works_with": "Ezzel működik",
   "plugins.bridge.action_error_restart": "Nem sikerült újraindítani a gyermek bridge-(ek)et.",
   "plugins.bridge.action_error_start": "Nem sikerült elindítani a gyermek bridge-(ek)et.",

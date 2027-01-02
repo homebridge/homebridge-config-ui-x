@@ -728,6 +728,7 @@
   "plugins.add.types": "Ne eklemek istersiniz?",
   "plugins.add.unavailable": "Sayfa yüklenemedi. Eklentileri burada arayabilirsiniz.",
   "plugins.add.unknown_name": "Bu eklenti listede yok. Yeniyse npm'de zaten bulunuyor olabilir.",
+  "plugins.add.voice": "Sesle Kontrol",
   "plugins.add.works_with": "Uyumlu",
   "plugins.bridge.action_error_restart": "Alt köprü(ler) yeniden başlatılamadı.",
   "plugins.bridge.action_error_start": "Alt köprü(ler) başlatılamadı.",

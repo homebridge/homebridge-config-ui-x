@@ -728,6 +728,7 @@
   "plugins.add.types": "您想添加什么？",
   "plugins.add.unavailable": "无法加载页面。您可以在此处搜索插件。",
   "plugins.add.unknown_name": "此插件不在列表中。如果是新插件，可能已在 npm 上。",
+  "plugins.add.voice": "语音控制",
   "plugins.add.works_with": "支持",
   "plugins.bridge.action_error_restart": "重启子网桥失败。",
   "plugins.bridge.action_error_start": "启动子网桥失败。",

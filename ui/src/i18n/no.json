@@ -728,6 +728,7 @@
   "plugins.add.types": "Hva vil du legge til?",
   "plugins.add.unavailable": "Siden kunne ikke lastes inn. Du kan søke etter plugins her.",
   "plugins.add.unknown_name": "Denne pluginen er ikke i listen. Hvis den er ny, kan den allerede være på npm.",
+  "plugins.add.voice": "Stemmestyring",
   "plugins.add.works_with": "Fungerer med",
   "plugins.bridge.action_error_restart": "Kunne ikke starte child bridge(s) på nytt.",
   "plugins.bridge.action_error_start": "Kunne ikke starte child bridge(s).",

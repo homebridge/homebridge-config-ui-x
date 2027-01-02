@@ -728,6 +728,7 @@
   "plugins.add.types": "Что вы хотите добавить?",
   "plugins.add.unavailable": "Не удалось загрузить страницу. Вы можете искать плагины здесь.",
   "plugins.add.unknown_name": "Этого плагина нет в списке. Если он новый, он уже может быть в npm.",
+  "plugins.add.voice": "Голосовое управление",
   "plugins.add.works_with": "Работает с",
   "plugins.bridge.action_error_restart": "Не удалось перезапустить дочерние мосты.",
   "plugins.bridge.action_error_start": "Не удалось запустить дочерние мосты.",

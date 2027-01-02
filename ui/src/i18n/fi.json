@@ -728,6 +728,7 @@
   "plugins.add.types": "Mitä haluat lisätä?",
   "plugins.add.unavailable": "Sivua ei voitu ladata. Voit etsiä laajennuksia täältä.",
   "plugins.add.unknown_name": "Tämä laajennus ei ole luettelossa. Jos se on uusi, se voi jo olla npm:ssä.",
+  "plugins.add.voice": "Puheohjaus",
   "plugins.add.works_with": "Toimii näiden kanssa",
   "plugins.bridge.action_error_restart": "Lapsisillan uudelleenkäynnistys epäonnistui.",
   "plugins.bridge.action_error_start": "Lapsisillan käynnistäminen epäonnistui.",

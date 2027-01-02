@@ -728,6 +728,7 @@
   "plugins.add.types": "Cosa vuoi aggiungere?",
   "plugins.add.unavailable": "Impossibile caricare la pagina. Puoi cercare i plugin qui.",
   "plugins.add.unknown_name": "Questo plugin non è nell'elenco. Se è nuovo, potrebbe essere già su npm.",
+  "plugins.add.voice": "Controllo vocale",
   "plugins.add.works_with": "Funziona con",
   "plugins.bridge.action_error_restart": "Impossibile riavviare bridge figlio/i.",
   "plugins.bridge.action_error_start": "Impossibile avviare bridge figlio/i.",

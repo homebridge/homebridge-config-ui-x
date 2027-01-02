@@ -728,6 +728,7 @@
   "plugins.add.types": "Што сакате да додадете?",
   "plugins.add.unavailable": "Страницата не можеше да се вчита. Тука можете да пребарувате плагини.",
   "plugins.add.unknown_name": "Овој плагин не е на списокот. Ако е нов, можеби веќе е на npm.",
+  "plugins.add.voice": "Гласовно управување",
   "plugins.add.works_with": "Работи со",
   "plugins.bridge.action_error_restart": "Неуспешно рестартирање на child bridge-от/овите.",
   "plugins.bridge.action_error_start": "Неуспешно стартување на child bridge-от/овите.",

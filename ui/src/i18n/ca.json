@@ -728,6 +728,7 @@
   "plugins.add.types": "Què vols afegir?",
   "plugins.add.unavailable": "No s'ha pogut carregar la pàgina. Pots cercar plugins aquí.",
   "plugins.add.unknown_name": "Aquest plugin no és a la llista. Si és nou, potser ja és a npm.",
+  "plugins.add.voice": "Control per veu",
   "plugins.add.works_with": "Funciona amb",
   "plugins.bridge.action_error_restart": "Error en reiniciar els ponts fills.",
   "plugins.bridge.action_error_start": "Error en iniciar els ponts fills.",
