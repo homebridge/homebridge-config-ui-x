@@ -9,6 +9,9 @@ import { ApiService } from '@/app/core/communication/api.service'
 import { NotificationService } from '@/app/core/communication/notification.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
 
+/** How often a user who never signs out renews the cookie that keeps the browser signed in */
+export const NEVER_EXPIRES_REFRESH_MS = 24 * 60 * 60 * 1000
+
 @Injectable({
   providedIn: 'root',
 })
@@ -174,6 +177,11 @@ export class AuthService {
 
   private setLogoutTimer() {
     clearTimeout(this.logoutTimer)
+    // A user set to never sign out has no timer: their session ends only when it is revoked, which the server
+    // reports as a 401 on the next request or refresh
+    if (this.user?.sessionNeverExpires) {
+      return
+    }
     if (this.token && !this.$jwtHelper.isTokenExpired(this.token, this.$settings.serverTimeOffset)) {
       // setTimeout accepts a signed 32-bit ms count (max ≈ 24.8 days).
       // sessionTimeout is admin-configurable seconds; values that produce
@@ -219,6 +227,20 @@ export class AuthService {
    * Called on user navigation/interaction
    */
   public async checkAndRefreshIfNeeded(): Promise<void> {
+    // A user set to never sign out refreshes once a day whatever the timeout settings say. The token itself does not
+    // run out, but the cookie that signs the browser back in on a reload does (browsers keep one for 400 days at
+    // most), and each refresh sets it again.
+    if (this.$settings.formAuth && this.user?.sessionNeverExpires) {
+      if (this.token && this.isLoggedIn() && !this.isRefreshing && Date.now() - this.lastRefreshTime > NEVER_EXPIRES_REFRESH_MS) {
+        try {
+          await this.refreshSession('session-extension')
+        } catch (err) {
+          console.error('Failed to refresh session:', err)
+        }
+      }
+      return
+    }
+
     // Only perform refresh if form auth is enabled and the feature is enabled
     if (!this.$settings.formAuth || !this.$settings.sessionTimeoutInactivityBased) {
       return

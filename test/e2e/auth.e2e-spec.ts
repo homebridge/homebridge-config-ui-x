@@ -2044,6 +2044,141 @@ describe('AuthController (e2e)', () => {
     })
   })
 
+  /**
+   * A user set to never sign out: a wall tablet or kiosk screen that nobody is there to sign back in. Their token
+   * does not run out and the 30-day renewal cap does not apply, but the session still ends the moment it is revoked.
+   */
+  describe('a user who never signs out', () => {
+    const NEVER = 100 * 365 * 24 * 60 * 60
+    const DAY = 24 * 60 * 60
+
+    /** Turn the option on or off for the admin user, the way the users page would */
+    async function setNeverExpires(value: boolean) {
+      const admin = (await authService.getUsers(true)).find((user: any) => user.username === 'admin')!
+      await authService.updateUser(admin.id!, { ...admin, sessionNeverExpires: value } as any)
+    }
+
+    async function login() {
+      return app.inject({
+        method: 'POST',
+        path: '/auth/login',
+        payload: { username: 'admin', password: 'admin' },
+      })
+    }
+
+    function claimsOf(accessToken: string): Record<string, any> {
+      return JSON.parse(Buffer.from(accessToken.split('.')[1], 'base64url').toString())
+    }
+
+    /** The claims a token was signed with, less its timestamps, ready to sign again */
+    function resignable(accessToken: string): Record<string, any> {
+      const claims = claimsOf(accessToken)
+      delete claims.iat
+      delete claims.exp
+      return claims
+    }
+
+    function refreshCookieOf(res: any): string {
+      const cookies = [res.headers['set-cookie']].flat() as string[]
+      return cookies.find(cookie => cookie?.startsWith('hb-refresh='))!
+    }
+
+    async function check(accessToken: string) {
+      return (await app.inject({
+        method: 'GET',
+        path: '/auth/check',
+        headers: { authorization: `bearer ${accessToken}` },
+      })).statusCode
+    }
+
+    it('gets a token that does not run out, and the longest cookie a browser will keep', async () => {
+      await setNeverExpires(true)
+
+      const res = await login()
+
+      expect(res.statusCode).toBe(201)
+      expect(res.json().expires_in).toBe(NEVER)
+      const claims = claimsOf(res.json().access_token)
+      expect(claims.sessionNeverExpires).toBe(true)
+      expect(claims.exp - claims.iat).toBe(NEVER)
+      // Chrome cuts every cookie to 400 days, so that is all the server asks for
+      expect(refreshCookieOf(res)).toContain(`Max-Age=${400 * DAY}`)
+    })
+
+    it('leaves everyone else on the session timeout', async () => {
+      const res = await login()
+
+      expect(res.json().expires_in).toBe(configService.ui.sessionTimeout)
+      const claims = claimsOf(res.json().access_token)
+      expect(claims).not.toHaveProperty('sessionNeverExpires')
+      expect(claims.exp - claims.iat).toBe(configService.ui.sessionTimeout)
+      expect(refreshCookieOf(res)).toContain(`Max-Age=${configService.ui.sessionTimeout}`)
+    })
+
+    it('renews past the 30-day cap that ends everyone else\'s sessions', async () => {
+      await setNeverExpires(true)
+      const signed = resignable((await login()).json().access_token)
+      const secretKey = configService.secrets.secretKey
+      const token = jwt.sign({
+        ...signed,
+        sessionStartedAt: Math.floor(Date.now() / 1000) - (400 * DAY),
+      }, secretKey, { expiresIn: '1m' })
+
+      const restored = await app.inject({
+        method: 'POST',
+        path: '/auth/session',
+        headers: { cookie: `hb-refresh=${token}` },
+      })
+
+      expect(restored.statusCode).toBe(201)
+      expect(restored.json().expires_in).toBe(NEVER)
+      expect(refreshCookieOf(restored)).toContain(`Max-Age=${400 * DAY}`)
+    })
+
+    it('ends every such session when the option is turned off', async () => {
+      await setNeverExpires(true)
+      const token = (await login()).json().access_token
+      expect(await check(token)).toBe(200)
+
+      await setNeverExpires(false)
+
+      expect(await check(token)).toBe(401)
+    })
+
+    it('ends nothing when the option is turned on, and the next refresh picks it up', async () => {
+      const token = (await login()).json().access_token
+
+      await setNeverExpires(true)
+
+      expect(await check(token)).toBe(200)
+      const refreshed = await app.inject({
+        method: 'POST',
+        path: '/auth/refresh',
+        headers: { authorization: `bearer ${token}` },
+      })
+      expect(refreshed.statusCode).toBe(201)
+      expect(claimsOf(refreshed.json().access_token).sessionNeverExpires).toBe(true)
+      expect(refreshed.json().expires_in).toBe(NEVER)
+    })
+
+    it('still ends when the password changes', async () => {
+      await setNeverExpires(true)
+      const token = (await login()).json().access_token
+      const admin = (await authService.getUsers(true)).find((user: any) => user.username === 'admin')!
+
+      await authService.updateUser(admin.id!, { ...admin, password: 'a-new-password' } as any)
+
+      expect(await check(token)).toBe(401)
+    })
+
+    it('refuses a never-expiring token for a user without the option', async () => {
+      const claims = resignable((await login()).json().access_token)
+      const forged = jwt.sign({ ...claims, sessionNeverExpires: true }, configService.secrets.secretKey, { expiresIn: '1m' })
+
+      expect(await check(forged)).toBe(401)
+    })
+  })
+
   afterAll(async () => {
     await app.close()
   })

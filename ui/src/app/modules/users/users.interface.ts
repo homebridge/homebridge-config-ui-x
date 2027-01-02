@@ -5,6 +5,7 @@ export interface User {
   admin: boolean
   otpActive: boolean
   otpLegacySecret?: boolean
+  sessionNeverExpires?: boolean
   password?: string
   passwordConfirm?: string
 }

@@ -66,6 +66,13 @@ const MAX_SERVICE_TOKEN_LIFETIME_SECONDS = 300
 const MAX_SESSION_LIFETIME_SECONDS = 30 * 24 * 60 * 60
 
 /**
+ * The token lifetime for a user who never signs out on their own (`sessionNeverExpires`): a hundred years, which is
+ * "never" for any device. Such a session still ends at once when the user is deleted, their password or role changes,
+ * they sign out, or an admin turns the option off, as all of those change what validateUser checks.
+ */
+export const NEVER_EXPIRES_SECONDS = 100 * 365 * 24 * 60 * 60
+
+/**
  * auth.json holds password hashes and 2fa secrets: a new file is readable by its owner only.
  * An existing file keeps its mode (see JsonFileStoreService).
  */
@@ -173,6 +180,9 @@ export class AuthService {
           instanceId: this.configService.instanceId,
           sessionVersion: user.sessionVersion ?? 0,
           otpLegacySecret: user.otpLegacySecret || false,
+          ...(user.sessionNeverExpires
+            ? { sessionNeverExpires: true }
+            : {}),
         }
       }
     } catch (e) {
@@ -217,16 +227,28 @@ export class AuthService {
     const user = await this.authenticate(username, password, otp, clientId)
     // When this sign-in happened. Refreshes carry it forward unchanged, so the
     // renewal chain as a whole has an age that can be capped.
+    const expiresIn = this.sessionLifetimeFor(user)
     const token = this.jwtService.sign({
       ...user,
       sessionStartedAt: Math.floor(Date.now() / 1000),
-    })
+    }, { expiresIn })
 
     return {
       access_token: token,
       token_type: 'Bearer',
-      expires_in: this.configService.ui.sessionTimeout,
+      expires_in: expiresIn,
     }
+  }
+
+  /**
+   * How long a token for this user lasts, in seconds: the configured session timeout, or effectively for ever for a
+   * user who never signs out on their own
+   */
+  private sessionLifetimeFor(user: { sessionNeverExpires?: boolean }): number {
+    return user?.sessionNeverExpires
+      ? NEVER_EXPIRES_SECONDS
+      // Always set at startup, when the config is read
+      : this.configService.ui.sessionTimeout!
   }
 
   /**
@@ -357,11 +379,14 @@ export class AuthService {
     const sessionStartedAt = typeof user.sessionStartedAt === 'number'
       ? user.sessionStartedAt
       : Math.floor(Date.now() / 1000)
-    if (Math.floor(Date.now() / 1000) - sessionStartedAt > MAX_SESSION_LIFETIME_SECONDS) {
+    // A user who never signs out on their own has no cap: their session is meant to last until it is revoked
+    if (!currentUser.sessionNeverExpires && Math.floor(Date.now() / 1000) - sessionStartedAt > MAX_SESSION_LIFETIME_SECONDS) {
       this.rejectRefresh(user.username, 'Session has reached its maximum age, please log in again')
     }
 
-    // Generate a new token with the same user data but updated expiration
+    // Generate a new token with the same user data but updated expiration. Whether it ever expires follows the
+    // user's current setting, so turning the option on takes effect at the next refresh or page load.
+    const expiresIn = this.sessionLifetimeFor(currentUser)
     const token = this.jwtService.sign({
       username: user.username,
       name: user.name,
@@ -370,12 +395,15 @@ export class AuthService {
       sessionVersion: currentUser.sessionVersion ?? 0,
       otpLegacySecret: currentUser.otpLegacySecret || false,
       sessionStartedAt,
-    })
+      ...(currentUser.sessionNeverExpires
+        ? { sessionNeverExpires: true }
+        : {}),
+    }, { expiresIn })
 
     return {
       access_token: token,
       token_type: 'Bearer',
-      expires_in: this.configService.ui.sessionTimeout,
+      expires_in: expiresIn,
     }
   }
 
@@ -461,6 +489,12 @@ export class AuthService {
 
     // Credentials changed since the token was issued (password, OTP, ...)
     if ((user.sessionVersion ?? 0) !== (payload.sessionVersion ?? 0)) {
+      return null
+    }
+
+    // A token that never expires is only good while the user still has the option. Turning it off also moves the
+    // session version on, so this is a second line of defence rather than the only one.
+    if (payload.sessionNeverExpires && !user.sessionNeverExpires) {
       return null
     }
 
@@ -709,6 +743,7 @@ export class AuthService {
       admin: user.admin,
       otpActive: user.otpActive || false,
       otpLegacySecret: user.otpLegacySecret || false,
+      sessionNeverExpires: user.sessionNeverExpires || false,
     }
   }
 
@@ -853,6 +888,9 @@ export class AuthService {
         // with the name of a deleted (or renamed) one would otherwise accept the old user's unexpired tokens
         sessionVersion: randomInt(1, 2 ** 31),
         admin: user.admin,
+        ...(user.sessionNeverExpires === true
+          ? { sessionNeverExpires: true }
+          : {}),
       }
       authfile.push(newUser)
       this.logger.warn(`Added new user: ${user.username}.`)
@@ -941,9 +979,17 @@ export class AuthService {
         user.salt = newSalt
         user.passwordIterations = PBKDF2_ITERATIONS
       }
+      // Turning "never sign out" off must end the sessions it allowed, which would otherwise last a hundred years.
+      // Turning it on ends nothing: it applies from the user's next refresh or page load.
+      const neverExpiresRemoved = update.sessionNeverExpires === false && !!user.sessionNeverExpires
+      if (update.sessionNeverExpires === true) {
+        user.sessionNeverExpires = true
+      } else if (update.sessionNeverExpires === false) {
+        delete user.sessionNeverExpires
+      }
       // Changing the password or the admin role must invalidate tokens already
       // issued to this user, which carry the old values in their payload.
-      if (newHashedPassword || adminChanged) {
+      if (newHashedPassword || adminChanged || neverExpiresRemoved) {
         user.sessionVersion = (user.sessionVersion ?? 0) + 1
       }
       this.logger.log(`Updated user: ${user.username}.`)

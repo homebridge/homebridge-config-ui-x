@@ -28,6 +28,9 @@ import { CustomGuard } from './guards/custom.guard.js'
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js'
 import { LocalHostGuard } from './guards/local-host.guard.js'
 
+/** The longest Max-Age browsers honour: Chrome caps every cookie at 400 days */
+const MAX_COOKIE_AGE_SECONDS = 400 * 24 * 60 * 60
+
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
@@ -44,7 +47,7 @@ export class AuthController {
   @Post('login')
   async signIn(@Body() body: AuthDto, @Request() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
     const result = await this.authService.signIn(body.username, body.password, body.otp, req.ip)
-    this.setRefreshCookie(res, result.access_token, req.protocol === 'https')
+    this.setRefreshCookie(res, result, req.protocol === 'https')
     return result
   }
 
@@ -96,7 +99,7 @@ export class AuthController {
   @Post('/noauth')
   async getToken(@Request() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
     const result = await this.authService.generateNoAuthToken()
-    this.setRefreshCookie(res, result.access_token, req.protocol === 'https')
+    this.setRefreshCookie(res, result, req.protocol === 'https')
     return result
   }
 
@@ -118,7 +121,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: FastifyReply,
   ) {
     const result = await this.authService.refreshToken(req.user, body.reason)
-    this.setRefreshCookie(res, result.access_token, req.protocol === 'https')
+    this.setRefreshCookie(res, result, req.protocol === 'https')
     return result
   }
 
@@ -134,7 +137,7 @@ export class AuthController {
         throw new UnauthorizedException()
       }
       const result = await this.authService.refreshToken(payload, 'session-restore')
-      this.setRefreshCookie(res, result.access_token, req.protocol === 'https')
+      this.setRefreshCookie(res, result, req.protocol === 'https')
       return result
     } catch (e) {
       // A rejected cookie never restores anything again, but the browser keeps
@@ -262,8 +265,8 @@ export class AuthController {
     }
   }
 
-  private setRefreshCookie(res: FastifyReply, token: string, secure: boolean) {
-    res.header('Set-Cookie', this.buildRefreshCookie(token, secure))
+  private setRefreshCookie(res: FastifyReply, result: { access_token: string, expires_in?: number }, secure: boolean) {
+    res.header('Set-Cookie', this.buildRefreshCookie(result.access_token, secure, result.expires_in))
   }
 
   /**
@@ -280,8 +283,11 @@ export class AuthController {
    * the API itself still authenticates with a Bearer header, so widening this
    * does not introduce a CSRF path.
    */
-  private buildRefreshCookie(token: string, secure: boolean): string {
-    const maxAge = this.configService.ui.sessionTimeout || 28800
+  private buildRefreshCookie(token: string, secure: boolean, expiresIn?: number): string {
+    // As long as the token, which for a user who never signs out is far longer than any browser keeps a cookie.
+    // Chrome cuts Max-Age to 400 days, so ask for no more: every page load and refresh sets it again, so a screen
+    // that is opened or refreshed at least once in that time stays signed in for good.
+    const maxAge = Math.min(expiresIn || this.configService.ui.sessionTimeout || 28800, MAX_COOKIE_AGE_SECONDS)
     const secureFlag = secure ? '; Secure' : ''
     return `hb-refresh=${token}; HttpOnly; SameSite=Strict; Path=${this.configService.webRoot}${API_PREFIX}/auth/session; Max-Age=${maxAge}${secureFlag}`
   }
