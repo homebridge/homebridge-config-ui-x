@@ -18,6 +18,14 @@ import { ChildBridgesService } from '../child-bridges/child-bridges.service.js'
 import { PluginsService } from '../plugins/plugins.service.js'
 import { UpdateAllJournalService } from './update-all-journal.service.js'
 /** What the completed items of a run call for - the finale acts on this */
+/**
+ * True for a package with an update. Both versions are known then: `updateAvailable` is only set after the two
+ * were compared.
+ */
+function hasUpdate<T extends HomebridgePlugin>(pkg: T | null | undefined): pkg is T & { installedVersion: string, latestVersion: string } {
+  return !!pkg?.updateAvailable && !!pkg.installedVersion && !!pkg.latestVersion
+}
+
 interface RestartNeeds {
   homebridge: boolean
   ui: boolean
@@ -76,7 +84,7 @@ export class UpdateAllService {
 
     // Homebridge and the UI already have their own update policies applied by
     // their getters - a policy of 'none' simply reports no update available.
-    if (homebridgePkg?.updateAvailable) {
+    if (hasUpdate(homebridgePkg)) {
       this.placeItem(plan, {
         type: 'homebridge',
         name: 'homebridge',
@@ -95,7 +103,7 @@ export class UpdateAllService {
       }))
     }
 
-    if (uiPkg?.updateAvailable) {
+    if (hasUpdate(uiPkg)) {
       this.placeItem(plan, {
         type: 'ui',
         name: this.configService.name,
@@ -120,6 +128,7 @@ export class UpdateAllService {
     // carries the homebridge-plugin keyword so it appears in the plugin list
     // too - it is filtered out here, having been planned as its own 'ui' item.
     const outOfDatePlugins = allOutOfDatePlugins
+      .filter(hasUpdate)
       .filter(x => x.name !== this.configService.name)
       .sort((a, b) => a.name.localeCompare(b.name))
 
@@ -437,7 +446,7 @@ export class UpdateAllService {
     // The slot is already released, so a failed or slow finale step below can
     // never wedge future runs. The journal is on disk (the finale wrote it) -
     // only now is it safe to arm the timer that ends this process.
-    if (uiRestartNeeded) {
+    if (uiRestartNeeded && finalRestartState) {
       try {
         this.logger.warn('Update All: the Homebridge UI updated itself, the server will now restart...')
         this.pluginsService.scheduleUiRestart()
