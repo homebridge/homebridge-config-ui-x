@@ -24,7 +24,8 @@
                   class="rendux-input"
                   id="showPackage"
                   [attr.aria-label]="'status.widget.show_package' | translate: { type: packageType }"
-                  [(ngModel)]="widget.showPackage"
+                  [ngModel]="widget.showPackage ?? packageType === 'Docker'"
+                  (ngModelChange)="widget.showPackage = $event"
                 />
                 <label for="showPackage" class="rendux-label ms-3"></label>
               </div>

@@ -95,9 +95,9 @@ export class UpdateInfoWidgetComponent implements OnInit {
       ? 1
       : 0))
 
-  /** Whether to show the Docker image or apt package around the versions that come with it. Off until the user turns it on. */
+  /** Whether to show the Docker image or apt package around the versions that come with it. Unless the user chose, on for docker and off for apt. */
   public readonly showPackage = computed(() =>
-    Boolean((this.runningInDocker || this.runningInAptPackage) && this.widget().showPackage))
+    Boolean((this.runningInDocker || this.runningInAptPackage) && (this.widget().showPackage ?? this.runningInDocker)))
 
   // Other properties
   private io!: IoNamespace

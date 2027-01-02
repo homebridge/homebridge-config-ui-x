@@ -8,7 +8,8 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 - For users of the Docker image, and of the newer APT packages:
   - The _Update Info Widget_ can now show the image or package, with the versions of Homebridge, the Homebridge UI and Node.js inside it.
-  - To see this, turn on _Show Docker Package_ or _Show APT Package_ in the settings of the widget.
+  - The Docker image is shown by default. To hide it, turn off _Show Docker Package_ in the settings of the widget.
+  - To see the APT package, turn on _Show APT Package_ in the settings of the widget.
 
 ### UI Changes
 
@@ -43,6 +44,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(status): on synology, do not ask users on node.js v22 to move to v24
 - feat(plugins): add plugins page to browse and install plugins, in place of search and statistics
 - feat(plugins): a plugin that states liveConfig in its settings schema is saved without a restart prompt.
+- fix(status): show the docker image in the updates widget by default
 
 ### Other Changes
 

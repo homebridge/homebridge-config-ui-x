@@ -170,7 +170,7 @@ describe('UpdateInfoWidgetComponent', () => {
     let saveWidgets: Subject<void>
     let element: HTMLElement
     let detectChanges: () => void
-    let setShowPackage: (showPackage: boolean) => void
+    let setShowPackage: (showPackage?: boolean) => void
 
     /** The aggregated payload, with everything present by default. */
     function overview(overrides: Record<string, any> = {}) {
@@ -675,6 +675,18 @@ describe('UpdateInfoWidgetComponent', () => {
         detectChanges()
 
         expect(element.querySelector('.hb-package')).not.toBeNull()
+      })
+
+      it.each([
+        ['docker', DOCKER, true],
+        ['apt', APT, false],
+      ])('uses the default of the install until the user chooses (%s)', async (_label, env, shown) => {
+        create({ env })
+        setShowPackage(undefined)
+        await settle()
+        detectChanges()
+
+        expect(element.querySelector('.hb-package') !== null).toBe(shown)
       })
 
       it('keeps the outline clear of the settings button, which grows a little under the mouse', async () => {

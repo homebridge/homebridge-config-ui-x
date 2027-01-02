@@ -517,31 +517,44 @@ describe('the dashboard widget modals', () => {
         'docker',
         { runningInDocker: true },
         ['showPackage', 'showNpmVersion'],
+        ['showPackage'],
       ],
       [
         'apt',
         { runningInPackageMode: true, canUpdateAptPackage: true },
         ['showPackage', 'showNpmVersion'],
+        [],
       ],
       [
         'an apt package from before it could update itself',
         { runningInPackageMode: true },
         ['showNpmVersion'],
+        [],
       ],
       [
         'another kind of install',
         {},
         ['showNpmVersion'],
+        [],
       ],
-    ])('offers to show the package that homebridge comes in (%s)', async (_label, env, expected) => {
-      await openControl({ component: 'UpdateInfoWidgetComponent' }, { env })
+    ])('offers to show the package that homebridge comes in (%s)', async (_label, env, expected, checked) => {
+      const modal = await openControl({ component: 'UpdateInfoWidgetComponent' }, { env })
 
       const fields = [
         ...controlElement.querySelectorAll('input'),
       ]
       expect(fields.map(field => field.id)).toEqual(expected)
-      // Hidden until the user turns it on
-      expect(fields.some(field => field.checked)).toBe(false)
+      // Until the user chooses, the docker image is shown and the apt package is not
+      expect(fields.filter(field => field.checked).map(field => field.id)).toEqual(checked)
+      expect(modal.hasChanges).toBe(false)
+    })
+
+    it('keeps the docker image hidden when the user turned it off', async () => {
+      await openControl({ component: 'UpdateInfoWidgetComponent', showPackage: false }, {
+        env: { runningInDocker: true },
+      })
+
+      expect(controlElement.querySelector<HTMLInputElement>('#showPackage')!.checked).toBe(false)
     })
   })
 
