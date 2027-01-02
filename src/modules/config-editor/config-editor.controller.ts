@@ -89,7 +89,7 @@ export class ConfigEditorController {
   @UseGuards(AdminGuard)
   @ApiOperation({
     summary: 'Replace the config for a specific plugin.',
-    description: 'An array of all config blocks for the plugin must be provided, missing blocks will be removed. Sending an empty array will remove all plugin config. Pass `?include=restart-info` to receive `{ config, affectedBridges, restartRequired }` with only this plugin\'s bridges in `affectedBridges`, which the plugin settings modals use to skip the follow-up `/status/homebridge/child-bridges` fetch. `restartRequired` is `false` when the running plugin takes up the saved change, and `true` when it needs a restart.',
+    description: 'An array of all config blocks for the plugin must be provided, missing blocks will be removed. Sending an empty array will remove all plugin config. Pass `?include=restart-info` to receive `{ config, affectedBridges, restartRequired }` with only this plugin\'s bridges in `affectedBridges`, which the plugin settings modals use to skip the follow-up `/status/homebridge/child-bridges` fetch. `restartRequired` is `false` when the running plugin takes up the saved change, and `true` when it needs a restart: `affectedBridges` then holds only the child bridges to restart, and an empty list means that Homebridge itself must restart.',
   })
   @Post('/plugin/:pluginName')
   @ApiBody({ description: 'Array of plugin config blocks', type: 'json', isArray: true })

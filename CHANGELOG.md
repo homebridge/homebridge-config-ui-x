@@ -52,6 +52,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(ws): keep trying to reconnect while the page is shown, not stop for good after 10 tries
 - fix(i18n): tell screen readers which language the page is in, not always english
 - fix(ui): name every dialog after its title for screen readers
+- fix(plugins): offer to restart homebridge when settings on the main bridge changed (#3255)
 
 ### Other Changes
 

@@ -954,6 +954,16 @@ describe('ConfigEditorController (e2e)', () => {
     })
 
     it('POST /config-editor/plugin/:pluginName scopes affectedBridges to that plugin', async () => {
+      // A block with a `_bridge` is only saved once the version of Homebridge is known
+      homebridgeConfigService.homebridgeVersion = '2.1.0'
+      const currentConfig: HomebridgeConfig = await readJson(configFilePath)
+      currentConfig.platforms.push({
+        platform: 'ExampleHomebridgePlugin',
+        name: 'Block',
+        _bridge: { username: '0E:AA:BB:CC:DD:EE' },
+      })
+      await writeJson(configFilePath, currentConfig)
+
       const res = await app.inject({
         method: 'POST',
         path: '/config-editor/plugin/homebridge-mock-plugin?include=restart-info',
@@ -961,7 +971,11 @@ describe('ConfigEditorController (e2e)', () => {
           authorization,
         },
         payload: [
-          { platform: 'ExampleHomebridgePlugin', name: 'Updated Block' },
+          {
+            platform: 'ExampleHomebridgePlugin',
+            name: 'Updated Block',
+            _bridge: { username: '0E:AA:BB:CC:DD:EE' },
+          },
         ],
       })
 
@@ -971,6 +985,203 @@ describe('ConfigEditorController (e2e)', () => {
       expect(body.affectedBridges).toHaveLength(1)
       expect(body.affectedBridges[0].plugin).toBe('homebridge-mock-plugin')
       expect(Array.isArray(body.config)).toBe(true)
+    })
+
+    describe('POST /config-editor/plugin/:pluginName picks what to restart from what changed', () => {
+      const FIRST = '0E:AA:BB:CC:DD:EE'
+      const SECOND = '0E:AA:BB:CC:DD:FF'
+      const onMain = { platform: 'ExampleHomebridgePlugin', name: 'On the main bridge' }
+      const onFirst = {
+        platform: 'ExampleHomebridgePlugin',
+        name: 'On the first child bridge',
+        _bridge: { username: FIRST, port: 52001 },
+      }
+      const onSecond = {
+        platform: 'ExampleHomebridgePlugin',
+        name: 'On the second child bridge',
+        _bridge: { username: SECOND, port: 52002 },
+      }
+      const renamed = (block: Record<string, any>) => ({ ...block, name: `${block.name} (changed)` })
+
+      beforeEach(() => {
+        // A block with a `_bridge` is only saved once the version of Homebridge is known
+        homebridgeConfigService.homebridgeVersion = '2.1.0'
+        vi.spyOn(app.get(ChildBridgesService), 'askChildBridges').mockResolvedValue([
+          { plugin: 'homebridge-mock-plugin', username: FIRST, identifier: 'First' },
+          { plugin: 'homebridge-mock-plugin', username: SECOND, identifier: 'Second' },
+          { plugin: 'homebridge-mock-plugin-two', username: '0E:BB:BB:CC:DD:EE', identifier: 'Accessory' },
+          { plugin: 'homebridge-other-plugin', username: '0E:11:22:33:44:55', identifier: 'Kitchen' },
+        ] as any)
+      })
+
+      // Puts `before` into config.json, saves `after` as the plugin's blocks, and returns the usernames of the child
+      // bridges to restart. An empty list is how the answer asks for a restart of Homebridge itself.
+      async function save(before: Record<string, any>[], after: Record<string, any>[], pluginName = 'homebridge-mock-plugin'): Promise<string[]> {
+        const currentConfig: HomebridgeConfig = await readJson(configFilePath)
+        for (const block of before) {
+          if (block.accessory) {
+            currentConfig.accessories.push(block as any)
+          } else {
+            currentConfig.platforms.push(block as any)
+          }
+        }
+        await writeJson(configFilePath, currentConfig)
+
+        const res = await app.inject({
+          method: 'POST',
+          path: `/config-editor/plugin/${pluginName}?include=restart-info`,
+          headers: { authorization },
+          payload: after,
+        })
+        expect(res.statusCode).toBe(201)
+        expect(res.json().restartRequired).toBe(true)
+        return res.json().affectedBridges.map((bridge: { username: string }) => bridge.username)
+      }
+
+      it('restarts Homebridge when only the block on the main bridge changed', async () => {
+        expect(await save([onMain, onFirst], [
+          renamed(onMain),
+          onFirst,
+        ])).toEqual([])
+      })
+
+      it('restarts only the child bridge whose block changed', async () => {
+        expect(await save([onMain, onFirst, onSecond], [
+          onMain,
+          renamed(onFirst),
+          onSecond,
+        ])).toEqual([FIRST])
+      })
+
+      it('restarts Homebridge when a block on the main bridge and one on a child bridge both changed', async () => {
+        expect(await save([onMain, onFirst], [
+          renamed(onMain),
+          renamed(onFirst),
+        ])).toEqual([])
+      })
+
+      it('restarts Homebridge when a block on the main bridge was added', async () => {
+        expect(await save([onFirst], [onFirst, onMain])).toEqual([])
+      })
+
+      it('restarts Homebridge when a block on the main bridge was removed', async () => {
+        expect(await save([onMain, onFirst], [onFirst])).toEqual([])
+      })
+
+      it('restarts Homebridge when a block on a child bridge was added', async () => {
+        expect(await save([onFirst], [onFirst, onSecond])).toEqual([])
+      })
+
+      it('restarts Homebridge when a block on a child bridge was removed', async () => {
+        expect(await save([onFirst, onSecond], [onFirst])).toEqual([])
+      })
+
+      it('restarts Homebridge when a block moved to a child bridge', async () => {
+        expect(await save([
+          onFirst,
+          { ...onSecond, _bridge: undefined },
+        ], [onFirst, onSecond])).toEqual([])
+      })
+
+      it('restarts Homebridge when the `_bridge` of a block changed', async () => {
+        expect(await save([onFirst, onSecond], [
+          {
+            ...onFirst,
+            _bridge: { username: FIRST, port: 52009 },
+          },
+          onSecond,
+        ])).toEqual([])
+      })
+
+      it('restarts Homebridge when a block moved back to the main bridge', async () => {
+        expect(await save([onFirst, onSecond], [
+          onFirst,
+          { ...onSecond, _bridge: undefined },
+        ])).toEqual([])
+      })
+
+      it('restarts Homebridge when the child bridge of a changed block is not running', async () => {
+        const onStopped = {
+          ...onSecond,
+          _bridge: { username: '0E:AA:BB:CC:DD:00', port: 52003 },
+        }
+        expect(await save([onFirst, onStopped], [
+          onFirst,
+          renamed(onStopped),
+        ])).toEqual([])
+      })
+
+      it('restarts Homebridge when a changed block has an empty `_bridge`', async () => {
+        const onEmpty = { ...onMain, _bridge: {} }
+        expect(await save([onEmpty, onFirst], [
+          renamed(onEmpty),
+          onFirst,
+        ])).toEqual([])
+      })
+
+      it('finds the child bridge when its username has another case in config.json', async () => {
+        const lowerCase = {
+          ...onFirst,
+          _bridge: {
+            username: FIRST.toLowerCase(),
+            port: 52001,
+          },
+        }
+        expect(await save([lowerCase, onSecond], [
+          renamed(lowerCase),
+          onSecond,
+        ])).toEqual([FIRST])
+      })
+
+      it('restarts Homebridge when nothing changed and the plugin has a block on the main bridge', async () => {
+        // A restart can still be waiting from an earlier save of the block on the main bridge
+        expect(await save([onMain, onFirst], [onMain, onFirst])).toEqual([])
+      })
+
+      it('restarts all child bridges of the plugin when nothing changed and it has no block on the main bridge', async () => {
+        expect(await save([onFirst, onSecond], [onFirst, onSecond])).toEqual([FIRST, SECOND])
+      })
+
+      it('treats accessory blocks like platform blocks', async () => {
+        const accessoryOnMain = { accessory: 'HomebridgeMockPluginTwo', name: 'On the main bridge' }
+        const accessoryOnChild = {
+          accessory: 'HomebridgeMockPluginTwo',
+          name: 'On a child bridge',
+          _bridge: { username: '0E:BB:BB:CC:DD:EE', port: 52004 },
+        }
+
+        expect(await save([accessoryOnMain, accessoryOnChild], [
+          accessoryOnMain,
+          renamed(accessoryOnChild),
+        ], 'homebridge-mock-plugin-two'))
+          .toEqual(['0E:BB:BB:CC:DD:EE'])
+        expect(await save([], [
+          renamed(accessoryOnMain),
+          renamed(accessoryOnChild),
+        ], 'homebridge-mock-plugin-two'))
+          .toEqual([])
+      })
+
+      it('compares with the blocks as they are when its turn to write comes', async () => {
+        const currentConfig: HomebridgeConfig = await readJson(configFilePath)
+        currentConfig.platforms.push(onMain, onFirst)
+        await writeJson(configFilePath, currentConfig)
+
+        // The same save twice at the same moment. For the one that writes second nothing changes any more, so it
+        // must answer like a save with no change. Blocks read before the wait for the other write would make both
+        // answer with the child bridge.
+        const answers = await Promise.all([1, 2].map(() => app.inject({
+          method: 'POST',
+          path: '/config-editor/plugin/homebridge-mock-plugin?include=restart-info',
+          headers: { authorization },
+          payload: [
+            onMain,
+            renamed(onFirst),
+          ],
+        })))
+
+        expect(answers.map(res => res.json().affectedBridges.length).sort()).toEqual([0, 1])
+      })
     })
 
     it('PUT /config-editor/plugin/:pluginName/enable wraps the disabledPlugins array', async () => {

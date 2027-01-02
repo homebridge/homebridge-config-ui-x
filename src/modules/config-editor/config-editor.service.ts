@@ -1014,6 +1014,41 @@ export class ConfigEditorService implements OnApplicationBootstrap {
   }
 
   /**
+   * Which child bridges must restart after a save that put a plugin's `saved` blocks in the place of the `removed`
+   * ones, out of the plugin's `bridges`. An empty list means Homebridge itself, which is what the prompt offers for
+   * an empty list. The rules are those of the JSON config editor.
+   */
+  private childBridgesToRestart(
+    removed: Record<string, any>[],
+    saved: Record<string, any>[],
+    bridges: ChildBridgeMetadata[],
+  ): ChildBridgeMetadata[] {
+    // Only the main bridge takes up a block or a `_bridge` that was added, changed or removed
+    if (!isDeepStrictEqual(removed.map(block => block._bridge), saved.map(block => block._bridge))) {
+      return []
+    }
+
+    // The blocks stand as they did, so they pair up by position. With no block changed, a restart can still be waiting
+    // from an earlier save, and nothing says for which block: every block counts.
+    const changed = saved.filter((block, index) => !isDeepStrictEqual(block, removed[index]))
+    const toRestart = new Set<ChildBridgeMetadata>()
+    for (const { _bridge } of changed.length ? changed : saved) {
+      // Homebridge and config.json can differ in the case of a username
+      const username = typeof _bridge?.username === 'string'
+        ? _bridge.username.toUpperCase()
+        : null
+      const bridge = bridges.find(x => typeof x?.username === 'string' && x.username.toUpperCase() === username)
+      // No bridge: the block is on the main bridge, or on a child bridge that is not running, which only the main
+      // bridge can start
+      if (!bridge) {
+        return []
+      }
+      toRestart.add(bridge)
+    }
+    return [...toRestart]
+  }
+
+  /**
    * `updateConfigFile` + restart-info wrapper. Used by the controller when
    * the caller opts in via `?include=restart-info`.
    */
@@ -1043,12 +1078,19 @@ export class ConfigEditorService implements OnApplicationBootstrap {
   }
 
   public async updateConfigForPluginWithRestartInfo(pluginName: string, pluginConfig: Record<string, any>[]): Promise<ConfigEditorRestartInfo<Record<string, any>[]>> {
-    const { lists, saved } = await this.replacePluginBlocks(pluginName, pluginConfig)
+    const { lists, removed, saved } = await this.replacePluginBlocks(pluginName, pluginConfig)
     const childBridges = await this.childBridgesService.askChildBridges()
+    const restartInfo = this.buildRestartInfo(saved, childBridges, pluginName)
+    const restartRequired = !await this.takesUpSave(pluginName, this.standingOf(pluginName, lists, saved), childBridges)
 
     return {
-      ...this.buildRestartInfo(saved, childBridges, pluginName),
-      restartRequired: !await this.takesUpSave(pluginName, this.standingOf(pluginName, lists, saved), childBridges),
+      ...restartInfo,
+      // A save that needs a restart names only the bridges to restart. One that needs none shows no prompt, and its
+      // list stays the plugin's bridges.
+      affectedBridges: restartRequired
+        ? this.childBridgesToRestart(removed, saved, restartInfo.affectedBridges)
+        : restartInfo.affectedBridges,
+      restartRequired,
     }
   }
 
