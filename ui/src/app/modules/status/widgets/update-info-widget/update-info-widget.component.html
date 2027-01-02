@@ -23,11 +23,11 @@
   </div>
   <div
     class="d-flex flex-wrap w-100 justify-content-start gridster-item-content overflow-auto no-scrollbars align-items-start"
-    [class.mt-1]="!showPackage()"
-    [class.mt-2]="showPackage()"
-    [class.hb-package-layout]="showPackage()"
+    [class.mt-1]="!showPackage"
+    [class.mt-2]="showPackage"
+    [class.hb-package-layout]="showPackage"
   >
-    @if (showPackage()) {
+    @if (showPackage) {
       <!-- The Docker image or APT package: an outline around the versions that come with it, which expand -->
       <div class="hb-status-item hb-package">
         <div

@@ -3,6 +3,7 @@ import type { FakeApi, FakeSettings } from '@/testing'
 import { provideHttpClient } from '@angular/common/http'
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
 import { TestBed } from '@angular/core/testing'
+import { TranslateService } from '@ngx-translate/core'
 import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -119,6 +120,8 @@ describe('the dashboard widget modals', () => {
     })
 
     http = TestBed.inject(HttpTestingController)
+    // The one text here that has the kind of package in it
+    TestBed.inject(TranslateService).setTranslation('en', { 'status.widget.expand_package': 'Expand {{ type }}' })
 
     const fixture = TestBed.createComponent(WidgetControlComponent)
     controlElement = fixture.nativeElement
@@ -439,7 +442,6 @@ describe('the dashboard widget modals', () => {
     it('notices each setting a widget can change', async () => {
       const cases: Array<[string, any]> = [
         ['showNpmVersion', true],
-        ['showPackage', true],
         ['dockerExpanded', true],
         ['timeFormat', 'H:mm'],
         ['dateFormat', 'EEEE'],
@@ -518,29 +520,34 @@ describe('the dashboard widget modals', () => {
         'docker',
         { runningInDocker: true },
         ['showNpmVersion', 'dockerExpanded'],
+        'Expand Docker',
       ],
       [
         'apt',
         { runningInPackageMode: true, canUpdateAptPackage: true },
-        ['showPackage', 'showNpmVersion'],
+        ['showNpmVersion', 'dockerExpanded'],
+        'Expand APT',
       ],
       [
         'an apt package from before it could update itself',
         { runningInPackageMode: true },
         ['showNpmVersion'],
+        undefined,
       ],
       [
         'another kind of install',
         {},
         ['showNpmVersion'],
+        undefined,
       ],
-    ])('offers to show the package that homebridge comes in (%s)', async (_label, env, expected) => {
+    ])('offers to expand the package that homebridge comes in (%s)', async (_label, env, expected, label) => {
       const modal = await openControl({ component: 'UpdateInfoWidgetComponent' }, { env })
 
       const fields = [
         ...controlElement.querySelectorAll('input'),
       ]
       expect(fields.map(field => field.id)).toEqual(expected)
+      expect(controlElement.querySelector('#dockerExpanded')?.getAttribute('aria-label')).toBe(label)
       // All off until the user turns them on
       expect(fields.some(field => field.checked)).toBe(false)
       expect(modal.hasChanges).toBe(false)

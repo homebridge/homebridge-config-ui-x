@@ -170,7 +170,6 @@ describe('UpdateInfoWidgetComponent', () => {
     let saveWidgets: Subject<void>
     let element: HTMLElement
     let detectChanges: () => void
-    let setShowPackage: (showPackage: boolean) => void
 
     /** The aggregated payload, with everything present by default. */
     function overview(overrides: Record<string, any> = {}) {
@@ -203,10 +202,10 @@ describe('UpdateInfoWidgetComponent', () => {
      * @param options.env - settings env overrides
      * @param options.admin - whether the signed-in user is an admin
      * @param options.fails - make the overview request fail
-     * @param options.showPackage - the setting of the widget for apt, on unless said otherwise
      * @param options.expanded - whether the row of the package is expanded, off unless said otherwise
+     * @param options.saved - other saved settings of the widget, such as one that a beta had
      */
-    function create(options: { payload?: Record<string, any>, env?: Record<string, any>, admin?: boolean, fails?: boolean, showPackage?: boolean, expanded?: boolean } = {}) {
+    function create(options: { payload?: Record<string, any>, env?: Record<string, any>, admin?: boolean, fails?: boolean, expanded?: boolean, saved?: Record<string, any> } = {}) {
       TestBed.resetTestingModule()
       toastr = toastrStub()
       modal = modalServiceSpy()
@@ -257,12 +256,11 @@ describe('UpdateInfoWidgetComponent', () => {
       })
 
       const fixture = TestBed.createComponent(UpdateInfoWidgetComponent)
-      setShowPackage = showPackage => fixture.componentRef.setInput('widget', {
+      fixture.componentRef.setInput('widget', {
         $saveWidgetsEvent: saveWidgets,
-        showPackage,
         dockerExpanded: options.expanded,
+        ...options.saved,
       })
-      setShowPackage(options.showPackage ?? true)
       fixture.detectChanges()
       element = fixture.nativeElement
       detectChanges = () => fixture.detectChanges()
@@ -691,47 +689,38 @@ describe('UpdateInfoWidgetComponent', () => {
         expect(widget.widget().dockerExpanded).toBe(false)
       })
 
-      it('always shows docker, also when the package was turned off in a beta', async () => {
-        create({ env: DOCKER, showPackage: false })
+      it.each([
+        ['docker', DOCKER],
+        ['apt', APT],
+      ])('is always shown, also when the package was turned off in a beta (%s)', async (_label, env) => {
+        create({
+          env,
+          saved: { showPackage: false },
+        })
         await settle()
         detectChanges()
 
         expect(element.querySelector('.hb-package')).not.toBeNull()
       })
 
-      it('is the same as another kind of install until the apt package is shown', async () => {
+      it.each([
+        ['docker', DOCKER],
+        ['apt', APT],
+      ])('keeps the outline clear of the settings button, which grows a little under the mouse (%s)', async (_label, env) => {
         create()
-        await settle()
-        detectChanges()
-        const other = text('.hb-status-item')
-
-        create({ env: APT, showPackage: false })
-        await settle()
-        detectChanges()
-
-        expect(element.querySelector('.hb-package')).toBeNull()
-        expect(text('.hb-status-item')).toEqual(other)
-
-        // The settings window of the widget turns it on
-        setShowPackage(true)
-        detectChanges()
-
-        expect(element.querySelector('.hb-package')).not.toBeNull()
-      })
-
-      it('keeps the outline clear of the settings button, which grows a little under the mouse', async () => {
-        create({ env: APT, showPackage: false })
         await settle()
         detectChanges()
 
         // The title is 40px high. The settings button is 44px, and 46px under the mouse
-        const content = element.querySelector('.gridster-item-content')!
+        let content = element.querySelector('.gridster-item-content')!
         expect(content.classList).toContain('mt-1')
         expect(content.classList).not.toContain('mt-2')
 
-        setShowPackage(true)
+        create({ env })
+        await settle()
         detectChanges()
 
+        content = element.querySelector('.gridster-item-content')!
         expect(content.classList).toContain('mt-2')
         expect(content.classList).not.toContain('mt-1')
       })

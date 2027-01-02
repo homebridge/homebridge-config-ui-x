@@ -170,7 +170,7 @@ export interface Widget {
     id: string // weather widget
   }
   showNpmVersion?: boolean // update info widget
-  showPackage?: boolean // update info widget, for apt (docker is always shown)
+  // The name is from when only docker had the row. It stays, as it is in the saved layouts of users
   dockerExpanded?: boolean // update info widget, for docker and apt
   showToolbar?: boolean // homebridge logs widget
 }

@@ -96,14 +96,6 @@ export class UpdateInfoWidgetComponent implements OnInit {
       : 0),
   )
 
-  /**
-   * Whether Homebridge, the UI and Node.js are in the row of the package they come with.
-   * Always for docker. For apt, only when the user turned it on.
-   */
-  public readonly showPackage = computed(() =>
-    this.runningInDocker || Boolean(this.runningInAptPackage && this.widget().showPackage),
-  )
-
   // Other properties
   private io!: IoNamespace
   public packageVersion = this.$settings.env.packageVersion
@@ -111,6 +103,8 @@ export class UpdateInfoWidgetComponent implements OnInit {
   public runningInDocker = this.$settings.env.runningInDocker
   // Not for older apt packages, which cannot update themselves
   public runningInAptPackage = this.$settings.env.canUpdateAptPackage
+  /** Whether Homebridge, the UI and Node.js are in the row of the package they come with: the Docker image or the apt package. */
+  public showPackage = this.runningInDocker || this.runningInAptPackage
   public isAdmin = this.$auth.user.admin
   public nodeUpdatePolicy: NodeUpdatePolicy = 'all'
   public homebridgeUpdatePolicy: HomebridgeUpdatePolicy = 'all'
