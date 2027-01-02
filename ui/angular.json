@@ -155,6 +155,11 @@
                 {
                   "type": "anyComponentStyle",
                   "maximumWarning": "6kb"
+                },
+                {
+                  "type": "initial",
+                  "maximumWarning": "2.2mb",
+                  "maximumError": "2.75mb"
                 }
               ],
               "optimization": {
