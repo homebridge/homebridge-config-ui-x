@@ -5,9 +5,18 @@ import type { MemData, NetworkInterfaceData, NetworkStatsData, OsData } from 'sy
 import type { HomebridgeStatusMatterUpdate } from '../../core/matter/matter.interfaces.js'
 import type { } from '../../core/regex.constants.js'
 import type { DockerRelease, DockerReleaseInfo } from '../platform-tools/docker/docker.interfaces.js'
-import type { HomebridgeStatsResponse, HomebridgeStatusUpdate } from './status.interfaces.js'
+import type {
+  DashboardLayout,
+  DashboardProfile,
+  DashboardProfilesFile,
+  DashboardsOverview,
+  DashboardSummary,
+  HomebridgeStatsResponse,
+  HomebridgeStatusUpdate,
+} from './status.interfaces.js'
 
 import { exec, execSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { cpus, loadavg, platform, userInfo } from 'node:os'
 import { dirname, resolve } from 'node:path'
@@ -34,6 +43,7 @@ import {
 import { getWsUser } from '../../core/auth/guards/ws-token.js'
 import { uiBasePath } from '../../core/base-path.js'
 import { ConfigService } from '../../core/config/config.service.js'
+import { JsonFileStoreService } from '../../core/fs/json-file-store.service.js'
 import { HomebridgeIpcService } from '../../core/homebridge-ipc/homebridge-ipc.service.js'
 import { Logger } from '../../core/logger/logger.service.js'
 import { isNodeMajorSupported } from '../../core/node-version.constants.js'
@@ -42,7 +52,7 @@ import { bridgeStatusFor } from '../../core/response-fields.js'
 import { AptPackageService } from '../platform-tools/linux/apt-package.service.js'
 import { PluginsService } from '../plugins/plugins.service.js'
 import { ServerService } from '../server/server.service.js'
-import { HomebridgeStatus } from './status.interfaces.js'
+import { DEFAULT_DASHBOARD_ID, HomebridgeStatus } from './status.interfaces.js'
 
 const execAsync = promisify(exec)
 
@@ -54,7 +64,8 @@ function getDockerStream(version: string): string | undefined {
 @Injectable()
 export class StatusService {
   private statusCache = new NodeCache({ stdTTL: 3600 })
-  private dashboardLayout: any
+  private dashboardLayout: DashboardLayout | undefined
+  private dashboardProfiles: DashboardProfilesFile | undefined
   private homebridgeStatus: HomebridgeStatus = HomebridgeStatus.DOWN
   private homebridgeStatusChange = new Subject<HomebridgeStatus>()
   private matterInfo: HomebridgeStatusMatterUpdate = {
@@ -85,6 +96,7 @@ export class StatusService {
     @Inject(ServerService) private readonly serverService: ServerService,
     @Inject(HomebridgeIpcService) private readonly homebridgeIpcService: HomebridgeIpcService,
     @Inject(AptPackageService) private readonly aptPackageService: AptPackageService,
+    @Inject(JsonFileStoreService) private readonly jsonStore: JsonFileStoreService,
   ) {
     // Systeminformation cpu data is not supported in FreeBSD Jail Shells
     if (platform() === 'freebsd') {
@@ -230,9 +242,9 @@ export class StatusService {
   }
 
   /**
-   * Get the current dashboard layout
+   * The default dashboard's layout: `.uix-dashboard.json`, a plain list of widgets
    */
-  public async getDashboardLayout() {
+  private async getDefaultDashboardLayout(): Promise<DashboardLayout> {
     if (!this.dashboardLayout) {
       try {
         const layout = await readJson(resolve(this.configService.storagePath, '.uix-dashboard.json'))
@@ -246,37 +258,289 @@ export class StatusService {
     }
   }
 
+  private get dashboardProfilesPath(): string {
+    return resolve(this.configService.storagePath, '.uix-dashboard-profiles.json')
+  }
+
+  /**
+   * Bring whatever is in the profiles file into shape: a hand-edited or damaged file must not break the dashboard
+   * page for everyone, so anything that is not a dashboard with an id, a name and a list of widgets is dropped.
+   */
+  private normaliseDashboardProfiles(raw: unknown): DashboardProfilesFile {
+    const file = (raw && typeof raw === 'object' && !Array.isArray(raw))
+      ? raw as Partial<DashboardProfilesFile>
+      : {}
+    const dashboards = Array.isArray(file.dashboards)
+      ? file.dashboards.filter(d => d
+        && typeof d.id === 'string'
+        && d.id !== DEFAULT_DASHBOARD_ID
+        && typeof d.name === 'string'
+        && this.isValidDashboardLayout(d.layout))
+      : []
+    const ids = new Set(dashboards.map(d => d.id))
+    const assignments: Record<string, string> = {}
+    if (file.assignments && typeof file.assignments === 'object' && !Array.isArray(file.assignments)) {
+      for (const [username, id] of Object.entries(file.assignments)) {
+        if (typeof id === 'string' && ids.has(id)) {
+          assignments[username] = id
+        }
+      }
+    }
+    return { dashboards, assignments }
+  }
+
+  private async getDashboardProfiles(): Promise<DashboardProfilesFile> {
+    if (!this.dashboardProfiles) {
+      try {
+        this.dashboardProfiles = this.normaliseDashboardProfiles(await readJson(this.dashboardProfilesPath))
+      } catch (e) {
+        if (e.code !== 'ENOENT') {
+          this.logger.warn(`Could not read the dashboards file ${this.dashboardProfilesPath} (${e.message}). Every user will see the default dashboard.`)
+        }
+        return { dashboards: [], assignments: {} }
+      }
+    }
+    return this.dashboardProfiles
+  }
+
+  /**
+   * Read-modify-write the profiles file under the store's per-path lock, so two admins saving at the same time do
+   * not drop each other's change. The mutator works on a fresh copy read inside the lock.
+   */
+  private async mutateDashboardProfiles<T>(fn: (profiles: DashboardProfilesFile) => T): Promise<T> {
+    let result: T
+    let saved: DashboardProfilesFile
+    await this.jsonStore.mutate<DashboardProfilesFile>(this.dashboardProfilesPath, (current) => {
+      saved = this.normaliseDashboardProfiles(current)
+      result = fn(saved)
+      return saved
+    })
+    // Only once the file is written, so a failed write does not leave the cache ahead of the disk
+    this.dashboardProfiles = saved!
+    return result!
+  }
+
+  private isValidDashboardLayout(layout: unknown): layout is DashboardLayout {
+    return Array.isArray(layout) && layout.every(item => item !== null && typeof item === 'object' && !Array.isArray(item))
+  }
+
+  private validateDashboardName(name: unknown): string {
+    const trimmed = typeof name === 'string'
+      ? name.trim()
+      : ''
+    if (!trimmed || trimmed.length > 50) {
+      throw new Error('A dashboard name must be between 1 and 50 characters.')
+    }
+    return trimmed
+  }
+
+  /**
+   * The dashboard a user sees: the one assigned to them, or the default
+   */
+  private async resolveDashboardFor(username?: string): Promise<{ id: string, name: string, layout: DashboardLayout }> {
+    const profiles = await this.getDashboardProfiles()
+    const id = username ? profiles.assignments[username] : undefined
+    const profile = id
+      ? profiles.dashboards.find(d => d.id === id)
+      : undefined
+    if (profile) {
+      return { id: profile.id, name: profile.name, layout: profile.layout }
+    }
+    return { id: DEFAULT_DASHBOARD_ID, name: '', layout: await this.getDefaultDashboardLayout() }
+  }
+
+  /**
+   * Get the dashboard layout for a user (the default dashboard when no user is given)
+   */
+  public async getDashboardLayout(username?: string): Promise<DashboardLayout> {
+    return (await this.resolveDashboardFor(username)).layout
+  }
+
   /**
    * Aggregated init payload for the dashboard page — collapses the
    * historical two-event load (`get-dashboard-layout` + an optional
    * `get-raspberry-pi-throttled-status`) into a single WS round-trip.
    * `rpiThrottled` is only attached when the host is actually a Raspberry
-   * Pi; non-Pi clients see `{ layout }` and the field is absent.
+   * Pi; non-Pi clients see the field absent.
+   * `dashboard` says which dashboard the layout belongs to, so an admin edits that one.
    */
-  public async getDashboardInit(): Promise<{ layout: any, rpiThrottled?: Record<string, boolean> }> {
-    const layout = await this.getDashboardLayout()
+  public async getDashboardInit(username?: string): Promise<{
+    layout: DashboardLayout
+    dashboard: { id: string, name: string }
+    rpiThrottled?: Record<string, boolean>
+  }> {
+    const { id, name, layout } = await this.resolveDashboardFor(username)
+    const result = {
+      layout,
+      dashboard: { id, name },
+    }
     if (!this.configService.runningOnRaspberryPi) {
-      return { layout }
+      return result
     }
     try {
       const rpiThrottled = await this.getRaspberryPiThrottledStatus()
-      return { layout, rpiThrottled }
+      return { ...result, rpiThrottled }
     } catch (e) {
       this.logger.debug(`Failed to attach Raspberry Pi throttled status to dashboard init: ${e.message}.`)
-      return { layout }
+      return result
     }
   }
 
   /**
-   * Saves the current dashboard layout
+   * Saves a dashboard layout (admin only)
+   *
+   * The payload is either a plain list of widgets, which is saved as the default dashboard (as before), or
+   * `{ id, layout }` to save the dashboard with that id.
    */
-  public async setDashboardLayout(layout: unknown) {
-    // The layout is shared by every user: a value that is not a list of widgets would break the dashboard for all
-    if (!Array.isArray(layout) || !layout.every(item => item !== null && typeof item === 'object' && !Array.isArray(item))) {
+  public async setDashboardLayout(payload: unknown) {
+    const isTargeted = payload !== null && typeof payload === 'object' && !Array.isArray(payload)
+    const id = isTargeted ? (payload as { id?: unknown }).id : DEFAULT_DASHBOARD_ID
+    const layout = isTargeted ? (payload as { layout?: unknown }).layout : payload
+
+    // A value that is not a list of widgets would break the dashboard for every user who sees it
+    if (!this.isValidDashboardLayout(layout)) {
       throw new Error('The dashboard layout must be a list of widgets.')
     }
-    await writeJson(resolve(this.configService.storagePath, '.uix-dashboard.json'), layout)
-    this.dashboardLayout = layout
+
+    if (id === DEFAULT_DASHBOARD_ID) {
+      await writeJson(resolve(this.configService.storagePath, '.uix-dashboard.json'), layout)
+      this.dashboardLayout = layout
+      return { status: 'ok' }
+    }
+
+    await this.mutateDashboardProfiles((profiles) => {
+      const profile = profiles.dashboards.find(d => d.id === id)
+      if (!profile) {
+        throw new Error('Dashboard not found.')
+      }
+      profile.layout = layout
+    })
+    return { status: 'ok' }
+  }
+
+  /**
+   * Every dashboard and who is assigned to which (admin only)
+   */
+  public async getDashboards(): Promise<DashboardsOverview> {
+    const profiles = await this.getDashboardProfiles()
+    const defaultLayout = await this.getDefaultDashboardLayout()
+    return {
+      defaultId: DEFAULT_DASHBOARD_ID,
+      dashboards: [
+        { id: DEFAULT_DASHBOARD_ID, name: '', widgets: defaultLayout.length },
+        ...profiles.dashboards.map(d => ({ id: d.id, name: d.name, widgets: d.layout.length })),
+      ],
+      assignments: { ...profiles.assignments },
+    }
+  }
+
+  /**
+   * One dashboard by id, so an admin can view and edit a dashboard that is not their own (admin only)
+   */
+  public async getDashboard(payload: unknown): Promise<{ id: string, name: string, layout: DashboardLayout }> {
+    const id = (payload as { id?: unknown } | null)?.id
+    if (id === DEFAULT_DASHBOARD_ID) {
+      return { id: DEFAULT_DASHBOARD_ID, name: '', layout: await this.getDefaultDashboardLayout() }
+    }
+    const profile = (await this.getDashboardProfiles()).dashboards.find(d => d.id === id)
+    if (!profile) {
+      throw new Error('Dashboard not found.')
+    }
+    return { id: profile.id, name: profile.name, layout: profile.layout }
+  }
+
+  /**
+   * Create a dashboard (admin only). `copyFrom` names a dashboard whose widgets the new one starts with; without it
+   * the new dashboard starts empty, and the page fills it with the standard widgets when it is first opened.
+   */
+  public async createDashboard(payload: unknown): Promise<DashboardSummary> {
+    const { name, copyFrom } = (payload ?? {}) as { name?: unknown, copyFrom?: unknown }
+    const validName = this.validateDashboardName(name)
+    let layout: DashboardLayout = []
+    if (typeof copyFrom === 'string' && copyFrom) {
+      layout = structuredClone((await this.getDashboard({ id: copyFrom })).layout)
+    }
+    const profile: DashboardProfile = {
+      id: randomUUID(),
+      name: validName,
+      layout,
+    }
+    await this.mutateDashboardProfiles((profiles) => {
+      if (profiles.dashboards.some(d => d.name.toLowerCase() === validName.toLowerCase())) {
+        throw new Error(`A dashboard called '${validName}' already exists.`)
+      }
+      profiles.dashboards.push(profile)
+    })
+    this.logger.log(`Created dashboard ${validName}.`)
+    return { id: profile.id, name: profile.name, widgets: layout.length }
+  }
+
+  /**
+   * Rename a dashboard (admin only). The default dashboard has no name of its own.
+   */
+  public async renameDashboard(payload: unknown) {
+    const { id, name } = (payload ?? {}) as { id?: unknown, name?: unknown }
+    const validName = this.validateDashboardName(name)
+    await this.mutateDashboardProfiles((profiles) => {
+      const profile = profiles.dashboards.find(d => d.id === id)
+      if (!profile) {
+        throw new Error('Dashboard not found.')
+      }
+      if (profiles.dashboards.some(d => d.id !== id && d.name.toLowerCase() === validName.toLowerCase())) {
+        throw new Error(`A dashboard called '${validName}' already exists.`)
+      }
+      profile.name = validName
+    })
+    return { status: 'ok' }
+  }
+
+  /**
+   * Delete a dashboard (admin only). The users who had it go back to the default dashboard.
+   */
+  public async deleteDashboard(payload: unknown) {
+    const id = (payload as { id?: unknown } | null)?.id
+    if (id === DEFAULT_DASHBOARD_ID) {
+      throw new Error('The default dashboard cannot be deleted.')
+    }
+    await this.mutateDashboardProfiles((profiles) => {
+      const index = profiles.dashboards.findIndex(d => d.id === id)
+      if (index < 0) {
+        throw new Error('Dashboard not found.')
+      }
+      const [removed] = profiles.dashboards.splice(index, 1)
+      for (const [username, assigned] of Object.entries(profiles.assignments)) {
+        if (assigned === id) {
+          delete profiles.assignments[username]
+        }
+      }
+      this.logger.log(`Deleted dashboard ${removed.name}.`)
+    })
+    return { status: 'ok' }
+  }
+
+  /**
+   * Replace who sees which dashboard (admin only). `assignments` maps a username to a dashboard id; a user who is
+   * left out, or given the default dashboard, sees the default.
+   */
+  public async setDashboardAssignments(payload: unknown) {
+    const assignments = (payload as { assignments?: unknown } | null)?.assignments
+    if (!assignments || typeof assignments !== 'object' || Array.isArray(assignments)) {
+      throw new Error('The dashboard assignments must map usernames to dashboards.')
+    }
+    await this.mutateDashboardProfiles((profiles) => {
+      const ids = new Set(profiles.dashboards.map(d => d.id))
+      const next: Record<string, string> = {}
+      for (const [username, id] of Object.entries(assignments)) {
+        if (id === DEFAULT_DASHBOARD_ID || id === null || id === undefined || id === '') {
+          continue
+        }
+        if (typeof id !== 'string' || !ids.has(id)) {
+          throw new Error(`Dashboard not found for ${username}.`)
+        }
+        next[username] = id
+      }
+      profiles.assignments = next
+    })
     return { status: 'ok' }
   }
 

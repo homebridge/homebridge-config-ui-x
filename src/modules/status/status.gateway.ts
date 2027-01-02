@@ -21,10 +21,12 @@ export class StatusGateway {
     @Inject(PluginsService) private readonly pluginsService: PluginsService,
   ) {}
 
+  // Each user sees the dashboard assigned to them (or the default one). The user is the one the guard verified the
+  // token for: nothing in the message chooses whose dashboard is returned.
   @SubscribeMessage('get-dashboard-layout')
-  async getDashboardLayout() {
+  async getDashboardLayout(client?: any) {
     try {
-      return await this.statusService.getDashboardLayout()
+      return await this.statusService.getDashboardLayout(getWsUser(client)?.username)
     } catch (e) {
       return new WsException(e.message)
     }
@@ -36,20 +38,80 @@ export class StatusGateway {
    * page uses this on (re)connect so init is a single round-trip.
    */
   @SubscribeMessage('get-dashboard-init')
-  async getDashboardInit() {
+  async getDashboardInit(client?: any) {
     try {
-      return await this.statusService.getDashboardInit()
+      return await this.statusService.getDashboardInit(getWsUser(client)?.username)
     } catch (e) {
       return new WsException(e.message)
     }
   }
 
-  // One dashboard layout is shared by every user, and only an admin can change it in the UI
+  // Only an admin can change a dashboard, create, rename or delete one, or choose who sees which
   @UseGuards(WsAdminGuard)
   @SubscribeMessage('set-dashboard-layout')
   async setDashboardLayout(client, payload) {
     try {
       return await this.statusService.setDashboardLayout(payload)
+    } catch (e) {
+      return new WsException(e.message)
+    }
+  }
+
+  @UseGuards(WsAdminGuard)
+  @SubscribeMessage('get-dashboards')
+  async getDashboards() {
+    try {
+      return await this.statusService.getDashboards()
+    } catch (e) {
+      return new WsException(e.message)
+    }
+  }
+
+  @UseGuards(WsAdminGuard)
+  @SubscribeMessage('get-dashboard')
+  async getDashboard(client, payload) {
+    try {
+      return await this.statusService.getDashboard(payload)
+    } catch (e) {
+      return new WsException(e.message)
+    }
+  }
+
+  @UseGuards(WsAdminGuard)
+  @SubscribeMessage('create-dashboard')
+  async createDashboard(client, payload) {
+    try {
+      return await this.statusService.createDashboard(payload)
+    } catch (e) {
+      return new WsException(e.message)
+    }
+  }
+
+  @UseGuards(WsAdminGuard)
+  @SubscribeMessage('rename-dashboard')
+  async renameDashboard(client, payload) {
+    try {
+      return await this.statusService.renameDashboard(payload)
+    } catch (e) {
+      return new WsException(e.message)
+    }
+  }
+
+  @UseGuards(WsAdminGuard)
+  @SubscribeMessage('delete-dashboard')
+  async deleteDashboard(client, payload) {
+    try {
+      return await this.statusService.deleteDashboard(payload)
+    } catch (e) {
+      return new WsException(e.message)
+    }
+  }
+
+  @UseGuards(WsAdminGuard)
+  @SubscribeMessage('set-dashboard-assignments')
+  async setDashboardAssignments(client, payload) {
+    try {
+      return await this.statusService.setDashboardAssignments(payload)
     } catch (e) {
       return new WsException(e.message)
     }

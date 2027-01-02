@@ -5,6 +5,7 @@ import { HttpService } from '@nestjs/axios'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ConfigService } from '../../src/core/config/config.service.js'
+import { JsonFileStoreService } from '../../src/core/fs/json-file-store.service.js'
 import { HomebridgeIpcService } from '../../src/core/homebridge-ipc/homebridge-ipc.service.js'
 import { Logger } from '../../src/core/logger/logger.service.js'
 import { AptPackageService } from '../../src/modules/platform-tools/linux/apt-package.service.js'
@@ -58,6 +59,7 @@ describe('StatusService - getCpuTemp', () => {
         on: vi.fn(),
       } as unknown as HomebridgeIpcService,
       {} as AptPackageService,
+      {} as JsonFileStoreService,
     )
   })
 

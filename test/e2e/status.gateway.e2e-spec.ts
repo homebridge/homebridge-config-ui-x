@@ -59,6 +59,9 @@ describe('StatusGateway (e2e)', () => {
   // hand. Snapshot the real file here and put it back in afterAll.
   let dashboardLayoutPath: string
   let savedDashboardLayout: string | null = null
+  // The same for the other dashboards and who sees which
+  let dashboardProfilesPath: string
+  let savedDashboardProfiles: string | null = null
 
   beforeAll(async () => {
     process.env.UIX_BASE_PATH = resolve(__dirname, '../../')
@@ -69,6 +72,11 @@ describe('StatusGateway (e2e)', () => {
     savedDashboardLayout = await pathExists(dashboardLayoutPath)
       ? await readFile(dashboardLayoutPath, 'utf8')
       : null
+    dashboardProfilesPath = resolve(process.env.UIX_STORAGE_PATH, '.uix-dashboard-profiles.json')
+    savedDashboardProfiles = await pathExists(dashboardProfilesPath)
+      ? await readFile(dashboardProfilesPath, 'utf8')
+      : null
+    await remove(dashboardProfilesPath)
 
     // Setup test config
     await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
@@ -161,7 +169,7 @@ describe('StatusGateway (e2e)', () => {
     ] as any
 
     it('returns just the layout on non-Raspberry-Pi hosts', async () => {
-      vi.spyOn(statusService, 'getDashboardLayout').mockResolvedValue(mockLayout)
+      vi.spyOn(statusService as any, 'resolveDashboardFor').mockResolvedValue({ id: 'default', name: '', layout: mockLayout })
       Object.defineProperty(configService, 'runningOnRaspberryPi', { value: false, configurable: true })
 
       const result = await statusGateway.getDashboardInit() as any
@@ -171,7 +179,7 @@ describe('StatusGateway (e2e)', () => {
 
     it('attaches rpiThrottled on Raspberry-Pi hosts', async () => {
       const mockRpi = { underVoltage: false, throttled: false }
-      vi.spyOn(statusService, 'getDashboardLayout').mockResolvedValue(mockLayout)
+      vi.spyOn(statusService as any, 'resolveDashboardFor').mockResolvedValue({ id: 'default', name: '', layout: mockLayout })
       vi.spyOn(statusService, 'getRaspberryPiThrottledStatus').mockResolvedValue(mockRpi as any)
       Object.defineProperty(configService, 'runningOnRaspberryPi', { value: true, configurable: true })
 
@@ -181,7 +189,7 @@ describe('StatusGateway (e2e)', () => {
     })
 
     it('swallows Raspberry-Pi IPC failures and still returns the layout', async () => {
-      vi.spyOn(statusService, 'getDashboardLayout').mockResolvedValue(mockLayout)
+      vi.spyOn(statusService as any, 'resolveDashboardFor').mockResolvedValue({ id: 'default', name: '', layout: mockLayout })
       vi.spyOn(statusService, 'getRaspberryPiThrottledStatus').mockRejectedValue(new Error('vcgencmd down'))
       Object.defineProperty(configService, 'runningOnRaspberryPi', { value: true, configurable: true })
 
@@ -195,6 +203,149 @@ describe('StatusGateway (e2e)', () => {
 
       const result = await statusGateway.getDashboardInit()
       expect((result as any).message).toBe('layout down')
+    })
+  })
+
+  describe('Dashboards for each user', () => {
+    const adminClient = () => ({
+      data: {
+        user: { username: 'admin', admin: true },
+      },
+    })
+    const userClient = (username: string) => ({
+      data: {
+        user: { username, admin: false },
+      },
+    })
+    const defaultLayout = [
+      { component: 'CpuWidgetComponent', x: 0, y: 0 },
+    ]
+    const kioskLayout = [
+      { component: 'ClockWidgetComponent', x: 0, y: 0 },
+    ]
+
+    beforeEach(async () => {
+      await remove(dashboardProfilesPath)
+      // Drop the cached copy so every test starts from the file
+      ;(statusService as any).dashboardProfiles = undefined
+      await statusGateway.setDashboardLayout(adminClient(), defaultLayout)
+    })
+
+    it('gives every user the default dashboard until one is assigned', async () => {
+      const result = await statusGateway.getDashboardInit(userClient('guest')) as any
+      expect(result.dashboard).toEqual({ id: 'default', name: '' })
+      expect(result.layout).toEqual(defaultLayout)
+    })
+
+    it('creates a dashboard, saves its layout and shows it only to the users assigned to it', async () => {
+      const kiosk = await statusGateway.createDashboard(adminClient(), { name: 'Kiosk' }) as any
+      expect(kiosk).toMatchObject({ name: 'Kiosk', widgets: 0 })
+
+      expect(await statusGateway.setDashboardLayout(adminClient(), { id: kiosk.id, layout: kioskLayout })).toEqual({ status: 'ok' })
+      expect(await statusGateway.setDashboardAssignments(adminClient(), {
+        assignments: { kiosk: kiosk.id },
+      })).toEqual({ status: 'ok' })
+
+      const forKiosk = await statusGateway.getDashboardInit(userClient('kiosk')) as any
+      expect(forKiosk.dashboard).toEqual({ id: kiosk.id, name: 'Kiosk' })
+      expect(forKiosk.layout).toEqual(kioskLayout)
+
+      // Another user, and the default dashboard itself, are untouched
+      expect((await statusGateway.getDashboardInit(userClient('guest')) as any).layout).toEqual(defaultLayout)
+      expect(await statusGateway.getDashboardLayout(userClient('kiosk'))).toEqual(kioskLayout)
+      expect(await statusGateway.getDashboardLayout()).toEqual(defaultLayout)
+    })
+
+    it('keeps the default dashboard in its old format, so an older UI still reads it', async () => {
+      const kiosk = await statusGateway.createDashboard(adminClient(), { name: 'Kiosk' }) as any
+      await statusGateway.setDashboardLayout(adminClient(), { id: kiosk.id, layout: kioskLayout })
+      expect(JSON.parse(await readFile(dashboardLayoutPath, 'utf8'))).toEqual(defaultLayout)
+    })
+
+    it('copies the widgets of another dashboard when asked', async () => {
+      const copy = await statusGateway.createDashboard(adminClient(), { name: 'Guest', copyFrom: 'default' }) as any
+      expect(copy.widgets).toBe(1)
+      expect((await statusGateway.getDashboard(adminClient(), { id: copy.id }) as any).layout).toEqual(defaultLayout)
+    })
+
+    it('lists every dashboard with the default first', async () => {
+      const kiosk = await statusGateway.createDashboard(adminClient(), { name: 'Kiosk' }) as any
+      await statusGateway.setDashboardAssignments(adminClient(), {
+        assignments: { kiosk: kiosk.id, guest: 'default' },
+      })
+      const overview = await statusGateway.getDashboards() as any
+      expect(overview.dashboards.map((d: any) => d.id)).toEqual(['default', kiosk.id])
+      // Giving someone the default dashboard is the same as no assignment
+      expect(overview.assignments).toEqual({ kiosk: kiosk.id })
+    })
+
+    it('renames a dashboard and refuses a name that is taken or empty', async () => {
+      const kiosk = await statusGateway.createDashboard(adminClient(), { name: 'Kiosk' }) as any
+      await statusGateway.createDashboard(adminClient(), { name: 'Guest' })
+
+      expect(await statusGateway.renameDashboard(adminClient(), { id: kiosk.id, name: 'Hallway' })).toEqual({ status: 'ok' })
+      expect(await statusGateway.renameDashboard(adminClient(), { id: kiosk.id, name: 'guest' })).toBeInstanceOf(WsException)
+      expect(await statusGateway.renameDashboard(adminClient(), { id: kiosk.id, name: '   ' })).toBeInstanceOf(WsException)
+      expect(await statusGateway.createDashboard(adminClient(), { name: 'Hallway' })).toBeInstanceOf(WsException)
+      expect((await statusGateway.getDashboard(adminClient(), { id: kiosk.id }) as any).name).toBe('Hallway')
+    })
+
+    it('sends the users of a deleted dashboard back to the default one', async () => {
+      const kiosk = await statusGateway.createDashboard(adminClient(), { name: 'Kiosk' }) as any
+      await statusGateway.setDashboardAssignments(adminClient(), {
+        assignments: { kiosk: kiosk.id },
+      })
+
+      expect(await statusGateway.deleteDashboard(adminClient(), { id: kiosk.id })).toEqual({ status: 'ok' })
+      expect((await statusGateway.getDashboards() as any).assignments).toEqual({})
+      expect((await statusGateway.getDashboardInit(userClient('kiosk')) as any).dashboard.id).toBe('default')
+    })
+
+    it('refuses to delete the default dashboard', async () => {
+      expect(await statusGateway.deleteDashboard(adminClient(), { id: 'default' })).toBeInstanceOf(WsException)
+    })
+
+    it('refuses an assignment to a dashboard that does not exist, and keeps the saved ones', async () => {
+      const kiosk = await statusGateway.createDashboard(adminClient(), { name: 'Kiosk' }) as any
+      await statusGateway.setDashboardAssignments(adminClient(), {
+        assignments: { kiosk: kiosk.id },
+      })
+
+      expect(await statusGateway.setDashboardAssignments(adminClient(), {
+        assignments: { kiosk: 'nope' },
+      })).toBeInstanceOf(WsException)
+      expect((await statusGateway.getDashboards() as any).assignments).toEqual({ kiosk: kiosk.id })
+    })
+
+    it('refuses to save a layout to a dashboard that does not exist', async () => {
+      expect(await statusGateway.setDashboardLayout(adminClient(), { id: 'nope', layout: kioskLayout })).toBeInstanceOf(WsException)
+    })
+
+    it('ignores a damaged profiles file and shows the default dashboard', async () => {
+      await writeFile(dashboardProfilesPath, '{ not json')
+      ;(statusService as any).dashboardProfiles = undefined
+      const result = await statusGateway.getDashboardInit(userClient('kiosk')) as any
+      expect(result.dashboard.id).toBe('default')
+      expect(result.layout).toEqual(defaultLayout)
+    })
+
+    it.each([
+      'getDashboards',
+      'getDashboard',
+      'createDashboard',
+      'renameDashboard',
+      'deleteDashboard',
+      'setDashboardAssignments',
+    ] as const)('only lets an admin use %s', (method) => {
+      const guards = Reflect.getMetadata('__guards__', StatusGateway.prototype[method]) ?? []
+      expect(guards).toContain(WsAdminGuard)
+    })
+
+    it('does not let a user pick whose dashboard they get', () => {
+      const guards = Reflect.getMetadata('__guards__', StatusGateway.prototype.getDashboardInit) ?? []
+      expect(guards).not.toContain(WsAdminGuard)
+      // The handler takes no payload: the user comes from the verified token only
+      expect(StatusGateway.prototype.getDashboardInit.length).toBeLessThanOrEqual(1)
     })
   })
 
@@ -1008,6 +1159,11 @@ describe('StatusGateway (e2e)', () => {
       await remove(dashboardLayoutPath)
     } else {
       await writeFile(dashboardLayoutPath, savedDashboardLayout)
+    }
+    if (savedDashboardProfiles === null) {
+      await remove(dashboardProfilesPath)
+    } else {
+      await writeFile(dashboardProfilesPath, savedDashboardProfiles)
     }
 
     await app.close()

@@ -4,6 +4,54 @@
   </div>
   @if (consoleStatus() === 'up' && isAdmin) {
     <div class="col-auto text-end text-nowrap page-header-buttons">
+      <div ngbDropdown placement="bottom-end" class="btn-group me-2" role="group">
+        <button
+          id="dashboard-switch-toggle"
+          type="button"
+          class="btn btn-elegant my-0"
+          ngbDropdownToggle
+          [attr.aria-label]="`${('status.dashboards.switch' | translate)}: ${dashboardName(currentDashboard())}`"
+        >
+          <i class="fas fa-table-columns" aria-hidden="true"></i>
+          <span class="d-none d-sm-inline ms-1">{{ dashboardName(currentDashboard()) }}</span>
+        </button>
+        <div ngbDropdownMenu role="menu" class="hb-menu p-0" aria-labelledby="dashboard-switch-toggle">
+          <div class="hb-menu-body px-2 pt-2 pb-2">
+            <section class="hb-menu-section" role="group" aria-labelledby="dashboard-switch-title">
+              <h6
+                class="hb-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+                id="dashboard-switch-title"
+              >
+                {{ 'status.dashboards.switch' | translate }}
+              </h6>
+              @for (dashboard of dashboards(); track dashboard.id) {
+                <button
+                  type="button"
+                  ngbDropdownItem
+                  class="hb-menu-option"
+                  role="menuitemradio"
+                  [attr.aria-checked]="dashboard.id === currentDashboard().id"
+                  (click)="switchDashboard(dashboard.id)"
+                >
+                  <span class="hb-menu-check" aria-hidden="true">
+                    @if (dashboard.id === currentDashboard().id) {
+                      <i class="fas fa-check primary-text"></i>
+                    }
+                  </span>
+                  <span class="hb-menu-label" [attr.title]="dashboardName(dashboard)">{{
+                    dashboardName(dashboard)
+                  }}</span>
+                </button>
+              }
+              <div class="dropdown-divider" role="separator"></div>
+              <button type="button" ngbDropdownItem class="hb-menu-option" (click)="manageDashboards()">
+                <span class="hb-menu-check" aria-hidden="true"><i class="fas fa-users-gear"></i></span>
+                <span class="hb-menu-label">{{ 'status.dashboards.manage' | translate }}</span>
+              </button>
+            </section>
+          </div>
+        </div>
+      </div>
       <!-- Only Manage Layout shows until it is switched on; the edit buttons then slide out of it -->
       <div class="btn-group" role="group">
         @if (!page().phone) {
