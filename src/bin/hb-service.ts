@@ -17,8 +17,9 @@ import { randomInt } from 'node:crypto'
 import { chownSync, createReadStream, createWriteStream, existsSync } from 'node:fs'
 import { mkdtemp, readFile, rename, stat } from 'node:fs/promises'
 import { arch, cpus, homedir, platform, release, tmpdir, type } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
+import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 
 import axios from 'axios'
@@ -38,6 +39,7 @@ import { confirmUnknownNode } from './confirm-unknown-node.js'
 import { LineBuffer } from './line-buffer.js'
 import { openLogFile, truncateLogFile } from './log-file.js'
 import { Logger } from './logger.js'
+import { findChecksum, sha256OfFile } from './node-download.js'
 import { DarwinInstaller } from './platforms/darwin.js'
 import { FreeBSDInstaller } from './platforms/freebsd.js'
 import { LinuxInstaller } from './platforms/linux.js'
@@ -1293,18 +1295,23 @@ export class HomebridgeServiceHelper {
     try {
       const tempDir = await mkdtemp(join(tmpdir(), 'node'))
       const tempFilePath = join(tempDir, 'node.tar.gz')
-      const tempFile = createWriteStream(tempFilePath)
 
-      await axios.get(downloadUrl, { responseType: 'stream' })
-        .then((response) => {
-          return new Promise((res, rej) => {
-            response.data.pipe(tempFile).on('finish', () => {
-              return res(tempFile)
-            }).on('error', (err: Error) => {
-              return rej(err)
-            })
-          })
-        })
+      // `pipeline` also fails when the download breaks off part way. A plain `pipe` only saw an error of the file
+      const response = await axios.get(downloadUrl, { responseType: 'stream' })
+      await pipeline(response.data, createWriteStream(tempFilePath))
+
+      // The archive is unpacked over the Node.js that is installed, often as root, so check it is the file that
+      // nodejs.org published: a download cut short or changed on the way must not be unpacked
+      spinner.text = 'Checking the download'
+      const fileName = basename(new URL(downloadUrl).pathname)
+      const shasums = await axios.get(new URL('SHASUMS256.txt', downloadUrl).href, { responseType: 'text' })
+      const expected = findChecksum(String(shasums.data), fileName)
+      if (!expected) {
+        throw new Error(`Could not find the checksum of ${fileName}, so the download was not installed.`)
+      }
+      if (await sha256OfFile(tempFilePath) !== expected) {
+        throw new Error(`The download of ${fileName} does not match its checksum, so it was not installed. Please try again.`)
+      }
 
       spinner.succeed('Download complete.')
       return tempFilePath

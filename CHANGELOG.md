@@ -63,6 +63,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - ci: run pull requests from forks on github's macos-26 machine, not on our own runner
 - test: check that every api route is admin-only, unless it is named as open to other users
 - fix(hb-service): do not start homebridge when the ui failed to start and the service is about to exit
+- fix(hb-service): check the node.js download against its checksum before update-node installs it
 
 ### Homebridge Dependencies
 
