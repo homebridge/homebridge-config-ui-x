@@ -22,13 +22,16 @@
     }
   </div>
   <div
-    class="d-flex flex-wrap w-100 mt-1 justify-content-start gridster-item-content overflow-auto no-scrollbars align-items-start"
+    class="d-flex flex-wrap w-100 justify-content-start gridster-item-content overflow-auto no-scrollbars align-items-start"
+    [class.mt-1]="!showPackage()"
+    [class.mt-2]="showPackage()"
+    [class.hb-package-layout]="showPackage()"
   >
     @if (showPackage()) {
-      <!-- The Docker image or APT package: a row that expands to the versions that come with it -->
-      <div class="hb-status-item hb-status-item-package d-flex flex-column mb-1">
+      <!-- The Docker image or APT package: an outline around the versions that come with it, which expand -->
+      <div class="hb-status-item hb-package">
         <div
-          class="hb-package-header d-flex ps-3 py-1 align-items-center cursor-pointer"
+          class="hb-package-header cursor-pointer"
           role="button"
           tabindex="0"
           [attr.aria-expanded]="widget().dockerExpanded ? 'true' : 'false'"
@@ -37,64 +40,66 @@
           (keydown.enter)="togglePackageExpand()"
           (keydown.space)="$event.preventDefault(); togglePackageExpand()"
         >
-          <div class="mb-0 d-flex align-items-center">
-            <i aria-hidden="true" [class]="`fas fa-lg ${getPackageIconClass()}`"></i>
-          </div>
-          <div class="hb-version-text align-self-center px-3">
-            @if (runningInDocker) {
-              Docker-Homebridge
-            } @else if (packageInfo() && isAdmin) {
-              <!-- Its window also has the release channel, so it opens without an update too -->
-              <button
-                type="button"
-                class="btn btn-link p-0 text-decoration-none card-link card-link-title"
-                (click)="$event.stopPropagation(); packageUpdateModal()"
-                (keydown.enter)="$event.stopPropagation()"
-                (keydown.space)="$event.stopPropagation()"
-              >
-                {{ 'status.widget.info.apt_package' | translate }}
-              </button>
-            } @else {
-              {{ 'status.widget.info.apt_package' | translate }}
-            }
-            <i class="fas fa-chevron-down ms-2" aria-hidden="true" [class.fa-rotate-180]="!widget().dockerExpanded"></i>
-            <br />
-            @if (!packageInfo()) {
-              <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
-            } @else {
-              <span class="grey-text small">
-                @if (packageInfo()!.currentVersion) {
-                  {{ runningInDocker ? '' : 'v' }}{{ packageInfo()!.currentVersion }}
+          <div class="hb-version-item d-flex py-1">
+            <div class="mb-0 d-flex align-items-center">
+              <i aria-hidden="true" [class]="`fas fa-lg ${getPackageIconClass()}`"></i>
+            </div>
+            <div class="hb-version-text align-self-center px-3">
+              <div>
+                @let packageName =
+                  runningInDocker ? 'Docker-Homebridge' : ('status.widget.info.apt_package' | translate);
+                @if (packageInfo() && isAdmin) {
+                  <button
+                    type="button"
+                    class="btn btn-link p-0 text-decoration-none card-link card-link-title"
+                    (click)="$event.stopPropagation(); packageUpdateModal()"
+                    (keydown.enter)="$event.stopPropagation()"
+                    (keydown.space)="$event.stopPropagation()"
+                  >
+                    {{ packageName }}
+                  </button>
                 } @else {
-                  {{ 'accessories.control.unknown' | translate }}
+                  {{ packageName }}
                 }
-              </span>
-              @if (packageInfo()!.updateAvailable && isAdmin) {
-                &middot;
-                <button
-                  type="button"
-                  class="btn btn-link p-0 text-decoration-none primary-text small"
-                  (click)="$event.stopPropagation(); packageUpdateModal()"
-                  (keydown.enter)="$event.stopPropagation()"
-                  (keydown.space)="$event.stopPropagation()"
-                >
-                  {{ 'plugins.button_update' | translate }}
-                </button>
-              }
-            }
+                <i
+                  class="fas fa-chevron-down ms-2"
+                  aria-hidden="true"
+                  [class.fa-rotate-180]="!widget().dockerExpanded"
+                ></i>
+              </div>
+              <div>
+                @if (!packageInfo()) {
+                  <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
+                } @else {
+                  <span class="grey-text small">
+                    @if (packageInfo()!.currentVersion) {
+                      {{ runningInDocker ? '' : 'v' }}{{ packageInfo()!.currentVersion }}
+                    } @else {
+                      {{ 'accessories.control.unknown' | translate }}
+                    }
+                  </span>
+                  @if (packageInfo()!.updateAvailable && isAdmin) {
+                    &middot;
+                    <button
+                      type="button"
+                      class="btn btn-link p-0 text-decoration-none primary-text small"
+                      (click)="$event.stopPropagation(); packageUpdateModal()"
+                      (keydown.enter)="$event.stopPropagation()"
+                      (keydown.space)="$event.stopPropagation()"
+                    >
+                      {{ 'plugins.button_update' | translate }}
+                    </button>
+                  }
+                }
+              </div>
+            </div>
           </div>
         </div>
         @if (widget().dockerExpanded) {
-          <div id="packageExpandPanel" class="hb-package-items ps-5 pe-3 d-flex flex-wrap">
-            <div class="hb-status-item hb-status-item-package-child py-1">
-              <ng-container [ngTemplateOutlet]="homebridgeItem" />
-            </div>
-            <div class="hb-status-item hb-status-item-package-child py-1">
-              <ng-container [ngTemplateOutlet]="homebridgeUiItem" />
-            </div>
-            <div class="hb-status-item hb-status-item-package-child py-1">
-              <ng-container [ngTemplateOutlet]="nodejsItem" />
-            </div>
+          <div id="packageExpandPanel" class="hb-package-items">
+            <ng-container [ngTemplateOutlet]="homebridgeItem" />
+            <ng-container [ngTemplateOutlet]="homebridgeUiItem" />
+            <ng-container [ngTemplateOutlet]="nodejsItem" />
           </div>
         }
       </div>
@@ -110,7 +115,7 @@
       </div>
     }
     <!-- Plugins -->
-    <div class="hb-status-item hb-status-item-quarter mb-1">
+    <div class="hb-status-item hb-status-item-quarter hb-plugins mb-1">
       <div class="hb-version-item d-flex ps-3 py-1">
         <div class="mb-0 d-flex align-items-center">
           <i aria-hidden="true" [class]="`fas fa-lg ${getPluginsIconClass()}`"></i>

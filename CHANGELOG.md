@@ -30,6 +30,8 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(status): show docker and apt packages with their versions inside, and update the apt package
 - fix(matter): treat a child bridge with hap off as a child bridge, not an external (#3240)
 - fix(status): centre the icon in the hap and matter code widgets when there is no code
+- fix(status): keep the settings button of the updates widget clear of the docker and apt outline
+- feat(status): open the docker image from its name in the updates widget, like the apt package
 - fix(status): compare a docker image only with releases of its own kind
 - fix(plugins): show the reason when an update needs a newer node.js, not a blank window (#3250)
 - feat(plugins): show plugin check results, stars and downloads, and sort the search results
@@ -41,7 +43,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(status): on synology, do not ask users on node.js v22 to move to v24
 - feat(plugins): add plugins page to browse and install plugins, in place of search and statistics
 - feat(plugins): a plugin that states liveConfig in its settings schema is saved without a restart prompt.
-- fix(status): always show the docker image in the updates widget again, and show the apt package in the same way
+- fix(status): always show the docker image in the updates widget again, and expand and collapse the versions inside a docker or apt package
 
 ### Other Changes
 

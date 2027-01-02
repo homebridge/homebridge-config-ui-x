@@ -654,7 +654,7 @@ describe('UpdateInfoWidgetComponent', () => {
         // Each version is there once: not again outside the row
         expect(text('.hb-version-text')).toHaveLength(5)
         // Plugins do not come with the package
-        expect(element.querySelector('.hb-status-item-package')!.textContent).not.toContain('menu.label_plugins')
+        expect(element.querySelector('.hb-package')!.textContent).not.toContain('menu.label_plugins')
         // The versions inside can still be updated without the package
         expect(text('.hb-package-items .hb-version-text')[0]).toContain('plugins.button_update')
         expect(updateButton()).toBeNull()
@@ -696,7 +696,7 @@ describe('UpdateInfoWidgetComponent', () => {
         await settle()
         detectChanges()
 
-        expect(element.querySelector('.hb-status-item-package')).not.toBeNull()
+        expect(element.querySelector('.hb-package')).not.toBeNull()
       })
 
       it('is the same as another kind of install until the apt package is shown', async () => {
@@ -709,14 +709,31 @@ describe('UpdateInfoWidgetComponent', () => {
         await settle()
         detectChanges()
 
-        expect(element.querySelector('.hb-status-item-package')).toBeNull()
+        expect(element.querySelector('.hb-package')).toBeNull()
         expect(text('.hb-status-item')).toEqual(other)
 
         // The settings window of the widget turns it on
         setShowPackage(true)
         detectChanges()
 
-        expect(element.querySelector('.hb-status-item-package')).not.toBeNull()
+        expect(element.querySelector('.hb-package')).not.toBeNull()
+      })
+
+      it('keeps the outline clear of the settings button, which grows a little under the mouse', async () => {
+        create({ env: APT, showPackage: false })
+        await settle()
+        detectChanges()
+
+        // The title is 40px high. The settings button is 44px, and 46px under the mouse
+        const content = element.querySelector('.gridster-item-content')!
+        expect(content.classList).toContain('mt-1')
+        expect(content.classList).not.toContain('mt-2')
+
+        setShowPackage(true)
+        detectChanges()
+
+        expect(content.classList).toContain('mt-2')
+        expect(content.classList).not.toContain('mt-1')
       })
 
       it('does not expand the row when the update is opened', async () => {
@@ -751,7 +768,7 @@ describe('UpdateInfoWidgetComponent', () => {
         await settle()
         detectChanges()
 
-        expect(element.querySelector('.hb-status-item-package')).toBeNull()
+        expect(element.querySelector('.hb-package')).toBeNull()
         expect(text('.hb-version-text > div:first-child')).toEqual([
           'Homebridge',
           'Homebridge UI',
@@ -820,24 +837,29 @@ describe('UpdateInfoWidgetComponent', () => {
         expect(modal.dataFor(INFORMATION_MODAL_DATA)).toMatchObject({ markdownMessage2: 'docker notes' })
       })
 
-      it('has no window to open from the docker name, which is part of the row that expands', async () => {
-        create({
-          env: DOCKER,
-          payload: {
-            serverInfo: { homebridgeRunningInDocker: true },
-            docker: {
-              currentVersion: '2026-12-22',
-              latestVersion: '2026-12-22',
-              latestReleaseBody: '',
-              updateAvailable: false,
-            },
+      it('opens the docker window from the name, also when there is no update', async () => {
+        const payload = {
+          serverInfo: { homebridgeRunningInDocker: true },
+          docker: {
+            currentVersion: '2026-12-22',
+            latestVersion: '2026-12-22',
+            latestReleaseBody: '',
+            updateAvailable: false,
           },
-        })
+        }
+        create({ env: DOCKER, payload, admin: false })
         await settle()
         detectChanges()
-
         expect(nameButton()).toBeNull()
         expect(text('.hb-package-header .hb-version-text')).toEqual(['Docker-Homebridge 2026-12-22'])
+
+        create({ env: DOCKER, payload })
+        await settle()
+        detectChanges()
+        nameButton()!.click()
+
+        expect(modal.lastOpened()!.content).toBe(InformationComponent)
+        expect(modal.dataFor(INFORMATION_MODAL_DATA)).toMatchObject({ subtitle: '2026-12-22' })
       })
 
       it('says that the docker version is unknown rather than showing an empty line', async () => {
