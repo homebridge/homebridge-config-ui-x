@@ -87,6 +87,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - build(ui): fail the build when the first-load bundle grows past 2.75 mb
 - test: fail the coverage run when coverage drops well below where it is now
 - perf(ui): send the ui files gzip-compressed, from copies made when the ui is built
+- chore(accessories): remove an unused value from the matter door lock tile
 
 ### Homebridge Dependencies
 
