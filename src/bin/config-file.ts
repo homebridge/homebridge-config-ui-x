@@ -3,6 +3,14 @@ import { chown, readFile, realpath, rename, stat, unlink, writeFile } from 'node
 import process from 'node:process'
 
 /**
+ * The path of config.json, for hb-service and its installers. hb-service sets the variable in its constructor
+ * (`setEnv()`), before any command runs, so it is always there.
+ */
+export function hbServiceConfigPath(): string {
+  return process.env.UIX_CONFIG_PATH!
+}
+
+/**
  * Read config.json for hb-service's start-up check.
  *
  * Returns `undefined` only when the file is there but is not a JSON object: that file is set aside and a new one

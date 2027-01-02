@@ -151,7 +151,7 @@ export class FreeBSDInstaller extends BasePlatform {
    * Returns the users uid and gid.
    */
   public async getId(): Promise<{ uid: number, gid: number }> {
-    if ((process.getuid() === 0 && this.hbService.asUser) || process.env.SUDO_USER) {
+    if ((process.getuid?.() === 0 && this.hbService.asUser) || process.env.SUDO_USER) {
       const uid = execSync(`id -u ${this.hbService.asUser || process.env.SUDO_USER}`).toString('utf8')
       const gid = execSync(`id -g ${this.hbService.asUser || process.env.SUDO_USER}`).toString('utf8')
       return {
@@ -203,20 +203,21 @@ export class FreeBSDInstaller extends BasePlatform {
    * Check the command is being run as root and we can detect the user
    */
   private checkForRoot() {
-    if (process.getuid() !== 0) {
+    if (process.getuid?.() !== 0) {
       this.hbService.logger.error('ERROR: This command must be executed using sudo on FreeBSD')
       this.hbService.logger.error(`EXAMPLE: sudo hb-service ${this.hbService.action}`)
       process.exit(1)
     }
-    if (this.hbService.action === 'install' && !process.env.SUDO_USER && !this.hbService.asUser) {
+    const sudoUser = process.env.SUDO_USER
+    if (this.hbService.action === 'install' && !sudoUser && !this.hbService.asUser) {
       this.hbService.logger.error('ERROR: Could not detect user. Pass in the user you want to run Homebridge as using the --user flag eg.')
       this.hbService.logger.error(`EXAMPLE: sudo hb-service ${this.hbService.action} --user your-user`)
       process.exit(1)
     }
     // With no --user, run as the user who ran sudo (as on macOS). Every step below reads `asUser`: without this
     // they made a system user, a sudoers entry and an rc script for a user called "undefined".
-    if (this.hbService.action === 'install' && !this.hbService.asUser) {
-      this.hbService.asUser = process.env.SUDO_USER
+    if (this.hbService.action === 'install' && !this.hbService.asUser && sudoUser) {
+      this.hbService.asUser = sudoUser
     }
   }
 

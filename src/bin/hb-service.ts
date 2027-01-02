@@ -5,7 +5,7 @@
  * The purpose of this file is to run and install homebridge and homebridge-config-ui-x as a service
  */
 
-import type { ChildProcessWithoutNullStreams, ForkOptions } from 'node:child_process'
+import type { ChildProcess, ForkOptions } from 'node:child_process'
 import type { PathLike, WriteStream } from 'node:fs'
 import type { ExtractOptions } from 'tar'
 
@@ -35,7 +35,7 @@ import { check as tcpCheck } from 'tcp-port-used'
 import { uiBasePath } from '../core/base-path.js'
 import { findRequestedNodeVersion, isNodeMajorKnown, isNodeMajorSupported, pickNodeUpdate } from '../core/node-version.constants.js'
 import { RE_COLON, RE_NON_SCOPED, RE_PLUGIN_NAME, RE_SCOPED, RE_SERVICE_NAME } from '../core/regex.constants.js'
-import { readConfigForCheck, writeConfigAtomically } from './config-file.js'
+import { hbServiceConfigPath, readConfigForCheck, writeConfigAtomically } from './config-file.js'
 import { confirmUnknownNode } from './confirm-unknown-node.js'
 import { LineBuffer } from './line-buffer.js'
 import { openLogFile, truncateLogFile } from './log-file.js'
@@ -67,10 +67,10 @@ export class HomebridgeServiceHelper {
   public addGroup: string
   public _logger: Logger
   public logFile: WriteStream | NodeJS.WriteStream
-  private homebridgeModulePath: string
+  private homebridgeModulePath?: string
   private homebridgePackage: { version: string, bin: { homebridge: string } }
-  private homebridgeBinary: string
-  private homebridge: ChildProcessWithoutNullStreams
+  private homebridgeBinary?: string | null
+  private homebridge?: ChildProcess
   private homebridgeOpts = ['-I']
   private shuttingDown = false
   private closeUi?: () => Promise<void>
@@ -277,7 +277,7 @@ export class HomebridgeServiceHelper {
 
     // Plugin management (install / uninstall) is only available when running as a package
     this.enableHbServicePluginManagement = (
-      process.env.UIX_CUSTOM_PLUGIN_PATH
+      !!process.env.UIX_CUSTOM_PLUGIN_PATH
       && (Boolean(process.env.HOMEBRIDGE_SYNOLOGY_PACKAGE === '1') || Boolean(process.env.HOMEBRIDGE_APT_PACKAGE === '1'))
     )
 
@@ -324,7 +324,7 @@ export class HomebridgeServiceHelper {
   }
 
   private async readConfig() {
-    return readJson(process.env.UIX_CONFIG_PATH)
+    return readJson(hbServiceConfigPath())
   }
 
   /**
@@ -366,7 +366,7 @@ export class HomebridgeServiceHelper {
    * Launch script, starts homebridge and homebridge-config-ui-x
    */
   private async launch() {
-    if (platform() !== 'win32' && process.getuid() === 0 && !this.allowRunRoot) {
+    if (platform() !== 'win32' && process.getuid?.() === 0 && !this.allowRunRoot) {
       this.logger.log('The hb-service run command should not be executed as root.')
       this.logger.log('Use the --allow-root flag to force the service to run as the root user.')
       process.exit(0)
@@ -535,8 +535,8 @@ export class HomebridgeServiceHelper {
     const out = new LineBuffer(text => this.logFile.write(text))
     const err = new LineBuffer(text => this.logFile.write(text))
 
-    this.homebridge.stdout.on('data', data => out.push(data))
-    this.homebridge.stderr.on('data', data => err.push(data))
+    this.homebridge.stdout?.on('data', data => out.push(data))
+    this.homebridge.stderr?.on('data', data => err.push(data))
 
     this.homebridge.on('close', (code, signal) => {
       out.end()
@@ -550,7 +550,7 @@ export class HomebridgeServiceHelper {
    * @param code
    * @param signal
    */
-  private handleHomebridgeClose(code: number, signal: string) {
+  private handleHomebridgeClose(code: number | null, signal: string | null) {
     this.logger.log(`Homebridge process ended. Code: ${code}, signal: ${signal}.`)
 
     // hb-service itself is stopping: Homebridge must not be started again
@@ -660,7 +660,7 @@ export class HomebridgeServiceHelper {
    */
   private async refreshHomebridgePackage() {
     try {
-      if (await pathExists(this.homebridgeModulePath)) {
+      if (this.homebridgeModulePath && await pathExists(this.homebridgeModulePath)) {
         this.homebridgePackage = await readJson(join(this.homebridgeModulePath, 'package.json'))
       } else {
         this.logger.error(`Homebridge not longer found at ${this.homebridgeModulePath}.`)
@@ -759,7 +759,7 @@ export class HomebridgeServiceHelper {
     let saveRequired = false
     let restartRequired = false
 
-    if (!await pathExists(process.env.UIX_CONFIG_PATH)) {
+    if (!await pathExists(hbServiceConfigPath())) {
       this.logger.log(`Creating default config.json: ${process.env.UIX_CONFIG_PATH}.`)
       await this.createDefaultConfig()
       restartRequired = true
@@ -767,7 +767,7 @@ export class HomebridgeServiceHelper {
 
     let currentConfig: Record<string, any> | undefined
     try {
-      currentConfig = await readConfigForCheck(process.env.UIX_CONFIG_PATH)
+      currentConfig = await readConfigForCheck(hbServiceConfigPath())
     } catch (e) {
       // Not a broken file but one that can't be read (wrong owner after a `sudo` run, a disk error): leave it as it
       // is. A new config.json would get a new bridge username and pin, which unpairs the bridge from HomeKit.
@@ -779,7 +779,7 @@ export class HomebridgeServiceHelper {
       const backupFile = resolve(this.storagePath, `config.json.invalid.${Date.now().toString()}`)
       this.logger.warn(`${process.env.UIX_CONFIG_PATH} does not contain valid JSON.`)
       this.logger.warn(`Invalid config.json file has been backed up to ${backupFile}.`)
-      await rename(process.env.UIX_CONFIG_PATH, backupFile)
+      await rename(hbServiceConfigPath(), backupFile)
       await this.createDefaultConfig()
       restartRequired = true
     }
@@ -862,7 +862,7 @@ export class HomebridgeServiceHelper {
         }
 
         if (saveRequired) {
-          await writeConfigAtomically(process.env.UIX_CONFIG_PATH, currentConfig)
+          await writeConfigAtomically(hbServiceConfigPath(), currentConfig)
         }
       } catch (e) {
         // A failed update (no write access, a full disk) leaves the file as it was: it was read fine, so it is kept
@@ -882,14 +882,14 @@ export class HomebridgeServiceHelper {
    * Creates the default config.json
    */
   public async createDefaultConfig() {
-    await writeJson(process.env.UIX_CONFIG_PATH, {
+    await writeJson(hbServiceConfigPath(), {
       bridge: await this.generateBridgeConfig(),
       accessories: [],
       platforms: [
         await this.createDefaultUiConfig(),
       ],
     }, { spaces: 4 })
-    await this.chownPath(process.env.UIX_CONFIG_PATH)
+    await this.chownPath(hbServiceConfigPath())
   }
 
   /**
@@ -947,7 +947,7 @@ export class HomebridgeServiceHelper {
     }
 
     // Check if the port is defined in an env var (docker)
-    const envPort = Number.parseInt(process.env.HOMEBRIDGE_CONFIG_UI_PORT, 10)
+    const envPort = Number.parseInt(process.env.HOMEBRIDGE_CONFIG_UI_PORT ?? '', 10)
     if (!Number.isNaN(envPort) && envPort <= 65535) {
       return envPort
     }
@@ -1039,7 +1039,7 @@ export class HomebridgeServiceHelper {
    * Corrects the permissions on files when running the hb-service command using sudo
    */
   private async chownPath(pathToChown: PathLike) {
-    if (platform() !== 'win32' && process.getuid() === 0) {
+    if (platform() !== 'win32' && process.getuid?.() === 0) {
       const { uid, gid } = await this.installer.getId()
       chownSync(pathToChown, uid, gid)
     }
@@ -1065,7 +1065,7 @@ export class HomebridgeServiceHelper {
       }
 
       // Find the pid of the process using the port
-      const pid = Number.parseInt(this.installer.getPidOfPort(Number.parseInt(currentConfig.bridge.port.toString(), 10)), 10)
+      const pid = Number.parseInt(this.installer.getPidOfPort(Number.parseInt(currentConfig.bridge.port.toString(), 10)) ?? '', 10)
       if (!pid) {
         return
       }
@@ -1230,7 +1230,7 @@ export class HomebridgeServiceHelper {
    * Prefer LTS versions
    * If current version is > LTS, update to the latest version while retaining the major version number
    */
-  private async checkForNodejsUpdates(requestedVersion: string) {
+  private async checkForNodejsUpdates(requestedVersion: string | null) {
     if (process.env.HOMEBRIDGE_SYNOLOGY_PACKAGE === '1') {
       // Before nodejs.org is asked: Synology makes its own builds, for other versions and architectures
       this.logger.error('Cannot update Node.js here. On Synology DSM, Node.js comes from Synology\'s own Node.js package. Update it from Package Center.')
@@ -1254,7 +1254,7 @@ export class HomebridgeServiceHelper {
           return { update: false }
         }
         const wantedMajor = parse(wantedVersion.version)?.major
-        if (!isNodeMajorSupported(wantedMajor)) {
+        if (wantedMajor === undefined || !isNodeMajorSupported(wantedMajor)) {
           this.logger.error(`Node.js ${wantedVersion.version} is not supported on this system's architecture or operating system version. Use \`hb-service update-node 22\` instead.`)
           process.exit(1)
         }
@@ -1398,7 +1398,9 @@ export class HomebridgeServiceHelper {
    * Install / Remove a plugin (supported platforms only)
    */
   private async npmPluginManagement(args: any[]) {
-    if (!this.enableHbServicePluginManagement) {
+    // Plugin management is only on when there is a custom plugin path: see setEnv()
+    const customPluginPath = process.env.UIX_CUSTOM_PLUGIN_PATH
+    if (!this.enableHbServicePluginManagement || !customPluginPath) {
       this.logger.error('Plugin management is not supported on your platform using hb-service.')
       process.exit(1)
     }
@@ -1432,7 +1434,7 @@ export class HomebridgeServiceHelper {
       process.exit(1)
     }
 
-    const cwd = dirname(process.env.UIX_CUSTOM_PLUGIN_PATH)
+    const cwd = dirname(customPluginPath)
 
     if (!await pathExists(cwd)) {
       this.logger.error(`Path does not exist: ${cwd}.`)

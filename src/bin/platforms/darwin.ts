@@ -149,8 +149,9 @@ export class DarwinInstaller extends BasePlatform {
    * Returns the users uid and gid.
    */
   public async getId(): Promise<{ uid: number, gid: number }> {
-    if ((process.getuid() === 0 && this.hbService.asUser) || process.env.SUDO_USER) {
-      const user = this.hbService.asUser || process.env.SUDO_USER
+    // One of the two names is set whenever the rest of the check passes
+    const user = this.hbService.asUser || process.env.SUDO_USER
+    if (user && ((process.getuid?.() === 0 && this.hbService.asUser) || process.env.SUDO_USER)) {
       const uid = execFileSync('id', ['-u', user]).toString('utf8')
       const gid = execFileSync('id', ['-g', user]).toString('utf8')
       return {
@@ -187,17 +188,18 @@ export class DarwinInstaller extends BasePlatform {
    * Check the command is being run as root and we can detect the user
    */
   private checkForRoot() {
-    if (process.getuid() !== 0) {
+    if (process.getuid?.() !== 0) {
       this.hbService.logger.error('ERROR: This command must be executed using sudo on macOS')
       this.hbService.logger.error(`sudo hb-service ${this.hbService.action}`)
       process.exit(1)
     }
-    if (!process.env.SUDO_USER && !this.hbService.asUser) {
+    const user = this.hbService.asUser || process.env.SUDO_USER
+    if (!user) {
       this.hbService.logger.error('ERROR: Could not detect user. Pass in the user you want to run Homebridge as using the --user flag eg.')
       this.hbService.logger.error(`sudo hb-service ${this.hbService.action} --user your-user`)
       process.exit(1)
     }
-    this.user = this.hbService.asUser || process.env.SUDO_USER
+    this.user = user
   }
 
   /**

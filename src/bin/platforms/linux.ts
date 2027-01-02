@@ -13,6 +13,7 @@ import { uiBasePath } from '../../core/base-path.js'
 import { isNodeV24SupportedArchitecture } from '../../core/node-version.constants.js'
 import { RE_OS_USERNAME } from '../../core/regex.constants.js'
 import { BasePlatform } from '../base-platform.js'
+import { hbServiceConfigPath } from '../config-file.js'
 import { getSignedByKeyring, parseDpkgOwner, setNodesourceMajorVersion } from './nodesource.js'
 
 // NodeSource's apt repo, in either the old one-line format or the deb822 format
@@ -259,7 +260,7 @@ export class LinuxInstaller extends BasePlatform {
    * Returns the users uid and gid.
    */
   public async getId(): Promise<{ uid: number, gid: number }> {
-    if (process.getuid() === 0 && this.hbService.asUser) {
+    if (process.getuid?.() === 0 && this.hbService.asUser) {
       const uid = execSync(`id -u ${this.hbService.asUser}`).toString('utf8')
       const gid = execSync(`id -g ${this.hbService.asUser}`).toString('utf8')
       return {
@@ -539,7 +540,8 @@ export class LinuxInstaller extends BasePlatform {
 
     try {
       await this.glibcVersionCheck(job.target)
-      const majorVersion = parse(job.target).major
+      // glibcVersionCheck() above compares this version with gte(), which throws for one that cannot be read
+      const majorVersion = parse(job.target)!.major
       // Update apt (and accept release info changes)
       execSync('apt-get update --allow-releaseinfo-change && sudo apt-get install -y ca-certificates curl gnupg', {
         stdio: 'inherit',
@@ -591,7 +593,8 @@ export class LinuxInstaller extends BasePlatform {
       })
 
       // Remove current node.js if downgrading
-      if (majorVersion < parse(process.version).major) {
+      // The version of the running Node.js can always be read
+      if (majorVersion < parse(process.version)!.major) {
         execSync('apt-get remove -y nodejs', {
           stdio: 'inherit',
         })
@@ -668,7 +671,7 @@ export class LinuxInstaller extends BasePlatform {
       this.hbService.logger.error('ERROR: This command is not available.')
       process.exit(1)
     }
-    if (process.getuid() !== 0) {
+    if (process.getuid?.() !== 0) {
       this.hbService.logger.error('ERROR: This command must be executed using sudo on Linux')
       this.hbService.logger.error(`EXAMPLE: sudo hb-service ${this.hbService.action}`)
       process.exit(1)
@@ -684,7 +687,7 @@ export class LinuxInstaller extends BasePlatform {
    * Check the current user is NOT root
    */
   private checkIsNotRoot() {
-    if (process.getuid() === 0 && !this.hbService.allowRunRoot && process.env.HOMEBRIDGE_CONFIG_UI !== '1') {
+    if (process.getuid?.() === 0 && !this.hbService.allowRunRoot && process.env.HOMEBRIDGE_CONFIG_UI !== '1') {
       this.hbService.logger.error('ERROR: This command must not be executed as root or with sudo')
       this.hbService.logger.error('ERROR: If you know what you are doing; you can override this by adding --allow-root')
       process.exit(1)
@@ -701,7 +704,8 @@ export class LinuxInstaller extends BasePlatform {
    * @param targetPath - the folder that holds bin/node, e.g. /opt/homebridge
    */
   private checkOwnsAptRuntime(targetPath: string) {
-    if (process.env.HOMEBRIDGE_APT_PACKAGE !== '1' || process.getuid() === 0) {
+    const currentUid = process.getuid?.()
+    if (process.env.HOMEBRIDGE_APT_PACKAGE !== '1' || currentUid === undefined || currentUid === 0) {
       // Root has already been allowed or refused by checkIsNotRoot
       return
     }
@@ -715,7 +719,7 @@ export class LinuxInstaller extends BasePlatform {
       return
     }
 
-    if (ownerUid === process.getuid()) {
+    if (ownerUid === currentUid) {
       return
     }
 
@@ -731,7 +735,7 @@ export class LinuxInstaller extends BasePlatform {
       }
     }
     const owner = nameOf(ownerUid)
-    const current = nameOf(process.getuid())
+    const current = nameOf(currentUid)
 
     this.hbService.logger.error(`ERROR: This command must be run as the "${owner}" user, which owns ${runtimePath}. You are "${current}".`)
     this.hbService.logger.error('Run it from the Homebridge Terminal without switching user, or use sudo, which switches to that user for you.')
@@ -871,7 +875,7 @@ export class LinuxInstaller extends BasePlatform {
       }
 
       // Load the current config to get the Homebridge port
-      const currentConfig = await readJson(process.env.UIX_CONFIG_PATH)
+      const currentConfig = await readJson(hbServiceConfigPath())
       const bridgePort = currentConfig.bridge?.port
 
       // The ui port and the bridge port. The command runs as root and the bridge port is read from config.json,
@@ -897,7 +901,7 @@ export class LinuxInstaller extends BasePlatform {
         return
       }
       // Load the current config to get the Homebridge port
-      const currentConfig = await readJson(process.env.UIX_CONFIG_PATH)
+      const currentConfig = await readJson(hbServiceConfigPath())
       const bridgePort = currentConfig.bridge?.port
 
       // The ui port and the bridge port: see createUfwRules

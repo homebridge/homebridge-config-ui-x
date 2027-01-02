@@ -109,6 +109,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(server): answer 400, not a server error, when a bulk delete request has no list
 - fix(server): say that no file was sent when a wallpaper upload has none
 - refactor(server): make the server folder pass with strict null checks
+- refactor(bin): make hb-service and its installers pass with strict null checks
 
 ### Homebridge Dependencies
 
