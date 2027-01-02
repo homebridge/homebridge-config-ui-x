@@ -157,6 +157,20 @@
     opacity: 0.5;
   }
 
+  // The button only shows while the pointer is over the tile. A keyboard has no pointer: show it while the
+  // focus is on the tile or inside it, and in full with an outline while the focus is on the button itself
+  &:focus-within .manage-accessory-button {
+    opacity: 0.5;
+    background: none;
+    border: 0;
+  }
+
+  .manage-accessory-button:focus-visible {
+    opacity: 1;
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+  }
+
   .manage-accessory-button {
     opacity: 0;
 

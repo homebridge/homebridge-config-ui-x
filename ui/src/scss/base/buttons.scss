@@ -30,6 +30,13 @@
   box-shadow: none !important;
 }
 
+/* A keyboard user still has to see where the focus is. The browser only sets :focus-visible when the
+   focus came from the keyboard, so a modal opened with a mouse or a touch shows no outline, as before */
+.btn-close:focus-visible {
+  outline: 2px solid #333333;
+  outline-offset: 2px;
+}
+
 .dropdown-toggle::after {
   display: none;
 }
@@ -140,6 +147,12 @@
     background-color: transparent !important;
     outline: none !important;
   }
+
+  // The item a keyboard user is on, in the colour of its own text (dark in light mode, light in dark mode)
+  button.dropdown-item:focus-visible {
+    outline: 2px solid currentColor !important;
+    outline-offset: -2px;
+  }
 }
 
 [ngbDropdown] button[ngbDropdownToggle] {
@@ -152,6 +165,12 @@
     outline: none !important;
     box-shadow: none !important;
     transition: background-color 0.25s;
+  }
+
+  // Inside the button, where the white of its text shows against its dark background on any page colour
+  &:focus-visible {
+    outline: 2px solid #ffffff !important;
+    outline-offset: -4px;
   }
 }
 

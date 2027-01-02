@@ -589,6 +589,10 @@
       }
     }
 
+    .btn-close:focus-visible {
+      outline-color: #dddddd;
+    }
+
     [ngbDropdown] button[ngbDropdownToggle] {
       &:focus,
       &:active,
