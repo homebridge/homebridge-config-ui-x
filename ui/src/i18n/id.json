@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Pasangkan lagi",
   "kiosk.unpaired.text": "Admin telah menghapus tablet ini, atau pemasangannya sudah kedaluwarsa. Pasangkan lagi untuk menampilkan aksesorinya.",
   "kiosk.unpaired.title": "Pasangan tablet ini telah dicabut",
+  "login.host_refused": "UI tidak dapat digunakan tanpa login pada nama host \"{{host}}\". Buka melalui alamat IP-nya, atau atur nama ini sebagai host proxy (Pengaturan > Jaringan, atau \"proxyHost\" di konfigurasi UI).",
   "login.invalid_code": "Kode yang dimasukkan salah atau sudah kedaluwarsa",
   "login.invalid_credentials": "Nama pengguna atau kata sandi salah",
   "login.invalid_credentials_2": "Jika Anda kehilangan akses, hapus file <code>auth.json</code> di direktori penyimpanan Homebridge Anda lalu mulai kembali Homebridge. Setelah itu, muat ulang halaman ini untuk menyiapkan akun admin baru. Pengaturan Homebridge/UI Anda tidak akan berubah, kecuali akun pengguna UI. Satu-satunya akun pengguna adalah akun admin yang sedang Anda siapkan sekarang.",

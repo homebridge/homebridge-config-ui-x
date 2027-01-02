@@ -34,6 +34,12 @@ export class LocalHostGuard implements CanActivate {
       this.warnedFor.add(shownHost)
       this.logger.warn(`Refused a request with no login that came in under the host name "${shownHost}". If you open the UI at this name, set it as the proxy host (Settings > Network, or "proxyHost" in the UI config) and restart. If you do not know this name, a web page may have tried to reach the UI through your browser.`)
     }
-    throw new ForbiddenException(`The UI cannot be used without a login at the host name "${shownHost}". Open it by its IP address, or set this name as the proxy host (Settings > Network, or "proxyHost" in the UI config).`)
+    throw new ForbiddenException({
+      statusCode: 403,
+      error: 'Forbidden',
+      message: `The UI cannot be used without a login at the host name "${shownHost}". Open it by its IP address, or set this name as the proxy host (Settings > Network, or "proxyHost" in the UI config).`,
+      // The name on its own: the UI has this text in the language of the user, and puts the name in it
+      refusedHost: shownHost,
+    })
   }
 }

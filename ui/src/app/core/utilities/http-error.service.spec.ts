@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing'
+import { TranslateService } from '@ngx-translate/core'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { HttpErrorService } from '@/app/core/utilities/http-error.service'
@@ -20,6 +21,31 @@ describe('HttpErrorService', () => {
     expect(service.toToastMessage({
       error: { message: 'Username already taken' },
     })).toBe('Username already taken')
+  })
+
+  it('shows its own text, with the host name in it, when the server refused the host name of the request', () => {
+    TestBed.inject(TranslateService).setTranslation('en', { 'login.host_refused': 'Nicht unter {{host}}' })
+
+    // The message of the server is English only, and it is all that the user has on the page
+    expect(service.toToastMessage({
+      status: 403,
+      error: {
+        message: 'The UI cannot be used without a login at the host name "home.example.com".',
+        refusedHost: 'home.example.com',
+      },
+    })).toBe('Nicht unter home.example.com')
+  })
+
+  it.each([
+    ['empty', ''],
+    [
+      'not a text',
+      { name: 'home.example.com' },
+    ],
+  ])('keeps to the message of the server when the refused host name is %s', (_case, refusedHost) => {
+    expect(service.toToastMessage({
+      error: { message: 'Forbidden here', refusedHost },
+    })).toBe('Forbidden here')
   })
 
   it.each([

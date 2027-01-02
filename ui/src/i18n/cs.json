@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Znovu spárovat",
   "kiosk.unpaired.text": "Administrátor tento tablet odebral, nebo vypršela platnost jeho spárování. Pro zobrazení příslušenství ho znovu spárujte.",
   "kiosk.unpaired.title": "Tento tablet byl odpárován",
+  "login.host_refused": "Rozhraní nelze používat bez přihlášení pod názvem hostitele \"{{host}}\". Otevřete je přes jeho IP adresu, nebo tento název nastavte jako hostitele proxy (Nastavení > Síť, nebo \"proxyHost\" v konfiguraci rozhraní).",
   "login.invalid_code": "Zadaný kód je nesprávný nebo jeho platnost vypršela",
   "login.invalid_credentials": "Neplatné uživatelské jméno nebo heslo",
   "login.invalid_credentials_2": "Pokud ztratíte přístup, smažte soubor <code>auth.json</code> v adresáři úložiště Homebridge a restartujte Homebridge. Poté tuto stránku obnovte a nastavte nový účet administrátora. Nastavení Homebridge a UI zůstanou beze změny, kromě uživatelských účtů UI. Jediným uživatelským účtem bude účet administrátora, který nyní nastavujete.",

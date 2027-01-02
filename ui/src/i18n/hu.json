@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Újrapárosítás",
   "kiosk.unpaired.text": "Egy adminisztrátor eltávolította ezt a tabletet, vagy lejárt a párosítása. A kiegészítők megjelenítéséhez párosítsa újra.",
   "kiosk.unpaired.title": "A tablet párosítása megszűnt",
+  "login.host_refused": "A felület bejelentkezés nélkül nem használható a(z) \"{{host}}\" gépnéven. Nyissa meg az IP-címén, vagy állítsa be ezt a nevet proxy gépnévként (Beállítások > Hálózat, vagy \"proxyHost\" a felület konfigurációjában).",
   "login.invalid_code": "A megadott kód hibás vagy lejárt",
   "login.invalid_credentials": "Hibás felhasználónév vagy jelszó",
   "login.invalid_credentials_2": "Ha nem fér hozzá a fiókjához, törölje az <code>auth.json</code> fájlt a Homebridge tárolási könyvtárából, és indítsa újra a Homebridge-t. Ezután frissítse ezt az oldalt egy új adminisztrátori fiók létrehozásához. A Homebridge és a UI beállításai nem változnak, kivéve a UI felhasználói fiókjait. Az egyetlen felhasználói fiók a most létrehozott adminisztrátori fiók lesz.",

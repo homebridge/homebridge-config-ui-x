@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Appairer à nouveau",
   "kiosk.unpaired.text": "Un administrateur a supprimé cette tablette, ou son appairage a expiré. Appairez-la à nouveau pour afficher ses accessoires.",
   "kiosk.unpaired.title": "Cette tablette a été désappairée",
+  "login.host_refused": "L'interface ne peut pas être utilisée sans connexion avec le nom d'hôte \"{{host}}\". Ouvrez-la par son adresse IP, ou définissez ce nom comme hôte du proxy (Paramètres > Réseau, ou \"proxyHost\" dans la configuration de l'interface).",
   "login.invalid_code": "Le code saisi est incorrect ou a expiré",
   "login.invalid_credentials": "Nom d'utilisateur ou mot de passe incorrect",
   "login.invalid_credentials_2": "Si vous perdez l'accès, supprimez le fichier <code>auth.json</code> dans votre répertoire de stockage Homebridge et redémarrez Homebridge. Actualisez ensuite cette page pour créer un nouveau compte administrateur. Vos paramètres Homebridge/UI resteront inchangés, à l'exception des comptes utilisateurs de l'interface. Le seul compte utilisateur sera le compte administrateur que vous créez maintenant.",

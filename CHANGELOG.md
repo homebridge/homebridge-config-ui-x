@@ -62,6 +62,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(status): show the version of the docker image, not of the apt package inside it
 - fix(accessories): name every accessory tile for screen readers, and tap it with the space key
 - fix(ui): say under a form field what is wrong, and keep the save button usable to show it
+- fix(auth): show the refused host name error in the user's language, and keep it on the page
 
 ### Other Changes
 

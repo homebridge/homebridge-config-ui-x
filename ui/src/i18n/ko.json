@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "다시 페어링",
   "kiosk.unpaired.text": "관리자가 이 태블릿을 제거했거나 페어링이 만료되었습니다. 액세서리를 표시하려면 다시 페어링하세요.",
   "kiosk.unpaired.title": "이 태블릿의 페어링이 해제되었습니다",
+  "login.host_refused": "호스트명 \"{{host}}\"에서는 로그인 없이 UI를 사용할 수 없습니다. IP 주소로 열거나 이 이름을 프록시 호스트로 설정하세요 (설정 > 네트워크 또는 UI 구성의 \"proxyHost\").",
   "login.invalid_code": "입력한 코드가 올바르지 않거나 만료되었습니다",
   "login.invalid_credentials": "유효하지 않은 사용자명 또는 비밀번호입니다",
   "login.invalid_credentials_2": "접근 권한을 잃은 경우, Homebridge 저장소 폴더에서 <code>auth.json</code> 파일을 삭제하고 Homebridge를 재시작하세요. 그런 다음 이 페이지를 새로고침하여 새 관리자 계정을 설정하세요. UI 사용자 계정을 제외한 Homebridge/UI 설정은 그대로 유지됩니다. 지금 설정하는 관리자 계정이 유일한 사용자 계정이 됩니다.",

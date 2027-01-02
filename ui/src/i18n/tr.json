@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Tekrar eşle",
   "kiosk.unpaired.text": "Bir yönetici bu tableti kaldırdı veya eşlemesinin süresi doldu. Aksesuarlarını göstermek için tekrar eşleyin.",
   "kiosk.unpaired.title": "Bu tabletin eşlemesi kaldırıldı",
+  "login.host_refused": "Arayüz, \"{{host}}\" ana bilgisayar adıyla oturum açmadan kullanılamaz. Arayüzü IP adresiyle açın veya bu adı vekil sunucu ana bilgisayarı olarak ayarlayın (Ayarlar > Ağ veya arayüz yapılandırmasında \"proxyHost\").",
   "login.invalid_code": "Girilen kod hatalı veya süresi dolmuş",
   "login.invalid_credentials": "Geçersiz kullanıcı adı veya parola",
   "login.invalid_credentials_2": "Erişiminizi kaybederseniz, Homebridge depolama dizininizdeki <code>auth.json</code> dosyasını silin ve Homebridge'i yeniden başlatın. Ardından yeni bir yönetici hesabı oluşturmak için bu sayfayı yenileyin. UI kullanıcı hesapları dışında Homebridge/UI ayarlarınız değişmeden kalır. Tek kullanıcı hesabı, şimdi oluşturduğunuz yönetici hesabı olacaktır.",

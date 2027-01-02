@@ -4,6 +4,7 @@ import type { Mock } from 'vitest'
 
 import { TestBed } from '@angular/core/testing'
 import { provideRouter, Router } from '@angular/router'
+import { TranslateService } from '@ngx-translate/core'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AuthHelperService } from '@/app/core/auth/auth-helper.service'
@@ -116,7 +117,44 @@ describe('route guards', () => {
 
       await expect(run(authGuard)).resolves.toBe(false)
 
-      expect(toastr.error).toHaveBeenCalledWith(refused.error.message, expect.any(String), { disableTimeOut: true })
+      expect(toastr.error).toHaveBeenCalledWith(refused.error.message, expect.any(String), expect.objectContaining({ disableTimeOut: true }))
+    })
+
+    it('says it in the language of the user, with the host name that was refused', async () => {
+      configure({
+        settings: { formAuth: false },
+      })
+      TestBed.inject(TranslateService).setTranslation('en', { 'login.host_refused': 'Nicht unter {{host}}' })
+      vi.mocked(auth.noauth).mockRejectedValue({
+        status: 403,
+        error: {
+          message: 'The UI cannot be used without a login at the host name "home.example.com".',
+          refusedHost: 'home.example.com',
+        },
+      })
+
+      await expect(run(authGuard)).resolves.toBe(false)
+
+      expect(toastr.error).toHaveBeenCalledWith('Nicht unter home.example.com', expect.any(String), expect.anything())
+    })
+
+    it('keeps the message on the page: it is all that the page shows', async () => {
+      configure({
+        settings: { formAuth: false },
+      })
+      vi.mocked(auth.noauth).mockRejectedValue({
+        status: 403,
+        error: { message: 'The UI cannot be used without a login at the host name "home.example.com".' },
+      })
+
+      await run(authGuard)
+
+      // No timer, no close button, and a click does not take it away: behind it the page is empty
+      expect(toastr.error).toHaveBeenCalledWith(expect.any(String), expect.any(String), {
+        disableTimeOut: true,
+        tapToDismiss: false,
+        closeButton: false,
+      })
     })
 
     it('still fails on any other error of the silent sign-in', async () => {

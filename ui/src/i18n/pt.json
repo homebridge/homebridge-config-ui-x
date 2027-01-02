@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Emparelhar novamente",
   "kiosk.unpaired.text": "Um administrador removeu este tablet ou o seu emparelhamento expirou. Volte a emparelhá-lo para mostrar os seus acessórios.",
   "kiosk.unpaired.title": "Este tablet foi desemparelhado",
+  "login.host_refused": "A interface não pode ser utilizada sem início de sessão no nome de anfitrião \"{{host}}\". Abra-a pelo endereço IP ou defina este nome como anfitrião do proxy (Definições > Rede, ou \"proxyHost\" na configuração da interface).",
   "login.invalid_code": "O código introduzido está incorreto ou expirou",
   "login.invalid_credentials": "Utilizador e/ou Palavra-passe Inválida",
   "login.invalid_credentials_2": "Se perder o acesso, apague o ficheiro <code>auth.json</code> no diretório de armazenamento do Homebridge e reinicie o Homebridge. Depois atualize esta página para configurar uma nova conta de administrador. As definições do Homebridge/UI mantêm-se, exceto as contas de utilizador do UI. A única conta de utilizador será a conta de administrador que está a configurar agora.",

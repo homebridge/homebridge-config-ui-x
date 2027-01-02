@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Ghép nối lại",
   "kiosk.unpaired.text": "Quản trị viên đã xóa máy tính bảng này, hoặc việc ghép nối đã hết hạn. Hãy ghép nối lại để hiển thị phụ kiện.",
   "kiosk.unpaired.title": "Máy tính bảng này đã bị hủy ghép nối",
+  "login.host_refused": "Không thể dùng giao diện mà không đăng nhập tại tên máy chủ \"{{host}}\". Hãy mở bằng địa chỉ IP, hoặc đặt tên này làm máy chủ proxy (Cài đặt > Mạng, hoặc \"proxyHost\" trong cấu hình giao diện).",
   "login.invalid_code": "Mã đã nhập không đúng hoặc đã hết hạn",
   "login.invalid_credentials": "Tên đăng nhập hoặc mật khẩu không đúng",
   "login.invalid_credentials_2": "Nếu bạn mất quyền truy cập, hãy xóa tệp <code>auth.json</code> trong thư mục lưu trữ Homebridge và khởi động lại Homebridge. Sau đó tải lại trang để thiết lập tài khoản quản trị mới. Cài đặt Homebridge/UI sẽ không thay đổi, ngoại trừ tài khoản người dùng UI. Tài khoản người dùng duy nhất sẽ là tài khoản quản trị mà bạn đang thiết lập.",

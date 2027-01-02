@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Par igjen",
   "kiosk.unpaired.text": "En administrator har fjernet dette nettbrettet, eller paringen er utløpt. Par det igjen for å vise tilbehøret.",
   "kiosk.unpaired.title": "Paringen med dette nettbrettet er fjernet",
+  "login.host_refused": "Grensesnittet kan ikke brukes uten innlogging med vertsnavnet \"{{host}}\". Åpne det med IP-adressen, eller angi dette navnet som proxy-vert (Innstillinger > Nettverk, eller \"proxyHost\" i konfigurasjonen til grensesnittet).",
   "login.invalid_code": "Koden du skrev inn, er feil eller utløpt",
   "login.invalid_credentials": "Ugyldig brukernavn eller passord",
   "login.invalid_credentials_2": "Hvis du mister tilgangen, sletter du filen <code>auth.json</code> i lagringsmappen til Homebridge og starter Homebridge på nytt. Last deretter inn denne siden på nytt for å sette opp en ny administratorkonto. Innstillingene for Homebridge/UI forblir uendret, bortsett fra UI-brukerkontoene. Den eneste brukerkontoen blir administratorkontoen du setter opp nå.",

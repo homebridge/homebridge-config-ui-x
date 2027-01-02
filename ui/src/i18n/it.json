@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Abbina di nuovo",
   "kiosk.unpaired.text": "Un amministratore ha rimosso questo tablet, oppure il suo abbinamento è scaduto. Abbinalo di nuovo per mostrare i suoi accessori.",
   "kiosk.unpaired.title": "L'abbinamento di questo tablet è stato rimosso",
+  "login.host_refused": "L'interfaccia non può essere usata senza accesso con il nome host \"{{host}}\". Aprila tramite il suo indirizzo IP, oppure imposta questo nome come host del proxy (Impostazioni > Rete, oppure \"proxyHost\" nella configurazione dell'interfaccia).",
   "login.invalid_code": "Il codice inserito non è corretto o è scaduto",
   "login.invalid_credentials": "Utente o password non validi",
   "login.invalid_credentials_2": "Se perdi l'accesso, elimina il file <code>auth.json</code> nella tua directory di archiviazione di Homebridge e riavvia Homebridge. Quindi aggiorna questa pagina per configurare un nuovo account amministratore. Le impostazioni di Homebridge/UI rimarranno invariate, ad eccezione degli account utente dell'interfaccia. L'unico account utente sarà l'account amministratore che stai configurando ora.",
