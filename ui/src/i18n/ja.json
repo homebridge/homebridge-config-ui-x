@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "再度ペアリング",
   "kiosk.unpaired.text": "管理者がこのタブレットを削除したか、ペアリングの期限が切れました。アクセサリを表示するには再度ペアリングしてください。",
   "kiosk.unpaired.title": "このタブレットのペアリングは解除されました",
+  "login.host_refused": "ホスト名「{{host}}」では、ログインなしでUIを使用できません。IPアドレスで開くか、この名前をプロキシホストとして設定してください（設定 > ネットワーク、またはUI設定の「proxyHost」）。",
   "login.invalid_code": "入力したコードが間違っているか有効期限が切れています",
   "login.invalid_credentials": "ユーザー名またはパスワードが間違っています",
   "login.invalid_credentials_2": "アクセスできなくなった場合はHomebridgeストレージディレクトリの<code>auth.json</code>を削除して再起動し、このページをリロードして新しい管理者アカウントを設定してください。Homebridge/UIの設定はユーザーアカウントを除いて変わりません。管理者アカウントのみが残ります。",

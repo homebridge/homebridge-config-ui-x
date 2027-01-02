@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Opnieuw koppelen",
   "kiosk.unpaired.text": "Een admin heeft deze tablet verwijderd, of de koppeling is verlopen. Koppel hem opnieuw om de accessoires te tonen.",
   "kiosk.unpaired.title": "Deze tablet is ontkoppeld",
+  "login.host_refused": "De UI kan niet zonder aanmelding worden gebruikt via de hostnaam \"{{host}}\". Open de UI via het IP-adres, of stel deze naam in als proxyhost (Instellingen > Netwerk, of \"proxyHost\" in de UI-configuratie).",
   "login.invalid_code": "De ingevoerde code is onjuist of verlopen",
   "login.invalid_credentials": "Ongeldige gebruikersnaam of wachtwoord.",
   "login.invalid_credentials_2": "Als u geen toegang meer heeft, verwijder dan het <code>auth.json</code> bestand in uw Homebridge opslag directory en herstart Homebridge. Ververs daarna deze pagina om een nieuw admin account aan te maken. Uw Homebridge/UI instellingen blijven ongewijzigd, behalve de UI gebruikersaccounts. Het enige gebruikersaccount wordt het admin account dat u nu aanmaakt.",

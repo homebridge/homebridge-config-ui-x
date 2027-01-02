@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Parkoppla igen",
   "kiosk.unpaired.text": "En administratör har tagit bort den här surfplattan, eller så har parkopplingen gått ut. Parkoppla den igen för att visa dess tillbehör.",
   "kiosk.unpaired.title": "Surfplattans parkoppling har tagits bort",
+  "login.host_refused": "Gränssnittet kan inte användas utan inloggning med värdnamnet \"{{host}}\". Öppna det med dess IP-adress, eller ange det här namnet som proxyvärd (Inställningar > Nätverk, eller \"proxyHost\" i gränssnittets konfiguration).",
   "login.invalid_code": "Koden som angavs är felaktig eller har gått ut",
   "login.invalid_credentials": "Ogiltigt användarnamn eller lösenord",
   "login.invalid_credentials_2": "Om du förlorar åtkomsten, radera filen <code>auth.json</code> i Homebridges lagringskatalog och starta om Homebridge. Uppdatera sedan den här sidan för att skapa ett nytt adminkonto. Dina Homebridge/UI-inställningar förblir oförändrade, förutom UI-användarkonton. Det enda användarkontot blir adminkontot som du skapar nu.",

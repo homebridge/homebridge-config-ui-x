@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Volver a emparejar",
   "kiosk.unpaired.text": "Un administrador eliminó esta tableta o su emparejamiento caducó. Vuelve a emparejarla para mostrar sus accesorios.",
   "kiosk.unpaired.title": "Esta tableta se desvinculó",
+  "login.host_refused": "La interfaz no se puede usar sin iniciar sesión con el nombre de host \"{{host}}\". Ábrela por su dirección IP o establece este nombre como host del proxy (Configuración > Red, o \"proxyHost\" en la configuración de la interfaz).",
   "login.invalid_code": "El código introducido es incorrecto o ha caducado",
   "login.invalid_credentials": "Usuario o contraseña incorrectos",
   "login.invalid_credentials_2": "Si pierdes el acceso, elimina el archivo <code>auth.json</code> en tu directorio de almacenamiento de Homebridge y reinicia Homebridge. Luego, actualiza esta página para configurar una nueva cuenta de administrador. Tus ajustes de Homebridge/interfaz permanecerán sin cambios, excepto las cuentas de usuario de la interfaz. La única cuenta de usuario será la cuenta de administrador que estás configurando ahora.",

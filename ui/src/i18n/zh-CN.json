@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "重新配对",
   "kiosk.unpaired.text": "管理员已移除此平板，或其配对已过期。请重新配对以显示配件。",
   "kiosk.unpaired.title": "此平板已被解绑",
+  "login.host_refused": "无法在主机名“{{host}}”下不登录就使用 UI。请通过 IP 地址打开，或将此名称设置为代理主机（设置 > 网络，或 UI 配置中的“proxyHost”）。",
   "login.invalid_code": "输入的代码不正确或已过期",
   "login.invalid_credentials": "无效的用户名或密码",
   "login.invalid_credentials_2": "如果您失去访问权限，请删除 Homebridge 存储目录中的 <code>auth.json</code> 文件并重启 Homebridge。然后刷新此页面以设置新的管理员账户。除 UI 用户账户外，您的 Homebridge/UI 设置将保持不变。唯一的用户账户将是您现在正在设置的管理员账户。",

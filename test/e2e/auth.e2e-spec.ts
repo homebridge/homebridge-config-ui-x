@@ -888,6 +888,9 @@ describe('AuthController (e2e)', () => {
       expect(res.statusCode).toBe(403)
       expect(res.json()).not.toHaveProperty('access_token')
       expect(res.json().message).toContain('evil.example.net:8581')
+      // The name on its own as well: the UI puts it in its own text, in the language of the user
+      expect(res.json().refusedHost).toBe('evil.example.net:8581')
+      expect(res.json().statusCode).toBe(403)
       expect(res.headers['set-cookie']).toBeUndefined()
       // Said once in the log, however often the page asks
       expect(warn.mock.calls.filter(([line]) => String(line).includes('evil.example.net'))).toHaveLength(1)

@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Znova seznani",
   "kiosk.unpaired.text": "Administrator je odstranil to tablico ali pa je njena seznanitev potekla. Znova jo seznanite, da bo prikazovala svoje dodatke.",
   "kiosk.unpaired.title": "Seznanitev te tablice je bila preklicana",
+  "login.host_refused": "Vmesnika ni mogoče uporabljati brez prijave pod imenom gostitelja \"{{host}}\". Odprite ga z naslovom IP ali nastavite to ime kot gostitelja posredniškega strežnika (Nastavitve > Omrežje ali \"proxyHost\" v konfiguraciji vmesnika).",
   "login.invalid_code": "Vnesena koda je napačna ali je potekla",
   "login.invalid_credentials": "Neveljavno uporabniško ime ali geslo",
   "login.invalid_credentials_2": "Če izgubite dostop, izbrišite datoteko <code>auth.json</code> v mapi za shranjevanje Homebridge in znova zaženite Homebridge. Nato osvežite to stran, da nastavite nov administratorski račun. Vaše nastavitve Homebridge/UI ostanejo nespremenjene, razen uporabniških računov UI. Edini uporabniški račun bo administratorski račun, ki ga nastavljate zdaj.",

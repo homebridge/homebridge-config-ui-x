@@ -7,9 +7,11 @@ import { firstValueFrom } from 'rxjs'
 import { AuthHelperService } from '@/app/core/auth/auth-helper.service'
 import { AuthService } from '@/app/core/auth/auth.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
+import { HttpErrorService } from '@/app/core/utilities/http-error.service'
 
 export const authGuard: CanActivateFn = async (_next, state) => {
   const $auth = inject(AuthService)
+  const $errors = inject(HttpErrorService)
   const $authHelper = inject(AuthHelperService)
   const $router = inject(Router)
   const $settings = inject(SettingsService)
@@ -38,9 +40,14 @@ export const authGuard: CanActivateFn = async (_next, state) => {
       await $auth.noauth()
     } catch (error: any) {
       // The server gives no token under a host name it does not know (a name from the internet that is not set
-      // as the proxy host). Its message says what to do: without it the page would only stay blank
+      // as the proxy host). Its message says what to do: without it the page would only stay blank. The message
+      // is all there is on the page, so it has no close button and a click does not take it away
       if (error?.status === 403 && typeof error.error?.message === 'string') {
-        $toastr.error(error.error.message, $translate.instant('toast.title_error'), { disableTimeOut: true })
+        $toastr.error($errors.toToastMessage(error), $translate.instant('toast.title_error'), {
+          disableTimeOut: true,
+          tapToDismiss: false,
+          closeButton: false,
+        })
         return false
       }
       throw error

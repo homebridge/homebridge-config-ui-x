@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Erneut koppeln",
   "kiosk.unpaired.text": "Ein Admin hat dieses Tablet entfernt oder seine Kopplung ist abgelaufen. Kopple es erneut, um seine Geräte anzuzeigen.",
   "kiosk.unpaired.title": "Dieses Tablet wurde entkoppelt",
+  "login.host_refused": "Die UI kann unter dem Hostnamen \"{{host}}\" nicht ohne Anmeldung verwendet werden. Öffne sie über ihre IP-Adresse oder trage diesen Namen als Proxy-Host ein (Einstellungen > Netzwerk oder \"proxyHost\" in der UI-Konfiguration).",
   "login.invalid_code": "Der eingegebene Code ist falsch oder abgelaufen",
   "login.invalid_credentials": "Ungültiger Benutzername und/oder Passwort",
   "login.invalid_credentials_2": "Wenn du den Zugriff verlierst, lösche die Datei <code>auth.json</code> in deinem Homebridge-Speicherverzeichnis und starte Homebridge neu. Aktualisiere dann diese Seite, um ein neues Admin-Konto einzurichten. Deine Homebridge/UI-Einstellungen bleiben unverändert, außer den UI-Benutzerkonten. Das einzige Benutzerkonto wird das Admin-Konto sein, das du jetzt einrichtest.",

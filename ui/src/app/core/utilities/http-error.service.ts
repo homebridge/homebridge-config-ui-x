@@ -22,10 +22,18 @@ export class HttpErrorService {
    * never leaks internal API paths, and never surfaces developer-only
    * thrown strings like "LevelControl cluster not found".
    *
+   * One server message has a translation: the refusal of a request with no login under a host name from the
+   * internet (`LocalHostGuard`). The user then has no page at all, only this text, so it is shown in their
+   * language. The server sends the host name on its own as `refusedHost` for it.
+   *
    * Callers should still log the raw error to console for debugging.
    */
   public toToastMessage(err: unknown): string {
-    const candidate = err as { error?: { message?: unknown } } | null
+    const candidate = err as { error?: { message?: unknown, refusedHost?: unknown } } | null
+    const refusedHost = candidate?.error?.refusedHost
+    if (typeof refusedHost === 'string' && refusedHost.length > 0) {
+      return this.$translate.instant('login.host_refused', { host: refusedHost })
+    }
     const serverMessage = candidate?.error?.message
     if (typeof serverMessage === 'string' && serverMessage.trim().length > 0) {
       return serverMessage

@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Tornar a aparellar",
   "kiosk.unpaired.text": "Un administrador ha eliminat aquesta tauleta o el seu aparellament ha caducat. Torna-la a aparellar per mostrar els seus accessoris.",
   "kiosk.unpaired.title": "Aquesta tauleta s'ha desaparellat",
+  "login.host_refused": "La interfície no es pot fer servir sense iniciar sessió amb el nom d'amfitrió \"{{host}}\". Obre-la amb la seva adreça IP o defineix aquest nom com a amfitrió del proxy (Ajustos > Xarxa, o \"proxyHost\" a la configuració de la interfície).",
   "login.invalid_code": "El codi introduït és incorrecte o ha caducat",
   "login.invalid_credentials": "Usuari o contrasenya incorrectes",
   "login.invalid_credentials_2": "Si perds l'accés, elimina l'arxiu <code>auth.json</code> del directori d'emmagatzematge de Homebridge i reinicia Homebridge. Després actualitza aquesta pàgina per configurar un nou compte d'administrador. La configuració de Homebridge i de la UI no canviarà, excepte els comptes d'usuari de la UI. L'únic compte d'usuari serà el compte d'administrador que estàs configurant ara.",

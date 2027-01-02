@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Sparuj ponownie",
   "kiosk.unpaired.text": "Administrator usunął ten tablet lub jego parowanie wygasło. Sparuj go ponownie, aby wyświetlać akcesoria.",
   "kiosk.unpaired.title": "Ten tablet został rozparowany",
+  "login.host_refused": "Interfejsu nie można używać bez logowania pod nazwą hosta \"{{host}}\". Otwórz go przez adres IP albo ustaw tę nazwę jako host proxy (Ustawienia > Sieć lub \"proxyHost\" w konfiguracji interfejsu).",
   "login.invalid_code": "Wprowadzony kod jest nieprawidłowy lub wygasł.",
   "login.invalid_credentials": "Nieprawidłowa nazwa lub hasło użytkownika",
   "login.invalid_credentials_2": "Jeśli stracisz dostęp, usuń plik <code>auth.json</code> z katalogu danych Homebridge i zrestartuj Homebridge. Następnie odśwież tę stronę, aby utworzyć nowe konto administratora. Ustawienia Homebridge i interfejsu pozostaną bez zmian, z wyjątkiem kont użytkowników interfejsu. Jedynym kontem użytkownika będzie konto administratora, które teraz tworzysz.",

@@ -623,6 +623,7 @@
   "kiosk.unpaired.button": "Parita uudelleen",
   "kiosk.unpaired.text": "Pääkäyttäjä poisti tämän tabletin, tai sen paritus vanheni. Parita se uudelleen, niin sen laitteet näytetään.",
   "kiosk.unpaired.title": "Tämän tabletin paritus purettiin",
+  "login.host_refused": "Käyttöliittymää ei voi käyttää ilman kirjautumista isäntänimellä \"{{host}}\". Avaa se IP-osoitteella tai aseta tämä nimi välityspalvelimen isäntänimeksi (Asetukset > Verkko tai \"proxyHost\" käyttöliittymän asetuksissa).",
   "login.invalid_code": "Annettu koodi on väärä tai vanhentunut",
   "login.invalid_credentials": "Väärä käyttäjätunnus tai salasana",
   "login.invalid_credentials_2": "Jos menetät pääsyn, poista <code>auth.json</code>-tiedosto Homebridgen tallennushakemistosta ja käynnistä Homebridge uudelleen. Päivitä sitten tämä sivu ja luo uusi pääkäyttäjän tunnus. Homebridgen ja käyttöliittymän asetukset säilyvät ennallaan, paitsi käyttöliittymän käyttäjätunnukset. Ainoa käyttäjätunnus on silloin pääkäyttäjän tunnus, jota olet nyt luomassa.",
