@@ -727,6 +727,7 @@
   "plugins.add.types": "What would you like to add?",
   "plugins.add.unavailable": "The page could not be loaded. You can search for plugins here.",
   "plugins.add.unknown_name": "This plugin is not in the list. If it is new, it can already be on npm.",
+  "plugins.add.voice": "Voice",
   "plugins.add.works_with": "Works With",
   "plugins.bridge.action_error_restart": "Failed to restart child bridge(s).",
   "plugins.bridge.action_error_start": "Failed to start child bridge(s).",

@@ -727,6 +727,7 @@
   "plugins.add.types": "Bạn muốn thêm gì?",
   "plugins.add.unavailable": "Không thể tải trang. Bạn có thể tìm plugin tại đây.",
   "plugins.add.unknown_name": "Plugin này không có trong danh sách. Nếu mới, có thể nó đã có trên npm.",
+  "plugins.add.voice": "Điều khiển bằng giọng nói",
   "plugins.add.works_with": "Hoạt động với",
   "plugins.bridge.action_error_restart": "Không thể khởi động lại child bridge.",
   "plugins.bridge.action_error_start": "Không thể khởi động child bridge.",

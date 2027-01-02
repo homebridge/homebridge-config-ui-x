@@ -727,6 +727,7 @@
   "plugins.add.types": "Kaj želite dodati?",
   "plugins.add.unavailable": "Strani ni bilo mogoče naložiti. Vtičnike lahko iščete tukaj.",
   "plugins.add.unknown_name": "Tega vtičnika ni na seznamu. Če je nov, je morda že na npm.",
+  "plugins.add.voice": "Glasovno upravljanje",
   "plugins.add.works_with": "Deluje z",
   "plugins.bridge.action_error_restart": "Ponovni zagon otroških mostov ni uspel.",
   "plugins.bridge.action_error_start": "Zagon otroških mostov ni uspel.",

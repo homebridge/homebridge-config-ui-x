@@ -727,6 +727,7 @@
   "plugins.add.types": "Que voulez-vous ajouter ?",
   "plugins.add.unavailable": "La page n'a pas pu être chargée. Vous pouvez rechercher des plugins ici.",
   "plugins.add.unknown_name": "Ce plugin n'est pas dans la liste. S'il est nouveau, il est peut-être déjà sur npm.",
+  "plugins.add.voice": "Commande vocale",
   "plugins.add.works_with": "Fonctionne avec",
   "plugins.bridge.action_error_restart": "Échec du redémarrage du/des Pont(s) secondaire(s).",
   "plugins.bridge.action_error_start": "Échec du démarrage du/des Pont(s) secondaire(s).",
