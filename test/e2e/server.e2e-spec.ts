@@ -15,7 +15,7 @@ import { Test } from '@nestjs/testing'
 import FormData from 'form-data'
 import { copy, ensureDir, pathExists, readdir, readFile, readJson, remove, stat, writeFile, writeJson } from 'fs-extra'
 import forge from 'node-forge'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthModule } from '../../src/core/auth/auth.module.js'
 import { AuthService } from '../../src/core/auth/auth.service.js'
@@ -1608,6 +1608,82 @@ describe('ServerController (e2e)', () => {
     })
 
     expect(res.statusCode).toBe(204)
+  })
+
+  describe('with a config.json that has no block for the UI', () => {
+    const username = '0E:02:9A:9D:44:45'
+
+    beforeEach(async () => {
+      const config = await readJson(configService.configPath)
+      config.platforms = [
+        {
+          platform: 'TestPlugin',
+          name: 'Test Plugin',
+          _bridge: {
+            username,
+            port: 51999,
+            pin: '111-22-333',
+          },
+        },
+      ]
+      await writeJson(configService.configPath, config)
+    })
+
+    afterEach(async () => {
+      await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    })
+
+    it('DELETE /server/pairings/:deviceId still gives a child bridge a new username and pin', async () => {
+      const res = await app.inject({
+        method: 'DELETE',
+        path: '/server/pairings/0E029A9D4445?resetPairingInfo=true',
+        headers: {
+          authorization,
+        },
+      })
+
+      expect(res.statusCode).toBe(204)
+
+      const updatedConfig = await readJson(configService.configPath)
+      expect(updatedConfig.platforms[0]._bridge.username).toMatch(/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/)
+      expect(updatedConfig.platforms[0]._bridge.username).not.toBe(username)
+      expect(updatedConfig.platforms[0]._bridge.pin).not.toBe('111-22-333')
+    })
+
+    it('PUT /server/reset-homebridge-accessory still gives the main bridge a new username and pin', async () => {
+      const before = await readJson(configService.configPath)
+
+      const res = await app.inject({
+        method: 'PUT',
+        path: '/server/reset-homebridge-accessory',
+        headers: {
+          authorization,
+        },
+      })
+
+      expect(res.statusCode).toBe(200)
+
+      const updatedConfig = await readJson(configService.configPath)
+      expect(updatedConfig.bridge.username).not.toBe(before.bridge.username)
+      expect(updatedConfig.bridge.pin).not.toBe(before.bridge.pin)
+    })
+
+    it('POST /server/ssl/selfsigned/generate says that the block is missing', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        path: '/server/ssl/selfsigned/generate',
+        headers: {
+          authorization,
+        },
+        payload: {
+          hostnames: ['localhost'],
+          mode: 'keycert',
+        },
+      })
+
+      expect(res.statusCode).toBe(500)
+      expect(res.json().message).toBe('Config platform block not found.')
+    })
   })
 
   it('DELETE /server/pairings/:deviceId/accessories', async () => {

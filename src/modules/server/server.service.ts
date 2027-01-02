@@ -195,11 +195,12 @@ export class ServerService {
         ? id.toUpperCase()
         : ServerService.hexToMac(id)
 
-      // Check if the original username is in the access list, if so, update it to the new username
+      // Check if the original username is in the access list, if so, update it to the new username.
+      // config.json can be without a block for the UI: then there is no such list to bring up to date
       const uiConfig = configFile.platforms.find(x => x.platform === 'config')
       let blacklistChanged = false
       let bridgesChanged = false
-      if (uiConfig.accessoryControl?.instanceBlacklist?.includes(username)) {
+      if (uiConfig?.accessoryControl?.instanceBlacklist?.includes(username)) {
         // Remove the old username from the blacklist
         blacklistChanged = true
         uiConfig.accessoryControl.instanceBlacklist = uiConfig.accessoryControl.instanceBlacklist
@@ -208,7 +209,7 @@ export class ServerService {
 
       // Check if the original username is in the config.bridges list (as a username property with colons)
       let oldBridgeConfig: { username: string, hideHapAlert?: boolean, scheduledRestartCron?: string } | undefined
-      if (uiConfig.bridges && Array.isArray(uiConfig.bridges)) {
+      if (uiConfig?.bridges && Array.isArray(uiConfig.bridges)) {
         const bridgeIndex = uiConfig.bridges.findIndex(x => x.username?.toUpperCase() === username)
         if (bridgeIndex > -1) {
           bridgesChanged = true
@@ -242,12 +243,12 @@ export class ServerService {
           })
 
           // Add the new username to the blacklist if it was previously there
-          if (blacklistChanged) {
+          if (blacklistChanged && uiConfig) {
             uiConfig.accessoryControl.instanceBlacklist = [...uiConfig.accessoryControl.instanceBlacklist, pluginBlock._bridge.username]
           }
 
           // Add an entry to the bridges list mirroring the new username and original object
-          if (bridgesChanged) {
+          if (bridgesChanged && uiConfig) {
             uiConfig.bridges.push({
               ...oldBridgeConfig,
               username: pluginBlock._bridge.username,
@@ -260,7 +261,7 @@ export class ServerService {
         }
       }
 
-      if (blacklistChanged) {
+      if (blacklistChanged && uiConfig) {
         uiConfig.accessoryControl.instanceBlacklist = uiConfig.accessoryControl.instanceBlacklist
           .sort((a: string, b: string) => a.localeCompare(b))
       }
@@ -361,7 +362,7 @@ export class ServerService {
 
     // Check if the original username is in the access list, if so, update it to the new username
     const uiConfig = configFile.platforms.find(x => x.platform === 'config')
-    if (uiConfig.accessoryControl?.instanceBlacklist?.includes(oldUsername.toUpperCase())) {
+    if (uiConfig?.accessoryControl?.instanceBlacklist?.includes(oldUsername.toUpperCase())) {
       // Remove the old username from the blacklist, add the new one, and sort the blacklist alphabetically
       uiConfig.accessoryControl.instanceBlacklist = [
         ...uiConfig.accessoryControl.instanceBlacklist
@@ -2317,6 +2318,9 @@ export class ServerService {
     // Update config.json UI block according to mode
     const configFile = await this.configEditorService.getConfigFile()
     const uiConfigBlock = configFile.platforms.find((x: any) => x.platform === 'config')
+    if (!uiConfigBlock) {
+      throw new InternalServerErrorException('Config platform block not found.')
+    }
     if (!uiConfigBlock.ssl) {
       uiConfigBlock.ssl = {}
     }

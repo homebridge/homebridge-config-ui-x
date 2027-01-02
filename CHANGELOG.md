@@ -105,6 +105,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - refactor(accessories): make the accessories folder pass with strict null checks
 - refactor(log): make the log folder pass with strict null checks
 - refactor(config-editor): make the config editor folder pass with strict null checks
+- fix(server): reset a bridge in full, and say so for ssl, when config.json has no ui block
 
 ### Homebridge Dependencies
 
