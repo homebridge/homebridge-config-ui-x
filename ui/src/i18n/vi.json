@@ -1243,6 +1243,7 @@
   "status.widget.clock": "Đồng hồ",
   "status.widget.clock_dateformat": "Định dạng ngày",
   "status.widget.clock_timeformat": "Định dạng giờ",
+  "status.widget.expand_docker": "Mở rộng thông tin Docker Container",
   "status.widget.hide_npm": "Hiển thị phiên bản npm",
   "status.widget.homebridge_logs": "Nhật ký Homebridge",
   "status.widget.info": "Thông tin hệ thống",

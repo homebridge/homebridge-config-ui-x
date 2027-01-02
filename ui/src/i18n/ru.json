@@ -1243,6 +1243,7 @@
   "status.widget.clock": "Часы",
   "status.widget.clock_dateformat": "Формат даты",
   "status.widget.clock_timeformat": "Формат времени",
+  "status.widget.expand_docker": "Развернуть информацию о контейнере Docker",
   "status.widget.hide_npm": "Показывать версию npm",
   "status.widget.homebridge_logs": "Журналы Homebridge",
   "status.widget.info": "Информация о системе",

@@ -1243,6 +1243,7 @@
   "status.widget.clock": "시계",
   "status.widget.clock_dateformat": "날짜 형식",
   "status.widget.clock_timeformat": "시간 형식",
+  "status.widget.expand_docker": "Docker 컨테이너 정보 펼치기",
   "status.widget.hide_npm": "npm 버전 표시",
   "status.widget.homebridge_logs": "Homebridge 로그",
   "status.widget.info": "시스템 정보",

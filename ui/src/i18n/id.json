@@ -1243,6 +1243,7 @@
   "status.widget.clock": "Jam",
   "status.widget.clock_dateformat": "Format Tanggal",
   "status.widget.clock_timeformat": "Format Waktu",
+  "status.widget.expand_docker": "Perluas Informasi Kontainer Docker",
   "status.widget.hide_npm": "Tampilkan Versi npm",
   "status.widget.homebridge_logs": "Log Homebridge",
   "status.widget.info": "Informasi Sistem",

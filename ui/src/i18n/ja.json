@@ -1243,6 +1243,7 @@
   "status.widget.clock": "時計",
   "status.widget.clock_dateformat": "日付形式",
   "status.widget.clock_timeformat": "時刻形式",
+  "status.widget.expand_docker": "Dockerコンテナ情報を展開",
   "status.widget.hide_npm": "npmバージョンを表示",
   "status.widget.homebridge_logs": "Homebridgeログ",
   "status.widget.info": "システム情報",

@@ -440,6 +440,7 @@ describe('the dashboard widget modals', () => {
       const cases: Array<[string, any]> = [
         ['showNpmVersion', true],
         ['showPackage', true],
+        ['dockerExpanded', true],
         ['timeFormat', 'H:mm'],
         ['dateFormat', 'EEEE'],
         ['refreshInterval', 30],
@@ -516,7 +517,7 @@ describe('the dashboard widget modals', () => {
       [
         'docker',
         { runningInDocker: true },
-        ['showPackage', 'showNpmVersion'],
+        ['showNpmVersion', 'dockerExpanded'],
       ],
       [
         'apt',
@@ -534,14 +535,15 @@ describe('the dashboard widget modals', () => {
         ['showNpmVersion'],
       ],
     ])('offers to show the package that homebridge comes in (%s)', async (_label, env, expected) => {
-      await openControl({ component: 'UpdateInfoWidgetComponent' }, { env })
+      const modal = await openControl({ component: 'UpdateInfoWidgetComponent' }, { env })
 
       const fields = [
         ...controlElement.querySelectorAll('input'),
       ]
       expect(fields.map(field => field.id)).toEqual(expected)
-      // Hidden until the user turns it on
+      // All off until the user turns them on
       expect(fields.some(field => field.checked)).toBe(false)
+      expect(modal.hasChanges).toBe(false)
     })
   })
 
