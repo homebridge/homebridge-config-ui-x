@@ -33,6 +33,8 @@ export default defineConfig({
         /accessories\.scss/,
         /camera\.component\.scss/,
         /kiosk\.component\.scss/,
+        /scss\/themes\/[\w-]+\.scss/,
+        /toastr\.scss/,
       ],
     },
     // GitHub's shared runners can be several times slower than a local machine

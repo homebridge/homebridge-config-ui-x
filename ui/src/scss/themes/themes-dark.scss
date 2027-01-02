@@ -1,4 +1,5 @@
 @use 'sass:color';
+@use './contrast';
 
 @mixin make-dark-theme($name, $darkModePrimary) {
   .config-ui-x-#{$name} {
@@ -8,10 +9,50 @@
 
     $modalBackground: #242424;
 
+    // The theme colour as text, on the page, on a card and in a dialog: itself, or a lighter shade
+    $text: contrast.lighter($darkModePrimary, $backgroundColor, $secondaryBackground, $modalBackground);
+
+    // A button or a badge, with the colour of the text on it
+    $button: contrast.fill($darkModePrimary);
+    $button-ink: contrast.ink($button);
+
+    // The red of an error, which was picked for a white page
+    $red: contrast.lighter(#d32f2f, $secondaryBackground);
+
     background-color: $backgroundColor;
 
     a.btn {
       color: #ffffff !important;
+    }
+
+    // Bootstrap's pink for code was picked for a white page too
+    code {
+      color: contrast.lighter(#d63384, $secondaryBackground);
+    }
+
+    app-required-indicator {
+      color: $red;
+    }
+
+    .red-text,
+    .red-text a {
+      color: $red !important;
+    }
+
+    // A tile that is on is white, as in the light themes, so its texts take the colours of the light themes
+    .accessory-on {
+      .grey-text {
+        color: #666666 !important;
+      }
+
+      .red-text {
+        color: #d32f2f !important;
+      }
+    }
+
+    // Bootstrap's grey for small notes, a shade lighter so that it can be read on the page, a card and a menu
+    .text-secondary {
+      color: contrast.lighter(#6c757d, $backgroundColor, $secondaryBackground, #222222) !important;
     }
 
     pre {
@@ -23,8 +64,10 @@
     }
 
     .sidebar {
+      $label: contrast.lighter(#6d6e7e, #111111);
+
       background: #111111;
-      color: #6d6e7e;
+      color: $label;
 
       .header {
         background: #111111;
@@ -50,7 +93,7 @@
             }
 
             .title {
-              color: #6d6e7e;
+              color: $label;
               font-weight: 300;
             }
           }
@@ -76,7 +119,7 @@
     }
 
     .form-control::placeholder {
-      color: #636363 !important;
+      color: contrast.lighter(#636363, #333333) !important;
       opacity: 1 !important;
     }
 
@@ -113,7 +156,7 @@
     }
 
     .primary-text {
-      color: $darkModePrimary;
+      color: $text;
     }
 
     // Brand colours lightened for dark backgrounds: hap = the UI's light
@@ -145,19 +188,27 @@
         border-color: #6b7d5a !important;
       } @else {
         background: $darkModePrimary !important;
-        border-color: $darkModePrimary !important;
+        border-color: $text !important;
       }
     }
 
     .btn-primary,
     .btn-default {
-      background-color: $darkModePrimary !important;
-      border-color: $darkModePrimary !important;
+      background-color: $button !important;
+      border-color: $button !important;
+
+      // With .btn as well, to win over the white of a link that is a button
+      @if $button-ink != #ffffff {
+        &,
+        &.btn {
+          color: $button-ink !important;
+        }
+      }
 
       &:hover,
       &:focus {
-        background-color: color.adjust($darkModePrimary, $lightness: -5%) !important;
-        border-color: color.adjust($darkModePrimary, $lightness: -5%) !important;
+        background-color: color.adjust($button, $lightness: -5%) !important;
+        border-color: color.adjust($button, $lightness: -5%) !important;
         transition: background-color 0.25s;
       }
     }
@@ -186,7 +237,7 @@
       color: #9e9e9e !important;
 
       &.primary-text {
-        color: $darkModePrimary !important;
+        color: $text !important;
       }
     }
 
@@ -211,7 +262,7 @@
       border: none;
 
       a {
-        color: $darkModePrimary;
+        color: $text;
       }
     }
 
@@ -240,14 +291,14 @@
     }
 
     a {
-      color: $darkModePrimary;
+      color: $text;
 
       &.card-link {
         color: #9e9e9e;
 
         @media (hover: hover) {
           &:hover {
-            color: $darkModePrimary !important;
+            color: $text !important;
           }
         }
       }
@@ -268,7 +319,7 @@
     .card-link-title {
       @media (hover: hover) {
         &:hover {
-          color: $darkModePrimary !important;
+          color: $text !important;
         }
       }
     }
@@ -278,7 +329,7 @@
 
       @media (hover: hover) {
         &:hover {
-          color: $darkModePrimary !important;
+          color: $text !important;
         }
       }
     }
@@ -292,7 +343,7 @@
 
       @media (hover: hover) {
         &:hover {
-          color: $darkModePrimary !important;
+          color: $text !important;
         }
       }
     }
@@ -312,7 +363,7 @@
 
       @media (hover: hover) {
         &:hover {
-          color: $darkModePrimary !important;
+          color: $text !important;
           background-color: rgba(255, 255, 255, 0.1);
         }
       }
@@ -321,7 +372,7 @@
     .widget-toolbar-button {
       @media (hover: hover) {
         &:hover {
-          color: $darkModePrimary !important;
+          color: $text !important;
           background-color: rgba(255, 255, 255, 0.1);
         }
       }
@@ -330,7 +381,7 @@
     .manage-accessory-button {
       @media (hover: hover) {
         &:hover i {
-          color: $darkModePrimary !important;
+          color: $text !important;
         }
       }
     }
@@ -348,7 +399,7 @@
 
       @media (hover: hover) {
         &:hover {
-          color: $darkModePrimary !important;
+          color: $text !important;
         }
       }
     }
@@ -369,7 +420,7 @@
     }
 
     .modal-title {
-      color: $darkModePrimary;
+      color: $text;
     }
 
     .modal-body {
@@ -422,7 +473,7 @@
 
     .table-hover tbody tr:hover {
       @media (hover: hover) {
-        color: $darkModePrimary !important;
+        color: $text !important;
       }
     }
 
@@ -446,7 +497,7 @@
       }
 
       .grey-text {
-        color: $darkModePrimary !important;
+        color: $text !important;
       }
     }
 
@@ -463,7 +514,7 @@
       &:focus {
         border: 1px solid #242424 !important;
         box-shadow: inherit !important;
-        color: $darkModePrimary !important;
+        color: $text !important;
       }
     }
 
@@ -472,7 +523,11 @@
       color: #ffffff;
 
       .badge-primary {
-        background-color: $darkModePrimary !important;
+        background-color: $button !important;
+
+        @if $button-ink != #ffffff {
+          color: $button-ink;
+        }
       }
     }
 
@@ -486,7 +541,11 @@
     }
 
     .badge-beta {
-      background-color: $darkModePrimary !important;
+      background-color: $button !important;
+
+      @if $button-ink != #ffffff {
+        color: $button-ink;
+      }
     }
 
     /** Gridster **/

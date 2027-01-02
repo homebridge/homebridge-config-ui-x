@@ -1,3 +1,5 @@
+@use '../themes/contrast';
+
 @import 'ngx-toastr/toastr';
 
 @media (max-width: 575px) {
@@ -58,8 +60,10 @@
   text-decoration: underline;
 }
 
+// The green, the blue and the orange that ngx-toastr comes with, each a shade darker so that the white text on it
+// can be read
 .toast-success {
-  background-color: #51a351 !important;
+  background-color: contrast.darker(#51a351, #ffffff) !important;
 }
 
 .toast-error {
@@ -67,9 +71,9 @@
 }
 
 .toast-info {
-  background-color: #2f96b4 !important;
+  background-color: contrast.darker(#2f96b4, #ffffff) !important;
 }
 
 .toast-warning {
-  background-color: #f89406 !important;
+  background-color: contrast.darker(#f89406, #ffffff) !important;
 }

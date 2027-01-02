@@ -1,0 +1,99 @@
+// How well a text can be read on its background, as the accessibility rules (WCAG 2) work it out, and the least
+// change to a colour that makes it readable. The themes use this, so that a theme colour which is too light or too
+// dark for text is drawn in a shade of itself that can be read. `themes-contrast.spec.ts` checks every theme.
+
+@use 'sass:color';
+@use 'sass:list';
+@use 'sass:math';
+
+// The rule for normal text (WCAG AA): the lighter of the two colours is at least 4.5 times as bright as the darker
+$text-ratio: 4.5;
+
+@function -linear($colour, $channel) {
+  $value: math.div(math.round(color.channel($colour, $channel, $space: rgb)), 255);
+
+  @if $value <= 0.04045 {
+    @return math.div($value, 12.92);
+  }
+
+  @return math.pow(math.div($value + 0.055, 1.055), 2.4);
+}
+
+// How bright a colour is, from 0 (black) to 1 (white)
+@function luminance($colour) {
+  @return 0.2126 * -linear($colour, 'red') + 0.7152 * -linear($colour, 'green') + 0.0722 * -linear($colour, 'blue');
+}
+
+// The contrast of two colours, from 1 (the same) to 21 (black on white)
+@function ratio($one, $other) {
+  $first: luminance($one);
+  $second: luminance($other);
+
+  @return math.div(math.max($first, $second) + 0.05, math.min($first, $second) + 0.05);
+}
+
+// The colour as the browser gets it: whole numbers, so that the ratio worked out here is the ratio on the page
+@function -whole($colour) {
+  @return rgb(
+    math.round(color.channel($colour, 'red', $space: rgb)),
+    math.round(color.channel($colour, 'green', $space: rgb)),
+    math.round(color.channel($colour, 'blue', $space: rgb))
+  );
+}
+
+// The colour itself if it can be read against every one of `$against`, and if not, the nearest shade of it that can:
+// mixed with `$toward` (black for a darker shade, white for a lighter one) one percent at a time
+@function shade($colour, $against, $toward, $need: $text-ratio) {
+  @for $percent from 0 through 100 {
+    $shade: -whole(color.mix($toward, $colour, $percent * 1%));
+    $readable: true;
+
+    @each $other in $against {
+      @if ratio($shade, $other) < $need {
+        $readable: false;
+      }
+    }
+
+    @if $readable {
+      @return $shade;
+    }
+  }
+
+  @return $toward;
+}
+
+// A colour for text on a light page: the colour itself, or a darker shade of it
+@function darker($colour, $against...) {
+  @return shade($colour, $against, #000000);
+}
+
+// A colour for text on a dark page: the colour itself, or a lighter shade of it
+@function lighter($colour, $against...) {
+  @return shade($colour, $against, #ffffff);
+}
+
+// A filled part with text on it (a button, a badge) keeps white text if a slightly darker fill is enough for that.
+// `$furthest` is how much darker, in percent, it may get. A colour that would need more (orange, say, turns brown)
+// keeps its fill and gets black text: see `ink`
+$furthest: 20;
+
+@function fill($colour, $furthest: $furthest) {
+  @for $percent from 0 through $furthest {
+    $shade: -whole(color.mix(#000000, $colour, $percent * 1%));
+
+    @if ratio(#ffffff, $shade) >= $text-ratio {
+      @return $shade;
+    }
+  }
+
+  @return $colour;
+}
+
+// The colour of text on a fill: white if that can be read, and black if not. One of the two always can
+@function ink($fill) {
+  @if ratio(#ffffff, $fill) >= $text-ratio {
+    @return #ffffff;
+  }
+
+  @return #000000;
+}

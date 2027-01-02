@@ -1,6 +1,17 @@
 @use 'sass:color';
+@use './contrast';
 
 @mixin make-theme($name, $primary, $primary-dark) {
+  // The theme colour as text, on the page, on a white card and on the grey of an alert: itself, or a darker shade
+  $text: contrast.darker($primary, #ffffff, #f4f4f4, #eeeeee);
+
+  // A button, with the colour of the text on it
+  $button: contrast.fill($primary);
+  $button-ink: contrast.ink($button);
+
+  // The menu, the header on a phone and a badge, which all carry white text
+  $bar: contrast.darker($primary-dark, #ffffff);
+
   .config-ui-x-#{$name} {
     pre {
       background-color: #eaeaea;
@@ -11,7 +22,8 @@
     }
 
     .form-control::placeholder {
-      color: #cdcdcd !important;
+      // Also read on the pale card of the login page, which a field in focus lets through
+      color: #696969 !important;
       opacity: 1 !important;
     }
 
@@ -28,11 +40,11 @@
     }
 
     .sidebar {
-      background: $primary-dark;
+      background: $bar;
       color: #eeeeee;
 
       .header {
-        background: $primary-dark;
+        background: $bar;
       }
 
       .link-wrapper {
@@ -71,7 +83,7 @@
     }
 
     .m-header {
-      background: $primary-dark;
+      background: $bar;
     }
 
     .search-bar {
@@ -80,7 +92,12 @@
     }
 
     .primary-text {
-      color: $primary;
+      color: $text;
+    }
+
+    // The logs and the terminal pages are black while the terminal is dark, in a light theme too
+    &.bg-black .primary-text {
+      color: contrast.lighter($primary, #000000);
     }
 
     // Brand colours, not theme accents: hap = Homebridge purple, matter = the
@@ -100,25 +117,45 @@
       color: #666666 !important;
     }
 
+    // An accessory tile is grey, so the grey and the red of its state are a shade darker there
+    .accessory-box {
+      .grey-text {
+        color: contrast.darker(#666666, #e0e0e0) !important;
+      }
+
+      .red-text {
+        color: contrast.darker(#d32f2f, #e0e0e0) !important;
+      }
+    }
+
+    // Bootstrap's grey for small notes, a shade darker so that it can be read on the grey of the page
+    .text-secondary {
+      color: contrast.darker(#6c757d, #f4f4f4) !important;
+    }
+
     .btn-primary,
     .btn-default {
-      background-color: $primary !important;
-      border-color: $primary !important;
+      background-color: $button !important;
+      border-color: $button !important;
+
+      @if $button-ink != #ffffff {
+        color: $button-ink !important;
+      }
 
       &:hover,
       &:focus {
-        background-color: color.adjust($primary, $lightness: -5%) !important;
-        border-color: color.adjust($primary, $lightness: -5%) !important;
+        background-color: color.adjust($button, $lightness: -5%) !important;
+        border-color: color.adjust($button, $lightness: -5%) !important;
         transition: background-color 0.25s;
       }
     }
 
     .badge-primary {
-      background-color: $primary-dark !important;
+      background-color: $bar !important;
     }
 
     .badge-beta {
-      background-color: $primary-dark !important;
+      background-color: $bar !important;
     }
 
     a {
@@ -127,7 +164,7 @@
 
         @media (hover: hover) {
           &:hover {
-            color: $primary !important;
+            color: $text !important;
           }
         }
       }
@@ -143,7 +180,7 @@
 
       @media (hover: hover) {
         &:hover {
-          color: $primary !important;
+          color: $text !important;
         }
       }
     }
@@ -152,7 +189,7 @@
       cursor: pointer;
       @media (hover: hover) {
         &:hover {
-          color: $primary !important;
+          color: $text !important;
         }
       }
     }
@@ -166,7 +203,7 @@
 
       @media (hover: hover) {
         &:hover {
-          color: $primary !important;
+          color: $text !important;
         }
       }
     }
@@ -186,7 +223,7 @@
 
       @media (hover: hover) {
         &:hover {
-          color: $primary !important;
+          color: $text !important;
           background-color: rgba(0, 0, 0, 0.05);
         }
       }
@@ -195,7 +232,7 @@
     .widget-toolbar-button {
       @media (hover: hover) {
         &:hover {
-          color: $primary !important;
+          color: $text !important;
           background-color: rgba(0, 0, 0, 0.05);
         }
       }
@@ -204,7 +241,7 @@
     .manage-accessory-button {
       @media (hover: hover) {
         &:hover i {
-          color: $primary !important;
+          color: $text !important;
         }
       }
     }
@@ -222,18 +259,18 @@
 
       @media (hover: hover) {
         &:hover {
-          color: $primary !important;
+          color: $text !important;
         }
       }
     }
 
     .hb-uix-switch {
       .hb-uix-slider {
-        border-color: $primary !important;
+        border-color: $text !important;
       }
 
       input:checked ~ .hb-uix-slider {
-        background-color: $primary !important;
+        background-color: $text !important;
       }
     }
 
@@ -275,7 +312,7 @@
       border-color: #cccccc;
 
       a {
-        color: $primary;
+        color: $text;
       }
     }
 
