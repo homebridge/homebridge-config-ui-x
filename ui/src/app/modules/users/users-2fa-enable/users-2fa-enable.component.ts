@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core'
+import { ChangeDetectionStrategy, Component, ElementRef, inject, OnInit, signal } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { NgbAlert } from '@ng-bootstrap/ng-bootstrap/alert'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
@@ -7,9 +7,14 @@ import dayjs from 'dayjs'
 import { ToastrService } from 'ngx-toastr'
 
 import { ApiService } from '@/app/core/communication/api.service'
+import { fieldErrorText, FieldErrorTexts, showFieldErrors } from '@/app/core/components/field-error/field-error'
+import { FieldErrorComponent } from '@/app/core/components/field-error/field-error.component'
 import { QrcodeComponent } from '@/app/core/components/qrcode/qrcode.component'
 import { RequiredIndicatorComponent } from '@/app/core/components/required-indicator/required-indicator.component'
 import { USER_MODAL_DATA } from '@/app/core/modal-data-tokens'
+
+/** How long a code of an authenticator app is */
+const CODE_LENGTH = 6
 
 @Component({
   selector: 'app-users-2fa-enable',
@@ -20,6 +25,7 @@ import { USER_MODAL_DATA } from '@/app/core/modal-data-tokens'
     ReactiveFormsModule,
     TranslatePipe,
     RequiredIndicatorComponent,
+    FieldErrorComponent,
   ],
   standalone: true,
   templateUrl: './users-2fa-enable.component.html',
@@ -30,6 +36,7 @@ export class Users2faEnableComponent implements OnInit {
   // Injected dependencies
   private $activeModal = inject(NgbActiveModal)
   private $api = inject(ApiService)
+  private $element = inject<ElementRef<HTMLElement>>(ElementRef)
   private $toastr = inject(ToastrService)
   private $translate = inject(TranslateService)
   private modalData = inject(USER_MODAL_DATA)
@@ -48,10 +55,15 @@ export class Users2faEnableComponent implements OnInit {
   public formGroup = new FormGroup({
     code: new FormControl('', [
       Validators.required,
-      Validators.minLength(6),
-      Validators.maxLength(6),
+      Validators.minLength(CODE_LENGTH),
+      Validators.maxLength(CODE_LENGTH),
     ]),
   })
+
+  // The text under the code field when it is not valid
+  protected readonly codeLength = CODE_LENGTH
+  protected readonly errorText = fieldErrorText
+  protected readonly codeTexts: FieldErrorTexts = { '*': 'users.setup_2fa_code_length' }
 
   public ngOnInit(): void {
     void this.initialize()
@@ -73,6 +85,11 @@ export class Users2faEnableComponent implements OnInit {
   }
 
   public async enable2fa(): Promise<void> {
+    // The Continue button is always on, so that a press can show what is wrong
+    if (!showFieldErrors(this.formGroup, this.$element.nativeElement)) {
+      return
+    }
+
     try {
       await this.$api.post('/users/otp/activate', this.formGroup.value)
       this.$activeModal.close()

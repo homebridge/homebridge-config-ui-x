@@ -60,9 +60,12 @@ export class HomebridgeLogsWidgetComponent implements OnInit {
   resizeEvent!: Subject<void> // Set directly by ComponentFactoryResolver
   configureEvent!: Subject<void> // Set directly by ComponentFactoryResolver
 
+  /** A search starts at this many characters. A shorter text gets the red border and the text in the bar */
+  public readonly minSearchLength = 3
+
   public get searchInputInvalid(): boolean {
     const query = (this.form.get('query')?.value || '').trim()
-    return query.length > 0 && query.length < 3
+    return query.length > 0 && query.length < this.minSearchLength
   }
 
   public ngOnInit(): void {
@@ -107,10 +110,10 @@ export class HomebridgeLogsWidgetComponent implements OnInit {
         // Update the form value without emitting another event to avoid infinite loop
         this.form.get('query')?.setValue(trimmed, { emitEvent: false })
       }
-      if (trimmed.length >= 3) {
+      if (trimmed.length >= this.minSearchLength) {
         this.showExitButton.set(true)
         this.$log.setSearchFilter(trimmed)
-      } else if (trimmed.length < 3 && this.showExitButton()) {
+      } else if (trimmed.length < this.minSearchLength && this.showExitButton()) {
         this.showExitButton.set(false)
         this.$log.clearSearchFilter()
       }
@@ -137,7 +140,7 @@ export class HomebridgeLogsWidgetComponent implements OnInit {
 
   public onSubmit(formValue: Partial<{ query: string | null }>): void {
     const trimmedQuery = (formValue.query || '').trim()
-    if (!trimmedQuery.length || trimmedQuery.length < 3) {
+    if (!trimmedQuery.length || trimmedQuery.length < this.minSearchLength) {
       if (!trimmedQuery.length) {
         this.showSearchBar.set(false)
         setTimeout(() => this.resizeEvent.next(undefined), 10)

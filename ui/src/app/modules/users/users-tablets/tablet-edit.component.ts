@@ -1,12 +1,14 @@
 import type { KioskDevice } from '@/app/modules/kiosk/kiosk-devices.service'
 
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core'
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, OnInit, signal } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { ToastrService } from 'ngx-toastr'
 
 import { AccessoriesService } from '@/app/core/accessories/accessories.service'
+import { fieldErrorText, showFieldErrors } from '@/app/core/components/field-error/field-error'
+import { FieldErrorComponent } from '@/app/core/components/field-error/field-error.component'
 import { RequiredIndicatorComponent } from '@/app/core/components/required-indicator/required-indicator.component'
 import { HttpErrorService } from '@/app/core/utilities/http-error.service'
 import { KioskDevicesService } from '@/app/modules/kiosk/kiosk-devices.service'
@@ -17,6 +19,7 @@ import { ScopePickerComponent } from '@/app/modules/kiosk/scope-picker/scope-pic
 @Component({
   selector: 'app-tablet-edit',
   imports: [
+    FieldErrorComponent,
     ReactiveFormsModule,
     RequiredIndicatorComponent,
     ScopePickerComponent,
@@ -28,6 +31,7 @@ import { ScopePickerComponent } from '@/app/modules/kiosk/scope-picker/scope-pic
 })
 export class TabletEditComponent implements OnInit {
   private $activeModal = inject(NgbActiveModal)
+  private $element = inject<ElementRef<HTMLElement>>(ElementRef)
   private $accessories = inject(AccessoriesService)
   private $destroyRef = inject(DestroyRef)
   private $devices = inject(KioskDevicesService)
@@ -48,6 +52,8 @@ export class TabletEditComponent implements OnInit {
   protected readonly scope = signal<KioskScope>({ ...EMPTY_KIOSK_SCOPE })
   /** How many accessories the scope resolves to right now, or null while unknown */
   protected readonly count = signal<number | null>(null)
+  /** The text under a field that is not valid */
+  protected readonly errorText = fieldErrorText
   /** Once the user types a label, the scope no longer rewrites it */
   private labelEdited = false
 
@@ -138,8 +144,7 @@ export class TabletEditComponent implements OnInit {
   }
 
   protected async save(): Promise<void> {
-    if (this.form.invalid || this.saving()) {
-      this.form.markAllAsTouched()
+    if (!showFieldErrors(this.form, this.$element.nativeElement) || this.saving()) {
       return
     }
 

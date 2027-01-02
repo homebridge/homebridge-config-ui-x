@@ -31,9 +31,11 @@
               id="form-name"
               class="form-control custom-input"
               formControlName="roomName"
+              aria-describedby="form-name-error"
               [class.is-invalid]="roomForm.controls.roomName.touched && roomForm.controls.roomName.invalid"
               [attr.aria-invalid]="!!(roomForm.controls.roomName.touched && roomForm.controls.roomName.invalid)"
             />
+            <app-field-error id="form-name-error" [text]="errorText(roomForm.controls.roomName, roomNameTexts)" />
           </div>
         </li>
         <li class="list-group-item d-flex justify-content-between align-items-center flex-row pb-2">
@@ -71,10 +73,18 @@
                 type="text"
                 autocomplete="off"
                 class="form-control custom-input mt-2"
+                aria-describedby="form-new-floor-error"
+                [class.is-invalid]="newFloorTouched() && newFloorMissing()"
+                [attr.aria-invalid]="newFloorTouched() && newFloorMissing()"
                 [attr.aria-label]="'accessories.floor_name' | translate"
                 [placeholder]="'accessories.floor_name' | translate"
                 [value]="newFloorName()"
                 (input)="onNewFloorInput($event)"
+                (blur)="newFloorTouched.set(true)"
+              />
+              <app-field-error
+                id="form-new-floor-error"
+                [text]="newFloorTouched() && newFloorMissing() ? requiredText : null"
               />
             }
           </div>
@@ -118,7 +128,7 @@
           type="submit"
           data-bs-dismiss="modal"
           [class]="`btn ${deleteMode() ? 'btn-danger' : 'btn-primary'}`"
-          [disabled]="!deleteMode() && (roomForm.invalid || isFormUnchanged() || newFloorMissing())"
+          [disabled]="!deleteMode() && isFormUnchanged()"
         >
           {{ (deleteMode() ? 'form.button_delete' : 'form.button_save') | translate }}
         </button>

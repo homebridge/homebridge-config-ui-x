@@ -83,21 +83,29 @@
             >
               <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
                 <span>{{ 'settings.name' | translate }}</span>
-                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
-                  <input
-                    class="form-control custom-input resp-input order-1 order-md-2"
-                    type="text"
-                    [formControl]="hbNameFormControl"
-                    [attr.aria-label]="'settings.name' | translate"
-                    [class.is-invalid]="hbNameIsInvalid()"
-                    [attr.aria-invalid]="!!hbNameIsInvalid()"
+                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                  <div class="d-flex align-items-center">
+                    <input
+                      class="form-control custom-input resp-input order-1 order-md-2"
+                      type="text"
+                      aria-describedby="setting-name-error"
+                      [formControl]="hbNameFormControl"
+                      [attr.aria-label]="'settings.name' | translate"
+                      [class.is-invalid]="hbNameIsInvalid()"
+                      [attr.aria-invalid]="!!hbNameIsInvalid()"
+                    />
+                    @if (hbNameIsSaving()) {
+                      <i
+                        aria-hidden="true"
+                        class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                      ></i>
+                    }
+                  </div>
+                  <app-field-error
+                    id="setting-name-error"
+                    class="setting-error"
+                    [text]="hbNameIsInvalid() ? 'child_bridge.config.name_invalid' : null"
                   />
-                  @if (hbNameIsSaving()) {
-                    <i
-                      aria-hidden="true"
-                      class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
-                    ></i>
-                  }
                 </div>
               </div>
             </li>
@@ -998,23 +1006,32 @@
                   {{ 'settings.network.port_hb' | translate }}<br />
                   <small class="grey-text pe-2">{{ 'settings.network.port_hb_desc' | translate }}</small>
                 </span>
-                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
-                  <input
-                    class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
-                    type="number"
-                    min="1025"
-                    max="65533"
-                    [formControl]="hbPortFormControl"
-                    [attr.aria-label]="'settings.network.port_hb' | translate"
-                    [class.is-invalid]="hbPortIsInvalid()"
-                    [attr.aria-invalid]="!!hbPortIsInvalid()"
+                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                  <div class="d-flex align-items-center">
+                    <input
+                      class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                      type="number"
+                      min="1025"
+                      max="65533"
+                      aria-describedby="setting-port-hb-error"
+                      [formControl]="hbPortFormControl"
+                      [attr.aria-label]="'settings.network.port_hb' | translate"
+                      [class.is-invalid]="hbPortIsInvalid()"
+                      [attr.aria-invalid]="!!hbPortIsInvalid()"
+                    />
+                    @if (hbPortIsSaving()) {
+                      <i
+                        aria-hidden="true"
+                        class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                      ></i>
+                    }
+                  </div>
+                  <app-field-error
+                    id="setting-port-hb-error"
+                    class="setting-error"
+                    [text]="hbPortIsInvalid() ? 'form.error.port' : null"
+                    [params]="portLimits"
                   />
-                  @if (hbPortIsSaving()) {
-                    <i
-                      aria-hidden="true"
-                      class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
-                    ></i>
-                  }
                 </div>
               </div>
             </li>
@@ -1028,37 +1045,47 @@
                   {{ 'settings.network.port_range' | translate }}<br />
                   <small class="grey-text pe-2">{{ 'settings.network.port_range_desc' | translate }}</small>
                 </span>
-                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
-                  @if (hbStartPortIsSaving() || hbEndPortIsSaving()) {
-                    <i
-                      aria-hidden="true"
-                      class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
-                    ></i>
-                  }
-                  <div class="d-flex gap-2 order-1 order-md-2 resp-select-width">
-                    <input
-                      class="form-control custom-input font-monospace flex-fill"
-                      type="number"
-                      min="1025"
-                      max="65533"
-                      placeholder="1025"
-                      [formControl]="hbStartPortFormControl"
-                      [attr.aria-label]="'settings.network.port_range' | translate"
-                      [class.is-invalid]="hbStartPortIsInvalid()"
-                      [attr.aria-invalid]="!!hbStartPortIsInvalid()"
-                    />
-                    <input
-                      class="form-control custom-input font-monospace flex-fill"
-                      type="number"
-                      min="1025"
-                      max="65533"
-                      placeholder="65533"
-                      [formControl]="hbEndPortFormControl"
-                      [attr.aria-label]="'settings.network.port_end' | translate"
-                      [class.is-invalid]="hbEndPortIsInvalid()"
-                      [attr.aria-invalid]="!!hbEndPortIsInvalid()"
-                    />
+                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                  <div class="d-flex align-items-center">
+                    @if (hbStartPortIsSaving() || hbEndPortIsSaving()) {
+                      <i
+                        aria-hidden="true"
+                        class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                      ></i>
+                    }
+                    <div class="d-flex gap-2 order-1 order-md-2 resp-select-width">
+                      <input
+                        class="form-control custom-input font-monospace flex-fill"
+                        type="number"
+                        min="1025"
+                        max="65533"
+                        placeholder="1025"
+                        aria-describedby="setting-port-range-error"
+                        [formControl]="hbStartPortFormControl"
+                        [attr.aria-label]="'settings.network.port_range' | translate"
+                        [class.is-invalid]="hbStartPortIsInvalid()"
+                        [attr.aria-invalid]="!!hbStartPortIsInvalid()"
+                      />
+                      <input
+                        class="form-control custom-input font-monospace flex-fill"
+                        type="number"
+                        min="1025"
+                        max="65533"
+                        placeholder="65533"
+                        aria-describedby="setting-port-range-error"
+                        [formControl]="hbEndPortFormControl"
+                        [attr.aria-label]="'settings.network.port_end' | translate"
+                        [class.is-invalid]="hbEndPortIsInvalid()"
+                        [attr.aria-invalid]="!!hbEndPortIsInvalid()"
+                      />
+                    </div>
                   </div>
+                  <app-field-error
+                    id="setting-port-range-error"
+                    class="setting-error"
+                    [text]="hbStartPortIsInvalid() || hbEndPortIsInvalid() ? 'form.error.port_range' : null"
+                    [params]="portLimits"
+                  />
                 </div>
               </div>
             </li>
@@ -1146,22 +1173,30 @@
                     </small>
                   }
                 </span>
-                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
-                  <input
-                    class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
-                    type="text"
-                    placeholder="/homebridge"
-                    [formControl]="uiWebRootFormControl"
-                    [attr.aria-label]="'settings.network.web_root' | translate"
-                    [class.is-invalid]="uiWebRootIsInvalid()"
-                    [attr.aria-invalid]="!!uiWebRootIsInvalid()"
+                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                  <div class="d-flex align-items-center">
+                    <input
+                      class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                      type="text"
+                      placeholder="/homebridge"
+                      aria-describedby="setting-web-root-error"
+                      [formControl]="uiWebRootFormControl"
+                      [attr.aria-label]="'settings.network.web_root' | translate"
+                      [class.is-invalid]="uiWebRootIsInvalid()"
+                      [attr.aria-invalid]="!!uiWebRootIsInvalid()"
+                    />
+                    @if (uiWebRootIsSaving()) {
+                      <i
+                        aria-hidden="true"
+                        class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                      ></i>
+                    }
+                  </div>
+                  <app-field-error
+                    id="setting-web-root-error"
+                    class="setting-error"
+                    [text]="uiWebRootIsInvalid() ? 'settings.network.web_root_invalid' : null"
                   />
-                  @if (uiWebRootIsSaving()) {
-                    <i
-                      aria-hidden="true"
-                      class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
-                    ></i>
-                  }
                 </div>
               </div>
             </li>
@@ -1181,24 +1216,33 @@
                     </small>
                   }
                 </span>
-                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
-                  <input
-                    class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
-                    type="number"
-                    min="1025"
-                    max="65533"
-                    placeholder="8581"
-                    [formControl]="uiPortFormControl"
-                    [attr.aria-label]="'settings.network.port_ui' | translate"
-                    [class.is-invalid]="uiPortIsInvalid()"
-                    [attr.aria-invalid]="!!uiPortIsInvalid()"
+                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                  <div class="d-flex align-items-center">
+                    <input
+                      class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                      type="number"
+                      min="1025"
+                      max="65533"
+                      placeholder="8581"
+                      aria-describedby="setting-port-ui-error"
+                      [formControl]="uiPortFormControl"
+                      [attr.aria-label]="'settings.network.port_ui' | translate"
+                      [class.is-invalid]="uiPortIsInvalid()"
+                      [attr.aria-invalid]="!!uiPortIsInvalid()"
+                    />
+                    @if (uiPortIsSaving()) {
+                      <i
+                        aria-hidden="true"
+                        class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                      ></i>
+                    }
+                  </div>
+                  <app-field-error
+                    id="setting-port-ui-error"
+                    class="setting-error"
+                    [text]="uiPortIsInvalid() ? 'form.error.port' : null"
+                    [params]="portLimits"
                   />
-                  @if (uiPortIsSaving()) {
-                    <i
-                      aria-hidden="true"
-                      class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
-                    ></i>
-                  }
                 </div>
               </div>
             </li>
@@ -1477,24 +1521,33 @@
                     {{ 'settings.matter.port' | translate }}<br />
                     <small class="grey-text pe-2">{{ 'settings.matter.port_desc' | translate }}</small>
                   </span>
-                  <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
-                    <input
-                      class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
-                      type="number"
-                      min="1024"
-                      max="65535"
-                      placeholder="5540"
-                      [formControl]="matterPortFormControl"
-                      [attr.aria-label]="'settings.matter.port' | translate"
-                      [class.is-invalid]="matterPortIsInvalid()"
-                      [attr.aria-invalid]="!!matterPortIsInvalid()"
+                  <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                    <div class="d-flex align-items-center">
+                      <input
+                        class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                        type="number"
+                        min="1024"
+                        max="65535"
+                        placeholder="5540"
+                        aria-describedby="setting-matter-port-error"
+                        [formControl]="matterPortFormControl"
+                        [attr.aria-label]="'settings.matter.port' | translate"
+                        [class.is-invalid]="matterPortIsInvalid()"
+                        [attr.aria-invalid]="!!matterPortIsInvalid()"
+                      />
+                      @if (matterPortIsSaving()) {
+                        <i
+                          aria-hidden="true"
+                          class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                        ></i>
+                      }
+                    </div>
+                    <app-field-error
+                      id="setting-matter-port-error"
+                      class="setting-error"
+                      [text]="matterPortErrorText()"
+                      [params]="matterPortLimits"
                     />
-                    @if (matterPortIsSaving()) {
-                      <i
-                        aria-hidden="true"
-                        class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
-                      ></i>
-                    }
                   </div>
                 </div>
               </li>
@@ -1509,37 +1562,47 @@
                   {{ 'settings.network.port_range' | translate }}<br />
                   <small class="grey-text pe-2">{{ 'settings.matter.port_range_desc' | translate }}</small>
                 </span>
-                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
-                  @if (matterStartPortIsSaving() || matterEndPortIsSaving()) {
-                    <i
-                      aria-hidden="true"
-                      class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
-                    ></i>
-                  }
-                  <div class="d-flex gap-2 order-1 order-md-2 resp-select-width">
-                    <input
-                      class="form-control custom-input font-monospace flex-fill"
-                      type="number"
-                      min="1025"
-                      max="65533"
-                      placeholder="5530"
-                      [formControl]="matterStartPortFormControl"
-                      [attr.aria-label]="'settings.network.port_range' | translate"
-                      [class.is-invalid]="matterStartPortIsInvalid()"
-                      [attr.aria-invalid]="!!matterStartPortIsInvalid()"
-                    />
-                    <input
-                      class="form-control custom-input font-monospace flex-fill"
-                      type="number"
-                      min="1025"
-                      max="65533"
-                      placeholder="5541"
-                      [formControl]="matterEndPortFormControl"
-                      [attr.aria-label]="'settings.network.port_range' | translate"
-                      [class.is-invalid]="matterEndPortIsInvalid()"
-                      [attr.aria-invalid]="!!matterEndPortIsInvalid()"
-                    />
+                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                  <div class="d-flex align-items-center">
+                    @if (matterStartPortIsSaving() || matterEndPortIsSaving()) {
+                      <i
+                        aria-hidden="true"
+                        class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                      ></i>
+                    }
+                    <div class="d-flex gap-2 order-1 order-md-2 resp-select-width">
+                      <input
+                        class="form-control custom-input font-monospace flex-fill"
+                        type="number"
+                        min="1025"
+                        max="65533"
+                        placeholder="5530"
+                        aria-describedby="setting-matter-port-range-error"
+                        [formControl]="matterStartPortFormControl"
+                        [attr.aria-label]="'settings.network.port_range' | translate"
+                        [class.is-invalid]="matterStartPortIsInvalid()"
+                        [attr.aria-invalid]="!!matterStartPortIsInvalid()"
+                      />
+                      <input
+                        class="form-control custom-input font-monospace flex-fill"
+                        type="number"
+                        min="1025"
+                        max="65533"
+                        placeholder="5541"
+                        aria-describedby="setting-matter-port-range-error"
+                        [formControl]="matterEndPortFormControl"
+                        [attr.aria-label]="'settings.network.port_range' | translate"
+                        [class.is-invalid]="matterEndPortIsInvalid()"
+                        [attr.aria-invalid]="!!matterEndPortIsInvalid()"
+                      />
+                    </div>
                   </div>
+                  <app-field-error
+                    id="setting-matter-port-range-error"
+                    class="setting-error"
+                    [text]="matterStartPortIsInvalid() || matterEndPortIsInvalid() ? 'form.error.port_range' : null"
+                    [params]="portLimits"
+                  />
                 </div>
               </div>
             </li>
@@ -1618,23 +1681,32 @@
                   {{ 'settings.terminal.log_max' | translate }}<br />
                   <small class="grey-text pe-2">{{ 'settings.terminal.log_max_desc' | translate }}</small>
                 </span>
-                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
-                  <input
-                    class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
-                    type="number"
-                    min="-1"
-                    placeholder="1000000"
-                    [formControl]="hbLogSizeFormControl"
-                    [attr.aria-label]="'settings.terminal.log_max' | translate"
-                    [class.is-invalid]="hbLogSizeIsInvalid()"
-                    [attr.aria-invalid]="!!hbLogSizeIsInvalid()"
+                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                  <div class="d-flex align-items-center">
+                    <input
+                      class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                      type="number"
+                      min="-1"
+                      placeholder="1000000"
+                      aria-describedby="setting-log-max-error"
+                      [formControl]="hbLogSizeFormControl"
+                      [attr.aria-label]="'settings.terminal.log_max' | translate"
+                      [class.is-invalid]="hbLogSizeIsInvalid()"
+                      [attr.aria-invalid]="!!hbLogSizeIsInvalid()"
+                    />
+                    @if (hbLogSizeIsSaving()) {
+                      <i
+                        aria-hidden="true"
+                        class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                      ></i>
+                    }
+                  </div>
+                  <app-field-error
+                    id="setting-log-max-error"
+                    class="setting-error"
+                    [text]="hbLogSizeIsInvalid() ? 'form.error.number_min' : null"
+                    [params]="logSizeLimits"
                   />
-                  @if (hbLogSizeIsSaving()) {
-                    <i
-                      aria-hidden="true"
-                      class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
-                    ></i>
-                  }
                 </div>
               </div>
             </li>
@@ -1649,23 +1721,32 @@
                     {{ 'settings.terminal.log_truncate' | translate }}<br />
                     <small class="grey-text pe-2">{{ 'settings.terminal.log_truncate_desc' | translate }}</small>
                   </span>
-                  <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
-                    <input
-                      class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
-                      type="number"
-                      min="0"
-                      placeholder="200000"
-                      [formControl]="hbLogTruncateFormControl"
-                      [attr.aria-label]="'settings.terminal.log_truncate' | translate"
-                      [class.is-invalid]="hbLogTruncateIsInvalid()"
-                      [attr.aria-invalid]="!!hbLogTruncateIsInvalid()"
+                  <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                    <div class="d-flex align-items-center">
+                      <input
+                        class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                        type="number"
+                        min="0"
+                        placeholder="200000"
+                        aria-describedby="setting-log-truncate-error"
+                        [formControl]="hbLogTruncateFormControl"
+                        [attr.aria-label]="'settings.terminal.log_truncate' | translate"
+                        [class.is-invalid]="hbLogTruncateIsInvalid()"
+                        [attr.aria-invalid]="!!hbLogTruncateIsInvalid()"
+                      />
+                      @if (hbLogTruncateIsSaving()) {
+                        <i
+                          aria-hidden="true"
+                          class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                        ></i>
+                      }
+                    </div>
+                    <app-field-error
+                      id="setting-log-truncate-error"
+                      class="setting-error"
+                      [text]="hbLogTruncateIsInvalid() ? 'form.error.number_min' : null"
+                      [params]="fromZero"
                     />
-                    @if (hbLogTruncateIsSaving()) {
-                      <i
-                        aria-hidden="true"
-                        class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
-                      ></i>
-                    }
                   </div>
                 </div>
               </li>
@@ -1743,24 +1824,33 @@
                       <span>{{ 'settings.terminal.buffer_size' | translate }}</span>
                       <div class="small grey-text">{{ 'settings.terminal.buffer_size_help' | translate }}</div>
                     </div>
-                    <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
-                      <input
-                        class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
-                        type="number"
-                        min="10000"
-                        max="100000"
-                        step="10000"
-                        [formControl]="uiTerminalBufferSizeFormControl"
-                        [attr.aria-label]="'settings.terminal.buffer_size' | translate"
-                        [class.is-invalid]="uiTerminalBufferSizeIsInvalid()"
-                        [attr.aria-invalid]="!!uiTerminalBufferSizeIsInvalid()"
+                    <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                      <div class="d-flex align-items-center">
+                        <input
+                          class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                          type="number"
+                          min="10000"
+                          max="100000"
+                          step="10000"
+                          aria-describedby="setting-terminal-buffer-error"
+                          [formControl]="uiTerminalBufferSizeFormControl"
+                          [attr.aria-label]="'settings.terminal.buffer_size' | translate"
+                          [class.is-invalid]="uiTerminalBufferSizeIsInvalid()"
+                          [attr.aria-invalid]="!!uiTerminalBufferSizeIsInvalid()"
+                        />
+                        @if (uiTerminalBufferSizeIsSaving()) {
+                          <i
+                            aria-hidden="true"
+                            class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                          ></i>
+                        }
+                      </div>
+                      <app-field-error
+                        id="setting-terminal-buffer-error"
+                        class="setting-error"
+                        [text]="uiTerminalBufferSizeIsInvalid() ? 'form.error.number_min' : null"
+                        [params]="fromZero"
                       />
-                      @if (uiTerminalBufferSizeIsSaving()) {
-                        <i
-                          aria-hidden="true"
-                          class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
-                        ></i>
-                      }
                     </div>
                   </div>
                 </li>
@@ -1866,66 +1956,83 @@
                     {{ 'settings.startup.session' | translate }}<br />
                     <small class="grey-text pe-2">{{ 'settings.startup.session_desc' | translate }}</small>
                   </span>
-                  <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
-                    <div class="d-flex align-items-center gap-2 order-md-2">
-                      <div class="d-flex align-items-center">
-                        <input
-                          class="form-control custom-input font-monospace text-end-input"
-                          type="number"
-                          min="0"
-                          max="365"
-                          placeholder="0"
-                          id="session-timeout-days"
-                          [formControl]="uiSessionTimeoutDaysFormControl"
-                          [attr.aria-label]="'settings.startup.session_days' | translate"
-                          [class.is-invalid]="uiSessionTimeoutDaysIsInvalid()"
-                          [attr.aria-invalid]="!!uiSessionTimeoutDaysIsInvalid()"
-                        />
-                        <label for="session-timeout-days" class="ms-1 me-2 mb-0 text-nowrap grey-text small">{{
-                          'settings.startup.session_days' | translate
-                        }}</label>
+                  <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                    <div class="d-flex align-items-center">
+                      <div class="d-flex align-items-center gap-2 order-md-2">
+                        <div class="d-flex align-items-center">
+                          <input
+                            class="form-control custom-input font-monospace text-end-input"
+                            type="number"
+                            min="0"
+                            max="365"
+                            placeholder="0"
+                            id="session-timeout-days"
+                            aria-describedby="setting-session-error"
+                            [formControl]="uiSessionTimeoutDaysFormControl"
+                            [attr.aria-label]="'settings.startup.session_days' | translate"
+                            [class.is-invalid]="uiSessionTimeoutDaysIsInvalid()"
+                            [attr.aria-invalid]="!!uiSessionTimeoutDaysIsInvalid()"
+                          />
+                          <label for="session-timeout-days" class="ms-1 me-2 mb-0 text-nowrap grey-text small">{{
+                            'settings.startup.session_days' | translate
+                          }}</label>
+                        </div>
+                        <div class="d-flex align-items-center">
+                          <input
+                            class="form-control custom-input font-monospace text-end-input"
+                            type="number"
+                            min="0"
+                            max="23"
+                            placeholder="8"
+                            id="session-timeout-hours"
+                            aria-describedby="setting-session-error"
+                            [formControl]="uiSessionTimeoutHoursFormControl"
+                            [attr.aria-label]="'settings.startup.session_hours' | translate"
+                            [class.is-invalid]="uiSessionTimeoutHoursIsInvalid()"
+                            [attr.aria-invalid]="!!uiSessionTimeoutHoursIsInvalid()"
+                          />
+                          <label for="session-timeout-hours" class="ms-1 me-2 mb-0 text-nowrap grey-text small">{{
+                            'settings.startup.session_hours' | translate
+                          }}</label>
+                        </div>
+                        <div class="d-flex align-items-center">
+                          <input
+                            class="form-control custom-input font-monospace text-end-input"
+                            type="number"
+                            min="0"
+                            max="59"
+                            placeholder="0"
+                            id="session-timeout-minutes"
+                            aria-describedby="setting-session-error"
+                            [formControl]="uiSessionTimeoutMinutesFormControl"
+                            [attr.aria-label]="'settings.startup.session_minutes' | translate"
+                            [class.is-invalid]="uiSessionTimeoutMinutesIsInvalid()"
+                            [attr.aria-invalid]="!!uiSessionTimeoutMinutesIsInvalid()"
+                          />
+                          <label for="session-timeout-minutes" class="ms-1 me-2 mb-0 text-nowrap grey-text small">{{
+                            'settings.startup.session_minutes' | translate
+                          }}</label>
+                        </div>
                       </div>
-                      <div class="d-flex align-items-center">
-                        <input
-                          class="form-control custom-input font-monospace text-end-input"
-                          type="number"
-                          min="0"
-                          max="23"
-                          placeholder="8"
-                          id="session-timeout-hours"
-                          [formControl]="uiSessionTimeoutHoursFormControl"
-                          [attr.aria-label]="'settings.startup.session_hours' | translate"
-                          [class.is-invalid]="uiSessionTimeoutHoursIsInvalid()"
-                          [attr.aria-invalid]="!!uiSessionTimeoutHoursIsInvalid()"
-                        />
-                        <label for="session-timeout-hours" class="ms-1 me-2 mb-0 text-nowrap grey-text small">{{
-                          'settings.startup.session_hours' | translate
-                        }}</label>
-                      </div>
-                      <div class="d-flex align-items-center">
-                        <input
-                          class="form-control custom-input font-monospace text-end-input"
-                          type="number"
-                          min="0"
-                          max="59"
-                          placeholder="0"
-                          id="session-timeout-minutes"
-                          [formControl]="uiSessionTimeoutMinutesFormControl"
-                          [attr.aria-label]="'settings.startup.session_minutes' | translate"
-                          [class.is-invalid]="uiSessionTimeoutMinutesIsInvalid()"
-                          [attr.aria-invalid]="!!uiSessionTimeoutMinutesIsInvalid()"
-                        />
-                        <label for="session-timeout-minutes" class="ms-1 me-2 mb-0 text-nowrap grey-text small">{{
-                          'settings.startup.session_minutes' | translate
-                        }}</label>
-                      </div>
+                      @if (uiSessionTimeoutIsSaving()) {
+                        <i
+                          aria-hidden="true"
+                          class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-md-1 save-indicator"
+                        ></i>
+                      }
                     </div>
-                    @if (uiSessionTimeoutIsSaving()) {
-                      <i
-                        aria-hidden="true"
-                        class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-md-1 save-indicator"
-                      ></i>
-                    }
+                    <app-field-error
+                      id="setting-session-error"
+                      class="setting-error"
+                      [text]="
+                        uiSessionTimeoutDaysIsInvalid() ||
+                        uiSessionTimeoutHoursIsInvalid() ||
+                        uiSessionTimeoutMinutesIsInvalid()
+                          ? 'settings.startup.session_invalid'
+                          : null
+                      "
+                      [params]="sessionLimits"
+                    />
                   </div>
                 </div>
               </li>

@@ -17,6 +17,7 @@ import { AuthService } from '@/app/core/auth/auth.service'
 import { ApiService } from '@/app/core/communication/api.service'
 import { NotificationService } from '@/app/core/communication/notification.service'
 import { ConfirmComponent } from '@/app/core/components/confirm/confirm.component'
+import { FieldErrorComponent } from '@/app/core/components/field-error/field-error.component'
 import { SpinnerComponent } from '@/app/core/components/spinner/spinner.component'
 import { readWebRoot } from '@/app/core/helpers/web-root.helper'
 import { chooseStartupLanguage, localeIdFor } from '@/app/core/locales'
@@ -37,6 +38,19 @@ import { SelectNetworkInterfacesComponent } from '@/app/modules/settings/select-
 import { SslSettingsModalComponent } from '@/app/modules/settings/ssl-settings-modal/ssl-settings-modal.component'
 import { WallpaperComponent } from '@/app/modules/settings/wallpaper/wallpaper.component'
 
+// The limits of the number fields. The checks below and the texts under the fields both read them, so a text
+// cannot name another number than the check uses
+const PORT_MIN = 1025
+const PORT_MAX = 65533
+const MATTER_PORT_MIN = 1024
+const MATTER_PORT_MAX = 65535
+const MATTER_RESERVED_PORTS = [5353, 8080, 8443]
+const LOG_SIZE_MIN = -1
+const SESSION_MAX_DAYS = 365
+const SESSION_MAX_HOURS = 23
+const SESSION_MAX_MINUTES = 59
+const SESSION_MIN_MINUTES = 10
+
 @Component({
   selector: 'app-settings',
   imports: [
@@ -46,6 +60,7 @@ import { WallpaperComponent } from '@/app/modules/settings/wallpaper/wallpaper.c
     TitleCasePipe,
     TranslatePipe,
     SpinnerComponent,
+    FieldErrorComponent,
     NgbTooltip,
   ],
   standalone: true,
@@ -203,6 +218,18 @@ export class SettingsComponent implements OnInit {
   // username-derived identifying material in bridge and mDNS service names.
   public isHapDisableIdentifyingMaterialEnabled = this.$settings.isFeatureEnabled('hapDisableIdentifyingMaterial')
   public isPwa = Boolean(isStandalonePWA())
+
+  // The numbers for the texts under the fields that are not valid
+  protected readonly portLimits = { min: PORT_MIN, max: PORT_MAX }
+  protected readonly matterPortLimits = { min: MATTER_PORT_MIN, max: MATTER_PORT_MAX }
+  protected readonly logSizeLimits = { min: LOG_SIZE_MIN }
+  protected readonly fromZero = { min: 0 }
+  protected readonly sessionLimits = {
+    days: SESSION_MAX_DAYS,
+    hours: SESSION_MAX_HOURS,
+    minutes: SESSION_MAX_MINUTES,
+    min: SESSION_MIN_MINUTES,
+  }
 
   public readonly hbNameIsInvalid = signal(false)
   public readonly hbNameIsSaving = signal(false)
@@ -1615,7 +1642,7 @@ export class SettingsComponent implements OnInit {
   }
 
   private async hbLogSizeSave(value: number): Promise<void> {
-    if (value && (typeof value !== 'number' || value < -1 || Number.isInteger(value) === false)) {
+    if (value && (typeof value !== 'number' || value < LOG_SIZE_MIN || Number.isInteger(value) === false)) {
       this.hbLogSizeIsInvalid.set(true)
       return
     }
@@ -1701,7 +1728,7 @@ export class SettingsComponent implements OnInit {
   }
 
   private async hbStartPortSave(value: number): Promise<void> {
-    if (value && (typeof value !== 'number' || !Number.isInteger(value) || value < 1025 || value > 65533)) {
+    if (value && (typeof value !== 'number' || !Number.isInteger(value) || value < PORT_MIN || value > PORT_MAX)) {
       this.hbStartPortIsInvalid.set(true)
       return
     }
@@ -1727,7 +1754,7 @@ export class SettingsComponent implements OnInit {
   }
 
   private async hbEndPortSave(value: number): Promise<void> {
-    if (value && (typeof value !== 'number' || !Number.isInteger(value) || value < 1025 || value > 65533)) {
+    if (value && (typeof value !== 'number' || !Number.isInteger(value) || value < PORT_MIN || value > PORT_MAX)) {
       this.hbEndPortIsInvalid.set(true)
       return
     }
@@ -1753,7 +1780,7 @@ export class SettingsComponent implements OnInit {
   }
 
   private async uiPortSave(value: number): Promise<void> {
-    if (!value || typeof value !== 'number' || value < 1025 || value > 65533 || Number.isInteger(value) === false || value === this.hbPortFormControl.value) {
+    if (!value || typeof value !== 'number' || value < PORT_MIN || value > PORT_MAX || Number.isInteger(value) === false || value === this.hbPortFormControl.value) {
       this.uiPortIsInvalid.set(true)
       return
     }
@@ -1792,9 +1819,9 @@ export class SettingsComponent implements OnInit {
   }
 
   private async uiSessionTimeoutSaveFromFields(): Promise<void> {
-    const days = this.normalizeSessionTimeoutField(this.uiSessionTimeoutDaysFormControl, this.uiSessionTimeoutDaysIsInvalid, 0, 365)
-    const hours = this.normalizeSessionTimeoutField(this.uiSessionTimeoutHoursFormControl, this.uiSessionTimeoutHoursIsInvalid, 0, 23)
-    const minutes = this.normalizeSessionTimeoutField(this.uiSessionTimeoutMinutesFormControl, this.uiSessionTimeoutMinutesIsInvalid, 0, 59)
+    const days = this.normalizeSessionTimeoutField(this.uiSessionTimeoutDaysFormControl, this.uiSessionTimeoutDaysIsInvalid, 0, SESSION_MAX_DAYS)
+    const hours = this.normalizeSessionTimeoutField(this.uiSessionTimeoutHoursFormControl, this.uiSessionTimeoutHoursIsInvalid, 0, SESSION_MAX_HOURS)
+    const minutes = this.normalizeSessionTimeoutField(this.uiSessionTimeoutMinutesFormControl, this.uiSessionTimeoutMinutesIsInvalid, 0, SESSION_MAX_MINUTES)
 
     if (days === null || hours === null || minutes === null) {
       return
@@ -1804,7 +1831,7 @@ export class SettingsComponent implements OnInit {
     const totalSeconds = (days * 86400) + (hours * 3600) + (minutes * 60)
 
     // Validate total: minimum 10 minutes (600 seconds)
-    if (totalSeconds < 600) {
+    if (totalSeconds < SESSION_MIN_MINUTES * 60) {
       this.uiSessionTimeoutMinutesIsInvalid.set(true)
       return
     }
@@ -2230,6 +2257,19 @@ export class SettingsComponent implements OnInit {
     }
   }
 
+  /**
+   * The text to show under the Matter port while it is not valid.
+   * @returns the key of a translation, or null while the port is fine
+   */
+  protected matterPortErrorText(): string | null {
+    if (!this.matterPortIsInvalid()) {
+      return null
+    }
+    return MATTER_RESERVED_PORTS.includes(this.matterPortFormControl.value as number)
+      ? 'settings.matter.port_reserved'
+      : 'form.error.port'
+  }
+
   private async matterPortSave(value: number): Promise<void> {
     // Port is optional - if empty/null/undefined, just save without validation
     if (!value && value !== 0) {
@@ -2254,13 +2294,13 @@ export class SettingsComponent implements OnInit {
     }
 
     // If a value is provided, validate it
-    if (typeof value !== 'number' || value < 1024 || value > 65535 || Number.isInteger(value) === false) {
+    if (typeof value !== 'number' || value < MATTER_PORT_MIN || value > MATTER_PORT_MAX || Number.isInteger(value) === false) {
       this.matterPortIsInvalid.set(true)
       return
     }
 
     // Check for reserved ports
-    if ([5353, 8080, 8443].includes(value)) {
+    if (MATTER_RESERVED_PORTS.includes(value)) {
       this.matterPortIsInvalid.set(true)
       this.$toastr.error(this.$translate.instant('settings.matter.port_reserved'), this.$translate.instant('toast.title_error'))
       return
@@ -2286,7 +2326,7 @@ export class SettingsComponent implements OnInit {
   }
 
   private async matterStartPortSave(value: number): Promise<void> {
-    if (value && (typeof value !== 'number' || !Number.isInteger(value) || value < 1025 || value > 65533)) {
+    if (value && (typeof value !== 'number' || !Number.isInteger(value) || value < PORT_MIN || value > PORT_MAX)) {
       this.matterStartPortIsInvalid.set(true)
       return
     }
@@ -2312,7 +2352,7 @@ export class SettingsComponent implements OnInit {
   }
 
   private async matterEndPortSave(value: number): Promise<void> {
-    if (value && (typeof value !== 'number' || !Number.isInteger(value) || value < 1025 || value > 65533)) {
+    if (value && (typeof value !== 'number' || !Number.isInteger(value) || value < PORT_MIN || value > PORT_MAX)) {
       this.matterEndPortIsInvalid.set(true)
       return
     }

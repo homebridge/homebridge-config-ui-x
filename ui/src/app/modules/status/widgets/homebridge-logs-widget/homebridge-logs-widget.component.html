@@ -77,11 +77,18 @@
           type="text"
           class="search-bar"
           formControlName="query"
+          aria-describedby="logs-widget-search-error"
           [class.search-bar-light]="theme() === 'light'"
           [placeholder]="'logs.placeholder_search_logs' | translate"
           [class.is-invalid]="searchInputInvalid"
           [attr.aria-invalid]="!!searchInputInvalid"
         />
+        <!-- The bar has a fixed height, so its error text is inside the bar and not under it -->
+        <span id="logs-widget-search-error" class="search-bar-error" aria-live="polite">
+          @if (searchInputInvalid) {
+            {{ 'users.password_min_length' | translate: { count: minSearchLength } }}
+          }
+        </span>
         @if (form.get('query')?.value) {
           <button
             type="button"

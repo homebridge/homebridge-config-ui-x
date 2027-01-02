@@ -42,8 +42,9 @@ describe('setupWizardComponent', () => {
    * @param options - how to set it up
    * @param options.env - settings env overrides
    * @param options.settingsLoaded - whether the settings have already arrived
+   * @param options.wholePage - keep the form fields and the other parts of the page, for a test that types in them
    */
-  function create(options: { env?: Record<string, any>, settingsLoaded?: boolean } = {}) {
+  function create(options: { env?: Record<string, any>, settingsLoaded?: boolean, wholePage?: boolean } = {}) {
     TestBed.resetTestingModule()
     api = fakeApi()
       .respond('get', '/setup-wizard/get-setup-wizard-token', { access_token: SETUP_TOKEN })
@@ -70,12 +71,14 @@ describe('setupWizardComponent', () => {
       ],
     })
 
-    TestBed.overrideComponent(SetupWizardComponent, {
-      set: {
-        imports: [TranslatePipe],
-        schemas: [NO_ERRORS_SCHEMA],
-      },
-    })
+    if (!options.wholePage) {
+      TestBed.overrideComponent(SetupWizardComponent, {
+        set: {
+          imports: [TranslatePipe],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+    }
 
     fixture = TestBed.createComponent(SetupWizardComponent)
     fixture.detectChanges()
@@ -214,7 +217,7 @@ describe('setupWizardComponent', () => {
       wizard.createUserForm.setValue({
         username: values.username ?? 'admin',
         password: values.password ?? 'password',
-        passwordConfirm: values.passwordConfirm ?? 'password',
+        passwordConfirm: values.passwordConfirm ?? values.password ?? 'password',
       })
     }
 
@@ -710,6 +713,79 @@ describe('setupWizardComponent', () => {
       const rendered = await output(wizard, 'First\nSecond\n')
 
       expect(rendered.map(line => line.text)).toEqual(['First', 'Second'])
+    })
+  })
+
+  describe('saying what is wrong under a field of the first account', () => {
+    function open() {
+      const wizard = create({ wholePage: true })
+      const page: HTMLElement = fixture.nativeElement
+      document.body.appendChild(page)
+      showStep(wizard, 'create-account')
+      return {
+        page,
+        type(id: string, value: string) {
+          const input = page.querySelector<HTMLInputElement>(`#${id}`)!
+          input.value = value
+          input.dispatchEvent(new Event('input'))
+          fixture.detectChanges()
+        },
+        error: (id: string) => page.querySelector(`#${id}-error`)?.textContent.trim(),
+        continueButton: () => page.querySelector<HTMLButtonElement>('button[type="submit"]')!,
+      }
+    }
+
+    afterEach(() => {
+      fixture.nativeElement.remove()
+    })
+
+    it('shows the rule for the password as a hint, and no error, before anything is typed', () => {
+      const form = open()
+
+      expect(form.page.querySelector('#form-pass-hint')?.textContent).toContain('users.password_min_length')
+      expect(form.error('form-username')).toBe('')
+      expect(form.error('form-pass')).toBe('')
+      expect(form.error('form-pass-confirm')).toBe('')
+    })
+
+    it('turns the hint red for a password that is too short', () => {
+      const form = open()
+
+      form.type('form-pass', '1234567')
+
+      expect(form.error('form-pass')).toBe('users.password_min_length')
+      expect(form.page.querySelector('#form-pass-hint')).toBeNull()
+    })
+
+    it('says that the two passwords do not match', () => {
+      const form = open()
+
+      form.type('form-pass', 'a-password')
+      form.type('form-pass-confirm', 'b-password')
+
+      expect(form.error('form-pass-confirm')).toBe('users.password_mismatch')
+    })
+
+    it('ties each text to its field for a screen reader', () => {
+      const form = open()
+
+      expect(form.page.querySelector('#form-username')?.getAttribute('aria-describedby')).toBe('form-username-error')
+      expect(form.page.querySelector('#form-pass')?.getAttribute('aria-describedby')).toBe('form-pass-hint form-pass-error')
+      expect(form.page.querySelector('#form-pass-confirm')?.getAttribute('aria-describedby')).toBe('form-pass-confirm-error')
+    })
+
+    it('keeps the continue button usable, and a press on an empty form shows what is missing', () => {
+      const form = open()
+      expect(form.continueButton().disabled).toBe(false)
+
+      form.continueButton().click()
+      fixture.detectChanges()
+
+      expect(form.error('form-username')).toBe('form.error.required')
+      expect(form.error('form-pass')).toBe('users.password_min_length')
+      expect(form.error('form-pass-confirm')).toBe('form.error.required')
+      expect(document.activeElement?.id).toBe('form-username')
+      expect(api.callsTo('post')).toHaveLength(0)
     })
   })
 })

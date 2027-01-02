@@ -63,10 +63,13 @@ export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate 
     query: new FormControl<string>(''),
   })
 
+  /** A search starts at this many characters. A shorter text gets the red border and the text in the bar */
+  public readonly minSearchLength = 3
+
   // Helper to check if search input is invalid
   public get searchInputInvalid(): boolean {
     const query = (this.form.get('query')?.value || '').trim()
-    return query.length > 0 && query.length < 3
+    return query.length > 0 && query.length < this.minSearchLength
   }
 
   public ngOnInit() {
@@ -118,10 +121,10 @@ export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate 
       }
 
       // Auto-search when query is 3 or more characters
-      if (trimmed.length >= 3) {
+      if (trimmed.length >= this.minSearchLength) {
         this.showExitButton.set(true)
         this.$log.setSearchFilter(trimmed)
-      } else if (trimmed.length < 3 && this.showExitButton()) {
+      } else if (trimmed.length < this.minSearchLength && this.showExitButton()) {
         // Clear the search only if it was previously active
         this.showExitButton.set(false)
         this.$log.clearSearchFilter()
@@ -145,7 +148,7 @@ export class LogsComponent implements OnInit, OnDestroy, CanComponentDeactivate 
     const trimmedQuery = (formValue.query || '').trim()
 
     // Require at least 3 characters for search
-    if (!trimmedQuery.length || trimmedQuery.length < 3) {
+    if (!trimmedQuery.length || trimmedQuery.length < this.minSearchLength) {
       // If the query is empty, treat this as the user wanting to close the search
       if (!trimmedQuery.length) {
         this.showSearchBar.set(false)

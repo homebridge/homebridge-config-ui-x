@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import type { FakeApi, FakeAuth, FakeModalService, FakeSettings, FakeToastr } from '@/testing'
 import type { ComponentFixture } from '@angular/core/testing'
 
@@ -2929,6 +2930,304 @@ describe('SettingsComponent', () => {
 
         expect(toastr.error).not.toHaveBeenCalled()
         expect(component.matterEnabledFormControl.value).toBe(false)
+      })
+    })
+  })
+
+  describe('saying what is wrong under a field', () => {
+    // The English texts as they ship, so a test can read the numbers that a user reads
+    const english: Record<string, string> = JSON.parse(
+      import.meta.glob<string>('/src/i18n/en.json', { query: '?raw', import: 'default', eager: true })['/src/i18n/en.json'],
+    )
+
+    /**
+     * The page with every field on it that can show a text.
+     * @param realTexts - show the English texts in place of the keys
+     */
+    async function openAll(realTexts = false) {
+      create({
+        enableTerminalAccess: true,
+        featureFlags: { matterSupport: true },
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      if (realTexts) {
+        TestBed.inject(TranslateService).setTranslation('en', english)
+      }
+      // The fields that only show next to another setting
+      component.uiAuthFormControl.setValue(true, { emitEvent: false })
+      component.matterEnabledFormControl.setValue(true, { emitEvent: false })
+      component.uiTerminalPersistenceFormControl.setValue(true, { emitEvent: false })
+      component.hbLogSizeFormControl.setValue(1000, { emitEvent: false })
+      render()
+    }
+
+    function render() {
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+    }
+
+    /** The text under a field, by the id of the text */
+    function errorText(id: string): string | undefined {
+      render()
+      return fixture.nativeElement.querySelector(`#${id}`)?.textContent.trim()
+    }
+
+    /** Whether a value is refused: the field then has a text under it */
+    async function refuses(control: string, value: unknown, id: string): Promise<boolean> {
+      await change(control, value)
+      return errorText(id) !== ''
+    }
+
+    /** The numbers in a text, in the order they are written */
+    const numbersIn = (text: string | undefined) => (text?.match(/-?\d+/g) ?? []).map(Number)
+
+    it('shows no text while the values are fine', async () => {
+      await openAll()
+
+      const shown = [
+        ...fixture.nativeElement.querySelectorAll('app-field-error'),
+      ]
+        .map((element: HTMLElement) => `${element.id}: ${element.textContent.trim()}`)
+
+      expect(shown).toEqual([
+        'setting-name-error: ',
+        'setting-port-hb-error: ',
+        'setting-port-range-error: ',
+        'setting-web-root-error: ',
+        'setting-port-ui-error: ',
+        'setting-matter-port-error: ',
+        'setting-matter-port-range-error: ',
+        'setting-log-max-error: ',
+        'setting-log-truncate-error: ',
+        'setting-terminal-buffer-error: ',
+        'setting-session-error: ',
+      ])
+    })
+
+    it.each([
+      [
+        'the homebridge name',
+        'hbNameFormControl',
+        '***',
+        'setting-name-error',
+        'child_bridge.config.name_invalid',
+      ],
+      [
+        'the homebridge port',
+        'hbPortFormControl',
+        8581,
+        'setting-port-hb-error',
+        'form.error.port',
+      ],
+      [
+        'the start of the port range',
+        'hbStartPortFormControl',
+        80,
+        'setting-port-range-error',
+        'form.error.port_range',
+      ],
+      [
+        'the end of the port range',
+        'hbEndPortFormControl',
+        70000,
+        'setting-port-range-error',
+        'form.error.port_range',
+      ],
+      [
+        'the web root',
+        'uiWebRootFormControl',
+        '/home bridge',
+        'setting-web-root-error',
+        'settings.network.web_root_invalid',
+      ],
+      [
+        'the ui port',
+        'uiPortFormControl',
+        80,
+        'setting-port-ui-error',
+        'form.error.port',
+      ],
+      [
+        'the matter port',
+        'matterPortFormControl',
+        443,
+        'setting-matter-port-error',
+        'form.error.port',
+      ],
+      [
+        'a matter port that is kept for something else',
+        'matterPortFormControl',
+        8080,
+        'setting-matter-port-error',
+        'settings.matter.port_reserved',
+      ],
+      [
+        'the start of the matter port range',
+        'matterStartPortFormControl',
+        80,
+        'setting-matter-port-range-error',
+        'form.error.port_range',
+      ],
+      [
+        'the end of the matter port range',
+        'matterEndPortFormControl',
+        70000,
+        'setting-matter-port-range-error',
+        'form.error.port_range',
+      ],
+      [
+        'the log size',
+        'hbLogSizeFormControl',
+        -5,
+        'setting-log-max-error',
+        'form.error.number_min',
+      ],
+      [
+        'the log truncate size',
+        'hbLogTruncateFormControl',
+        -5,
+        'setting-log-truncate-error',
+        'form.error.number_min',
+      ],
+      [
+        'the terminal buffer size',
+        'uiTerminalBufferSizeFormControl',
+        -5,
+        'setting-terminal-buffer-error',
+        'form.error.number_min',
+      ],
+      [
+        'the days of the session timeout',
+        'uiSessionTimeoutDaysFormControl',
+        400,
+        'setting-session-error',
+        'settings.startup.session_invalid',
+      ],
+      [
+        'the hours of the session timeout',
+        'uiSessionTimeoutHoursFormControl',
+        30,
+        'setting-session-error',
+        'settings.startup.session_invalid',
+      ],
+      [
+        'the minutes of the session timeout',
+        'uiSessionTimeoutMinutesFormControl',
+        90,
+        'setting-session-error',
+        'settings.startup.session_invalid',
+      ],
+    ])('says what to enter under %s, and ties the text to the field', async (_case, control, value, id, key) => {
+      await openAll()
+      // The homebridge port is only wrong on the page when it is the port of the UI
+      component.uiPortFormControl.setValue(8581, { emitEvent: false })
+
+      await change(control, value)
+
+      expect(errorText(id)).toBe(key)
+      const field = fixture.debugElement.query(By.css(`[aria-describedby="${id}"]`))
+      expect(field).not.toBeNull()
+      expect(fixture.nativeElement.querySelector(`[aria-describedby="${id}"].is-invalid`)).not.toBeNull()
+    })
+
+    it('takes the text away again when the value is fine', async () => {
+      await openAll()
+      await change('uiPortFormControl', 80)
+      expect(errorText('setting-port-ui-error')).toBe('form.error.port')
+
+      await change('uiPortFormControl', 8582)
+
+      expect(errorText('setting-port-ui-error')).toBe('')
+    })
+
+    describe('the numbers in a text are the limits of the check', () => {
+      it('for the port of the UI', async () => {
+        await openAll(true)
+        await change('uiPortFormControl', 80)
+        const [min, max] = numbersIn(errorText('setting-port-ui-error'))
+
+        expect([min, max]).toEqual([1025, 65533])
+        expect(await refuses('uiPortFormControl', min, 'setting-port-ui-error')).toBe(false)
+        expect(await refuses('uiPortFormControl', min - 1, 'setting-port-ui-error')).toBe(true)
+        expect(await refuses('uiPortFormControl', max, 'setting-port-ui-error')).toBe(false)
+        expect(await refuses('uiPortFormControl', max + 1, 'setting-port-ui-error')).toBe(true)
+      })
+
+      it('for the range of ports', async () => {
+        await openAll(true)
+        await change('hbStartPortFormControl', 80)
+        const [min, max] = numbersIn(errorText('setting-port-range-error'))
+
+        expect([min, max]).toEqual([1025, 65533])
+        expect(await refuses('hbStartPortFormControl', min, 'setting-port-range-error')).toBe(false)
+        expect(await refuses('hbStartPortFormControl', min - 1, 'setting-port-range-error')).toBe(true)
+        await change('hbStartPortFormControl', min)
+        expect(await refuses('hbEndPortFormControl', max, 'setting-port-range-error')).toBe(false)
+        expect(await refuses('hbEndPortFormControl', max + 1, 'setting-port-range-error')).toBe(true)
+      })
+
+      it('for the matter port', async () => {
+        await openAll(true)
+        await change('matterPortFormControl', 443)
+        const [min, max] = numbersIn(errorText('setting-matter-port-error'))
+
+        expect([min, max]).toEqual([1024, 65535])
+        expect(await refuses('matterPortFormControl', min, 'setting-matter-port-error')).toBe(false)
+        expect(await refuses('matterPortFormControl', min - 1, 'setting-matter-port-error')).toBe(true)
+        expect(await refuses('matterPortFormControl', max, 'setting-matter-port-error')).toBe(false)
+        expect(await refuses('matterPortFormControl', max + 1, 'setting-matter-port-error')).toBe(true)
+      })
+
+      it.each([
+        [
+          'the log size',
+          'hbLogSizeFormControl',
+          'setting-log-max-error',
+          -1,
+        ],
+        [
+          'the log truncate size',
+          'hbLogTruncateFormControl',
+          'setting-log-truncate-error',
+          0,
+        ],
+        [
+          'the terminal buffer size',
+          'uiTerminalBufferSizeFormControl',
+          'setting-terminal-buffer-error',
+          0,
+        ],
+      ])('for %s', async (_case, control, id, lowest) => {
+        await openAll(true)
+        await change(control, -5)
+        const [min] = numbersIn(errorText(id))
+
+        expect(min).toBe(lowest)
+        expect(await refuses(control, min - 1, id)).toBe(true)
+        expect(await refuses(control, min, id)).toBe(false)
+      })
+
+      it('for the session timeout', async () => {
+        await openAll(true)
+        await change('uiSessionTimeoutMinutesFormControl', 90)
+        const id = 'setting-session-error'
+        const [days, hours, minutes, least] = numbersIn(errorText(id))
+
+        expect([days, hours, minutes, least]).toEqual([365, 23, 59, 10])
+        expect(await refuses('uiSessionTimeoutMinutesFormControl', minutes, id)).toBe(false)
+        expect(await refuses('uiSessionTimeoutMinutesFormControl', minutes + 1, id)).toBe(true)
+        await change('uiSessionTimeoutMinutesFormControl', 0)
+        expect(await refuses('uiSessionTimeoutHoursFormControl', hours, id)).toBe(false)
+        expect(await refuses('uiSessionTimeoutHoursFormControl', hours + 1, id)).toBe(true)
+        await change('uiSessionTimeoutHoursFormControl', 1)
+        expect(await refuses('uiSessionTimeoutDaysFormControl', days, id)).toBe(false)
+        expect(await refuses('uiSessionTimeoutDaysFormControl', days + 1, id)).toBe(true)
+
+        // The least time in total
+        await change('uiSessionTimeoutDaysFormControl', 0)
+        await change('uiSessionTimeoutHoursFormControl', 0)
+        expect(await refuses('uiSessionTimeoutMinutesFormControl', least, id)).toBe(false)
+        expect(await refuses('uiSessionTimeoutMinutesFormControl', least - 1, id)).toBe(true)
       })
     })
   })

@@ -184,15 +184,15 @@
                   id="bridge-name"
                   type="text"
                   class="form-control custom-input"
+                  aria-describedby="bridge-name-error"
                   [class.is-invalid]="getHapNameValidationError(selectedBlock())"
                   [attr.aria-invalid]="!!getHapNameValidationError(selectedBlock())"
                   [(ngModel)]="configBlocks()[+selectedBlock()]._bridge.name"
                 />
-                @if (getHapNameValidationError(selectedBlock())) {
-                  <div class="invalid-feedback d-block">
-                    {{ 'child_bridge.config.name_invalid' | translate }}
-                  </div>
-                }
+                <app-field-error
+                  id="bridge-name-error"
+                  [text]="getHapNameValidationError(selectedBlock()) ? 'child_bridge.config.name_invalid' : null"
+                />
               </div>
             </li>
             <li
@@ -614,15 +614,15 @@
                       class="form-control custom-input font-monospace"
                       min="1025"
                       max="65533"
+                      aria-describedby="bridge-hap-port-error"
                       [class.is-invalid]="getHapPortValidationError(selectedBlock())"
                       [attr.aria-invalid]="!!getHapPortValidationError(selectedBlock())"
                       [(ngModel)]="configBlocks()[+selectedBlock()]._bridge.port"
                     />
-                    @if (getHapPortValidationError(selectedBlock())) {
-                      <div class="invalid-feedback d-block">
-                        {{ 'settings.matter.port_desc' | translate }}
-                      </div>
-                    }
+                    <app-field-error
+                      id="bridge-hap-port-error"
+                      [text]="getHapPortValidationError(selectedBlock()) ? 'settings.matter.port_desc' : null"
+                    />
                   </div>
                 </li>
               }
@@ -838,9 +838,15 @@
                       min="1024"
                       max="65535"
                       placeholder="e.g. 5540"
+                      aria-describedby="bridge-matter-port-error"
                       [class.is-invalid]="getMatterPortValidationError(selectedBlock())"
                       [attr.aria-invalid]="!!getMatterPortValidationError(selectedBlock())"
                       [(ngModel)]="configBlocks()[+selectedBlock()]._bridge.matter.port"
+                    />
+                    <app-field-error
+                      id="bridge-matter-port-error"
+                      [text]="getMatterPortErrorText(selectedBlock())"
+                      [params]="matterPortLimits"
                     />
                   </div>
                 </li>

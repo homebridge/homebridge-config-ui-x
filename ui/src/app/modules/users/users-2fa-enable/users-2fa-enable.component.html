@@ -68,9 +68,15 @@
               autocapitalize="none"
               inputmode="numeric"
               pattern="[0-9]*"
+              aria-describedby="enable-2fa-code-error"
               [class.is-invalid]="formGroup.controls.code.touched && formGroup.controls.code.invalid"
               [attr.aria-invalid]="!!(formGroup.controls.code.touched && formGroup.controls.code.invalid)"
               [formControl]="formGroup.controls.code"
+            />
+            <app-field-error
+              id="enable-2fa-code-error"
+              [text]="errorText(formGroup.controls.code, codeTexts)"
+              [params]="{ count: codeLength }"
             />
           </div>
         </li>
@@ -106,13 +112,7 @@
     </div>
     <div class="text-end">
       @if (!timeDiffError()) {
-        <button
-          type="button"
-          class="btn btn-primary"
-          data-bs-dismiss="modal"
-          [disabled]="formGroup.invalid"
-          (click)="enable2fa()"
-        >
+        <button type="button" class="btn btn-primary" data-bs-dismiss="modal" (click)="enable2fa()">
           {{ 'form.button_continue' | translate }}
         </button>
       }

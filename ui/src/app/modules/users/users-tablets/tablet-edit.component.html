@@ -23,11 +23,13 @@
               class="form-control custom-input"
               type="text"
               maxlength="64"
+              aria-describedby="tablet-name-error"
               [class.is-invalid]="nameControl.touched && nameControl.invalid"
               [attr.aria-invalid]="!!(nameControl.touched && nameControl.invalid)"
               [formControl]="nameControl"
               [placeholder]="'kiosk.tablets.name_placeholder' | translate"
             />
+            <app-field-error id="tablet-name-error" [text]="errorText(nameControl)" />
           </div>
         </li>
       </ul>

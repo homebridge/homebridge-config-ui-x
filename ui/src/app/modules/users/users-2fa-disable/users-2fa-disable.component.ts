@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core'
+import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { NgbAlert } from '@ng-bootstrap/ng-bootstrap/alert'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
@@ -8,6 +8,8 @@ import { ToastrService } from 'ngx-toastr'
 import { AuthService } from '@/app/core/auth/auth.service'
 import { ApiService } from '@/app/core/communication/api.service'
 import { NotificationService } from '@/app/core/communication/notification.service'
+import { fieldErrorText, showFieldErrors } from '@/app/core/components/field-error/field-error'
+import { FieldErrorComponent } from '@/app/core/components/field-error/field-error.component'
 import { RequiredIndicatorComponent } from '@/app/core/components/required-indicator/required-indicator.component'
 
 @Component({
@@ -18,6 +20,7 @@ import { RequiredIndicatorComponent } from '@/app/core/components/required-indic
     TranslatePipe,
     NgbAlert,
     RequiredIndicatorComponent,
+    FieldErrorComponent,
   ],
   standalone: true,
   templateUrl: './users-2fa-disable.component.html',
@@ -29,6 +32,7 @@ export class Users2faDisableComponent {
   private $activeModal = inject(NgbActiveModal)
   private $api = inject(ApiService)
   private $auth = inject(AuthService)
+  private $element = inject<ElementRef<HTMLElement>>(ElementRef)
   private $notification = inject(NotificationService)
   private $toastr = inject(ToastrService)
   private $translate = inject(TranslateService)
@@ -41,7 +45,15 @@ export class Users2faDisableComponent {
     password: new FormControl('', [Validators.required]),
   })
 
+  // The text under the password field when it is not valid
+  protected readonly errorText = fieldErrorText
+
   public async disable2fa(): Promise<void> {
+    // The Continue button is always on, so that a press can show what is wrong
+    if (!showFieldErrors(this.formGroup, this.$element.nativeElement)) {
+      return
+    }
+
     this.invalidCredentials.set(false)
     try {
       await this.$api.post('/users/otp/deactivate', this.formGroup.value)

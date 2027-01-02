@@ -63,6 +63,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(plugins): add plugins page to browse and install plugins, in place of search and statistics
 - feat(plugins): translate the voice category of the add plugins page (#3258)
 - fix(accessories): name every accessory tile for screen readers, and tap it with the space key
+- fix(ui): say under a form field what is wrong, and keep the save button usable to show it
 
 ### Other Changes
 

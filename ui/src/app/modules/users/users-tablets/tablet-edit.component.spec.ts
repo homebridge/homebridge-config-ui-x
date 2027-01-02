@@ -269,4 +269,29 @@ describe('tabletEditComponent', () => {
       scopeLabel: 'Kitchen downstairs',
     }))
   })
+
+  describe('saying what is wrong under the name', () => {
+    const error = () => fixture.nativeElement.querySelector('#tablet-name-error')?.textContent.trim()
+
+    it('shows nothing under the name of a new form', async () => {
+      await open()
+
+      expect(error()).toBe('')
+      expect(fixture.nativeElement.querySelector('#tablet-name').getAttribute('aria-describedby')).toBe('tablet-name-error')
+    })
+
+    it('says to fill in the name when save is pressed without one, goes to the field, and saves nothing', async () => {
+      await open()
+      document.body.appendChild(fixture.nativeElement)
+      expect(button('form.button_save').disabled).toBe(false)
+
+      button('form.button_save').click()
+      fixture.detectChanges()
+
+      expect(error()).toBe('form.error.required')
+      expect(document.activeElement?.id).toBe('tablet-name')
+      expect(devices.create).not.toHaveBeenCalled()
+      fixture.nativeElement.remove()
+    })
+  })
 })

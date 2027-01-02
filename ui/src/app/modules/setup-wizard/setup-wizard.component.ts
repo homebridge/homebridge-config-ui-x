@@ -1,5 +1,5 @@
 import { NgOptimizedImage } from '@angular/common'
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core'
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, OnInit, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { AbstractControl, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { Title } from '@angular/platform-browser'
@@ -13,11 +13,16 @@ import { setStoredToken } from '@/app/core/auth/token-store'
 import { ApiService } from '@/app/core/communication/api.service'
 import { listenUntilDestroyed } from '@/app/core/communication/socket-listener'
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
+import { FieldErrorMoment, fieldErrorText, FieldErrorTexts, showFieldErrors } from '@/app/core/components/field-error/field-error'
+import { FieldErrorComponent } from '@/app/core/components/field-error/field-error.component'
 import { RE_NEWLINE, RE_SPINNER } from '@/app/core/regex.constants'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { HttpErrorService } from '@/app/core/utilities/http-error.service'
 import { toPlainLogText } from '@/app/core/utilities/log-render'
 import { environment } from '@/environments/environment'
+
+/** This form colours a field as soon as the user types in it, so its error text comes up then too */
+const SHOW_ERRORS: FieldErrorMoment = 'dirty'
 
 @Component({
   selector: 'app-setup-wizard',
@@ -26,6 +31,7 @@ import { environment } from '@/environments/environment'
     NgOptimizedImage,
     FormsModule,
     ReactiveFormsModule,
+    FieldErrorComponent,
   ],
   templateUrl: './setup-wizard.component.html',
   styleUrl: './setup-wizard.component.scss',
@@ -35,6 +41,7 @@ export class SetupWizardComponent implements OnInit {
   // Injected dependencies
   private $api = inject(ApiService)
   private $auth = inject(AuthService)
+  private $element = inject<ElementRef<HTMLElement>>(ElementRef)
   private $errors = inject(HttpErrorService)
   private $settings = inject(SettingsService)
   private $title = inject(Title)
@@ -61,6 +68,10 @@ export class SetupWizardComponent implements OnInit {
   // Other properties
   private io!: IoNamespace
   public readonly minPasswordLength = MIN_NEW_PASSWORD_LENGTH
+
+  // The text under a field that is not valid
+  protected readonly passwordTexts: FieldErrorTexts = { '*': 'users.password_min_length' }
+  protected readonly passwordConfirmTexts: FieldErrorTexts = { matchPassword: 'users.password_mismatch' }
   public createUserForm = new FormGroup({
     username: new FormControl('', [Validators.required]),
     password: new FormControl('', [
@@ -73,6 +84,15 @@ export class SetupWizardComponent implements OnInit {
   public ngOnInit(): void {
     this.$title.setTitle(this.$translate.instant('setup_wizard_page_title'))
     void this.setBackground()
+  }
+
+  /**
+   * The text to show under a field of the account form.
+   * @param control - the field
+   * @param texts - the texts for the errors this field can have
+   */
+  protected errorText(control: AbstractControl, texts?: FieldErrorTexts): string | null {
+    return fieldErrorText(control, texts, SHOW_ERRORS)
   }
 
   public onClickGettingStarted(): void {
@@ -92,6 +112,11 @@ export class SetupWizardComponent implements OnInit {
   }
 
   public async createFirstUser(): Promise<void> {
+    // The Continue button is always on, so that a press can show what is wrong
+    if (!showFieldErrors(this.createUserForm, this.$element.nativeElement, SHOW_ERRORS)) {
+      return
+    }
+
     this.loading.set(true)
     this.progress.set(75)
 

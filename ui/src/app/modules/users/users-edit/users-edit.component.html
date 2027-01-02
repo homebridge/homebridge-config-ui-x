@@ -32,10 +32,12 @@
               autocomplete="off"
               autocapitalize="none"
               class="form-control custom-input"
+              aria-describedby="form-username-error"
               [class.is-invalid]="form.controls.username.touched && form.controls.username.invalid"
               [attr.aria-invalid]="!!(form.controls.username.touched && form.controls.username.invalid)"
               [attr.aria-label]="'users.label_username' | translate"
             />
+            <app-field-error id="form-username-error" [text]="errorText(form.controls.username, usernameTexts)" />
           </div>
         </li>
         <li class="list-group-item d-flex flex-column flex-md-row align-items-center">
@@ -49,10 +51,12 @@
               id="form-name"
               autocomplete="name"
               class="form-control custom-input"
+              aria-describedby="form-name-error"
               [class.is-invalid]="form.controls.name.touched && form.controls.name.invalid"
               [attr.aria-invalid]="!!(form.controls.name.touched && form.controls.name.invalid)"
               [attr.aria-label]="'users.label_full_name' | translate"
             />
+            <app-field-error id="form-name-error" [text]="errorText(form.controls.name)" />
           </div>
         </li>
         <li class="list-group-item d-flex flex-column flex-md-row align-items-center">
@@ -69,14 +73,22 @@
               autocomplete="new-password"
               id="form-pass"
               class="form-control custom-input"
-              aria-describedby="form-pass-hint"
+              aria-describedby="form-pass-hint form-pass-error"
               [class.is-invalid]="form.controls.password.touched && form.controls.password.invalid"
               [attr.aria-invalid]="!!(form.controls.password.touched && form.controls.password.invalid)"
               [attr.aria-label]="'users.label_new_password' | translate"
             />
-            <div id="form-pass-hint" class="grey-text small mt-1">
-              {{ 'users.password_min_length' | translate: { count: minPasswordLength } }}
-            </div>
+            <!-- The rule is the same text before and after a mistake: grey as a hint, then red as the error -->
+            @if (!errorText(form.controls.password, passwordTexts)) {
+              <div id="form-pass-hint" class="grey-text small mt-1">
+                {{ 'users.password_min_length' | translate: { count: minPasswordLength } }}
+              </div>
+            }
+            <app-field-error
+              id="form-pass-error"
+              [text]="errorText(form.controls.password, passwordTexts)"
+              [params]="{ count: minPasswordLength }"
+            />
           </div>
         </li>
         @if (form.controls.password.value) {
@@ -91,9 +103,14 @@
                 autocomplete="new-password"
                 id="form-pass-confirm"
                 class="form-control custom-input"
+                aria-describedby="form-pass-confirm-error"
                 [class.is-invalid]="form.controls.passwordConfirm.touched && form.controls.passwordConfirm.invalid"
                 [attr.aria-invalid]="!!(form.controls.passwordConfirm.touched && form.controls.passwordConfirm.invalid)"
                 [attr.aria-label]="'users.label_confirm_password' | translate"
+              />
+              <app-field-error
+                id="form-pass-confirm-error"
+                [text]="errorText(form.controls.passwordConfirm, passwordConfirmTexts)"
               />
             </div>
           </li>
@@ -138,7 +155,7 @@
         <button
           type="submit"
           [class]="`btn ${deleteMode() ? 'btn-danger' : 'btn-primary'}`"
-          [disabled]="!deleteMode() && (!form.valid || isFormUnchanged())"
+          [disabled]="!deleteMode() && isFormUnchanged()"
         >
           {{ (deleteMode() ? 'form.button_delete' : 'form.button_save') | translate }}
         </button>

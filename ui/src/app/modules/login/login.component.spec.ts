@@ -425,4 +425,69 @@ describe('loginComponent', () => {
       expect(document.activeElement).toBe(fixture.nativeElement.querySelector('#form-ota'))
     })
   })
+
+  describe('saying what is wrong', () => {
+    async function openPage() {
+      const { fixture, page } = await open()
+      const element: HTMLElement = fixture.nativeElement
+      return {
+        fixture,
+        page,
+        element,
+        type(id: string, value: string) {
+          const input = element.querySelector<HTMLInputElement>(`#${id}`)!
+          input.value = value
+          input.dispatchEvent(new Event('input'))
+          fixture.detectChanges()
+        },
+        error: (id: string) => element.querySelector(`#${id}-error`)?.textContent.trim(),
+      }
+    }
+
+    it('shows nothing under the empty fields of a fresh page', async () => {
+      const login = await openPage()
+
+      expect(login.error('form-username')).toBe('')
+      expect(login.error('form-pass')).toBe('')
+    })
+
+    it('says to fill in a field that was emptied again', async () => {
+      const login = await openPage()
+
+      login.type('form-username', 'admin')
+      login.type('form-username', '')
+      login.type('form-pass', 'secret')
+      login.type('form-pass', '')
+
+      expect(login.error('form-username')).toBe('form.error.required')
+      expect(login.error('form-pass')).toBe('form.error.required')
+    })
+
+    it('ties each text to its field for a screen reader', async () => {
+      const login = await openPage()
+
+      expect(login.element.querySelector('#form-username')?.getAttribute('aria-describedby')).toBe('form-username-error')
+      expect(login.element.querySelector('#form-pass')?.getAttribute('aria-describedby')).toBe('form-pass-error')
+    })
+
+    it('reads out that the username or password was wrong', async () => {
+      const login = await openPage()
+
+      login.page.invalidCredentials.set(true)
+      login.fixture.detectChanges()
+
+      const alert = login.element.querySelector('[role="alert"]')
+      expect(alert?.textContent).toContain('login.invalid_credentials')
+    })
+
+    it('reads out that the 2FA code was wrong', async () => {
+      const login = await openPage()
+
+      login.page.invalid2faCode.set(true)
+      login.fixture.detectChanges()
+
+      const alert = login.element.querySelector('[role="alert"]')
+      expect(alert?.textContent).toContain('login.invalid_code')
+    })
+  })
 })

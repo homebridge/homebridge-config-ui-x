@@ -12,6 +12,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { ToastrService } from 'ngx-toastr'
 
 import { ApiService } from '@/app/core/communication/api.service'
+import { FieldErrorComponent } from '@/app/core/components/field-error/field-error.component'
 import { QrcodeComponent } from '@/app/core/components/qrcode/qrcode.component'
 import { RestartHomebridgeComponent } from '@/app/core/components/restart-homebridge/restart-homebridge.component'
 import { PLUGIN_BRIDGE_MODAL_DATA } from '@/app/core/modal-data-tokens'
@@ -30,9 +31,15 @@ import {
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { ChildBridgesService } from '@/app/core/utilities/child-bridges.service'
 
+// The Matter port of a child bridge: the lowest and highest number, and the ports that Matter keeps for itself
+const MATTER_PORT_MIN = 1024
+const MATTER_PORT_MAX = 65535
+const MATTER_RESERVED_PORTS = [5353, 8080, 8443]
+
 @Component({
   selector: 'app-plugin-bridge',
   imports: [
+    FieldErrorComponent,
     FormsModule,
     NgbAlert,
     QrcodeComponent,
@@ -44,6 +51,9 @@ import { ChildBridgesService } from '@/app/core/utilities/child-bridges.service'
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PluginBridgeComponent implements OnInit {
+  // The numbers for the text under the Matter port
+  protected readonly matterPortLimits = { min: MATTER_PORT_MIN, max: MATTER_PORT_MAX }
+
   // 1. Injected Dependencies
   private $activeModal = inject(NgbActiveModal)
   private $api = inject(ApiService)
@@ -1175,18 +1185,32 @@ export class PluginBridgeComponent implements OnInit {
       return false // Empty is valid (optional)
     }
 
-    if (typeof port !== 'number' || !Number.isInteger(port) || port < 1024 || port > 65535) {
+    if (typeof port !== 'number' || !Number.isInteger(port) || port < MATTER_PORT_MIN || port > MATTER_PORT_MAX) {
       return true
     }
 
     // Check for reserved ports
-    if ([5353, 8080, 8443].includes(port)) {
+    if (MATTER_RESERVED_PORTS.includes(port)) {
       return true
     }
 
     // Check if Matter port conflicts with HAP port on same bridge
     const hapPort = block._bridge?.port
     return hapPort && port === hapPort
+  }
+
+  /**
+   * The text to show under the Matter port while it is not valid.
+   * @param index - which config block
+   * @returns the key of a translation, or null while the port is fine
+   */
+  public getMatterPortErrorText(index: string): string | null {
+    if (!this.getMatterPortValidationError(index)) {
+      return null
+    }
+    return MATTER_RESERVED_PORTS.includes(this.configBlocks()[Number(index)]._bridge?.matter?.port)
+      ? 'settings.matter.port_reserved'
+      : 'form.error.port'
   }
 
   public getHapNameValidationError(index: string): boolean {
