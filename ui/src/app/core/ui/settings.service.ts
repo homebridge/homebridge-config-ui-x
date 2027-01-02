@@ -12,6 +12,7 @@ import { ApiService } from '@/app/core/communication/api.service'
 import { RestartToastComponent } from '@/app/core/components/restart-toast/restart-toast.component'
 import { chooseStartupLanguage } from '@/app/core/locales'
 import { AppSettingsInterface, EnvInterface } from '@/app/core/settings.interfaces'
+import { DARK_TEXT_CONTRAST } from '@/app/core/utilities/terminal-contrast'
 
 /** The font the terminals and the log view show their text in. */
 export interface TerminalFont {
@@ -481,10 +482,11 @@ export class SettingsService implements OnDestroy {
   /**
    * The colors the log view draws its text in, for the effective terminal lighting, from the same table as the
    * terminals' own: the default text, the selection, and the background behind the text, which an inverse run draws its
-   * text in.
+   * text in and against which colored text is measured.
+   * @param isWidget - Whether this is for a widget (whose dark box is #2b2b2b, as for a terminal in a widget)
    * @returns the background, foreground and selection as CSS colors
    */
-  public getLogViewColors(): LogViewColors {
+  public getLogViewColors(isWidget = false): LogViewColors {
     if (this.getEffectiveTerminalLightingMode() === 'light') {
       return {
         background: this.TERMINAL_COLORS.LIGHT.PAGE,
@@ -493,7 +495,9 @@ export class SettingsService implements OnDestroy {
       }
     }
     return {
-      background: this.TERMINAL_COLORS.DARK.FULL_PAGE,
+      background: isWidget
+        ? this.TERMINAL_COLORS.DARK.WIDGET
+        : this.TERMINAL_COLORS.DARK.FULL_PAGE,
       foreground: this.TERMINAL_COLORS.DARK.FOREGROUND,
       selection: this.TERMINAL_COLORS.DARK.SELECTION,
     }
@@ -533,6 +537,9 @@ export class SettingsService implements OnDestroy {
       lineHeight: font.lineHeight,
       theme: themeOptions.theme,
       allowTransparency: themeOptions.allowTransparency,
+      // A dark terminal lightens text that is too dark to read on it, such as red and blue, as the log view does
+      // (`terminal-contrast.ts`). A light terminal is see-through, so xterm does not know the white page behind it
+      ...(this.getEffectiveTerminalLightingMode() === 'dark' && { minimumContrastRatio: DARK_TEXT_CONTRAST }),
       screenReaderMode: true,
       ...(this.isTouchScreen() && {
         scrollbar: { width: this.TERMINAL_DEFAULTS.TOUCH_SCROLLBAR_WIDTH },

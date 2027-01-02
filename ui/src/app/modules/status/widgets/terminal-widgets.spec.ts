@@ -2,6 +2,7 @@ import type { FakeSettings } from '@/testing'
 
 import { ChangeDetectorRef, NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
+import { By } from '@angular/platform-browser'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -215,6 +216,14 @@ describe('the terminal widgets', () => {
 
       // A mouse drag that starts inside `gridster-item-content` is not a widget drag, and selecting text is a drag.
       expect(fixture.nativeElement.querySelector('.gridster-item-content app-log-view')).not.toBeNull()
+    })
+
+    it('tells the log that it is in a widget, whose box is lighter than the black log page', async () => {
+      const { fixture } = await open(HomebridgeLogsWidgetComponent, { withLogView: true })
+
+      // Colored text is drawn so that it can be read on what is behind it
+      const view = fixture.debugElement.query(By.directive(LogViewComponent)).componentInstance as LogViewComponent
+      expect(view.widget()).toBe(true)
     })
 
     it('has no tab stop while collapsed for a screen reader', async () => {

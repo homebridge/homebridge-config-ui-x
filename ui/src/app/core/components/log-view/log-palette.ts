@@ -1,13 +1,17 @@
 import type { LogColor, LogStyle } from '@/app/core/utilities/log-render'
+import type { Rgb } from '@/app/core/utilities/terminal-contrast'
 
 import { logColorKey } from '@/app/core/utilities/log-render'
+import { DARK_TEXT_CONTRAST, lightenedOnDark, rgbFromHex } from '@/app/core/utilities/terminal-contrast'
 
 /**
  * The colors the log view draws a styled run in. Dark is the palette a terminal shows: xterm's default 16 colors, the
- * 6x6x6 color cube, the grays and truecolor as a line gives it. Light draws text on the page itself in the same palette
- * held to a 4.5:1 contrast on white, so each color that would read too faintly on a white page is drawn as a darker
- * shade of its own hue, and the white Homebridge timestamps become a gray that reads. Text on a fill of its own is read
- * against that fill, so it keeps its color as given.
+ * 6x6x6 color cube, the grays and truecolor as a line gives it. A color that is too dark to read on the dark background
+ * behind the view (red, blue, the gray of a debug line) is drawn in a lighter shade of itself, the one a dark terminal
+ * draws it in (`terminal-contrast.ts`). Light draws text on the page itself in the same palette held to a 4.5:1
+ * contrast on white, so each color that would read too faintly on a white page is drawn as a darker shade of its own
+ * hue, and the white Homebridge timestamps become a gray that reads. Text on a fill of its own is read against that
+ * fill, so it keeps its color as given.
  */
 
 /** The lighting the log view is drawn in, from the terminal setting. */
@@ -18,8 +22,6 @@ export interface LogRunColors {
   readonly background: string | null
   readonly color: string | null
 }
-
-type Rgb = readonly [number, number, number]
 
 // xterm's default 16 colors: black, red, green, yellow, blue, magenta, cyan and white, then the bright variant of each.
 const BASE_COLORS: readonly Rgb[] = [
@@ -56,10 +58,19 @@ const DEFAULT_BACKGROUND = 'var(--log-view-background)'
 // values than this, as gradients do, starts the cache over rather than growing it without end.
 const MAX_CACHED_COLORS = 4096
 
-// Each resolved color as CSS, keyed by `logColorKey`: as given, for every fill and for text everywhere but on the light
-// page, and held to the contrast floor, for text on the light page.
+// How text is held to a contrast: the name its colors are kept under, and the shade it gives a color.
+interface Hold {
+  readonly name: string
+  readonly shade: (rgb: Rgb) => Rgb
+}
+
+// Text on the white page of a light view
+const ON_WHITE: Hold = { name: 'white', shade: heldToContrast }
+
+// Each resolved color as CSS, keyed by `logColorKey`: as given, for every fill and for text on a fill, and for each
+// hold by its name, for text on the light page or on the dark background of the view.
 const givenColors = new Map<number, string>()
-const flooredColors = new Map<number, string>()
+const heldColors = new Map<string, Map<number, string>>()
 
 /**
  * The colors to draw a run in. Inverse swaps the foreground and background, the view's defaults included, bold draws
@@ -67,14 +78,16 @@ const flooredColors = new Map<number, string>()
  * a terminal does.
  * @param style - the run's style
  * @param lighting - the lighting the view is drawn in
+ * @param behind - the color behind a dark view as `#rrggbb`: black on a page, lighter in a widget. Text is measured
+ * against it, so text behind which the color is not known keeps the color it was given
  */
-export function runColors(style: LogStyle, lighting: LogLighting): LogRunColors {
+export function runColors(style: LogStyle, lighting: LogLighting, behind: string | null = null): LogRunColors {
   const foreground = style.inverse ? style.background : style.foreground
   const background = style.inverse ? style.foreground : style.background
 
   let fill: string | null = null
   if (background !== null) {
-    fill = cssColor(background, false)
+    fill = cssColor(background, null)
   } else if (style.inverse) {
     fill = DEFAULT_FOREGROUND
   }
@@ -84,10 +97,17 @@ export function runColors(style: LogStyle, lighting: LogLighting): LogRunColors 
     return { background: fill, color: 'transparent' }
   }
 
-  // The floor is for text read on the white page, so text on a fill of its own keeps the color it was given.
+  // The hold is for text read on the white page or on the dark background of the view, so text on a fill of its own
+  // keeps the color it was given.
   let color: string | null = null
   if (foreground !== null) {
-    color = cssColor(brightened(foreground, style.bold), lighting === 'light' && fill === null)
+    let hold: Hold | null = null
+    if (fill === null) {
+      hold = lighting === 'light'
+        ? ON_WHITE
+        : onDark(behind, style.dim)
+    }
+    color = cssColor(brightened(foreground, style.bold), hold)
   } else if (style.inverse) {
     color = DEFAULT_BACKGROUND
   }
@@ -106,16 +126,38 @@ function brightened(color: LogColor, bold: boolean): LogColor {
     : color
 }
 
-// A color as CSS, as given or held to the contrast floor, worked out once for each color.
-function cssColor(color: LogColor, floored: boolean): string {
-  const cache = floored ? flooredColors : givenColors
+// The hold for text on the dark background of a view. Dim text needs half the contrast, as in a terminal, or it would
+// look the same as text that is not dim.
+function onDark(behind: string | null, dim: boolean): Hold | null {
+  const background = behind === null
+    ? null
+    : rgbFromHex(behind)
+  if (background === null) {
+    return null
+  }
+  const ratio = dim
+    ? DARK_TEXT_CONTRAST / 2
+    : DARK_TEXT_CONTRAST
+  return {
+    name: `${background.join(',')} ${ratio}`,
+    shade: rgb => lightenedOnDark(rgb, background, ratio),
+  }
+}
+
+// A color as CSS, as given or held to a contrast, worked out once for each color.
+function cssColor(color: LogColor, hold: Hold | null): string {
+  let cache = givenColors
+  if (hold !== null) {
+    cache = heldColors.get(hold.name) ?? new Map()
+    heldColors.set(hold.name, cache)
+  }
   const key = logColorKey(color)
   let css = cache.get(key)
   if (css === undefined) {
     const rgb = toRgb(color)
-    css = toCss(floored
-      ? heldToContrast(rgb)
-      : rgb)
+    css = toCss(hold === null
+      ? rgb
+      : hold.shade(rgb))
     remember(cache, key, css)
   }
   return css

@@ -485,6 +485,24 @@ describe('SettingsService', () => {
       expect(options.theme).toEqual({ background: '#2b2b2b' })
     })
 
+    it.each([
+      ['on a full page', false],
+      ['in a widget', true],
+    ])('lets a dark terminal %s lighten text that is too dark to read on it', (_where, isWidget) => {
+      // xterm's own red has 3.6:1 on black and 2.4:1 on the box of a widget. The log view takes the same steps
+      expect(service.getTerminalOptions(undefined, isWidget).minimumContrastRatio).toBe(4.5)
+    })
+
+    it('leaves the text colors of a light terminal alone', () => {
+      service.actualLightingMode = 'light'
+      service.env = {
+        terminal: { lightingMode: 'light' },
+      } as any
+
+      // A light terminal is see-through, so xterm does not know the white page that its text is read on
+      expect(service.getTerminalOptions()).not.toHaveProperty('minimumContrastRatio')
+    })
+
     it('uses a transparent background in a light terminal', () => {
       service.actualLightingMode = 'light'
       service.env = {
@@ -550,6 +568,16 @@ describe('SettingsService', () => {
         foreground: '#ffffff',
         selection: 'rgba(255, 255, 255, 0.3)',
       })
+    })
+
+    it('gives a dark log in a widget the background of a terminal in a widget', () => {
+      service.actualLightingMode = 'dark'
+      service.env = {} as any
+
+      // Colored text is measured against it, so it has to be the color that is really behind the log
+      expect(service.getLogViewColors(true).background).toBe('#2b2b2b')
+      expect(service.getLogViewColors(true).background).toBe(service.getTerminalOptions(undefined, true).theme!.background)
+      expect(service.getLogViewColors(false).background).toBe(service.getTerminalOptions().theme!.background)
     })
 
     it('draws a light log in the light terminal colors, on the white page', () => {

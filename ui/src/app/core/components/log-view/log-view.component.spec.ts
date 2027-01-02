@@ -39,8 +39,10 @@ describe('the log view', () => {
    * @param options - how to set it up
    * @param options.exposed - whether the host shows the log to assistive technology
    * @param options.lighting - the terminal lighting
+   * @param options.realColors - whether the settings give the real dark colors, and not the named ones of the fake
+   * @param options.widget - whether the host says that the view is in a widget
    */
-  async function open(options: { exposed?: boolean, lighting?: 'dark' | 'light' } = {}) {
+  async function open(options: { exposed?: boolean, lighting?: 'dark' | 'light', realColors?: boolean, widget?: boolean } = {}) {
     TestBed.resetTestingModule()
     updates = new Subject()
     settings = makeSettings(options.lighting === 'light'
@@ -64,9 +66,20 @@ describe('the log view', () => {
       ],
     })
 
+    if (options.realColors) {
+      settings.getLogViewColors = vi.fn((isWidget = false) => ({
+        background: isWidget ? '#2b2b2b' : '#000000',
+        foreground: '#ffffff',
+        selection: 'rgba(255, 255, 255, 0.3)',
+      }))
+    }
+
     fixture = TestBed.createComponent(LogViewComponent)
     if (options.exposed === false) {
       fixture.componentRef.setInput('exposed', false)
+    }
+    if (options.widget) {
+      fixture.componentRef.setInput('widget', true)
     }
     scroller = fixture.nativeElement.querySelector('.log-view-scroller')
     giveScrollerAHeight()
@@ -193,8 +206,8 @@ describe('the log view', () => {
     return scroller.querySelector<HTMLElement>('.log-view-rows span')!.style
   }
 
-  /** The contrast of an `rgb()` color against white, as WCAG reads text on a white page. */
-  function contrastOnWhite(color: string): number {
+  /** How bright an `rgb()` color is, from 0 (black) to 1 (white), as WCAG works it out. */
+  function luminance(color: string): number {
     const [red, green, blue] = color.match(/\d+/g)!.map(Number)
     const linear = [red, green, blue].map((channel) => {
       const value = channel / 255
@@ -202,8 +215,17 @@ describe('the log view', () => {
         ? value / 12.92
         : ((value + 0.055) / 1.055) ** 2.4
     })
-    const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
-    return 1.05 / (luminance + 0.05)
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+  }
+
+  /** The contrast of an `rgb()` color against white, as WCAG reads text on a white page. */
+  function contrastOnWhite(color: string): number {
+    return 1.05 / (luminance(color) + 0.05)
+  }
+
+  /** The contrast of an `rgb()` color against a darker one behind it. */
+  function contrastOnDark(color: string, behind: string): number {
+    return (luminance(color) + 0.05) / (luminance(behind) + 0.05)
   }
 
   /** Let the waiting animation frame run. */
@@ -465,6 +487,118 @@ describe('the log view', () => {
 
       expect(style.color).toBe('rgb(52, 101, 164)')
       expect(style.backgroundColor).toBe('var(--log-view-foreground)')
+    })
+
+    /*
+     * On a dark background some standard colors of a terminal are hard to read: red has 3.6:1 on the black log page
+     * and 2.4:1 on the dark box of the log widget. The view draws those in a lighter shade, the one a dark terminal
+     * draws. The other tests of this file use the fake's named colors, which are no color to measure against, so
+     * there a color stays as it is given.
+     */
+    describe('colored text on a dark background', () => {
+      // The 16 standard colors of a terminal, each as the code that sets it
+      const STANDARD = [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+      ]
+
+      async function draw(text: string[], widget: boolean): Promise<CSSStyleDeclaration[]> {
+        await open({ realColors: true, widget })
+        redraw(text.map(line))
+        return [
+          ...scroller.querySelectorAll<HTMLElement>('.log-view-rows span'),
+        ].map(span => span.style)
+      }
+
+      /** A color at half its strength, as the browser writes it back once it is set. */
+      function dimmed(color: string): string {
+        const probe = document.createElement('span')
+        probe.style.color = `color-mix(in srgb, ${color} 50%, transparent)`
+        return probe.style.color
+      }
+
+      it.each([
+        ['the black log page', false, 'rgb(0, 0, 0)'],
+        ['the dark box of a widget', true, 'rgb(43, 43, 43)'],
+      ] as const)('draws every standard color so that it can be read on %s', async (_where, widget, behind) => {
+        const drawn = await draw(STANDARD.map(code => `\u001B[${code}mcolor ${code}`), widget)
+
+        expect(drawn).toHaveLength(16)
+        expect(drawn.map(style => style.color).filter(color => contrastOnDark(color, behind) < 4.5)).toEqual([])
+      })
+
+      it.each([
+        [
+          'the black log page',
+          false,
+          'rgb(219, 70, 70)',
+          'rgb(118, 120, 117)',
+          'rgb(6, 152, 154)',
+        ],
+        [
+          'the dark box of a widget',
+          true,
+          'rgb(230, 121, 121)',
+          'rgb(145, 147, 144)',
+          'rgb(31, 163, 165)',
+        ],
+      ] as const)('draws an error, a debug line and a plugin name on %s in the shades of a dark terminal', async (_where, widget, red, gray, cyan) => {
+        // Homebridge writes an error in red, a debug line in gray and the name of a plugin in cyan
+        const [error, debug, name] = await draw(['\u001B[31merror', '\u001B[90mdebug', '\u001B[36m[Plugin]'], widget)
+
+        expect(error.color).toBe(red)
+        expect(debug.color).toBe(gray)
+        expect(name.color).toBe(cyan)
+      })
+
+      it('leaves a color that can be read as it is', async () => {
+        const [yellow, white] = await draw(['\u001B[33mwarning', '\u001B[37m[12/1/2026, 10:05:09 PM]'], true)
+
+        expect(yellow.color).toBe('rgb(196, 160, 0)')
+        expect(white.color).toBe('rgb(211, 215, 207)')
+      })
+
+      it('draws a color of the 256 and a color given by its channels so that it can be read', async () => {
+        const drawn = await draw(['\u001B[38;5;52mdark red', '\u001B[38;2;120;0;0mdark red too'], true)
+
+        expect(drawn.map(style => style.color).filter(color => contrastOnDark(color, 'rgb(43, 43, 43)') < 4.5)).toEqual([])
+      })
+
+      it('keeps the color of text on a fill of its own, where it is read against the fill', async () => {
+        const [filled] = await draw(['\u001B[31;47mred on white'], true)
+
+        expect(filled.color).toBe('rgb(204, 0, 0)')
+        expect(filled.backgroundColor).toBe('rgb(211, 215, 207)')
+      })
+
+      it('asks half the contrast of dim text, as a terminal does, so that it still looks dim', async () => {
+        const [red, gray] = await draw(['\u001B[2;31mdim red', '\u001B[2;90mdim gray'], true)
+
+        // Red has 2.4:1 in a widget, which is enough for dim text. The gray has 1.9:1 and goes one step lighter
+        expect(red.color).toBe(dimmed('rgb(204, 0, 0)'))
+        expect(gray.color).toBe(dimmed('rgb(102, 104, 101)'))
+      })
+
+      it('does not take the dim shade for text that is not dim, when both meet in one redraw', async () => {
+        const [dim, plain] = await draw(['\u001B[2;90mdim gray', '\u001B[90mgray'], true)
+
+        expect(dim.color).toBe(dimmed('rgb(102, 104, 101)'))
+        expect(plain.color).toBe('rgb(145, 147, 144)')
+      })
     })
 
     it('links an http address to open in a new tab, with no tab stop of its own', async () => {
@@ -939,6 +1073,17 @@ describe('the log view', () => {
       expect(host.style.getPropertyValue('--log-view-background')).toBe(`var(--test-${lighting}-background)`)
       expect(host.style.getPropertyValue('--log-view-foreground')).toBe(`var(--test-${lighting}-foreground)`)
       expect(host.style.getPropertyValue('--log-view-selection')).toBe(`var(--test-${lighting}-selection)`)
+    })
+
+    it.each([
+      ['on a page or in a window', false, '#000000'],
+      ['in a widget', true, '#2b2b2b'],
+    ] as const)('takes the colors for a view %s', async (_where, widget, background) => {
+      await open({ realColors: true, widget })
+      const host = fixture.nativeElement as HTMLElement
+
+      expect(settings.getLogViewColors).toHaveBeenLastCalledWith(widget)
+      expect(host.style.getPropertyValue('--log-view-background')).toBe(background)
     })
 
     it.each([

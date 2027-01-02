@@ -3,7 +3,7 @@ import type { LogLine } from '@/app/core/utilities/log-lines'
 import type { LogLink, LogSegment, LogStyle } from '@/app/core/utilities/log-render'
 import type { LogUpdate } from '@/app/core/utilities/log.service'
 
-import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, viewChild, ViewEncapsulation } from '@angular/core'
+import { AfterViewInit, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, viewChild, ViewEncapsulation } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 
@@ -51,9 +51,9 @@ const renderedLines = new WeakMap<LogLine, readonly LogSegment[]>()
   host: {
     '[class.log-view-dark]': 'lighting === \'dark\'',
     '[class.log-view-light]': 'lighting === \'light\'',
-    '[style.--log-view-background]': 'colors.background',
-    '[style.--log-view-foreground]': 'colors.foreground',
-    '[style.--log-view-selection]': 'colors.selection',
+    '[style.--log-view-background]': 'colors().background',
+    '[style.--log-view-foreground]': 'colors().foreground',
+    '[style.--log-view-selection]': 'colors().selection',
     '[style.font-family]': 'font.family',
     '[style.font-size.px]': 'font.size',
     '[style.font-weight]': 'font.weight',
@@ -72,9 +72,15 @@ export class LogViewComponent implements AfterViewInit {
    */
   public readonly exposed = input(true)
 
-  // The font, the colors and the lighting, read once when the view is made.
+  /**
+   * Whether the view is in a widget on the status page. The box of a widget is lighter than the black behind a log
+   * anywhere else, and colored text is measured against what is behind it.
+   */
+  public readonly widget = input(false)
+
+  // The font and the lighting, read once when the view is made, and the colors for where the view is.
   protected readonly font = this.$settings.getTerminalFont()
-  protected readonly colors = this.$settings.getLogViewColors()
+  protected readonly colors = computed(() => this.$settings.getLogViewColors(this.widget()))
   protected readonly lighting: LogLighting = this.$settings.getEffectiveTerminalLightingMode()
 
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller')
@@ -299,7 +305,7 @@ export class LogViewComponent implements AfterViewInit {
   private styledNode(segment: LogSegment): Node {
     let properties = this.styleProperties.get(segment.style)
     if (properties === undefined) {
-      properties = styleProperties(segment.style, this.lighting)
+      properties = styleProperties(segment.style, this.lighting, this.colors().background)
       this.styleProperties.set(segment.style, properties)
     }
     if (properties === null) {
@@ -406,8 +412,8 @@ function createLink(href: string): HTMLAnchorElement {
 
 // The inline style a run is drawn in, or null for plain text. Every value is one the palette worked out or a fixed
 // keyword, never log text.
-function styleProperties(style: LogStyle, lighting: LogLighting): Partial<CSSStyleDeclaration> | null {
-  const { background, color } = runColors(style, lighting)
+function styleProperties(style: LogStyle, lighting: LogLighting, behind: string): Partial<CSSStyleDeclaration> | null {
+  const { background, color } = runColors(style, lighting, behind)
   const lines = [
     style.underline && 'underline',
     style.strike && 'line-through',
