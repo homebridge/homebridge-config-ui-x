@@ -187,7 +187,75 @@ describe('PluginController (e2e)', () => {
     expect(mockPlugin.publicPackage).toBe(false)
   })
 
+  /** A plugin as the npm registry gives it for `https://registry.npmjs.org/<name>` */
+  const npmPackage = (name: string) => ({
+    'name': name,
+    'description': `The ${name} plugin`,
+    'keywords': ['homebridge-plugin'],
+    'dist-tags': { latest: '1.1.0' },
+    'versions': {
+      '1.0.0': { name, version: '1.0.0' },
+      '1.1.0': {
+        name,
+        version: '1.1.0',
+        engines: { homebridge: '^1.8.0 || ^2.0.0' },
+      },
+    },
+    'time': { modified: '2026-01-01T00:00:00.000Z' },
+    'maintainers': [
+      { name: 'someone' },
+    ],
+  })
+
+  /**
+   * Stands in for the npm registry, for one test. The tests must not use the network (see
+   * test/no-network.setup.ts): the real results change from day to day, and npm can be slow or down.
+   * @param packages - the packages that exist, by name
+   * @param found - what a search finds, whatever is searched for: names and descriptions
+   */
+  const fakeNpm = (packages: Record<string, object>, found: Record<string, string> = {}) => {
+    const get = vi.spyOn(httpService, 'get').mockImplementation(((url: string) => {
+      if (url.startsWith('https://registry.npmjs.org/-/v1/search')) {
+        return of({
+          data: {
+            objects: Object.entries(found).map(([name, description]) => ({
+              package: {
+                name,
+                description,
+                keywords: ['homebridge-plugin'],
+                version: '1.0.0',
+                date: '2026-01-01T00:00:00.000Z',
+                links: {},
+              },
+            })),
+          },
+        })
+      }
+      const name = decodeURIComponent(url.replace('https://registry.npmjs.org/', ''))
+      return name in packages
+        ? of({ data: packages[name] })
+        : throwError(() => Object.assign(new Error('Not found'), {
+            response: { status: 404 },
+          }))
+    }) as any)
+    onTestFinished(() => get.mockRestore())
+  }
+
+  /** Sets which plugins the plugin list hides from a search, for one test. */
+  const hidePlugins = (names: string[]) => {
+    const before = (pluginsService as any).hiddenPlugins
+    ;(pluginsService as any).hiddenPlugins = names
+    onTestFinished(() => {
+      ;(pluginsService as any).hiddenPlugins = before
+    })
+  }
+
   it('GET /plugins/search/:query (keyword)', async () => {
+    fakeNpm({}, {
+      'homebridge-gsh': 'Google Smart Home',
+      'homebridge-google-nest': 'Google Nest thermostats',
+    })
+
     const res = await app.inject({
       method: 'GET',
       path: '/plugins/search/google',
@@ -197,13 +265,16 @@ describe('PluginController (e2e)', () => {
     })
 
     expect(res.statusCode).toBe(200)
-    expect(res.json().length).toBeGreaterThan(0)
-    expect(res.json().find(x => x.name === 'homebridge-gsh')).toBeTruthy()
+    expect(res.json().map(x => x.name).sort()).toEqual(['homebridge-google-nest', 'homebridge-gsh'])
     expect(res.json()[0]).toHaveProperty('lastUpdated')
     expect(res.json()[0]).toHaveProperty('private')
   })
 
   it('GET /plugins/search/:query (keyword) - #2290', async () => {
+    fakeNpm({}, {
+      'homebridge-alexa-smarthome': 'Exposes Alexa devices to HomeKit',
+    })
+
     const res = await app.inject({
       method: 'GET',
       path: '/plugins/search/alexa',
@@ -220,6 +291,10 @@ describe('PluginController (e2e)', () => {
   })
 
   it('GET /plugins/search/:query (exact plugin name)', async () => {
+    fakeNpm({
+      'homebridge-daikin-esp8266': npmPackage('homebridge-daikin-esp8266'),
+    })
+
     const res = await app.inject({
       method: 'GET',
       path: '/plugins/search/homebridge-daikin-esp8266',
@@ -237,6 +312,10 @@ describe('PluginController (e2e)', () => {
   })
 
   it('GET /plugins/search/:query (exact plugin name - @scoped)', async () => {
+    fakeNpm({
+      '@oznu/homebridge-esp8266-garage-door': npmPackage('@oznu/homebridge-esp8266-garage-door'),
+    })
+
     const res = await app.inject({
       method: 'GET',
       path: `/plugins/search/${encodeURIComponent('@oznu/homebridge-esp8266-garage-door')}`,
@@ -307,6 +386,14 @@ describe('PluginController (e2e)', () => {
   })
 
   it('GET /plugins/search/:query (blacklisted - exact plugin name)', async () => {
+    // The package exists, and a search finds it too: only the plugin list keeps it out of the results
+    hidePlugins(['homebridge-config-ui-rdp'])
+    fakeNpm({
+      'homebridge-config-ui-rdp': npmPackage('homebridge-config-ui-rdp'),
+    }, {
+      'homebridge-config-ui-rdp': 'Remote desktop for the Homebridge UI',
+    })
+
     const res = await app.inject({
       method: 'GET',
       path: '/plugins/search/homebridge-config-ui-rdp',
@@ -316,10 +403,16 @@ describe('PluginController (e2e)', () => {
     })
 
     expect(res.statusCode).toBe(200)
-    expect(res.json().filter(x => x.name === 'homebridge-config-ui-rdp')).toHaveLength(0)
+    expect(res.json()).toEqual([])
   })
 
   it('GET /plugins/search/:query (blacklisted - search query)', async () => {
+    hidePlugins(['homebridge-config-ui-rdp'])
+    fakeNpm({}, {
+      'homebridge-config-ui-rdp': 'Remote desktop for the Homebridge UI',
+      'homebridge-ui-lights': 'Lights with a UI',
+    })
+
     const res = await app.inject({
       method: 'GET',
       path: `/plugins/search/${encodeURIComponent('ui')}`,
@@ -329,7 +422,7 @@ describe('PluginController (e2e)', () => {
     })
 
     expect(res.statusCode).toBe(200)
-    expect(res.json().filter(x => x.name === 'homebridge-config-ui-rdp')).toHaveLength(0)
+    expect(res.json().map(x => x.name)).toEqual(['homebridge-ui-lights'])
   })
 
   describe('GET /plugins/search/:query (matching)', () => {
@@ -1034,6 +1127,10 @@ describe('PluginController (e2e)', () => {
   })
 
   it('GET /plugins/lookup/:pluginName (non-scoped)', async () => {
+    fakeNpm({
+      'homebridge-daikin-esp8266': npmPackage('homebridge-daikin-esp8266'),
+    })
+
     const res = await app.inject({
       method: 'GET',
       path: '/plugins/lookup/homebridge-daikin-esp8266',
@@ -1044,12 +1141,17 @@ describe('PluginController (e2e)', () => {
 
     expect(res.statusCode).toBe(200)
     expect(res.json().name).toBe('homebridge-daikin-esp8266')
+    expect(res.json().latestVersion).toBe('1.1.0')
     expect(res.json()).toHaveProperty('lastUpdated')
     expect(res.json()).toHaveProperty('private')
     expect(res.json().private).toBe(false)
   })
 
   it('GET /plugins/lookup/:pluginName (@scoped)', async () => {
+    fakeNpm({
+      '@oznu/homebridge-esp8266-garage-door': npmPackage('@oznu/homebridge-esp8266-garage-door'),
+    })
+
     const res = await app.inject({
       method: 'GET',
       path: `/plugins/lookup/${encodeURIComponent('@oznu/homebridge-esp8266-garage-door')}`,
@@ -1079,6 +1181,10 @@ describe('PluginController (e2e)', () => {
   })
 
   it('GET /plugins/lookup/:pluginName/versions (non-scoped)', async () => {
+    fakeNpm({
+      'homebridge-daikin-esp8266': npmPackage('homebridge-daikin-esp8266'),
+    })
+
     const res = await app.inject({
       method: 'GET',
       path: '/plugins/lookup/homebridge-daikin-esp8266/versions',
@@ -1088,11 +1194,15 @@ describe('PluginController (e2e)', () => {
     })
 
     expect(res.statusCode).toBe(200)
-    expect(res.json()).toHaveProperty('tags')
-    expect(res.json()).toHaveProperty('versions')
+    expect(res.json().tags).toEqual({ latest: '1.1.0' })
+    expect(Object.keys(res.json().versions)).toEqual(['1.0.0', '1.1.0'])
   })
 
   it('GET /plugins/lookup/:pluginName/versions (@scoped)', async () => {
+    fakeNpm({
+      '@oznu/homebridge-esp8266-garage-door': npmPackage('@oznu/homebridge-esp8266-garage-door'),
+    })
+
     const res = await app.inject({
       method: 'GET',
       path: `/plugins/lookup/${encodeURIComponent('@oznu/homebridge-esp8266-garage-door')}/versions`,
@@ -1102,8 +1212,8 @@ describe('PluginController (e2e)', () => {
     })
 
     expect(res.statusCode).toBe(200)
-    expect(res.json()).toHaveProperty('tags')
-    expect(res.json()).toHaveProperty('versions')
+    expect(res.json().tags).toEqual({ latest: '1.1.0' })
+    expect(Object.keys(res.json().versions)).toEqual(['1.0.0', '1.1.0'])
   })
 
   it('GET /plugins/config-schema/:plugin-name', async () => {

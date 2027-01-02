@@ -72,6 +72,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(hb-service): do not start homebridge when the ui failed to start and the service is about to exit
 - fix(hb-service): check the node.js download against its checksum before update-node installs it
 - fix(hb-service): download nssm.exe from one fixed release and check it against its checksum
+- test: block the network in the backend tests, and give the plugin tests fake npm answers
 
 ### Homebridge Dependencies
 

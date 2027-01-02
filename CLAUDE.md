@@ -98,6 +98,7 @@ With `npm start` there's no Homebridge process attached, so IPC features (child 
 **Backend (`test:server`)** — e2e specs in `test/e2e/*.e2e-spec.ts`. Each builds a real Nest `TestingModule` for the module under test, backed by a real storage dir (`test/.homebridge`, seeded from `test/mocks/`). Vitest compiles them with SWC (`unplugin-swc`). `vitest.config.js` sets `fileParallelism: false` — specs share filesystem state and must run serially.
 
 - `test/global-setup.ts` snapshots `test/.homebridge` before the run and restores it after. That folder is **also the storage `npm run watch` uses**, so don't run the server suite while watch is running.
+- The specs cannot use the network: `test/no-network.setup.ts` makes every connection to another machine fail at once (npm, GitHub, a real Homebridge on the local network). A test that needs an answer fakes it, e.g. `fakeNpm()` in `plugins.e2e-spec.ts` or a spy on `httpService.get`.
 - `test/.homebridge/plugins/node_modules` holds plugin fixtures and is git-ignored. A fresh clone or `git archive` copy without it fails the backup tests — copy it across.
 
 **Frontend (`test:ui`)** — unit specs next to the code (`ui/src/**/*.spec.ts`), run by Angular's `@angular/build:unit-test` builder with the Vitest runner in jsdom.

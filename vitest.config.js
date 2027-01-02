@@ -30,6 +30,8 @@ export default defineConfig({
     // Snapshot/restore test/.homebridge around the run - the specs write mock
     // fixtures into it, and it is the same directory `npm run watch` uses
     globalSetup: ['./test/global-setup.ts'],
+    // Every connection to another machine fails at once: a test must not depend on npm, GitHub or the local network
+    setupFiles: ['./test/no-network.setup.ts'],
     include: ['test/**/*.e2e-spec.ts'],
   },
   plugins: [
