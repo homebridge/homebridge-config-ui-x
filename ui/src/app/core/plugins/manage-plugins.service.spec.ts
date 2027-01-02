@@ -25,6 +25,7 @@ import { PluginBridgeComponent } from '@/app/core/plugins/plugin-bridge/plugin-b
 import { PluginCompatibilityComponent } from '@/app/core/plugins/plugin-compatibility/plugin-compatibility.component'
 import { PluginConfigComponent } from '@/app/core/plugins/plugin-config/plugin-config.component'
 import { PluginExternalsComponent } from '@/app/core/plugins/plugin-externals/plugin-externals.component'
+import { PluginInfoComponent } from '@/app/core/plugins/plugin-info/plugin-info.component'
 import { ResetAccessoriesComponent } from '@/app/core/plugins/reset-accessories/reset-accessories.component'
 import { SwitchToScopedComponent } from '@/app/core/plugins/switch-to-scoped/switch-to-scoped.component'
 import { UninstallPluginComponent } from '@/app/core/plugins/uninstall-plugin/uninstall-plugin.component'
@@ -793,6 +794,15 @@ describe('managePluginsService', () => {
 
       expect(modal.lastOpened()!.content).toBe(PluginExternalsComponent)
       expect(modal.dataFor(PLUGIN_EXTERNALS_MODAL_DATA)?.plugin).toBe(plugin)
+    })
+
+    it('shows the information about a plugin', () => {
+      const plugin = makePlugin()
+
+      service.pluginInfo(plugin)
+
+      expect(modal.lastOpened()!.content).toBe(PluginInfoComponent)
+      expect(modal.dataFor(PLUGIN_MODAL_DATA)?.plugin).toBe(plugin)
     })
 
     it('opens the bridge reset modal with the bridges to reset', async () => {
