@@ -224,7 +224,8 @@ export class SettingsNetworkComponent extends SettingsSectionComponent {
   }
 
   private async hbPortSave(value: number): Promise<void> {
-    if (value === this.uiPortFormControl.value) {
+    // The same limits as the server has, so a port out of range gets the text under the field, not only a message
+    if (!value || typeof value !== 'number' || value < PORT_MIN || value > PORT_MAX || Number.isInteger(value) === false || value === this.uiPortFormControl.value) {
       this.hbPortIsInvalid.set(true)
       return
     }

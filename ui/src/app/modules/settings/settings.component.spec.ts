@@ -782,6 +782,18 @@ describe('SettingsComponent', () => {
       expect(api.callsTo('put', '/server/ports')).toHaveLength(0)
     })
 
+    it.each([
+      ['below the reserved range', 1024],
+      ['above the maximum', 65534],
+      ['not a whole number', 51826.5],
+      ['empty', null],
+    ])('rejects a homebridge port %s on the page, without asking the server', async (_case, port) => {
+      await change('hbPortFormControl', port)
+
+      expect(api.callsTo('put', '/server/port')).toHaveLength(0)
+      expect(component.hbPortIsInvalid()).toBe(true)
+    })
+
     it('refuses to put homebridge on the ui port', async () => {
       // The mirror of the ui-side check: whichever of the two fields the user
       // edits, they must not end up sharing a port
@@ -3248,7 +3260,7 @@ describe('SettingsComponent', () => {
       ],
     ])('says what to enter under %s, and ties the text to the field', async (_case, control, value, id, key) => {
       await openAll()
-      // The homebridge port is only wrong on the page when it is the port of the UI
+      // The case of the homebridge port gives it the port of the UI, so the UI needs that port here
       component.uiPortFormControl.setValue(8581, { emitEvent: false })
 
       await change(control, value)
@@ -3289,6 +3301,18 @@ describe('SettingsComponent', () => {
         expect(await refuses('uiPortFormControl', min - 1, 'setting-port-ui-error')).toBe(true)
         expect(await refuses('uiPortFormControl', max, 'setting-port-ui-error')).toBe(false)
         expect(await refuses('uiPortFormControl', max + 1, 'setting-port-ui-error')).toBe(true)
+      })
+
+      it('for the port of homebridge', async () => {
+        await openAll(true)
+        await change('hbPortFormControl', 80)
+        const [min, max] = numbersIn(errorText('setting-port-hb-error'))
+
+        expect([min, max]).toEqual([1025, 65533])
+        expect(await refuses('hbPortFormControl', min, 'setting-port-hb-error')).toBe(false)
+        expect(await refuses('hbPortFormControl', min - 1, 'setting-port-hb-error')).toBe(true)
+        expect(await refuses('hbPortFormControl', max, 'setting-port-hb-error')).toBe(false)
+        expect(await refuses('hbPortFormControl', max + 1, 'setting-port-hb-error')).toBe(true)
       })
 
       it('for the range of ports', async () => {

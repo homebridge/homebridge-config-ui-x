@@ -73,6 +73,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(plugins): show the description of a list or group in plugin settings small and grey
 - fix(settings): show a red border and a text under the scheduled restart field for a wrong value
 - fix(settings): show and check the same limits for the matter port and the terminal buffer
+- fix(settings): show under the homebridge port field when the port is out of range
 
 ### Other Changes
 
