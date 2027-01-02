@@ -1,8 +1,6 @@
-import { AfterViewInit, Directive, ElementRef, inject, input, OnDestroy } from '@angular/core'
-import { JsonSchemaFormComponent } from '@ng-formworks/core'
-import { cloneDeep, merge, uniqueId } from 'lodash-es'
+import { AfterViewInit, Directive, ElementRef, inject, OnDestroy } from '@angular/core'
 
-import { RE_LEADING_SYMBOLS, RE_SLASH, RE_TRAILING_CLICKABLE, RE_WHITESPACE } from '@/app/core/regex.constants'
+import { RE_LEADING_SYMBOLS, RE_TRAILING_CLICKABLE, RE_WHITESPACE } from '@/app/core/regex.constants'
 
 @Directive({
   selector: '[jsfPatch]',
@@ -10,32 +8,9 @@ import { RE_LEADING_SYMBOLS, RE_SLASH, RE_TRAILING_CLICKABLE, RE_WHITESPACE } fr
 })
 export class JsonSchemaFormPatchDirective implements AfterViewInit, OnDestroy {
   private host = inject(ElementRef<HTMLElement>)
-  jsonSchemaForm = inject(JsonSchemaFormComponent, { host: true, self: true, optional: true })
 
   private observer?: MutationObserver
   private patchingInProgress = false
-
-  readonly jsfPatch = input(false)
-
-  constructor() {
-    const jsonSchemaForm = this.jsonSchemaForm
-    if (!jsonSchemaForm) {
-      return
-    }
-
-    const buildLayoutOriginal = jsonSchemaForm.jsf.buildLayout.bind(jsonSchemaForm.jsf)
-
-    jsonSchemaForm.jsf.buildLayout = (widgetLibrary: any) => {
-      buildLayoutOriginal(widgetLibrary)
-      if (jsonSchemaForm.jsf.formValues && this.jsfPatch()) {
-        return this.fixNestedArrayLayout(
-          jsonSchemaForm.jsf.layout,
-          jsonSchemaForm.jsf.formValues,
-        )
-      }
-      return jsonSchemaForm.jsf.layout
-    }
-  }
 
   public ngAfterViewInit(): void {
     this.patchAccessibility()
@@ -634,98 +609,5 @@ export class JsonSchemaFormPatchDirective implements AfterViewInit, OnDestroy {
       control.setAttribute('aria-label', labelText)
       control.setAttribute('data-jsf-a11y-labeled', 'true')
     })
-  }
-
-  private fixNestedArrayLayout(builtLayout: any[], formData: any) {
-    this.fixArray(builtLayout, formData, '')
-    return builtLayout
-  }
-
-  private fixArray(items: any | any[], formData: any, refPointer: string) {
-    if (Array.isArray(items)) {
-      const configItems = items.filter(x => x.name !== '_bridge')
-      const nestedItems = configItems
-        .filter(x => x.items && Array.isArray(x.items))
-        .flatMap(x => x.items)
-        .filter(x => x.dataType === 'array' || x.arrayItem)
-
-      const allItems = [
-        ...configItems,
-        ...nestedItems,
-      ]
-      allItems.filter(x => x.dataType === 'array' || x.arrayItem).forEach((item) => {
-        this.fixNestedArray(item, formData, refPointer)
-      })
-    } else {
-      this.fixNestedArray(items, formData, refPointer)
-    }
-  }
-
-  private fixNestedArray(item: any, formData: any, refPointer: string) {
-    if (item.items && Array.isArray(item.items)) {
-      const ref = item.items.find((x: any) => x.type === '$ref')
-      if (ref) {
-        const dataItems = item.items.filter((x: any) => x.type === 'section' || x.type === 'div')
-
-        const template = dataItems.length > 0
-          ? dataItems.reduce((a: any, b: any) => a.id > b.id
-              ? a
-              : b)
-          : this.getItemTemplateFromRef(ref)
-
-        const data = this.getDataFromPointer(formData, ref.dataPointer.replace(refPointer, ''))
-
-        if (data === null) {
-          return
-        }
-
-        if (Array.isArray(data)) {
-          // Add missing items
-          while (item.items.length - 1 < data.length) {
-            const newItem = cloneDeep(template)
-            newItem._id = uniqueId('new_')
-
-            item.items.unshift(newItem)
-          }
-
-          data.forEach((d: any, index: number) => {
-            this.fixArray(item.items[index], d, ref.dataPointer)
-          })
-        } else {
-          this.fixArray(item.items, formData, ref.dataPointer)
-        }
-      } else {
-        this.fixArray(item.items, formData, refPointer)
-      }
-
-      item.items.filter((i: any) => i.items && Array.isArray(i.items)).forEach((i: any) => {
-        this.fixArray(i.items, formData, refPointer)
-      })
-    }
-  }
-
-  private getDataFromPointer(data: any, dataPointer: string) {
-    let value = data
-
-    dataPointer.substring(1).split(RE_SLASH).filter(x => x !== '-').forEach((key: string) => {
-      try {
-        value = value[key]
-      } catch {
-        value = null
-      }
-    })
-
-    return value
-  }
-
-  private getItemTemplateFromRef(ref: any) {
-    const templateNode: { type: string, items: any[] } = {
-      type: 'section',
-      items: [],
-    }
-
-    const item = cloneDeep(ref)
-    merge(item, templateNode)
-    return item
   }
 }

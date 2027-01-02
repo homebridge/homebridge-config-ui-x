@@ -15,13 +15,10 @@ import { JsonSchemaFormPatchDirective } from '@/app/core/directives/json-schema-
  * notice: the form still looks right.
  *
  * ⚠️ **Scope.** This spec covers the DOM patching, which is the part reachable
- * without ng-formworks: the directive injects `JsonSchemaFormComponent` as
- * `optional: true`, so on a plain host it skips the `buildLayout` override and
- * runs its accessibility pass over whatever markup is there. Two things are
- * therefore NOT covered here and would need the real schema renderer:
+ * without ng-formworks: on a plain host the directive runs its accessibility
+ * pass over whatever markup is there. One thing is therefore NOT covered here
+ * and would need the real schema renderer:
  *
- * - the `buildLayout` monkey-patch and `fixNestedArrayLayout`, which repair a
- *   nested-array layout ng-formworks builds wrongly;
  * - `patchExpandableFieldsetLegends` / `patchExpandableSectionLegends`, which
  *   need the collapse markup bootstrap generates at runtime.
  *

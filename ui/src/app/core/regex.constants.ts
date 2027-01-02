@@ -2,7 +2,6 @@
 export const RE_COLON = /:/g
 export const RE_CHAR_PAIRS = /.{1,2}/g
 export const RE_UNDERSCORE = /_/g
-export const RE_SLASH = /\//
 export const RE_WHITESPACE = /\s+/g
 export const RE_NEWLINE = /[\r\n]+/
 
