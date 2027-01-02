@@ -7,6 +7,15 @@ export default defineConfig({
   test: {
     coverage: {
       include: ['src/**/*.ts'],
+      // A few points under where the whole suite is now (74% of statements, 71% of branches, 82% of functions),
+      // so a large drop fails `npm run test-coverage` and with it the release. A run of one file with --coverage
+      // is under these too: leave --coverage off for that
+      thresholds: {
+        statements: 69,
+        branches: 65,
+        functions: 76,
+        lines: 69,
+      },
     },
     fileParallelism: false,
     // GitHub's shared runners (macOS above all) can be several times slower than a local machine,

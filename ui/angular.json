@@ -204,7 +204,13 @@
             "runner": "vitest",
             "runnerConfig": "vitest-base.config.ts",
             "polyfills": [],
-            "setupFiles": ["src/testing/setup.ts"]
+            "setupFiles": ["src/testing/setup.ts"],
+            "coverageThresholds": {
+              "statements": 89,
+              "branches": 81,
+              "functions": 85,
+              "lines": 89
+            }
           }
         }
       }

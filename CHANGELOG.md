@@ -77,6 +77,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(auth): refuse a name, password or code that is far longer than any real one
 - fix(ssl): give each self-signed certificate a serial number of its own
 - build(ui): fail the build when the first-load bundle grows past 2.75 mb
+- test: fail the coverage run when coverage drops well below where it is now
 
 ### Homebridge Dependencies
 

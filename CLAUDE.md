@@ -108,6 +108,8 @@ With `npm start` there's no Homebridge process attached, so IPC features (child 
 - A component that starts injecting `ApiService` (or anything that makes a request) must have it faked in its spec, or the request never settles and **every** test in the file times out — it looks like the whole file broke.
 - A helper that rebuilds the TestBed must call `TestBed.resetTestingModule()` first.
 
+`npm run test-coverage` fails when coverage is under the minimums in `vitest.config.js` (`coverage.thresholds`) and `ui/angular.json` (`coverageThresholds`). The release workflow runs it on one machine. A run of one file with `--coverage` is always under them.
+
 CI: `validate.yml` runs `test:server` on the OS/Node matrix and the UI tests in a separate single "Test UI" job.
 
 ## Key environment variables
