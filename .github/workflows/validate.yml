@@ -17,6 +17,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# These jobs only read the code: they install dependencies and run shared workflows, which must not be able to write
+permissions:
+  contents: read
+
 jobs:
   # The machines come from .github/ci-matrix.json: the small set here, the full set in release.yml for a latest release
   matrix:

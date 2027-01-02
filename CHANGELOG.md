@@ -54,6 +54,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(hb-service): on synology, always point update-node to package center, without a version
 - fix(hb-service): rebuild the plugins in the storage folder too with `rebuild --all`
 - ci: run the version script from this repo when publishing, not a downloaded one
+- ci: give the workflow tokens read access only, except in the jobs that write a release
 
 ### Homebridge Dependencies
 

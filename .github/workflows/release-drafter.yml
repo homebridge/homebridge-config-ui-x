@@ -10,6 +10,10 @@ on:
 
 jobs:
   stale:
+    # What the release drafter needs: it writes the draft release, and labels pull requests
+    permissions:
+      contents: write
+      pull-requests: write
     uses: homebridge/.github/.github/workflows/release-drafter.yml@latest
     secrets:
       token: ${{ secrets.GITHUB_TOKEN }}

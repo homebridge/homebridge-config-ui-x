@@ -3,6 +3,10 @@ name: Node Build
 on:
   pull_request:
 
+# These jobs only read the code
+permissions:
+  contents: read
+
 jobs:
   lint:
     uses: homebridge/.github/.github/workflows/eslint.yml@latest

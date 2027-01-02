@@ -14,10 +14,11 @@ on:
       - alpha-*.*.*
   workflow_dispatch:
 
-# The npm publish job asks for `id-token: write` itself (see below). The other jobs run shared
-# workflows and third-party actions, which must not be able to get a publish token.
+# Read access only, unless a job asks for more itself (see below): the npm publish job for `id-token: write`,
+# and the two jobs that write the GitHub release for `contents: write`. The other jobs run shared workflows
+# and third-party actions, which must not be able to get a publish token or write to the repo.
 permissions:
-  contents: write
+  contents: read
 
 # Concurrency is set per job, per branch: a newer push on the same branch cancels an older run while
 # it is still testing (so a burst of merges publishes once), but never once it has reached publish
@@ -153,7 +154,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       id-token: write
-      contents: write
+      contents: read
     outputs:
       npm_version: ${{ steps.get-published-version.outputs.version }}
     steps:
@@ -243,6 +244,9 @@ jobs:
       github.repository == 'homebridge/homebridge-config-ui-x' &&
       (needs.determine-release-type.outputs.release_type == 'beta' || needs.determine-release-type.outputs.release_type == 'alpha')
     runs-on: ubuntu-latest
+    # Creates the release and its tag, and removes old pre-releases
+    permissions:
+      contents: write
     steps:
       - name: Download pre-release notes
         uses: actions/download-artifact@v8
@@ -282,6 +286,9 @@ jobs:
       (needs.pre-release.result == 'success' || needs.pre-release.result == 'skipped')
     name: Attach Artifact v${{ needs.publish.outputs.npm_version }}
     runs-on: ubuntu-latest
+    # Adds the bundle to the release
+    permissions:
+      contents: write
     steps:
       - name: Setup node
         uses: actions/setup-node@v7
