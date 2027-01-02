@@ -356,6 +356,37 @@
               </button>
             }
           </section>
+          <div class="dropdown-divider m-0"></div>
+          <section
+            class="hb-menu-section accessories-menu-section"
+            role="group"
+            aria-labelledby="accessories-sort-title-view"
+          >
+            <h6
+              class="hb-menu-section-title accessories-menu-section-title small text-uppercase fw-semibold text-secondary px-2"
+              id="accessories-sort-title-view"
+            >
+              {{ 'accessories.toolbar.view' | translate }}
+            </h6>
+            @for (option of viewOptions; track option.value) {
+              <button
+                type="button"
+                ngbDropdownItem
+                class="hb-menu-option accessories-menu-option"
+                role="menuitemradio"
+                [attr.data-value]="option.value"
+                [attr.aria-checked]="viewMode() === option.value"
+                (click)="viewMode.set(option.value)"
+              >
+                <span class="hb-menu-check accessories-check" aria-hidden="true">
+                  @if (viewMode() === option.value) {
+                    <i class="fas fa-check primary-text"></i>
+                  }
+                </span>
+                <span class="hb-menu-label accessories-menu-label-text">{{ option.labelKey | translate }}</span>
+              </button>
+            }
+          </section>
         </div>
       </div>
     </div>

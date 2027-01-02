@@ -11,7 +11,7 @@ import { takeUntil, timeout } from 'rxjs/operators'
 import { AccessoryLayout, AccessoryLayoutService, ServiceTypeX } from '@/app/core/accessories/accessories.interfaces'
 import { attachControlHelpers } from '@/app/core/accessories/accessory-control'
 import { AccessoryInfoComponent } from '@/app/core/accessories/accessory-info/accessory-info.component'
-import { AccessoryFilterState, AccessoryFloor, AccessorySortBy, AccessoryStateFilter, DEFAULT_FILTER_STATE, FilterContext } from '@/app/core/accessories/filters/accessory-filters'
+import { AccessoryFilterState, AccessoryFloor, AccessorySortBy, AccessoryStateFilter, AccessoryViewMode, DEFAULT_FILTER_STATE, FilterContext } from '@/app/core/accessories/filters/accessory-filters'
 import { buildLowBatterySet, sameAccessoryServices } from '@/app/core/accessories/low-battery'
 import { AuthService } from '@/app/core/auth/auth.service'
 import { CachedAccessoriesCacheService } from '@/app/core/caching/cached-accessories-cache.service'
@@ -22,6 +22,8 @@ import { HttpErrorService } from '@/app/core/utilities/http-error.service'
 
 /** localStorage key for the accessories page filter, grouping and sort */
 const FILTER_STORAGE_KEY = 'accessories-filter-v1'
+/** localStorage key for the accessories page view: tiles or a compact list */
+const VIEW_STORAGE_KEY = 'accessories-view-v1'
 const STATE_FILTER_VALUES: AccessoryStateFilter[] = ['on', 'notResponding', 'lowBattery']
 const SORT_BY_VALUES: AccessorySortBy[] = ['manual', 'name', 'category']
 /** Quiet time after the last label or floor change before they are sent */
@@ -98,6 +100,8 @@ export class AccessoriesService {
   public readonly availableBridges = signal<string[]>([])
   /** Filter, grouping and sort for the accessories page. Lives here so it survives navigation. */
   public readonly filterState = signal<AccessoryFilterState>(this.loadFilterState())
+  /** Tiles, or a compact list of rows for a house with many accessories */
+  public readonly viewMode = signal<AccessoryViewMode>(this.loadViewMode())
   public bridgeUsernameToNameMap: Map<string, string> = new Map()
   public readonly rooms = signal<Array<{
     name: string
@@ -398,6 +402,25 @@ export class AccessoriesService {
     }
   }
 
+  public setViewMode(mode: AccessoryViewMode): void {
+    this.viewMode.set(mode)
+    try {
+      localStorage.setItem(VIEW_STORAGE_KEY, mode)
+    } catch {
+      // Storage unavailable: the view still changes for this visit
+    }
+  }
+
+  private loadViewMode(): AccessoryViewMode {
+    try {
+      return localStorage.getItem(VIEW_STORAGE_KEY) === 'list'
+        ? 'list'
+        : 'tiles'
+    } catch {
+      return 'tiles'
+    }
+  }
+
   private loadFilterState(): AccessoryFilterState {
     try {
       const raw = localStorage.getItem(FILTER_STORAGE_KEY)
@@ -437,6 +460,38 @@ export class AccessoriesService {
     if (this.moveServiceInLayout(uniqueId, roomName)) {
       this.saveLayout()
     }
+  }
+
+  /**
+   * Hide or unhide several services, then save the layout once. Hiding also takes a service off the
+   * dashboard, as the accessory's own settings do. Services already in that state are skipped.
+   */
+  public setServicesHidden(uniqueIds: ReadonlySet<string>, hidden: boolean): void {
+    const replaced = new Map<string, ServiceTypeX>()
+    this.rooms.update(rooms => rooms.map(room => ({
+      ...room,
+      services: room.services.map((service) => {
+        if (!service.uniqueId || !uniqueIds.has(service.uniqueId) || !!(service as ServiceTypeX).hidden === hidden) {
+          return service
+        }
+        // A new object, so the OnPush tile re-renders (see showAccessoryInformation)
+        const next = {
+          ...service,
+          hidden,
+          ...(hidden
+            ? { onDashboard: false }
+            : {}),
+        } as ServiceTypeX
+        replaced.set(service.uniqueId, next)
+        return next
+      }),
+    })))
+    if (!replaced.size) {
+      return
+    }
+    this.accessories.services = this.accessories.services.map(service =>
+      (service.uniqueId && replaced.get(service.uniqueId)) || service)
+    this.saveLayout()
   }
 
   /**

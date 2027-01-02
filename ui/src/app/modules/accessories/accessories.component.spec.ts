@@ -60,6 +60,7 @@ describe('accessoriesComponent', () => {
    * @param options.admin - whether the signed-in user is an admin
    * @param options.bridgeNames - the username-to-name map the service holds
    * @param options.childBridges - what the child-bridge socket reports
+   * @param options.viewMode - tiles or the compact list
    */
   async function open(options: {
     rooms?: any[]
@@ -69,6 +70,7 @@ describe('accessoriesComponent', () => {
     admin?: boolean
     bridgeNames?: Map<string, string>
     childBridges?: Array<{ username: string, name: string }>
+    viewMode?: 'tiles' | 'list'
   } = {}) {
     TestBed.resetTestingModule()
     settings = makeSettings({ env: options.env })
@@ -105,6 +107,10 @@ describe('accessoriesComponent', () => {
       }),
       setFilterState: vi.fn((state: any) => accessories.filterState.set(state)),
       moveServicesToRoom: vi.fn(),
+      setServicesHidden: vi.fn(),
+      showAccessoryInformation: vi.fn(async () => false),
+      viewMode: signal<'tiles' | 'list'>(options.viewMode ?? 'tiles'),
+      setViewMode: vi.fn((mode: 'tiles' | 'list') => accessories.viewMode.set(mode)),
       getRoomNameForService: vi.fn((uniqueId: string) => accessories.rooms().find((room: any) => room.services.some((service: any) => service.uniqueId === uniqueId))?.name),
       addRoom: vi.fn((name: string) => {
         const trimmed = name.trim()
@@ -2264,6 +2270,246 @@ describe('accessoriesComponent', () => {
 
       expect(accessories.moveServicesToRoom).not.toHaveBeenCalled()
       expect(accessories.placeService).not.toHaveBeenCalled()
+    })
+  })
+
+  /**
+   * Picking many accessories to move, hide or unhide at once, and the compact list view. Both are
+   * for a house with a lot of accessories, where doing these one tile at a time is slow.
+   */
+  describe('bulk selection and the list view', () => {
+    const house = () => [
+      roomOf('Kitchen', [
+        makeService({
+          uniqueId: 'kettle',
+          serviceName: 'Kettle',
+          type: 'Switch',
+          values: { On: 1 },
+        }),
+        makeService({
+          uniqueId: 'ceiling',
+          serviceName: 'Ceiling',
+          type: 'Lightbulb',
+          values: { On: 0 },
+        }),
+      ]),
+      roomOf('Office', [
+        makeService({
+          uniqueId: 'lamp',
+          serviceName: 'Lamp',
+          type: 'Lightbulb',
+          hidden: true,
+        }),
+      ]),
+    ]
+
+    async function renderAll(): Promise<void> {
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+      for (const block of await fixture.getDeferBlocks()) {
+        await block.render(DeferBlockState.Complete)
+      }
+      fixture.detectChanges()
+    }
+
+    const overlays = (): HTMLButtonElement[] => [
+      ...fixture.nativeElement.querySelectorAll('.accessory-select-overlay'),
+    ]
+
+    it('keeps Select tucked away with the other edit buttons until manage layout is on', async () => {
+      const page = await open({
+        rooms: house(),
+      })
+      const select = fixture.nativeElement.querySelector('.accessories-select-button') as HTMLButtonElement
+      expect(select.classList).toContain('tucked')
+
+      page.toggleManageLayout()
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      fixture.detectChanges()
+      expect(select.classList).not.toContain('tucked')
+    })
+
+    it('turns every tile into a checkbox, and stops tiles being dragged meanwhile', async () => {
+      const page = await open({
+        rooms: house(),
+      })
+      page.toggleManageLayout()
+      const servicesGroup = dragula.createGroup.mock.calls.find(call => call[0] === 'services-bag')![1]
+      const tile = document.createElement('div')
+      expect(servicesGroup.moves(tile)).toBe(true)
+
+      page.toggleSelectionMode()
+      await renderAll()
+
+      expect(overlays().length).toBe(3)
+      expect(servicesGroup.moves(tile)).toBe(false)
+      expect(fixture.nativeElement.querySelector('.accessory-selection-bar')).not.toBeNull()
+
+      overlays()[0].click()
+      overlays()[1].click()
+      overlays()[0].click()
+      fixture.detectChanges()
+      expect([
+        ...page.selectedIds(),
+      ]).toEqual(['ceiling'])
+      expect(overlays()[1].getAttribute('aria-pressed')).toBe('true')
+    })
+
+    it('stops CDK tiles being dragged while selecting, in a filtered view', async () => {
+      const page = await open({
+        rooms: house(),
+        filter: { search: 'e' },
+      })
+      page.toggleManageLayout()
+      expect(page.tilesDraggable()).toBe(true)
+
+      page.toggleSelectionMode()
+      expect(page.tilesDraggable()).toBe(false)
+    })
+
+    it('selects only what is shown, with a filter on', async () => {
+      const page = await open({
+        rooms: house(),
+        filter: { search: 'kettle' },
+      })
+      page.toggleManageLayout()
+      page.toggleSelectionMode()
+
+      page.selectAllShown()
+
+      expect([
+        ...page.selectedIds(),
+      ]).toEqual(['kettle'])
+    })
+
+    it('selects every accessory in the unfiltered manage view, hidden ones included', async () => {
+      const page = await open({
+        rooms: house(),
+      })
+      page.toggleManageLayout()
+      page.toggleSelectionMode()
+
+      page.selectAllShown()
+
+      expect([
+        ...page.selectedIds(),
+      ].sort()).toEqual(['ceiling', 'kettle', 'lamp'])
+    })
+
+    it('moves the selection to the room picked, in one save, then clears it', async () => {
+      const page = await open({
+        rooms: house(),
+      })
+      page.toggleManageLayout()
+      page.toggleSelectionMode()
+      page.toggleSelected({ uniqueId: 'kettle' } as any)
+      page.toggleSelected({ uniqueId: 'ceiling' } as any)
+
+      page.moveSelected()
+      expect(accessories.moveServicesToRoom).not.toHaveBeenCalled()
+
+      page.moveTarget.set('Office')
+      page.moveSelected()
+
+      expect(accessories.moveServicesToRoom).toHaveBeenCalledTimes(1)
+      expect(accessories.moveServicesToRoom).toHaveBeenCalledWith(['kettle', 'ceiling'], 'Office')
+      expect(toastr.success).toHaveBeenCalled()
+      expect(page.selectedIds().size).toBe(0)
+      expect(page.selectionMode()).toBe(true)
+    })
+
+    it('hides and unhides the selection', async () => {
+      const page = await open({
+        rooms: house(),
+      })
+      page.toggleManageLayout()
+      page.toggleSelectionMode()
+      page.toggleSelected({ uniqueId: 'kettle' } as any)
+
+      page.setSelectedHidden(true)
+      expect(accessories.setServicesHidden).toHaveBeenLastCalledWith(new Set(['kettle']), true)
+      expect(page.selectedIds().size).toBe(0)
+
+      page.setSelectedHidden(false)
+      expect(accessories.setServicesHidden).toHaveBeenCalledTimes(1)
+
+      page.toggleSelected({ uniqueId: 'lamp' } as any)
+      page.setSelectedHidden(false)
+      expect(accessories.setServicesHidden).toHaveBeenLastCalledWith(new Set(['lamp']), false)
+    })
+
+    it('ends selection, and forgets it, when manage layout is switched off', async () => {
+      const page = await open({
+        rooms: house(),
+      })
+      page.toggleManageLayout()
+      page.toggleSelectionMode()
+      page.toggleSelected({ uniqueId: 'kettle' } as any)
+
+      page.toggleManageLayout()
+
+      expect(page.selectionMode()).toBe(false)
+      expect(page.selectedIds().size).toBe(0)
+    })
+
+    it('shows rows instead of tiles in the list view, with each one\'s state', async () => {
+      await open({
+        rooms: house(),
+        viewMode: 'list',
+      })
+      await renderAll()
+
+      expect(fixture.nativeElement.querySelectorAll('app-accessory-tile').length).toBe(0)
+      const rows = [
+        ...fixture.nativeElement.querySelectorAll('.accessory-list .list-group-item'),
+      ] as HTMLElement[]
+      // The hidden lamp is filtered out of the normal view, as its tile would be
+      expect(rows.map(row => row.textContent!.includes('Kettle') || row.textContent!.includes('Ceiling'))).toEqual([true, true])
+      expect(rows[0].textContent).toContain('accessories.toolbar.state_on')
+      expect(rows[1].textContent).not.toContain('accessories.toolbar.state_on')
+    })
+
+    it('opens an accessory\'s settings from its row', async () => {
+      await open({
+        rooms: house(),
+        viewMode: 'list',
+      })
+      await renderAll()
+
+      const button = fixture.nativeElement.querySelector('.accessory-list .list-group-item button') as HTMLButtonElement
+      button.click()
+
+      expect(accessories.showAccessoryInformation).toHaveBeenCalledWith(expect.objectContaining({ uniqueId: 'kettle' }))
+    })
+
+    it('uses its own vertical drag group for rows in the unfiltered manage view', async () => {
+      const page = await open({
+        rooms: house(),
+        viewMode: 'list',
+      })
+      const listGroup = dragula.createGroup.mock.calls.find(call => call[0] === 'services-list-bag')![1]
+      expect(listGroup.direction).toBe('vertical')
+      const row = document.createElement('li')
+      expect(listGroup.moves(row)).toBe(false)
+
+      page.toggleManageLayout()
+      fixture.detectChanges()
+
+      expect(listGroup.moves(row)).toBe(true)
+      // Every row is drawn, hidden ones included, so the drag model matches the DOM one-to-one
+      expect(fixture.nativeElement.querySelectorAll('.accessory-list .list-group-item').length).toBe(3)
+      expect(fixture.nativeElement.querySelector('.accessory-list').getAttribute('dragula')).toBe('services-list-bag')
+    })
+
+    it('saves the view picked in the toolbar', async () => {
+      const page = await open({
+        rooms: house(),
+      })
+
+      page.setViewMode('list')
+
+      expect(accessories.setViewMode).toHaveBeenCalledWith('list')
+      expect(page.viewMode()).toBe('list')
     })
   })
 })

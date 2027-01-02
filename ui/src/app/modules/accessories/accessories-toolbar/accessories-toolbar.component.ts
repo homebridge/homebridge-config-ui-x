@@ -1,6 +1,6 @@
 import type { BatteryInfo } from '@/app/core/accessories/filters/accessory-battery'
 import type { AccessoryCategory } from '@/app/core/accessories/filters/accessory-categories'
-import type { AccessoryFilterState, AccessoryGroupBy, AccessorySortBy, FilterContext, RoomInput } from '@/app/core/accessories/filters/accessory-filters'
+import type { AccessoryFilterState, AccessoryGroupBy, AccessorySortBy, AccessoryViewMode, FilterContext, RoomInput } from '@/app/core/accessories/filters/accessory-filters'
 
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, model, output, signal, untracked, viewChild } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
@@ -132,6 +132,8 @@ export class AccessoriesToolbarComponent {
   public readonly variant = input<'search' | 'actions'>('search')
   public readonly showKioskMode = SHOW_KIOSK_MODE
   public readonly filter = model.required<AccessoryFilterState>()
+  /** Tiles or a compact list, chosen in the Group and sort menu */
+  public readonly viewMode = model<AccessoryViewMode>('tiles')
   public readonly rooms = input<RoomInput[]>([])
   public readonly bridges = input<string[]>([])
   public readonly batteryIndex = input<Map<string, BatteryInfo>>(new Map())
@@ -379,6 +381,11 @@ export class AccessoriesToolbarComponent {
   public onSortBy(value: AccessorySortBy): void {
     this.emit({ sortBy: value })
   }
+
+  public readonly viewOptions: Array<{ value: AccessoryViewMode, labelKey: string }> = [
+    { value: 'tiles', labelKey: 'accessories.toolbar.view_tiles' },
+    { value: 'list', labelKey: 'accessories.toolbar.view_list' },
+  ]
 
   /** Put grouping and sort back to their defaults, leaving the filters as they are */
   public resetGroupSort(): void {

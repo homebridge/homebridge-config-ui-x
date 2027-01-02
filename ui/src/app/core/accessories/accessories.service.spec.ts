@@ -1883,6 +1883,88 @@ describe('AccessoriesService', () => {
 
       expect(save).not.toHaveBeenCalled()
     })
+
+    it('hides several services with one save, and takes them off the dashboard', () => {
+      service.rooms.update(rooms => rooms.map(room => ({
+        ...room,
+        services: room.services.map(entry => ({ ...entry, onDashboard: true }) as ServiceTypeX),
+      })))
+      const save = vi.spyOn(service, 'saveLayout')
+      const before = service.rooms()[0].services[0]
+
+      service.setServicesHidden(new Set(['a', 'z']), true)
+
+      const all = service.rooms().flatMap(room => room.services)
+      expect(all.map(entry => [entry.uniqueId, !!entry.hidden, !!entry.onDashboard])).toEqual([
+        ['a', true, false],
+        ['b', false, true],
+        ['z', true, false],
+      ])
+      // A new object, so the OnPush tile re-renders
+      expect(service.rooms()[0].services[0]).not.toBe(before)
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+
+    it('unhides without putting a service back on the dashboard', () => {
+      service.rooms.set([
+        {
+          name: 'Kitchen',
+          services: [
+            item('a', { hidden: true }),
+          ],
+        },
+      ])
+      const save = vi.spyOn(service, 'saveLayout')
+
+      service.setServicesHidden(new Set(['a']), false)
+
+      expect(service.rooms()[0].services[0]).toMatchObject({ hidden: false, onDashboard: false })
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+
+    it('saves nothing when every service is already in that state', () => {
+      const save = vi.spyOn(service, 'saveLayout')
+
+      service.setServicesHidden(new Set(['a', 'missing']), false)
+      service.setServicesHidden(new Set(), true)
+
+      expect(save).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('the page view', () => {
+    afterEach(() => {
+      localStorage.clear()
+      vi.restoreAllMocks()
+    })
+
+    it('starts as tiles and remembers the list view in localStorage', () => {
+      expect(service.viewMode()).toBe('tiles')
+
+      service.setViewMode('list')
+
+      expect(service.viewMode()).toBe('list')
+      expect(localStorage.getItem('accessories-view-v1')).toBe('list')
+    })
+
+    it('loads a saved view, and ignores anything it does not know', () => {
+      const load = () => (service as unknown as { loadViewMode: () => string }).loadViewMode()
+
+      localStorage.setItem('accessories-view-v1', 'list')
+      expect(load()).toBe('list')
+
+      localStorage.setItem('accessories-view-v1', 'grid')
+      expect(load()).toBe('tiles')
+    })
+
+    it('still changes the view when storage refuses to save', () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('quota')
+      })
+
+      expect(() => service.setViewMode('list')).not.toThrow()
+      expect(service.viewMode()).toBe('list')
+    })
   })
 
   describe('placing a service by uniqueId', () => {

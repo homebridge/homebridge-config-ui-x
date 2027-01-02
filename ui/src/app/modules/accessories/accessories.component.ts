@@ -12,9 +12,10 @@ import { ServiceTypeX } from '@/app/core/accessories/accessories.interfaces'
 import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { AccessoryTileComponent } from '@/app/core/accessories/accessory-tile/accessory-tile.component'
 import { buildBatteryIndex } from '@/app/core/accessories/filters/accessory-battery'
-import { AccessoryFilterState, AccessoryGroup, FLOOR_OTHER_KEY, groupAndSort, isFilterActive } from '@/app/core/accessories/filters/accessory-filters'
+import { getAccessoryCategory } from '@/app/core/accessories/filters/accessory-categories'
+import { AccessoryFilterState, AccessoryGroup, AccessoryViewMode, FLOOR_OTHER_KEY, groupAndSort, isFilterActive, isLowBattery } from '@/app/core/accessories/filters/accessory-filters'
 import { RoomSummary, summarizeRoom } from '@/app/core/accessories/filters/room-summary'
-import { advertisedBridgeName, serviceBridgeName } from '@/app/core/accessories/filters/service-helpers'
+import { advertisedBridgeName, isServiceNotResponding, isServiceOn, serviceBridgeName, serviceDisplayName } from '@/app/core/accessories/filters/service-helpers'
 import { AuthService } from '@/app/core/auth/auth.service'
 import { listenUntilDestroyed } from '@/app/core/communication/socket-listener'
 import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
@@ -159,6 +160,16 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
   public readonly shownCount = computed(() =>
     this.groups().reduce((count, group) => count + group.services.length, 0))
 
+  /** Tiles or a compact list of rows. Kept by the service, so it survives navigation and reloads */
+  public readonly viewMode = this.$accessories.viewMode
+
+  /** Whether tiles are being picked for a bulk move, hide or unhide. Only while manage layout is on */
+  public readonly selectionMode = signal(false)
+  /** The uniqueIds picked in selection mode */
+  public readonly selectedIds = signal<ReadonlySet<string>>(new Set())
+  /** The room picked in the selection bar to move the selection to */
+  public readonly moveTarget = signal('')
+
   /** The name a service's bridge is shown under: the name from the child bridge status socket when known, else the advertised name */
   private withBridgeName(service: ServiceTypeX): ServiceTypeX {
     const username = service.instance?.username
@@ -208,7 +219,7 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
     // 1-to-1. While a filter hides items, manage-layout uses CDK drag-and-drop by uniqueId instead,
     // because dragula's index splices would hit the wrong accessory (#2790).
     dragulaService.createGroup('rooms-bag', {
-      moves: (_el, _container, handle) => this.usesDragula() && !!handle?.classList.contains('drag-handle'),
+      moves: (_el, _container, handle) => this.usesDragula() && !this.selectionMode() && !!handle?.classList.contains('drag-handle'),
     })
 
     // The tiles sit side by side and wrap onto more rows, so a tile lands by
@@ -216,7 +227,13 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
     // only, so dragging a tile sideways dropped it before the first tile in the row
     dragulaService.createGroup('services-bag', {
       direction: 'horizontal',
-      moves: el => this.usesDragula() && !el?.classList.contains('no-drag'),
+      moves: el => this.usesDragula() && !this.selectionMode() && !el?.classList.contains('no-drag'),
+    })
+
+    // The list view's rows sit one above another, so a row lands by where the pointer is down the list
+    dragulaService.createGroup('services-list-bag', {
+      direction: 'vertical',
+      moves: el => this.usesDragula() && !this.selectionMode() && !el?.classList.contains('no-drag'),
     })
 
     // Save the room and service layout
@@ -430,6 +447,7 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
     // Destroy drag and drop bags
     this.dragulaService.destroy?.('rooms-bag')
     this.dragulaService.destroy?.('services-bag')
+    this.dragulaService.destroy?.('services-list-bag')
 
     // Clean up WebSocket connections
     this.ioStatus?.end?.()
@@ -567,6 +585,7 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
   public toggleManageLayout(): void {
     if (this.manageLayoutMode) {
       this.manageLayoutMode = false
+      this.endSelection()
       this.closeManageHint()
       if (!this.layoutLocked()) {
         this.toggleLayoutLock()
@@ -666,7 +685,7 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
    * a slip of the mouse in the normal view never moves an accessory
    */
   public tilesDraggable(): boolean {
-    return this.manageFiltered() || this.manageSorted()
+    return (this.manageFiltered() || this.manageSorted()) && !this.selectionMode()
   }
 
   /** The room groups the page shows: every room in manage-layout mode with room grouping, else the filtered groups */
@@ -755,6 +774,128 @@ export class AccessoriesComponent implements OnInit, OnDestroy {
   }
 
   /** Room badges for a group, computed from the services shown in it */
+  public setViewMode(mode: AccessoryViewMode): void {
+    this.$accessories.setViewMode(mode)
+  }
+
+  /** Start or finish picking accessories for a bulk move, hide or unhide */
+  public toggleSelectionMode(): void {
+    if (this.selectionMode()) {
+      this.endSelection()
+    } else {
+      this.selectionMode.set(true)
+    }
+  }
+
+  public endSelection(): void {
+    this.selectionMode.set(false)
+    this.selectedIds.set(new Set())
+    this.moveTarget.set('')
+  }
+
+  public isSelected(service: ServiceTypeX): boolean {
+    return !!service.uniqueId && this.selectedIds().has(service.uniqueId)
+  }
+
+  public toggleSelected(service: ServiceTypeX): void {
+    const id = service.uniqueId
+    if (!id) {
+      return
+    }
+    const next = new Set(this.selectedIds())
+    if (next.has(id)) {
+      next.delete(id)
+    } else {
+      next.add(id)
+    }
+    this.selectedIds.set(next)
+  }
+
+  /** The accessories on screen now: every room's in the unfiltered drag view, else the groups shown, unfolded or not */
+  private shownServices(): ServiceTypeX[] {
+    return this.usesDragula()
+      ? this.$accessories.rooms().flatMap(room => room.services)
+      : this.displayGroups().flatMap(group => group.services)
+  }
+
+  public selectAllShown(): void {
+    const next = new Set(this.selectedIds())
+    for (const service of this.shownServices()) {
+      if (service.uniqueId) {
+        next.add(service.uniqueId)
+      }
+    }
+    this.selectedIds.set(next)
+  }
+
+  public clearSelection(): void {
+    this.selectedIds.set(new Set())
+  }
+
+  public onMoveTargetChange(event: Event): void {
+    this.moveTarget.set((event.target as HTMLSelectElement).value)
+  }
+
+  /** Move the picked accessories to the room chosen in the selection bar, then clear the selection */
+  public moveSelected(): void {
+    const room = this.moveTarget()
+    const ids = [
+      ...this.selectedIds(),
+    ]
+    if (!room || !ids.length) {
+      return
+    }
+    this.$accessories.moveServicesToRoom(ids, room)
+    this.$toastr.success(this.$translate.instant('accessories.selection.moved', { count: ids.length, room }))
+    this.selectedIds.set(new Set())
+    this.moveTarget.set('')
+  }
+
+  /** Hide or unhide the picked accessories, then clear the selection */
+  public setSelectedHidden(hidden: boolean): void {
+    const ids = this.selectedIds()
+    if (!ids.size) {
+      return
+    }
+    this.$accessories.setServicesHidden(ids, hidden)
+    this.$toastr.success(this.$translate.instant(
+      hidden
+        ? 'accessories.selection.hidden'
+        : 'accessories.selection.unhidden',
+      { count: ids.size },
+    ))
+    this.selectedIds.set(new Set())
+  }
+
+  /** Open an accessory's settings from its list row, as a tile's menu does */
+  public openInfo(service: ServiceTypeX): void {
+    void this.$accessories.showAccessoryInformation(service)
+  }
+
+  public displayName(service: ServiceTypeX): string {
+    return serviceDisplayName(service)
+  }
+
+  public categoryKey(service: ServiceTypeX): string {
+    return `accessories.categories.${getAccessoryCategory(service)}`
+  }
+
+  public bridgeNameOf(service: ServiceTypeX): string {
+    return serviceBridgeName(service)
+  }
+
+  public isOn(service: ServiceTypeX): boolean {
+    return isServiceOn(service)
+  }
+
+  public notResponding(service: ServiceTypeX): boolean {
+    return isServiceNotResponding(service)
+  }
+
+  public lowBattery(service: ServiceTypeX): boolean {
+    return !!service.uniqueId && isLowBattery(this.batteryIndex().get(service.uniqueId))
+  }
+
   public summaryFor(group: AccessoryGroup): RoomSummary {
     return summarizeRoom(group.services, this.batteryIndex())
   }

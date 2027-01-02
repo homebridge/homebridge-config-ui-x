@@ -199,6 +199,7 @@ describe('accessoriesToolbarComponent', () => {
       'accessories.toolbar.group_sort': 'Group and sort',
       'accessories.toolbar.group_by': 'Group by',
       'accessories.toolbar.sort_by': 'Sort',
+      'accessories.toolbar.view': 'View',
       'accessories.categories.lights': 'Lights',
       'accessories.subcategories.onoff': 'On/off',
       'accessories.subcategories.dimmable': 'Dimmable',
@@ -389,6 +390,26 @@ describe('accessoriesToolbarComponent', () => {
       fixture.detectChanges()
     }
 
+    it('offers tiles or a list, ticks the one in use and passes the choice up, without counting it as a reset', () => {
+      setup()
+      const picked: string[] = []
+      fixture.componentInstance.viewMode.subscribe(mode => picked.push(mode))
+      openSortMenu()
+
+      const viewRows = () => [
+        ...sortMenu().querySelectorAll<HTMLButtonElement>('[aria-labelledby="accessories-sort-title-view"] button'),
+      ]
+      expect(viewRows().map(row => row.dataset.value)).toEqual(['tiles', 'list'])
+      expect(viewRows().map(row => row.getAttribute('aria-checked'))).toEqual(['true', 'false'])
+
+      viewRows()[1].click()
+      fixture.detectChanges()
+
+      expect(picked).toEqual(['list'])
+      expect(viewRows().map(row => row.getAttribute('aria-checked'))).toEqual(['false', 'true'])
+      expectCornerReset(sortMenu(), null)
+    })
+
     it('opens under its button with no title, no close button and nothing to reset', () => {
       setup()
       openSortMenu()
@@ -455,7 +476,7 @@ describe('accessoriesToolbarComponent', () => {
       expectCornerReset(sortMenu(), null)
     })
 
-    it('lists Group by and Sort as tick rows with uppercase section headings', () => {
+    it('lists Group by, Sort and View as tick rows with uppercase section headings', () => {
       setup()
       openSortMenu()
 
@@ -465,6 +486,7 @@ describe('accessoriesToolbarComponent', () => {
       expect(groups.map(group => group.querySelector('.accessories-menu-section-title')?.textContent?.trim())).toEqual([
         'Group by',
         'Sort',
+        'View',
       ])
       for (const group of groups) {
         expect(document.getElementById(group.getAttribute('aria-labelledby')!)).not.toBeNull()
