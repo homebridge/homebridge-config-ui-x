@@ -96,7 +96,8 @@ export class ServerService {
   private readonly accessoryInfoPath: string
 
   public setupCode: string | null = null
-  public paired: boolean = false
+  // As Homebridge last reported it over IPC, so it can be missing
+  public paired: boolean | null | undefined = false
 
   constructor(
     @Inject(ConfigService) private readonly configService: ConfigService,

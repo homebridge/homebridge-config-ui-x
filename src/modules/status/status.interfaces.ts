@@ -24,8 +24,10 @@ export interface HomebridgeStatsResponse {
   consolePort: number
   port: number
   pin: string
-  setupUri: string
-  paired: boolean
+  // No setup code until Homebridge has made its pairing file
+  setupUri: string | null
+  // As Homebridge last reported it, so it can be missing
+  paired?: boolean | null
   packageVersion: string
   status: HomebridgeStatus
   hap?: HomebridgeStatusHapUpdate

@@ -99,6 +99,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - refactor(kiosk): make the kiosk folder pass with strict null checks
 - refactor(custom-plugins): make the custom plugins folder pass with strict null checks
 - fix(status): give the network use for a socket request with no data, not an error
+- refactor(status): make the status folder pass with strict null checks
 
 ### Homebridge Dependencies
 

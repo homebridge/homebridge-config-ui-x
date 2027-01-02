@@ -31,7 +31,9 @@ export function bridgeStatusFor<T extends object>(user: { admin?: boolean } | un
  * The server info to send to a user: complete for an admin, and for anyone else only what the dashboard needs to
  * show the versions and the platform
  */
-export function serverInfoFor<T extends Record<string, any>>(user: { admin?: boolean } | undefined, info: T): Partial<T> {
+export function serverInfoFor<T extends Record<string, any>>(user: { admin?: boolean } | undefined, info: T): Partial<T>
+export function serverInfoFor<T extends Record<string, any>>(user: { admin?: boolean } | undefined, info: T | null): Partial<T> | null
+export function serverInfoFor<T extends Record<string, any>>(user: { admin?: boolean } | undefined, info: T | null): Partial<T> | null {
   if (user?.admin === true || !info) {
     return info
   }

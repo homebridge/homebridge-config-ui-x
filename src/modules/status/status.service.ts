@@ -163,7 +163,7 @@ export class StatusService {
     // reporting ~40°C too high), and previously the override only engaged
     // when auto-detection failed outright, never when it was wrong (#2896)
     if (this.configService.ui.temp) {
-      return this.getCpuTempLegacy()
+      return this.getCpuTempLegacy(this.configService.ui.temp)
     }
 
     return cpuTemperature()
@@ -172,9 +172,9 @@ export class StatusService {
   /**
    * The old way of getting the cpu temp
    */
-  private async getCpuTempLegacy() {
+  private async getCpuTempLegacy(tempFile: string) {
     try {
-      const tempData = await readFile(this.configService.ui.temp, 'utf-8')
+      const tempData = await readFile(tempFile, 'utf-8')
       const tempValue = Number.parseFloat(tempData)
 
       if (!Number.isFinite(tempValue)) {
@@ -194,7 +194,7 @@ export class StatusService {
         max: cpuTemp,
       }
     } catch (e) {
-      this.logger.error(`Failed to read temp from ${this.configService.ui.temp} as ${e.message}.`)
+      this.logger.error(`Failed to read temp from ${tempFile} as ${e.message}.`)
       return this.getCpuTempAlt()
     }
   }
@@ -222,7 +222,7 @@ export class StatusService {
     const net = await networkStats(netInterfaces.join(','))
 
     // TODO: be able to specify in the ui the unit size (i.e. bytes, megabytes, gigabytes)
-    const txRxSec = (net[0].tx_sec + net[0].rx_sec) / 1024 / 1024
+    const txRxSec = ((net[0].tx_sec ?? 0) + (net[0].rx_sec ?? 0)) / 1024 / 1024
 
     // TODO: break out the sent and received figures to two separate stacked graphs
     // (these should ideally be positive/negative mirrored line charts)
@@ -392,7 +392,7 @@ export class StatusService {
    * @param client
    */
   public async watchStats(client: any) {
-    let homebridgeStatusInterval: NodeJS.Timeout
+    let homebridgeStatusInterval: NodeJS.Timeout | undefined
     // Closure-scoped flag flipped by `onEnd`. The subscription callback
     // is async and awaits `getHomebridgeStats()`; without this check
     // the emit could land on a disconnected client (or fire after the
@@ -455,7 +455,7 @@ export class StatusService {
   /**
    * Get / Cache the default interface
    */
-  private async getDefaultInterface(): Promise<NetworkInterfaceData> {
+  private async getDefaultInterface(): Promise<NetworkInterfaceData | undefined> {
     const cachedResult = this.statusCache.get('defaultInterface') as NetworkInterfaceData
 
     if (cachedResult) {
@@ -596,7 +596,7 @@ export class StatusService {
     // Only fetch docker details when actually running in docker (matches
     // the frontend's previous gating). Done after the parallel batch so we
     // can read serverInfo. Adds at most one extra round trip on docker.
-    let docker = null
+    let docker: Awaited<ReturnType<StatusService['getDockerDetails']>> | null = null
     if (serverInfo?.homebridgeRunningInDocker) {
       try {
         docker = await this.getDockerDetails()
@@ -738,7 +738,7 @@ export class StatusService {
       }
 
       // Also return the npm version here
-      let npmVersion = null
+      let npmVersion: string | null = null
       try {
         const { stdout } = await execAsync('npm --version')
         npmVersion = `v${stdout.trim()}`
