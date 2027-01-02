@@ -4,6 +4,18 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 ## v5.31.1 (Pending Release)
 
+### ⚠️ Login Turned Off: Set the Name You Open the UI With
+
+- This is only for you if both of these are true:
+  - You turned the login off (_Authentication_ is off in the settings).
+  - You open the UI at a name with a dot in it that is not a home network name, such as `homebridge.fritz.box`.
+- From this version, the UI refuses such a name while the login is off. This stops a web page on the internet from reaching your Homebridge through your browser.
+- Nothing changes for you if you open the UI by its IP address (such as `192.168.1.20`), at a name with no dot (such as `homebridge`), or at a name that ends in `.local`, `.localhost`, `.lan`, `.home`, `.internal`, `.home.arpa`, `.localdomain` or `.test`.
+- What to do, best before you update:
+  1. Open _Settings_ > _Network_. If you have updated already, open the UI by its IP address to get there.
+  2. Enter the name in _Reverse Proxy Hostname_, such as `homebridge.fritz.box`.
+  3. Restart Homebridge.
+
 ### ⚠️ Update Info Widget Changes
 
 - For users of the newer APT packages:
