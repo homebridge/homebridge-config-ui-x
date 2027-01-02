@@ -159,6 +159,17 @@ describe('the simple HAP manage modals', () => {
       })
     }
 
+    /**
+     * The user moves the slider. Door and window read the new position off the slider. The window covering takes it
+     * from the slider's change event, so a position the accessory reports is never sent back.
+     * @param component - the modal
+     * @param position - where the slider was moved to
+     */
+    function moveTo(component: DoorManageComponent, position: number) {
+      component.targetPosition.value = position
+      ;(component.onTargetPositionChange as (position?: number) => void)(position)
+    }
+
     it('reads the slider range off the characteristic', () => {
       const service = hapService({
         type: 'Door',
@@ -176,10 +187,7 @@ describe('the simple HAP manage modals', () => {
       const service = positionService()
       const component = create(type, service)
 
-      await slide(() => {
-        component.targetPosition.value = 80
-        component.onTargetPositionChange()
-      })
+      await slide(() => moveTo(component, 80))
 
       expect(writesTo(service)).toEqual([
         { type: 'TargetPosition', value: 80 },
@@ -192,10 +200,7 @@ describe('the simple HAP manage modals', () => {
       const service = positionService(40, 40)
       const component = create(type, service)
 
-      await slide(() => {
-        component.targetPosition.value = 80
-        component.onTargetPositionChange()
-      })
+      await slide(() => moveTo(component, 80))
 
       expect(service.values.PositionState).toBe(1)
     })
@@ -204,10 +209,7 @@ describe('the simple HAP manage modals', () => {
       const service = positionService(40, 40)
       const component = create(type, service)
 
-      await slide(() => {
-        component.targetPosition.value = 10
-        component.onTargetPositionChange()
-      })
+      await slide(() => moveTo(component, 10))
 
       expect(service.values.PositionState).toBe(0)
     })
@@ -216,10 +218,7 @@ describe('the simple HAP manage modals', () => {
       const service = positionService(40, 40)
       const component = create(type, service)
 
-      await slide(() => {
-        component.targetPosition.value = 40
-        component.onTargetPositionChange()
-      })
+      await slide(() => moveTo(component, 40))
 
       expect(service.values.PositionState).toBe(2)
     })

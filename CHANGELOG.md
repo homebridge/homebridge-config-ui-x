@@ -66,6 +66,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(ui): raise the contrast of text to 4.5 to 1 in every theme, light and dark
 - feat(status): show the system updates that are waiting, on apt package installs
 - feat(i18n): lay the page out from right to left for hebrew
+- fix(accessories): send only the position the user picks for a hap window covering (#3217) (@filiplh)
 
 ### Other Changes
 
