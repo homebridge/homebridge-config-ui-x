@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer'
+import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -12,6 +13,18 @@ import forge from 'node-forge'
 import { writePrivateFile } from '../fs/private-file.js'
 import { Logger } from '../logger/logger.service.js'
 import { RE_IPV4, RE_IPV6 } from '../regex.constants.js'
+
+/**
+ * A new serial number for a certificate, as hex. Each certificate had the serial 01, and a browser that has seen
+ * one refuses the next one with the same name and serial (Firefox: SEC_ERROR_REUSED_ISSUER_AND_SERIAL), which
+ * happens when the certificate is made again for a new host name.
+ */
+export function randomSerialNumber(): string {
+  const bytes = randomBytes(16)
+  // A serial is a positive number with no leading zero byte: keep the top bit clear and the first byte above zero
+  bytes[0] = (bytes[0] & 0x7F) || 0x01
+  return bytes.toString('hex')
+}
 
 interface SslCertificateData {
   privateKey: Buffer
@@ -73,7 +86,7 @@ export class SslCertGeneratorService {
       // Create a certificate
       const cert = forge.pki.createCertificate()
       cert.publicKey = keys.publicKey
-      cert.serialNumber = '01'
+      cert.serialNumber = randomSerialNumber()
 
       // Set validity period (25 years from now, until 2050)
       cert.validity.notBefore = new Date()
