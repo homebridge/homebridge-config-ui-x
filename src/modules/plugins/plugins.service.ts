@@ -1298,6 +1298,18 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     const homebridge = await this.parsePackageJson(pkgJson, homebridgeModule.path)
     homebridge.multipleInstances = homebridgeInstalls.length > 1
 
+    // Only let this on-disk version become the authoritative one when it really is
+    // the running install. hb-service reports the running version over IPC, and
+    // that value also drives the feature flags — so letting a discovered-but-not-
+    // running copy overwrite it makes the UI show the wrong version and offer
+    // features the running Homebridge does not have (#2897).
+    if (!this.configService.runningHomebridgeModulePath || runningModule) {
+      this.configService.homebridgeVersion = homebridge.installedVersion
+    }
+
+    // npm could not be reached (no internet, say), so there is no update to offer. The version above is read from
+    // disk and must be set before this: it used to come after, so with no internet the version was only known
+    // when hb-service had sent it
     if (!homebridge.latestVersion) {
       return homebridge
     }
@@ -1323,15 +1335,6 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       }
     } else if (updatePolicy === 'beta') {
       await this.checkForBetaUpdates(homebridge, 'homebridge', true)
-    }
-
-    // Only let this on-disk version become the authoritative one when it really is
-    // the running install. hb-service reports the running version over IPC, and
-    // that value also drives the feature flags — so letting a discovered-but-not-
-    // running copy overwrite it makes the UI show the wrong version and offer
-    // features the running Homebridge does not have (#2897).
-    if (!this.configService.runningHomebridgeModulePath || runningModule) {
-      this.configService.homebridgeVersion = homebridge.installedVersion
     }
 
     return homebridge

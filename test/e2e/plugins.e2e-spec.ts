@@ -3609,6 +3609,21 @@ describe('PluginController (e2e)', () => {
       expect(configService.homebridgeVersion).toBe('2.1.1')
     })
 
+    it('sets the version from disk when npm cannot be reached, so there is no latest version', async () => {
+      // Regression: the function returned before it set the version, so with no internet the version (and the
+      // feature flags that follow from it) stayed as it was, unless hb-service had sent it
+      vi.mocked((pluginsService as any).parsePackageJson).mockResolvedValue({
+        name: 'homebridge',
+        installedVersion: '2.1.1',
+      })
+      configService.runningHomebridgeModulePath = undefined
+      configService.homebridgeVersion = '1.9.0'
+
+      await pluginsService.getHomebridgePackage()
+
+      expect(configService.homebridgeVersion).toBe('2.1.1')
+    })
+
     it('sets the version from disk when the discovered install is the running one', async () => {
       configService.runningHomebridgeModulePath = fakeInstallPath
       configService.homebridgeVersion = '1.9.0'

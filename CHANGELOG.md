@@ -54,6 +54,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(ui): name every dialog after its title for screen readers
 - fix(plugins): offer to restart homebridge when settings on the main bridge changed (#3255)
 - fix(ui): tell screen readers when a form field is not valid, not only show a red border
+- fix(plugins): read the homebridge version from disk when npm cannot be reached
 
 ### Other Changes
 
