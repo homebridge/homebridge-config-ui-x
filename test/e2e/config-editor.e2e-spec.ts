@@ -34,6 +34,7 @@ import { BackupService } from '../../src/modules/backup/backup.service.js'
 import { ChildBridgesService } from '../../src/modules/child-bridges/child-bridges.service.js'
 import { ConfigEditorModule } from '../../src/modules/config-editor/config-editor.module.js'
 import { ConfigEditorService } from '../../src/modules/config-editor/config-editor.service.js'
+import { PluginsNpmService } from '../../src/modules/plugins/plugins-npm.service.js'
 import { PluginsService } from '../../src/modules/plugins/plugins.service.js'
 import { testStoragePath } from '../env.js'
 
@@ -1679,6 +1680,7 @@ describe('ConfigEditorController (e2e)', () => {
         const bundleScript = 'upgrade-install-plugin.sh'
 
         let pluginsService: any
+        let pluginsNpmService: any
         let pluginPath: string
         let listed: Record<string, any>
         let npm: any
@@ -1700,6 +1702,7 @@ describe('ConfigEditorController (e2e)', () => {
 
         beforeEach(async () => {
           pluginsService = app.get(PluginsService)
+          pluginsNpmService = app.get(PluginsNpmService)
           pluginPath = resolve(pluginsPath, pluginName)
           listed = { _paths: pluginsService._paths, installedPlugins: pluginsService.installedPlugins }
           // The test plugins alone are listed, and nothing here asks npm or GitHub for anything
@@ -1707,9 +1710,9 @@ describe('ConfigEditorController (e2e)', () => {
           pluginsService.clearInstalledPluginsCache()
           vi.spyOn(pluginsService, 'getPluginFromNpm').mockImplementation(async plugin => plugin)
           vi.spyOn(pluginsService, 'isPluginBundleAvailable').mockResolvedValue(isBundled)
-          vi.spyOn(pluginsService, 'applyAllowScripts').mockResolvedValue(undefined)
-          vi.spyOn(pluginsService, 'cleanNpmCache').mockResolvedValue(undefined)
-          npm = vi.spyOn(pluginsService, 'runNpmCommand').mockImplementation(putInPlace)
+          vi.spyOn(pluginsNpmService, 'applyAllowScripts').mockResolvedValue(undefined)
+          vi.spyOn(pluginsNpmService, 'cleanNpmCache').mockResolvedValue(undefined)
+          npm = vi.spyOn(pluginsNpmService, 'runNpmCommand').mockImplementation(putInPlace)
           await stand([block])
         })
 

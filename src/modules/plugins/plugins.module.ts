@@ -9,6 +9,8 @@ import { HomebridgeIpcModule } from '../../core/homebridge-ipc/homebridge-ipc.mo
 import { LoggerModule } from '../../core/logger/logger.module.js'
 import { NodePtyModule } from '../../core/node-pty/node-pty.module.js'
 import { ChildBridgesModule } from '../child-bridges/child-bridges.module.js'
+import { PluginsNpmService } from './plugins-npm.service.js'
+import { PluginsReleaseNotesService } from './plugins-release-notes.service.js'
 import { PluginsController } from './plugins.controller.js'
 import { PluginsGateway } from './plugins.gateway.js'
 import { PluginsService } from './plugins.service.js'
@@ -31,6 +33,8 @@ import { PluginsService } from './plugins.service.js'
   ],
   providers: [
     PluginsService,
+    PluginsNpmService,
+    PluginsReleaseNotesService,
     PluginsGateway,
   ],
   exports: [

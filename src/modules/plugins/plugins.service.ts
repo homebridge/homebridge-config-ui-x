@@ -5,7 +5,6 @@ import type { BeforeApplicationShutdown, OnModuleDestroy } from '@nestjs/common'
 
 import type { HomebridgeConfig } from '../../core/config/config.interfaces.js'
 import type {
-  GitHubRelease,
   HomebridgePlugin,
   HomebridgePluginUiMetadata,
   HomebridgePluginVersions,
@@ -19,18 +18,16 @@ import type {
   PluginListData,
   PluginListItem,
   PluginListNewScopeItem,
-  SkippedReleases,
 } from './plugins.interfaces.js'
 
 import { Buffer } from 'node:buffer'
-import { execSync, fork, spawn } from 'node:child_process'
+import { execSync, fork } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { constants, existsSync } from 'node:fs'
-import { access, readdir, readFile, realpath, stat } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { readdir, realpath, stat } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { arch, cpus, platform, userInfo } from 'node:os'
+import { arch, cpus, platform } from 'node:os'
 import {
-  basename,
   delimiter,
   dirname,
   join,
@@ -42,12 +39,12 @@ import process from 'node:process'
 import { HttpService } from '@nestjs/axios'
 import { BadRequestException, Inject, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common'
 import axios from 'axios'
-import { cyan, green, red, yellow } from 'bash-color'
-import { ensureDir, pathExists, pathExistsSync, readJson, remove } from 'fs-extra/esm'
+import { yellow } from 'bash-color'
+import { pathExists, pathExistsSync, readJson } from 'fs-extra/esm'
 import NodeCache from 'node-cache'
 import pLimit from 'p-limit'
 import { firstValueFrom } from 'rxjs'
-import { coerce, compare, gt, lt, major, parse, prerelease, rcompare, satisfies, valid } from 'semver'
+import { gt, lt, major, parse, prerelease, rcompare, valid } from 'semver'
 
 import { uiBasePath } from '../../core/base-path.js'
 import { ConfigService } from '../../core/config/config.service.js'
@@ -55,7 +52,6 @@ import { HomebridgeIpcService } from '../../core/homebridge-ipc/homebridge-ipc.s
 import { Logger } from '../../core/logger/logger.service.js'
 import { NodePtyService } from '../../core/node-pty/node-pty.service.js'
 import {
-  RE_CMD_METACHARACTERS,
   RE_ENCODED_AT,
   RE_GITHUB_REPO,
   RE_HYPHEN,
@@ -63,25 +59,18 @@ import {
   RE_NON_WORD,
   RE_NPM_VERSION,
   RE_PLUGIN_NAME,
-  RE_PRERELEASE_TYPE,
   RE_URL,
   RE_URL_WITH_OPTIONAL_PAREN,
   RE_WHITESPACE,
   RE_WORD_SEQUENCE,
 } from '../../core/regex.constants.js'
 import { ChildBridgesService } from '../child-bridges/child-bridges.service.js'
+import { PluginsNpmService } from './plugins-npm.service.js'
 import { HomebridgeUpdateActionDto, PluginActionDto } from './plugins.dto.js'
 
 // Create a require function for ESM compatibility
 const require = createRequire(import.meta.url)
 const module = require('node:module')
-
-/**
- * The first argument cmd.exe would act on (see RE_CMD_METACHARACTERS), if any
- */
-export function findCmdUnsafeArgument(args: string[]): string | undefined {
-  return args.find(arg => RE_CMD_METACHARACTERS.test(arg))
-}
 
 /**
  * The newest stable version with the same major version as the installed one, if it is newer than the installed one.
@@ -92,88 +81,6 @@ export function latestStableInSameMajor(available: string[], installed: string):
   return available
     .filter(version => valid(version) && !prerelease(version) && major(version) === installedMajor && gt(version, installed))
     .sort(rcompare)[0]
-}
-
-/** GitHub gives at most this many releases in one request */
-const GITHUB_RELEASES_PER_PAGE = 100
-
-/** The update window shows the notes of at most this many skipped versions, and starts no new one after this length */
-const MAX_SKIPPED_RELEASES = 20
-const MAX_SKIPPED_NOTES_LENGTH = 50_000
-
-/**
- * The releases with notes that are newer than the installed version and older than the target version, newest first.
- * Pre-releases are only included on the way to a pre-release, and only until their stable version is out:
- * from 1.0.0 to 2.1.0-beta.3 that is 2.1.0-beta.2, 2.1.0-beta.1 and 2.0.0, but not 2.0.0-beta.1.
- * @param releases - one page of releases of the repository, as GitHub gives them (the last one made comes first)
- * @param options
- * @param options.findRelease - the release of one version of this plugin in that page
- * @param options.npmVersions - all versions of the plugin on npm
- * @param options.pluginName
- * @param options.installed
- * @param options.target
- * @param options.withPrereleases - false when the notes of each pre-release already repeat those of the ones before it
- */
-export function findSkippedReleases(releases: GitHubRelease[], options: {
-  findRelease: (version: string) => GitHubRelease | undefined
-  npmVersions: string[]
-  pluginName: string
-  installed: string
-  target: string
-  withPrereleases: boolean
-}): SkippedReleases {
-  const { findRelease, npmVersions, pluginName, installed, target } = options
-  const withPrereleases = options.withPrereleases && !!prerelease(target)
-  const isSkipped = (version: string) => gt(version, installed)
-    && lt(version, target)
-    && (withPrereleases || !prerelease(version))
-
-  // In a repository with more than one package, a plain `v1.2.3` tag can belong to another package
-  const isMonorepo = releases.some(({ tag_name: tag }) => tag.lastIndexOf('@') > 0)
-  const ownPrefix = `${pluginName}@`
-  const ownVersions = releases
-    .map(({ tag_name: tag }) => {
-      if (tag.startsWith(ownPrefix)) {
-        return valid(tag.slice(ownPrefix.length))
-      }
-      const version = valid(tag)
-      return !isMonorepo || (version !== null && npmVersions.includes(version))
-        ? version
-        : null
-    })
-    .filter(version => version !== null)
-
-  const withNotes = [
-    ...new Set(ownVersions),
-  ]
-    .filter(isSkipped)
-    .map(version => ({ version, notes: findRelease(version)?.body }))
-    .filter((release): release is { version: string, notes: string } => !!release.notes?.trim())
-    .sort((a, b) => rcompare(a.version, b.version))
-  const stableVersions = new Set(withNotes.map(({ version }) => version).filter(version => !prerelease(version)))
-  // Every version here passed valid(), so coerce() can read it
-  const skipped = withNotes.filter(({ version }) => !prerelease(version) || !stableVersions.has(coerce(version)!.version))
-
-  const skippedReleases: SkippedReleases['skippedReleases'] = []
-  let length = 0
-  for (const release of skipped) {
-    if (skippedReleases.length === MAX_SKIPPED_RELEASES || length >= MAX_SKIPPED_NOTES_LENGTH) {
-      break
-    }
-    skippedReleases.push(release)
-    length += release.notes.length
-  }
-
-  // A full page may not go back to the installed version. Then npm knows if there are versions before its last release
-  const oldest = ownVersions.at(-1)
-  const pageEndsTooEarly = releases.length >= GITHUB_RELEASES_PER_PAGE
-    && !!oldest
-    && npmVersions.some(version => valid(version) && isSkipped(version) && lt(version, oldest))
-
-  return {
-    skippedReleases,
-    moreSkippedReleases: skippedReleases.length < skipped.length || pageEndsTooEarly,
-  }
 }
 
 /** With these, a plugin comes after all others in the search. The other warnings are about small things */
@@ -188,20 +95,8 @@ const SERIOUS_POINTS: ReadonlySet<string> = new Set([
 
 @Injectable()
 export class PluginsService implements BeforeApplicationShutdown, OnModuleDestroy {
-  private _npm: Array<string> | undefined
-  private npmMajorVersion: number | null = null
   private _paths: Array<string> | undefined
   private warnedDuplicateUiInstall = false
-
-  /**
-   * Lazy getter for npm path - computed only when first accessed
-   */
-  private get npm(): Array<string> {
-    if (!this._npm) {
-      this._npm = this.getNpmPath()
-    }
-    return this._npm
-  }
 
   /**
    * Lazy getter for base paths - computed only when first accessed
@@ -311,9 +206,6 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     }
   }
 
-  /** How long one npm run may take before it is stopped */
-  public static NPM_RUN_TIMEOUT_MS = 30 * 60 * 1000
-
   /**
    * All npm package operations run through here, one at a time. npm has no
    * lock of its own: two npm processes rewriting the same node_modules tree
@@ -373,7 +265,8 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   private pluginIcons: { [key: string]: string } = {}
   private pluginAuthors: { [key: string]: string } = {}
   private pluginNames: { [key: string]: string } = {}
-  private pluginChangelogs: { [key: string]: string } = {}
+  // Public: the release notes service reads it
+  public pluginChangelogs: { [key: string]: string } = {}
   private newScopePlugins: { [key: string]: PluginListNewScopeItem } = {}
   // Co-maintained plugins on the plugin list. A package can be published in the scope before it is on the list, so
   // the name alone does not make it a co-maintained plugin.
@@ -391,17 +284,15 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   // Cache for installed plugins to avoid redundant file system operations
   private installedPluginsCache = new NodeCache({ stdTTL: 60 })
 
+  // True while npm runs, so concurrent reads (notably /auth/settings) can skip the synchronous filesystem walk
+  // that would otherwise re-cache a mid-install snapshot.
+  public get isPluginManagementInProgress(): boolean {
+    return this.pluginsNpmService.isPluginManagementInProgress
+  }
+
   // Each plugin that a save or an install has changed, with the process count it was noted under. While that count holds,
   // Homebridge still runs what it loaded as it started, and nothing saved for the plugin can count as taken up.
   private readonly changedPlugins = new Map<string, number>()
-
-  // Set while runNpmCommand is mid-flight so concurrent reads (notably
-  // /auth/settings) can skip the synchronous filesystem walk that would
-  // otherwise re-cache a mid-install snapshot.
-  private pluginManagementInProgress = 0
-  public get isPluginManagementInProgress(): boolean {
-    return this.pluginManagementInProgress > 0
-  }
 
   /**
    * Define the alias / type some plugins without a schema where the extract method does not work
@@ -420,7 +311,15 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     @Inject(ConfigService) private readonly configService: ConfigService,
     @Inject(HomebridgeIpcService) private readonly homebridgeIpcService: HomebridgeIpcService,
     @Inject(ChildBridgesService) private readonly childBridgesService: ChildBridgesService,
+    @Inject(PluginsNpmService) private readonly pluginsNpmService: PluginsNpmService,
   ) {
+    // Invalidate the cache only after npm exits, not before — invalidating
+    // up front would let concurrent /plugins or /auth/settings calls walk
+    // the filesystem mid-install and re-cache a half-installed snapshot
+    // for 60s, leaving the UI showing the wrong version (or "not
+    // installed") for up to a minute after success.
+    this.pluginsNpmService.afterNpmRun = () => this.installedPluginsCache.del('installed-plugins')
+
     /**
      * The "timeout" option on axios is the response timeout
      * If the user has no internet, the dns lookup may take a long time to timeout
@@ -1124,15 +1023,15 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     installOptions.push('--omit=dev')
     const npmPluginLabel = `${pluginAction.name}@${pluginAction.version}`
 
-    await this.applyAllowScripts(installOptions, client, pluginAction)
+    await this.pluginsNpmService.applyAllowScripts(installOptions, client, pluginAction)
 
     // Clean up the npm cache before any installation
-    await this.cleanNpmCache()
+    await this.pluginsNpmService.cleanNpmCache()
 
     // Run the npm command
-    await this.runNpmCommand(
+    await this.pluginsNpmService.runNpmCommand(
       [
-        ...this.npm,
+        ...this.pluginsNpmService.npm,
         action,
         ...installOptions,
         npmPluginLabel,
@@ -1144,7 +1043,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     )
 
     // Ensure the custom plugin dir was not deleted
-    await this.ensureCustomPluginDirExists()
+    await this.pluginsNpmService.ensureCustomPluginDirExists()
 
     return true
   }
@@ -1227,16 +1126,16 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       installOptions.push('--omit=dev')
       npmPluginLabel = `${pluginAction.name}@${pluginAction.version}`
 
-      await this.applyAllowScripts(installOptions, client, pluginAction)
+      await this.pluginsNpmService.applyAllowScripts(installOptions, client, pluginAction)
     }
 
     // Clean up the npm cache before any installation or uninstallation
-    await this.cleanNpmCache()
+    await this.pluginsNpmService.cleanNpmCache()
 
     // Run the npm command
-    await this.runNpmCommand(
+    await this.pluginsNpmService.runNpmCommand(
       [
-        ...this.npm,
+        ...this.pluginsNpmService.npm,
         action,
         ...installOptions,
         npmPluginLabel,
@@ -1248,7 +1147,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     )
 
     // Ensure the custom plugin dir was not deleted
-    await this.ensureCustomPluginDirExists()
+    await this.pluginsNpmService.ensureCustomPluginDirExists()
 
     if (isNewPlugin) {
       this.notePluginChange(pluginAction.name)
@@ -1426,9 +1325,9 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       installOptions.push('-g')
     }
 
-    await this.runNpmCommand(
+    await this.pluginsNpmService.runNpmCommand(
       [
-        ...this.npm,
+        ...this.pluginsNpmService.npm,
         'install',
         ...installOptions,
         `${homebridge.name}@${homebridgeUpdateAction.version}`,
@@ -1765,7 +1664,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     }
     const pluginUpgradeInstallScriptPath = join(uiBasePath(), 'scripts/upgrade-install-plugin.sh')
     const repoVersion = this.getPluginReleaseTag(pluginAction.name)
-    await this.runNpmCommand(
+    await this.pluginsNpmService.runNpmCommand(
       [
         pluginUpgradeInstallScriptPath,
         pluginAction.name,
@@ -1848,7 +1747,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     }
     const prefix = dirname(dirname(dirname(uiBasePath())))
     const upgradeInstallScriptPath = join(uiBasePath(), 'scripts/upgrade-install.sh')
-    await this.runNpmCommand(
+    await this.pluginsNpmService.runNpmCommand(
       this.configService.ui.sudo
         ? [
             'npm',
@@ -2066,295 +1965,6 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    */
   public hasNotedChange(pluginName: string): boolean {
     return this.changedPlugins.get(pluginName) === this.homebridgeIpcService.processCount
-  }
-
-  /**
-   * Returns the changelog from the npm package for a plugin
-   * @param pluginName
-   */
-  public async getPluginChangeLog(pluginName: string) {
-    await this.getInstalledPlugins()
-    const plugin = this.installedPlugins.find(x => x.name === pluginName)
-    if (!plugin) {
-      throw new NotFoundException()
-    }
-
-    const changeLog = resolve(plugin.installPath, plugin.name, 'CHANGELOG.md')
-
-    if (await pathExists(changeLog)) {
-      return {
-        changelog: await readFile(changeLog, 'utf8'),
-      }
-    } else {
-      throw new NotFoundException()
-    }
-  }
-
-  /**
-   * Get the GitHub release notes and changelog for a specific version of a plugin
-   * @param pluginName
-   * @param version - A specific semver (e.g. "1.2.3", "1.2.3-beta.8") or dist-tag (e.g. "latest", "beta")
-   * @param installedVersion - When older than the version, the notes of the versions between the two are added
-   */
-  public async getPluginRelease(pluginName: string, version?: string, installedVersion?: string) {
-    let latestVersion: string | null = null
-    let resolvedVersion: string | null = null
-    let repositoryDirectory: string | null = null
-    let npmVersions: string[] = []
-
-    try {
-      const pkg: INpmRegistryModule = (await firstValueFrom((
-        this.httpService.get(`https://registry.npmjs.org/${encodeURIComponent(pluginName).replace(RE_ENCODED_AT, '@')}`)),
-      )).data
-
-      latestVersion = pkg['dist-tags'] ? pkg['dist-tags'].latest : null
-
-      // Resolve the requested version
-      if (!version || version === 'latest') {
-        resolvedVersion = latestVersion
-      } else if (pkg['dist-tags']?.[version]) {
-        // version is a dist-tag name (e.g. "beta", "next") — resolve to its semver
-        resolvedVersion = pkg['dist-tags'][version]
-      } else {
-        // version is already a specific semver
-        resolvedVersion = version
-      }
-
-      npmVersions = Object.keys(pkg.versions ?? {})
-
-      // monorepo plugins declare their package folder in repository.directory
-      const repository = resolvedVersion
-        ? pkg.versions?.[resolvedVersion]?.repository
-        : undefined
-      if (typeof repository === 'object' && repository?.directory) {
-        repositoryDirectory = `${repository.directory.replace(/\/+$/, '')}/`
-      }
-    } catch (e) {
-      throw new NotFoundException()
-    }
-
-    const isCorePackage = ['homebridge', 'homebridge-config-ui-x'].includes(pluginName)
-
-    // The tags a version can have: v-prefixed first, then bare version, then <plugin-name>@<version>
-    const tagsOf = (ver: string) => isCorePackage
-      ? [`v${ver}`]
-      : [`v${ver}`, ver, `${pluginName}@${ver}`]
-
-    // Helper to fetch a GitHub release by its tag
-    const fetchReleaseByVersion = async (owner: string, repo: string, ver: string): Promise<GitHubRelease | null> => {
-      for (const tag of tagsOf(ver)) {
-        try {
-          const release = await firstValueFrom(this.httpService.get(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${tag}`))
-          return release.data
-        } catch { }
-      }
-      return null
-    }
-
-    // Helper to get the release of the requested version, and for an update also those of the skipped versions.
-    // GitHub allows 60 requests an hour, so an update reads all of them from one list, and only asks for a tag when
-    // there is no list or the release may be on a later page of it.
-    const fetchReleases = async (owner: string, repo: string): Promise<{ release: GitHubRelease | null, skipped?: SkippedReleases & { resolvedVersion: string } }> => {
-      if (!installedVersion || !resolvedVersion || !valid(installedVersion) || !valid(resolvedVersion) || !gt(resolvedVersion, installedVersion)) {
-        return {
-          release: resolvedVersion
-            ? await fetchReleaseByVersion(owner, repo, resolvedVersion)
-            : null,
-        }
-      }
-
-      let releases: GitHubRelease[] | null = null
-      try {
-        const { data } = await firstValueFrom(this.httpService.get(`https://api.github.com/repos/${owner}/${repo}/releases`, {
-          params: { per_page: GITHUB_RELEASES_PER_PAGE },
-        }))
-        releases = Array.isArray(data)
-          ? data
-          : null
-      } catch { }
-
-      const published = releases?.filter(release => !release.draft) ?? []
-      const findRelease = (ver: string) => tagsOf(ver)
-        .map(tag => published.find(release => release.tag_name === tag))
-        .find(Boolean)
-      const isWholeList = releases && releases.length < GITHUB_RELEASES_PER_PAGE
-
-      return {
-        release: findRelease(resolvedVersion)
-          ?? (isWholeList
-            ? null
-            : await fetchReleaseByVersion(owner, repo, resolvedVersion)),
-        skipped: {
-          resolvedVersion,
-          ...findSkippedReleases(published, {
-            findRelease,
-            npmVersions,
-            pluginName,
-            installed: installedVersion,
-            target: resolvedVersion,
-            // Each beta of these two repeats everything since the last stable version in its notes
-            withPrereleases: !isCorePackage,
-          }),
-        },
-      }
-    }
-
-    // Determine if this is a prerelease version (e.g. "1.2.3-beta.1") and extract the prerelease type
-    const prereleaseType = resolvedVersion?.match(RE_PRERELEASE_TYPE)?.[1] ?? null
-
-    // Helper to find the most recently updated branch containing a keyword (e.g. "beta")
-    const findPrereleaseBranch = async (owner: string, repo: string, keyword: string): Promise<string | null> => {
-      try {
-        const response = await firstValueFrom(this.httpService.get(`https://api.github.com/repos/${owner}/${repo}/branches`, {
-          params: { per_page: 100 },
-        }))
-        // GitHub lists branches by name, so `beta-2.5.1` comes after `beta-2.10.0`: take the highest version
-        const matched: string[] = response.data.map((b: any) => b.name).filter((name: string) => name.includes(keyword))
-        const versionOf = (name: string) => coerce(name)?.version ?? '0.0.0'
-        return matched.sort((a, b) => compare(versionOf(a), versionOf(b))).at(-1) ?? null
-      } catch { }
-      return null
-    }
-
-    switch (pluginName) {
-      case 'homebridge':
-      case 'homebridge-config-ui-x': {
-        try {
-          const tag = resolvedVersion
-            ? `v${resolvedVersion}`
-            : null
-          const { release, skipped } = await fetchReleases('homebridge', pluginName)
-
-          // Fetch changelog: try prerelease branch first for beta/alpha/test, then tag, then HEAD
-          let changelogData: string | null = null
-          if (prereleaseType) {
-            const branch = await findPrereleaseBranch('homebridge', pluginName, prereleaseType)
-            if (branch) {
-              try {
-                const changelog = await firstValueFrom(this.httpService.get(`https://raw.githubusercontent.com/homebridge/${pluginName}/refs/heads/${branch}/CHANGELOG.md`))
-                changelogData = changelog.data
-              } catch { }
-            }
-          }
-          if (!changelogData && tag) {
-            try {
-              const changelog = await firstValueFrom(this.httpService.get(`https://raw.githubusercontent.com/homebridge/${pluginName}/refs/tags/${tag}/CHANGELOG.md`))
-              changelogData = changelog.data
-            } catch { }
-          }
-          if (!changelogData) {
-            try {
-              const changelog = await firstValueFrom(this.httpService.get(`https://raw.githubusercontent.com/homebridge/${pluginName}/HEAD/CHANGELOG.md`))
-              changelogData = changelog.data
-            } catch { }
-          }
-
-          return {
-            name: release?.tag_name ?? null,
-            notes: release?.body ?? null,
-            changelog: changelogData,
-            latestVersion,
-            ...skipped,
-          }
-        } catch {
-          return {
-            name: null,
-            notes: null,
-            changelog: null,
-            latestVersion,
-          }
-        }
-      }
-      default: {
-        await this.getInstalledPlugins()
-        const plugin = this.installedPlugins.find(x => x.name === pluginName)
-        if (!plugin) {
-          throw new NotFoundException()
-        }
-
-        // The release and changelog are read from the plugin's GitHub repository, worked out from its homepage,
-        // or from its bugs link for a plugin with a custom homepage.
-        const github = this.findGitHubRepo([plugin.links?.homepage, plugin.links?.bugs])
-        if (!github) {
-          throw new NotFoundException()
-        }
-
-        // The plugin may have a custom changelog path from this.pluginChangelogs[pkg.package.name]
-        const changelogPaths = this.pluginChangelogs[pluginName]
-          ? [this.pluginChangelogs[pluginName]]
-          // otherwise try the repo root, then the package folder from repository.directory
-          : [
-              '',
-              ...(repositoryDirectory
-                ? [repositoryDirectory]
-                : []),
-            ]
-
-        // Helper to fetch a CHANGELOG.md from the repo, trying both cases
-        const fetchChangelog = async (ref: string): Promise<string | null> => {
-          for (const changelogPath of changelogPaths) {
-            for (const filename of ['CHANGELOG.md', 'changelog.md']) {
-              try {
-                const changelog = await firstValueFrom(this.httpService.get(`https://raw.githubusercontent.com/${github.owner}/${github.repo}/${ref}/${changelogPath}${filename}`))
-                return changelog.data
-              } catch { }
-            }
-          }
-          return null
-        }
-
-        try {
-          const { release, skipped } = await fetchReleases(github.owner, github.repo)
-
-          const releaseTag = release?.tag_name
-
-          // For prerelease versions, try the matching branch first for the changelog
-          let changelogData: string | null = null
-          if (prereleaseType) {
-            const branch = await findPrereleaseBranch(github.owner, github.repo, prereleaseType)
-            if (branch) {
-              changelogData = await fetchChangelog(`refs/heads/${branch}`)
-            }
-          }
-          if (!changelogData) {
-            const changelogRef = releaseTag
-              ? `refs/tags/${releaseTag}`
-              : 'HEAD'
-            changelogData = await fetchChangelog(changelogRef)
-          }
-
-          return {
-            name: releaseTag ?? null,
-            notes: release?.body ?? null,
-            changelog: changelogData,
-            latestVersion,
-            ...skipped,
-          }
-        } catch (e) {
-          // No releases found — try prerelease branch, then fall back to default branch
-          let changelogData: string | null = null
-          if (prereleaseType) {
-            const branch = await findPrereleaseBranch(github.owner, github.repo, prereleaseType)
-            if (branch) {
-              changelogData = await fetchChangelog(`refs/heads/${branch}`)
-            }
-          }
-          if (!changelogData) {
-            changelogData = await fetchChangelog('HEAD')
-          }
-          if (changelogData) {
-            return {
-              name: null,
-              notes: null,
-              changelog: changelogData,
-              latestVersion,
-            }
-          }
-
-          throw new NotFoundException()
-        }
-      }
-    }
   }
 
   /**
@@ -2752,30 +2362,6 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   }
 
   /**
-   * Helper function to work out where npm is
-   */
-  private getNpmPath() {
-    if (platform() === 'win32') {
-      // If running on windows find the full path to npm
-      // Windows sets APPDATA and ProgramFiles for every process
-      const windowsNpmPath = [
-        join(process.env.APPDATA!, 'npm/npm.cmd'),
-        join(process.env.ProgramFiles!, 'nodejs/npm.cmd'),
-        join(process.env.NVM_SYMLINK || `${process.env.ProgramFiles}/nodejs`, 'npm.cmd'),
-      ].filter(existsSync)
-
-      if (windowsNpmPath.length) {
-        return [windowsNpmPath[0]]
-      } else {
-        this.logger.error('Cannot find npm binary, you will not be able to manage plugins or update Homebridge. You might be able to fix this problem by running:')
-        this.logger.error('npm install -g npm')
-      }
-    }
-    // Linux and macOS don't require the full path to npm
-    return ['npm']
-  }
-
-  /**
    * Get the paths used by Homebridge to load plugins
    * this is the same code used by homebridge to find plugins
    * https://github.com/nfarina/homebridge/blob/c73a2885d62531925ea439b9ad6d149a285f6daa/lib/plugin.js#L105-L134
@@ -3067,7 +2653,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * The GitHub repository of the first GitHub URL among the candidates, read in
    * the order given, or null when none of them points to GitHub.
    */
-  private findGitHubRepo(urls: Array<string | null | undefined>): { owner: string, repo: string } | null {
+  public findGitHubRepo(urls: Array<string | null | undefined>): { owner: string, repo: string } | null {
     for (const url of urls) {
       const match = url?.match(RE_GITHUB_REPO)
       if (match) {
@@ -3088,454 +2674,6 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     } catch (e) {
       return 'latest'
     }
-  }
-
-  /**
-   * Returns the major version of the npm binary, cached after the first call.
-   * Returns 0 when npm cannot be queried (the caller then skips version-gated
-   * flags rather than risking an unknown-flag hard error).
-   */
-  private getNpmMajorVersion(): number {
-    if (this.npmMajorVersion === null) {
-      try {
-        this.npmMajorVersion = Number.parseInt(execSync('npm --version', { timeout: 10000 }).toString().trim().split('.')[0], 10) || 0
-      } catch (error) {
-        this.logger.debug(`Could not determine npm version: ${error.message}`)
-        this.npmMajorVersion = 0
-      }
-    }
-    return this.npmMajorVersion
-  }
-
-  /**
-   * npm >= 12 refuses to run dependency lifecycle scripts unless they are
-   * explicitly allowlisted (#2909). Build the --allow-scripts list for a
-   * plugin install: the plugin itself plus any dependencies the plugin
-   * declares in its package.json `allowScripts` field (either an array of
-   * package names or an object map of name -> boolean).
-   *
-   * `withScripts` is the subset expected to actually run an install script -
-   * the declared dependencies (they are only declared because they have one)
-   * plus the plugin itself only when its manifest shows one - so a
-   * project-scoped install can warn about skipped scripts without naming
-   * script-less packages.
-   *
-   * Returns empty lists when the running npm is older than 12 - passing the
-   * flag there would hard-error as an unknown option. When the registry
-   * lookup fails entirely the plugin's own name is still allowed (installing
-   * the plugin is taken as consent for its own script), but `withScripts`
-   * stays empty as nothing is known to have a script.
-   */
-  private async getAllowedInstallScripts(pluginName: string, pluginVersion: string): Promise<{ allowed: string[], withScripts: string[] }> {
-    if (this.getNpmMajorVersion() < 12) {
-      return { allowed: [], withScripts: [] }
-    }
-
-    const allowed = new Set<string>([pluginName])
-    const withScripts = new Set<string>()
-
-    try {
-      // This fetch must NOT use the minimal-projection accept header
-      // (application/vnd.npm.install-v1+json) used elsewhere in this service:
-      // that projection strips the `allowScripts` field this lookup exists to read.
-      const pkg: INpmRegistryModule = (await firstValueFrom(
-        this.httpService.get(`https://registry.npmjs.org/${encodeURIComponent(pluginName).replace(RE_ENCODED_AT, '@')}`),
-      )).data
-      const manifest = pkg.versions?.[pluginVersion] as (IPackageJson & { allowScripts?: unknown, hasInstallScript?: boolean }) | undefined
-
-      if (manifest?.hasInstallScript === true || ['preinstall', 'install', 'postinstall'].some(script => manifest?.scripts?.[script])) {
-        withScripts.add(`${pluginName}@${pluginVersion}`)
-      }
-
-      const declared = manifest?.allowScripts
-      if (Array.isArray(declared)) {
-        for (const name of declared) {
-          if (typeof name === 'string' && name.length) {
-            allowed.add(name)
-            withScripts.add(name)
-          }
-        }
-      } else if (declared && typeof declared === 'object') {
-        for (const [name, enabled] of Object.entries(declared)) {
-          if (enabled === true) {
-            allowed.add(name)
-            withScripts.add(name)
-          }
-        }
-      }
-    } catch (error) {
-      this.logger.debug(`Could not read allowScripts for ${pluginName}@${pluginVersion}: ${error.message}`)
-    }
-
-    return {
-      allowed: [...allowed],
-      withScripts: [...withScripts],
-    }
-  }
-
-  /**
-   * Read the `allowScripts` field of the package.json alongside the custom
-   * plugin path, or undefined when the file or field does not exist (yet).
-   */
-  private async getLocalAllowScripts(): Promise<unknown> {
-    if (!this.configService.customPluginPath) {
-      return undefined
-    }
-    try {
-      return (await readJson(resolve(this.configService.customPluginPath, '../package.json')))?.allowScripts
-    } catch {
-      return undefined
-    }
-  }
-
-  /**
-   * For a project-scoped install npm reads script permissions from the
-   * `allowScripts` field of the package.json alongside the plugins, so a
-   * skipped-script warning is only warranted for packages with no verdict
-   * there. An entry matches a package by name; a `false` entry is a
-   * deliberate denial whatever version it names, while a `true` entry only
-   * counts when it carries no version pin or the exact version being
-   * installed - a stale `name@oldversion: true` pin still leaves the
-   * script blocked after an update.
-   */
-  private filterLocallyHandledScripts(scriptPackages: string[], localAllowScripts: unknown): string[] {
-    const splitKey = (key: string): { name: string, version?: string } => {
-      const at = key.indexOf('@', 1)
-      return at === -1
-        ? { name: key }
-        : {
-            name: key.slice(0, at),
-            version: key.slice(at + 1),
-          }
-    }
-
-    const entries: Array<{ name: string, version?: string, enabled: boolean }> = []
-    if (Array.isArray(localAllowScripts)) {
-      for (const key of localAllowScripts) {
-        if (typeof key === 'string' && key.length) {
-          entries.push({
-            ...splitKey(key),
-            enabled: true,
-          })
-        }
-      }
-    } else if (localAllowScripts && typeof localAllowScripts === 'object') {
-      for (const [key, enabled] of Object.entries(localAllowScripts)) {
-        if (typeof enabled === 'boolean') {
-          entries.push({
-            ...splitKey(key),
-            enabled,
-          })
-        }
-      }
-    }
-
-    return scriptPackages.filter((packageKey) => {
-      const candidate = splitKey(packageKey)
-      const matches = entries.filter(x => x.name === candidate.name)
-      if (matches.some(x => !x.enabled)) {
-        return false
-      }
-      return !matches.some(x => !x.version || !candidate.version || x.version === candidate.version)
-    })
-  }
-
-  /**
-   * Add `--allow-scripts` to an npm install when the running npm needs it (#2909).
-   *
-   * npm only accepts the flag for global installs. Passing it to a project-scoped
-   * install (a custom plugin path with its own package.json) fails outright with
-   * EALLOWSCRIPTS, so there we instead explain what to do - but only when a
-   * script would actually be skipped: nothing is printed when neither the plugin
-   * nor its declared dependencies run install scripts, or when the package.json
-   * alongside the plugins already settles every script either way.
-   */
-  private async applyAllowScripts(installOptions: string[], client: EventEmitter, pluginAction: PluginActionDto): Promise<void> {
-    // As in the label for npm: an install with no version asks for `name@undefined`
-    const { allowed, withScripts } = await this.getAllowedInstallScripts(pluginAction.name, String(pluginAction.version))
-    if (!allowed.length) {
-      return
-    }
-
-    if (!installOptions.includes('-g')) {
-      const skipped = this.filterLocallyHandledScripts(withScripts, await this.getLocalAllowScripts())
-      if (skipped.length) {
-        client.emit('stdout', yellow(`Install scripts for ${skipped.join(', ')} will not run: npm only accepts --allow-scripts for global installs. Add an "allowScripts" entry to the package.json alongside your plugins to permit them.\r\n\r\n`))
-      }
-      return
-    }
-
-    installOptions.push(`--allow-scripts=${allowed.join(',')}`)
-    client.emit('stdout', yellow(`Allowing install scripts for: ${allowed.join(', ')}.\r\n\r\n`))
-  }
-
-  /**
-   * Executes an NPM command
-   * @param command
-   * @param cwd
-   * @param client
-   * @param cols
-   * @param rows
-   */
-  private async runNpmCommand(command: Array<string>, cwd: string, client: EventEmitter, cols?: number, rows?: number) {
-    // Remove synology @eaDir folders from the node_modules
-    await this.removeSynologyMetadata()
-
-    let timeoutTimer: NodeJS.Timeout
-    command = command.map(x => String(x)).filter(x => x.length)
-
-    if (platform() === 'win32') {
-      // Only the arguments: the program path is the install's npm (a user folder such as C:\Users\Bob!\...),
-      // not something a request sent, and cmd.exe takes a lone ! or % in it literally
-      const unsafe = findCmdUnsafeArgument(command.slice(1))
-      if (unsafe !== undefined) {
-        throw new Error(`Refused to run npm with the argument "${unsafe}": on Windows it would be read as a command.`)
-      }
-    }
-
-    // Sudo mode is requested in plugin config
-    if (this.configService.ui.sudo) {
-      command.unshift('sudo', '-E', '-n')
-    } else {
-      // Do a pre-check to test for write access when not using sudo mode
-      let npmInstallPath: string
-      try {
-        npmInstallPath = execSync('npm root -g').toString().trim()
-      } catch (e) {
-        npmInstallPath = resolve(cwd, 'node_modules')
-      }
-      try {
-        await access(npmInstallPath, constants.W_OK)
-      } catch (e) {
-        client.emit('stdout', yellow(`The user "${userInfo().username}" does not have write access to the target directory:\n\r\n\r`))
-        client.emit('stdout', `${npmInstallPath}\n\r\n\r`)
-        client.emit('stdout', yellow('This may cause the operation to fail.\n\r'))
-        client.emit('stdout', yellow('See the docs for details on how to enable sudo mode:\n\r'))
-        client.emit('stdout', yellow('https://github.com/homebridge/homebridge-config-ui-x/wiki/Manual-Configuration#sudo-mode\n\r\n\r'))
-      }
-    }
-
-    this.logger.log(`Running command ${command.join(' ')}.`)
-
-    if (!satisfies(process.version, `>=${this.configService.minimumNodeVersion}`)) {
-      client.emit('stdout', yellow(`Node.js v${this.configService.minimumNodeVersion} higher is required for ${this.configService.name}.\n\r`))
-      client.emit('stdout', yellow(`You may experience issues while running on Node.js ${process.version}.\n\r\n\r`))
-    }
-
-    // Build the npm-spawn env from a sanitised copy of process.env so a
-    // malicious plugin's postinstall script cannot read secret-shaped
-    // keys (cloud creds, CI tokens, *_SECRET / *_PASSWORD / *_PRIVATE_KEY)
-    // that happened to be set when the UI was launched.
-    const env = this.sanitizeNpmEnv(process.env)
-    Object.assign(env, {
-      npm_config_global_style: 'true',
-      npm_config_update_notifier: 'false',
-      npm_config_prefer_online: 'true',
-      npm_config_foreground_scripts: 'true',
-      npm_config_loglevel: 'error',
-    })
-
-    // Set global prefix for unix based systems
-    if (command.includes('-g') && basename(cwd) === 'lib') {
-      cwd = dirname(cwd)
-      Object.assign(env, {
-        npm_config_prefix: cwd,
-      })
-    }
-
-    // On windows, we want to ensure the global prefix is the same as the installation path
-    if (platform() === 'win32') {
-      Object.assign(env, {
-        npm_config_prefix: cwd,
-      })
-    }
-
-    client.emit('stdout', cyan(`USER: ${userInfo().username}\n\r`))
-    client.emit('stdout', cyan(`DIR: ${cwd}\n\r`))
-    client.emit('stdout', cyan(`CMD: ${command.join(' ')}\n\r\n\r`))
-
-    this.pluginManagementInProgress += 1
-    try {
-      await new Promise((res, rej) => {
-        // Every caller passes a command that starts with the program to run
-        const term = this.nodePtyService.spawn(command.shift()!, command, {
-          name: 'xterm-color',
-          cols: cols || 80,
-          rows: rows || 30,
-          cwd,
-          env,
-        })
-
-        // Send stdout data from the process to all clients
-        term.onData((data) => {
-          client.emit('stdout', data)
-        })
-
-        // Send an error message to the client if the command does not exit with code 0
-        // node-pty reports a process ended by a signal (as the time limit below does) as exit code 0 with a
-        // `signal`: that run did not finish, so it is a failure
-        let timedOut = false
-        term.onExit(({ exitCode, signal }) => {
-          if (timedOut) {
-            clearTimeout(timeoutTimer)
-            rej(new Error('npm did not finish in time and was stopped.'))
-          } else if (exitCode === 0 && !signal) {
-            clearTimeout(timeoutTimer)
-            client.emit('stdout', green('\n\rOperation succeeded!.\n\r'))
-            res(null)
-          } else {
-            clearTimeout(timeoutTimer)
-            rej(new Error(`Operation failed with code ${exitCode}${signal
-              ? ` (signal ${signal})`
-              : ''}.\n\rYou can download this log file for future reference.\n\rSee https://github.com/homebridge/homebridge-config-ui-x/wiki/Troubleshooting for help.`))
-          }
-        })
-
-        // Stop a run that hangs. The limit is long: killing npm part-way can leave a package half-unpacked,
-        // and on a Raspberry Pi 1 / Zero a UI update can take 15 minutes. If npm ignores SIGTERM it is killed
-        // outright, and the run fails either way, so the package queue (and a waiting restart) moves on.
-        timeoutTimer = setTimeout(() => {
-          timedOut = true
-          client.emit('stdout', red(`\n\rnpm did not finish within ${PluginsService.NPM_RUN_TIMEOUT_MS / 60000} minutes and was stopped.\n\r`))
-          try {
-            term.kill('SIGTERM')
-          } catch {}
-          timeoutTimer = setTimeout(() => {
-            try {
-              term.kill('SIGKILL')
-            } catch {}
-            rej(new Error('npm did not finish in time and was stopped.'))
-          }, 10000)
-        }, PluginsService.NPM_RUN_TIMEOUT_MS)
-      })
-    } finally {
-      // Invalidate the cache only after npm exits, not before — invalidating
-      // up front would let concurrent /plugins or /auth/settings calls walk
-      // the filesystem mid-install and re-cache a half-installed snapshot
-      // for 60s, leaving the UI showing the wrong version (or "not
-      // installed") for up to a minute after success.
-      this.installedPluginsCache.del('installed-plugins')
-      this.pluginManagementInProgress -= 1
-    }
-  }
-
-  /**
-   * When npm removes the last plugin in a custom node_modules location it may delete this location
-   * which will cause errors. This function ensures the plugin directory is recreated if it was removed.
-   */
-  private async ensureCustomPluginDirExists() {
-    if (!this.configService.customPluginPath) {
-      return
-    }
-
-    if (!await pathExists(this.configService.customPluginPath)) {
-      this.logger.warn(`Custom plugin directory was removed, re-creating ${this.configService.customPluginPath}.`)
-      try {
-        await ensureDir(this.configService.customPluginPath)
-      } catch (e) {
-        this.logger.error(`Failed to re-create custom plugin directory as ${e.message}.`)
-      }
-    }
-  }
-
-  /**
-   * Build a copy of `process.env` with secret-shaped keys removed before
-   * spawning npm. A malicious plugin's postinstall script runs in this
-   * env; without the strip, anything the UI inherited (AWS keys, CI
-   * tokens, custom *_PASSWORD vars) would be readable by the script.
-   *
-   * Conservative strip: drop common cloud / CI credential prefixes plus a
-   * pattern match for `SECRET`, `PASSWORD`, `PASSWD`, `PRIVATE_KEY`, and
-   * trailing-`_TOKEN`. Everything else (PATH, HOME, locale, npm_*,
-   * HOMEBRIDGE_*, UIX_*) passes through unchanged because npm and many
-   * plugin postinstall steps legitimately depend on it.
-   */
-  public sanitizeNpmEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-    const droppedPrefixes = [
-      'AWS_',
-      'AZURE_',
-      'GOOGLE_APPLICATION_',
-      'GCP_',
-    ]
-    const droppedExact = new Set(['GITHUB_TOKEN', 'GH_TOKEN', 'NPM_TOKEN'])
-    const droppedPattern = /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|_TOKEN$/i
-    const result: NodeJS.ProcessEnv = {}
-    for (const [key, value] of Object.entries(env)) {
-      if (droppedExact.has(key)) {
-        continue
-      }
-      if (droppedPrefixes.some(prefix => key.startsWith(prefix))) {
-        continue
-      }
-      if (droppedPattern.test(key)) {
-        continue
-      }
-      result[key] = value
-    }
-    return result
-  }
-
-  /**
-   * Remove the Synology @eaDir directories from the plugin folder
-   */
-  private async removeSynologyMetadata() {
-    if (!this.configService.customPluginPath) {
-      return
-    }
-
-    const offendingPath = resolve(this.configService.customPluginPath, '@eaDir')
-
-    // Synology DSM writes `@eaDir` metadata folders, and npm stops on one in node_modules. This check was the wrong
-    // way round from 2020 to 2026 (it only "removed" the folder when there was none); fixed as decided by BP.
-    try {
-      if (await pathExists(offendingPath)) {
-        await remove(offendingPath)
-      }
-    } catch (e) {
-      this.logger.error(`Failed to remove ${offendingPath} as ${e.message}.`)
-    }
-  }
-
-  /**
-   * Clean the npm cache
-   * npm cache clean --force
-   */
-  private async cleanNpmCache() {
-    const command: string[] = [
-      ...this.npm,
-      'cache',
-      'clean',
-      '--force',
-    ]
-
-    if (this.configService.ui.sudo) {
-      command.unshift('sudo', '-E', '-n')
-    }
-
-    return new Promise((res) => {
-      // Array form: this.npm[0] is derived from env vars on Windows, so
-      // shell-mode spawn would let any metacharacters in it be interpreted.
-      // Node 20+ throws EINVAL synchronously when spawning a .cmd/.bat
-      // without shell:true (CVE-2024-27980), and cache clean is
-      // best-effort, so swallow either failure mode and continue.
-      let child: ReturnType<typeof spawn>
-      try {
-        child = spawn(command[0], command.slice(1))
-      } catch (e) {
-        this.logger.warn(`Skipped npm cache clean as ${e.message}.`)
-        res(null)
-        return
-      }
-
-      child.on('exit', (code) => {
-        this.logger.log(`Executed npm cache clear command with exit code ${code}.`)
-        res(null)
-      })
-
-      child.on('error', () => {
-        res(null)
-      })
-    })
   }
 
   /**

@@ -25,9 +25,11 @@ import { uiBasePath } from '../../src/core/base-path.js'
 import { ConfigService } from '../../src/core/config/config.service.js'
 import { HomebridgeIpcService } from '../../src/core/homebridge-ipc/homebridge-ipc.service.js'
 import { ChildBridgesService } from '../../src/modules/child-bridges/child-bridges.service.js'
+import { findCmdUnsafeArgument, PluginsNpmService } from '../../src/modules/plugins/plugins-npm.service.js'
+import { PluginsReleaseNotesService } from '../../src/modules/plugins/plugins-release-notes.service.js'
 import { HomebridgeUpdateActionDto } from '../../src/modules/plugins/plugins.dto.js'
 import { PluginsModule } from '../../src/modules/plugins/plugins.module.js'
-import { findCmdUnsafeArgument, latestStableInSameMajor, PluginsService } from '../../src/modules/plugins/plugins.service.js'
+import { latestStableInSameMajor, PluginsService } from '../../src/modules/plugins/plugins.service.js'
 import { testConfigPath, testStoragePath } from '../env.js'
 
 vi.mock('node:child_process', async () => {
@@ -42,6 +44,7 @@ describe('PluginController (e2e)', () => {
   let app: NestFastifyApplication
   let httpService: HttpService
   let pluginsService: PluginsService
+  let pluginsNpmService: PluginsNpmService
   let homebridgeIpcService: HomebridgeIpcService
   let childBridgesService: ChildBridgesService
 
@@ -101,6 +104,7 @@ describe('PluginController (e2e)', () => {
 
     // Get service instances for testing
     pluginsService = app.get<PluginsService>(PluginsService)
+    pluginsNpmService = app.get(PluginsNpmService)
     homebridgeIpcService = app.get<HomebridgeIpcService>(HomebridgeIpcService)
     childBridgesService = app.get<ChildBridgesService>(ChildBridgesService)
 
@@ -123,7 +127,7 @@ describe('PluginController (e2e)', () => {
   })
 
   it('sanitises the npm-spawn env so plugin postinstall scripts cannot read secret-shaped keys', () => {
-    const sanitized = (pluginsService as any).sanitizeNpmEnv({
+    const sanitized = (pluginsNpmService as any).sanitizeNpmEnv({
       PATH: '/usr/bin',
       HOME: '/home/me',
       LANG: 'en_GB.UTF-8',
@@ -2181,7 +2185,7 @@ describe('PluginController (e2e)', () => {
       return throwError(() => new Error('not found'))
     }) as any)
     try {
-      await pluginsService.getPluginRelease('homebridge', '2.10.0-beta.1')
+      await app.get(PluginsReleaseNotesService).getPluginRelease('homebridge', '2.10.0-beta.1')
 
       expect(fetched.filter(url => url.includes('/refs/heads/'))[0]).toContain('/refs/heads/beta-2.10.0/')
     } finally {
@@ -2872,7 +2876,7 @@ describe('PluginController (e2e)', () => {
         return fakeChild as any
       })
 
-      await (pluginsService as any).cleanNpmCache()
+      await (pluginsNpmService as any).cleanNpmCache()
 
       expect(spawnMock).toHaveBeenCalledOnce()
       const call = spawnMock.mock.calls[0]
@@ -3070,15 +3074,15 @@ describe('PluginController (e2e)', () => {
 
   describe('getAllowedInstallScripts (#2909)', () => {
     const call = (name: string, version: string) =>
-      (pluginsService as any).getAllowedInstallScripts(name, version) as Promise<{ allowed: string[], withScripts: string[] }>
+      (pluginsNpmService as any).getAllowedInstallScripts(name, version) as Promise<{ allowed: string[], withScripts: string[] }>
 
     beforeEach(() => {
       // Prime the cached npm major version so the tests never shell out.
-      ;(pluginsService as any).npmMajorVersion = 12
+      ;(pluginsNpmService as any).npmMajorVersion = 12
     })
 
     it('returns empty lists on npm older than 12 without hitting the registry', async () => {
-      ;(pluginsService as any).npmMajorVersion = 10
+      ;(pluginsNpmService as any).npmMajorVersion = 10
       const getSpy = vi.spyOn(httpService, 'get')
 
       await expect(call('homebridge-mock-plugin', '1.0.0')).resolves.toEqual({ allowed: [], withScripts: [] })
@@ -3402,7 +3406,7 @@ describe('PluginController (e2e)', () => {
       }
       Object.assign(configService, { usePluginBundles: true, customPluginPath: '/plugins', strictPluginResolution: true })
       const head = vi.spyOn((pluginsService as any).httpService, 'head').mockReturnValue(of({}))
-      const npm = vi.spyOn(pluginsService as any, 'runNpmCommand').mockResolvedValue(undefined)
+      const npm = vi.spyOn(pluginsNpmService as any, 'runNpmCommand').mockResolvedValue(undefined)
 
       try {
         const pluginAction = { name, version: '1.2.3' }
@@ -3439,9 +3443,9 @@ describe('PluginController (e2e)', () => {
 
       vi.spyOn(pluginsService as any, 'getInstalledPlugins').mockResolvedValue([])
       vi.spyOn(pluginsService as any, 'isUiUpdateBundleAvailable').mockResolvedValue('')
-      vi.spyOn(pluginsService as any, 'applyAllowScripts').mockResolvedValue(undefined)
-      vi.spyOn(pluginsService as any, 'cleanNpmCache').mockResolvedValue(undefined)
-      npmSpy = vi.spyOn(pluginsService as any, 'runNpmCommand').mockResolvedValue(undefined)
+      vi.spyOn(pluginsNpmService as any, 'applyAllowScripts').mockResolvedValue(undefined)
+      vi.spyOn(pluginsNpmService as any, 'cleanNpmCache').mockResolvedValue(undefined)
+      npmSpy = vi.spyOn(pluginsNpmService as any, 'runNpmCommand').mockResolvedValue(undefined)
     })
 
     // Regression: the UI carries the 'homebridge-plugin' keyword, so it is deduped like
@@ -3496,9 +3500,9 @@ describe('PluginController (e2e)', () => {
     vi.spyOn(pluginsService as any, 'isUiUpdateBundleAvailable').mockResolvedValue(false)
     // Without these two the test ran a real `npm cache clean --force` on the machine, which is
     // slow enough to time out, and then left customPluginPath unset for the tests after it
-    vi.spyOn(pluginsService as any, 'applyAllowScripts').mockResolvedValue(undefined)
-    const cacheClean = vi.spyOn(pluginsService as any, 'cleanNpmCache').mockResolvedValue(undefined)
-    const npm = vi.spyOn(pluginsService as any, 'runNpmCommand').mockResolvedValue(undefined)
+    vi.spyOn(pluginsNpmService as any, 'applyAllowScripts').mockResolvedValue(undefined)
+    const cacheClean = vi.spyOn(pluginsNpmService as any, 'cleanNpmCache').mockResolvedValue(undefined)
+    const npm = vi.spyOn(pluginsNpmService as any, 'runNpmCommand').mockResolvedValue(undefined)
     try {
       await (pluginsService as any).manageUi('install', { name: configService.name, version: '5.30.2' }, new EventEmitter())
       expect(npm).toHaveBeenCalledOnce()
@@ -3598,7 +3602,7 @@ describe('PluginController (e2e)', () => {
     await mkdir(eaDir, { recursive: true })
     await writeFile(join(eaDir, 'SYNO@.fileindexdb'), 'x')
 
-    await (pluginsService as any).removeSynologyMetadata()
+    await (pluginsNpmService as any).removeSynologyMetadata()
 
     expect(await pathExists(eaDir)).toBe(false)
   })
@@ -3901,7 +3905,7 @@ describe('PluginController (e2e)', () => {
 
   describe('filterLocallyHandledScripts (#2909)', () => {
     const call = (scriptPackages: string[], localAllowScripts: unknown) =>
-      (pluginsService as any).filterLocallyHandledScripts(scriptPackages, localAllowScripts) as string[]
+      (pluginsNpmService as any).filterLocallyHandledScripts(scriptPackages, localAllowScripts) as string[]
 
     it('keeps every package when there is no local allowScripts', () => {
       expect(call(['homebridge-mock-plugin@1.0.0', 'ffmpeg-for-homebridge'], undefined))

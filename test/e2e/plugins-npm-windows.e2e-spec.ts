@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { PluginsService } from '../../src/modules/plugins/plugins.service.js'
+import { PluginsNpmService } from '../../src/modules/plugins/plugins-npm.service.js'
 
 vi.mock('node:os', async importOriginal => ({
   ...await importOriginal<typeof import('node:os')>(),
@@ -20,7 +20,7 @@ describe('running npm on windows', () => {
       onExit: (handler: (e: { exitCode: number }) => void) => setImmediate(() => handler({ exitCode: 0 })),
       kill: vi.fn(),
     }))
-    const plugins = Object.create(PluginsService.prototype) as any
+    const plugins = Object.create(PluginsNpmService.prototype) as any
     Object.assign(plugins, {
       configService: {
         ui: { sudo: true },
@@ -33,9 +33,7 @@ describe('running npm on windows', () => {
         error: vi.fn(),
       },
       nodePtyService: { spawn },
-      installedPluginsCache: {
-        del: vi.fn(),
-      },
+      afterNpmRun: vi.fn(),
       pluginManagementInProgress: 0,
     })
     return { plugins, spawn }

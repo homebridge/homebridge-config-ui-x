@@ -15,6 +15,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { ConfigService } from '../../src/core/config/config.service.js'
 import { NodePtyService } from '../../src/core/node-pty/node-pty.service.js'
+import { PluginsNpmService } from '../../src/modules/plugins/plugins-npm.service.js'
 import { PluginsGateway } from '../../src/modules/plugins/plugins.gateway.js'
 import { PluginsModule } from '../../src/modules/plugins/plugins.module.js'
 import { PluginsService } from '../../src/modules/plugins/plugins.service.js'
@@ -28,6 +29,7 @@ describe('PluginsGateway (e2e)', () => {
 
   let configService: ConfigService
   let pluginsService: PluginsService
+  let pluginsNpmService: PluginsNpmService
   let pluginsGateway: PluginsGateway
   let client: EventEmitter
 
@@ -69,12 +71,13 @@ describe('PluginsGateway (e2e)', () => {
 
     configService = app.get(ConfigService)
     pluginsService = app.get(PluginsService)
+    pluginsNpmService = app.get(PluginsNpmService)
     pluginsGateway = app.get(PluginsGateway)
 
     // Isolate plugin discovery to the test plugin path only
     ;(pluginsService as any)._paths = [pluginsPath]
 
-    win32NpmPath = (pluginsService as any).getNpmPath()[0]
+    win32NpmPath = (pluginsNpmService as any).getNpmPath()[0]
   })
 
   beforeEach(async () => {
@@ -92,7 +95,7 @@ describe('PluginsGateway (e2e)', () => {
 
     // Keep existing command tests independent of the npm version running the suite.
     // npm 12 behavior has explicit coverage below.
-    ;(pluginsService as any).npmMajorVersion = 11
+    ;(pluginsNpmService as any).npmMajorVersion = 11
   })
 
   it('stops an npm run that hangs, kills it if it ignores that, and fails the run so the queue moves on', async () => {
@@ -102,13 +105,13 @@ describe('PluginsGateway (e2e)', () => {
       kill: vi.fn(),
     }
     const spawn = vi.spyOn(nodePtyService, 'spawn').mockImplementation(() => term as any)
-    const before = PluginsService.NPM_RUN_TIMEOUT_MS
-    PluginsService.NPM_RUN_TIMEOUT_MS = 50
+    const before = PluginsNpmService.NPM_RUN_TIMEOUT_MS
+    PluginsNpmService.NPM_RUN_TIMEOUT_MS = 50
     vi.useFakeTimers({
       toFake: ['setTimeout', 'clearTimeout'],
     })
     try {
-      const run = (pluginsService as any).runNpmCommand(['npm', 'install', 'homebridge-x'], pluginsPath, client)
+      const run = (pluginsNpmService as any).runNpmCommand(['npm', 'install', 'homebridge-x'], pluginsPath, client)
       const settled = run.then(() => 'resolved', (e: Error) => e.message)
       // npm is started after some file checks
       while (!spawn.mock.calls.length) {
@@ -121,7 +124,7 @@ describe('PluginsGateway (e2e)', () => {
       expect(await settled).toContain('did not finish in time')
     } finally {
       vi.useRealTimers()
-      PluginsService.NPM_RUN_TIMEOUT_MS = before
+      PluginsNpmService.NPM_RUN_TIMEOUT_MS = before
     }
   })
 
@@ -141,13 +144,13 @@ describe('PluginsGateway (e2e)', () => {
       }),
     }
     const spawn = vi.spyOn(nodePtyService, 'spawn').mockImplementation(() => term as any)
-    const before = PluginsService.NPM_RUN_TIMEOUT_MS
-    PluginsService.NPM_RUN_TIMEOUT_MS = 50
+    const before = PluginsNpmService.NPM_RUN_TIMEOUT_MS
+    PluginsNpmService.NPM_RUN_TIMEOUT_MS = 50
     vi.useFakeTimers({
       toFake: ['setTimeout', 'clearTimeout'],
     })
     try {
-      const run = (pluginsService as any).runNpmCommand(['npm', 'install', 'homebridge-x'], pluginsPath, client)
+      const run = (pluginsNpmService as any).runNpmCommand(['npm', 'install', 'homebridge-x'], pluginsPath, client)
       const settled = run.then(() => 'resolved', (e: Error) => e.message)
       while (!spawn.mock.calls.length) {
         await new Promise(resolve => setImmediate(resolve))
@@ -157,7 +160,7 @@ describe('PluginsGateway (e2e)', () => {
       expect(client.emit).not.toHaveBeenCalledWith('stdout', expect.stringContaining('Operation succeeded'))
     } finally {
       vi.useRealTimers()
-      PluginsService.NPM_RUN_TIMEOUT_MS = before
+      PluginsNpmService.NPM_RUN_TIMEOUT_MS = before
     }
   })
 
@@ -198,7 +201,7 @@ describe('PluginsGateway (e2e)', () => {
   })
 
   it('ON /plugins/install (npm 12 allow scripts)', async () => {
-    const allowScriptsSpy = vi.spyOn(pluginsService as any, 'getAllowedInstallScripts')
+    const allowScriptsSpy = vi.spyOn(pluginsNpmService as any, 'getAllowedInstallScripts')
       .mockResolvedValue({
         allowed: ['homebridge-mock-plugin', 'ffmpeg-for-homebridge'],
         withScripts: ['ffmpeg-for-homebridge'],

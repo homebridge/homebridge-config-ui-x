@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags }
 
 import { AdminGuard } from '../../core/auth/guards/admin.guard.js'
 import { JwtAuthGuard } from '../../core/auth/guards/jwt-auth.guard.js'
+import { PluginsReleaseNotesService } from './plugins-release-notes.service.js'
 import { PluginsService } from './plugins.service.js'
 
 @ApiTags('Plugins')
@@ -12,6 +13,7 @@ import { PluginsService } from './plugins.service.js'
 export class PluginsController {
   constructor(
     @Inject(PluginsService) private readonly pluginsService: PluginsService,
+    @Inject(PluginsReleaseNotesService) private readonly pluginsReleaseNotesService: PluginsReleaseNotesService,
   ) {}
 
   @ApiOperation({
@@ -97,7 +99,7 @@ export class PluginsController {
   @ApiParam({ name: 'pluginName', type: 'string' })
   @Get('changelog/:pluginName')
   getPluginChangeLog(@Param('pluginName') pluginName) {
-    return this.pluginsService.getPluginChangeLog(pluginName)
+    return this.pluginsReleaseNotesService.getPluginChangeLog(pluginName)
   }
 
   @UseGuards(AdminGuard)
@@ -117,7 +119,7 @@ export class PluginsController {
   })
   @Get('release/:pluginName')
   getPluginRelease(@Param('pluginName') pluginName, @Query('version') version?: string, @Query('installed') installed?: string) {
-    return this.pluginsService.getPluginRelease(pluginName, version, installed)
+    return this.pluginsReleaseNotesService.getPluginRelease(pluginName, version, installed)
   }
 
   @UseGuards(AdminGuard)

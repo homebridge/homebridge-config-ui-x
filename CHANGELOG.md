@@ -122,6 +122,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - refactor(server): move the network and ssl code of the server service into their own files
 - refactor(settings): move the search texts of the settings page into their own file
 - refactor(settings): split the settings page into one component for each section
+- refactor(plugins): move the npm and release notes code of the plugins service into their own files
 
 ### Homebridge Dependencies
 
