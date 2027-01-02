@@ -20,6 +20,7 @@ scripts/emoji-shortnames.mjs
 scripts/watch-supervisor.mjs
 scripts/apply-patches.mjs
 scripts/generate-prerelease-notes.mjs
+scripts/npm-version-script.mjs
 scripts/verify-monaco-assets.mjs
 test
 

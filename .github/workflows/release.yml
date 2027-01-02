@@ -182,12 +182,9 @@ jobs:
           REF: ${{ github.ref }}
           RELEASE_TYPE: ${{ needs.determine-release-type.outputs.release_type }}
         run: |
-          # Download versioning script from homebridge/.github
-          mkdir -p .github
-          wget -q https://raw.githubusercontent.com/homebridge/.github/latest/.github/npm-version-script-esm.js -O .github/npm-version-script-esm.js
-
-          # Run the script to set base version
-          node .github/npm-version-script-esm.js "$REF" "$RELEASE_TYPE"
+          # Set the base version. The script is kept in this repo: this job can publish to npm, so it
+          # must not run code that is downloaded from somewhere else at the time of the run.
+          node scripts/npm-version-script.mjs "$REF" "$RELEASE_TYPE"
 
           # Add prerelease suffix
           npm version pre --preid="$RELEASE_TYPE" --no-git-tag-version

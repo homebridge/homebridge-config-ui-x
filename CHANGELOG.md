@@ -51,6 +51,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - chore: only warn about a missing icon in the build when font awesome does not have it
 - fix(hb-service): on synology, always point update-node to package center, without a version
 - fix(hb-service): rebuild the plugins in the storage folder too with `rebuild --all`
+- ci: run the version script from this repo when publishing, not a downloaded one
 
 ### Homebridge Dependencies
 
