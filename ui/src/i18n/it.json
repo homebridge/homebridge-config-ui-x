@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Tapparelle",
   "accessories.support.acc_1": "Gli accessori potrebbero impiegare alcuni minuti per apparire in questa schermata dopo un riavvio di Homebridge o dopo essere stati aggiunti. Se gli accessori mancano costantemente, prova a cambiare l'annunciatore mDNS nelle impostazioni.",
   "accessories.support.acc_2": "Puoi cambiare il tipo di alcuni accessori nell'interfaccia utente (mostrare un interruttore come riscaldamento, per esempio). Puoi farlo cliccando sulle tre barre che appaiono nell'angolo in alto a destra della scheda dell'accessorio passandoci sopra con il mouse. Un'opzione 'Tipo personalizzato' apparirà se l'accessorio supporta questa funzione. Nota che questo non cambierà l'accessorio in HomeKit (solo un plugin può farlo).",
+  "accessories.support.acc_3": "Alcuni accessori hanno altri controlli, come la luminosità di una luce. Per aprirli, tieni premuta la scheda dell'accessorio. Con la tastiera, seleziona la scheda e premi Shift + Enter.",
   "accessories.support.rooms_1": "Le stanze create qui non appariranno in HomeKit, servono solo per organizzare gli accessori in Homebridge UI.",
   "accessories.support.rooms_2": "Puoi rinominare o eliminare una stanza cliccando l'icona dell'ingranaggio accanto al suo nome quando il layout è sbloccato.",
   "accessories.support.rooms_3": "Devi avere almeno una stanza, ed esattamente una stanza predefinita, dove verranno inseriti i nuovi accessori.",

@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Tirai",
   "accessories.support.acc_1": "Aksesori mungkin memerlukan waktu beberapa menit untuk muncul di layar ini setelah Homebridge dimulai kembali atau setelah ditambahkan. Jika aksesori selalu hilang, coba ubah pengiklan mDNS di pengaturan.",
   "accessories.support.acc_2": "Anda dapat mengubah tipe aksesori tertentu di UI (misalnya menampilkan sakelar sebagai pemanas). Caranya, klik tiga garis yang muncul di pojok kanan atas kotak aksesori saat kursor diarahkan ke atasnya. Opsi 'Tipe Kustom' akan muncul jika aksesori mendukungnya. Perhatikan bahwa ini tidak akan mengubah aksesori di HomeKit (hanya plugin yang dapat melakukannya).",
+  "accessories.support.acc_3": "Beberapa aksesori memiliki kontrol lain, seperti kecerahan lampu. Untuk membukanya, tekan dan tahan kotak aksesori. Dengan keyboard, pilih kotak itu lalu tekan Shift + Enter.",
   "accessories.support.rooms_1": "Ruangan yang Anda buat di sini tidak akan muncul di HomeKit, hanya untuk pengaturan aksesori di Homebridge UI.",
   "accessories.support.rooms_2": "Anda dapat mengganti nama atau menghapus ruangan dengan mengklik ikon roda gigi di samping namanya saat tata letak tidak terkunci.",
   "accessories.support.rooms_3": "Anda harus memiliki setidaknya satu ruangan, dan tepat satu ruangan standar, yaitu tempat aksesori baru akan ditempatkan.",

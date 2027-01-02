@@ -44,6 +44,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(status): on synology, do not ask users on node.js v22 to move to v24
 - fix(accessories): end a camera view when its browser tab is closed after a change of page
 - fix(i18n): follow the language of the browser again when the language is set to auto
+- feat(accessories): open the extra controls of an accessory with shift + enter on a keyboard
 
 ### Other Changes
 

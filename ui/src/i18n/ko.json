@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "블라인드",
   "accessories.support.acc_1": "Homebridge를 재시작하거나 액세서리를 추가한 후 이 화면에 액세서리가 나타나기까지 몇 분 정도 걸릴 수 있습니다. 액세서리가 계속 보이지 않으면 설정에서 mDNS 광고자를 변경해 보세요.",
   "accessories.support.acc_2": "UI에서 일부 액세서리의 유형을 변경할 수 있습니다(예: 스위치를 난방기로 표시). 액세서리 타일 위에 마우스를 올리면 오른쪽 상단에 나타나는 세 줄 아이콘을 클릭하세요. 액세서리가 이 기능을 지원하면 '사용자 지정 유형' 옵션이 나타납니다. 이 변경은 HomeKit의 액세서리에는 적용되지 않습니다(플러그인만 변경할 수 있습니다).",
+  "accessories.support.acc_3": "일부 액세서리에는 조명 밝기와 같은 추가 컨트롤이 있습니다. 열려면 액세서리 타일을 길게 누르세요. 키보드에서는 타일을 선택한 다음 Shift + Enter를 누르세요.",
   "accessories.support.rooms_1": "여기서 추가된 방은 HomeKit에 나타나지 않습니다. Homebridge UI의 액세서리 구성에만 사용됩니다.",
   "accessories.support.rooms_2": "레이아웃 잠금이 해제된 상태에서 방 이름 옆의 톱니바퀴 아이콘을 클릭하면 방 이름을 바꾸거나 방을 삭제할 수 있습니다.",
   "accessories.support.rooms_3": "방은 최소 하나 이상 있어야 하며, 새 액세서리가 추가되는 기본 방은 정확히 하나여야 합니다.",

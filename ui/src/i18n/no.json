@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Persienner",
   "accessories.support.acc_1": "Det kan ta noen minutter før tilbehør vises på denne siden etter en omstart av Homebridge eller etter at det er lagt til. Hvis tilbehør stadig mangler, kan du prøve å bytte mDNS-annonsør i innstillingene.",
   "accessories.support.acc_2": "Du kan endre typen på enkelte tilbehør i grensesnittet (for eksempel vise en bryter som en varmeovn). Dette gjør du ved å klikke på de tre strekene som vises øverst til høyre på tilbehørsflisen når du holder musepekeren over den. Valget «Egendefinert type» vises hvis tilbehøret støtter dette. Merk at dette ikke endrer tilbehøret i HomeKit (bare en plugin kan gjøre det).",
+  "accessories.support.acc_3": "Noen tilbehør har flere kontroller, for eksempel lysstyrken til en lampe. Trykk og hold på tilbehørsflisen for å åpne dem. Med tastatur velger du flisen og trykker Shift + Enter.",
   "accessories.support.rooms_1": "Rommene du oppretter her, vises ikke i HomeKit. De brukes bare til å organisere tilbehør i Homebridge UI.",
   "accessories.support.rooms_2": "Du kan gi nytt navn til eller slette et rom ved å klikke på tannhjulikonet ved siden av navnet når oppsettet er låst opp.",
   "accessories.support.rooms_3": "Du må ha minst ett rom og nøyaktig ett standardrom, som er der nytt tilbehør havner.",

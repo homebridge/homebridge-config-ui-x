@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Jalousien",
   "accessories.support.acc_1": "Es kann einige Minuten dauern, bis Geräte nach einem Neustart der Homebridge oder nach dem Hinzufügen auf diesem Bildschirm angezeigt werden. Wenn Geräte dauerhaft fehlen, versuche, den mDNS-Advertiser in den Einstellungen zu ändern.",
   "accessories.support.acc_2": "Du kannst den Typ bestimmter Geräte in der UI ändern (z. B. einen Schalter als Heizung anzeigen). Klicke dazu auf die drei Balken, die in der oberen rechten Ecke der Gerätekachel erscheinen, wenn du mit der Maus darüber fährst. Eine Option 'Benutzerdefinierter Typ' erscheint, wenn das Gerät dies unterstützt. Beachte, dass dies das Gerät in HomeKit nicht ändert (nur ein Plugin kann dies tun).",
+  "accessories.support.acc_3": "Manche Geräte haben weitere Bedienelemente, zum Beispiel die Helligkeit einer Lampe. Um sie zu öffnen, halte die Gerätekachel gedrückt. Mit der Tastatur wählst du die Kachel aus und drückst Shift + Enter.",
   "accessories.support.rooms_1": "Die Räume, die du hier erstellst, werden nicht in HomeKit erscheinen. Sie dienen nur der Organisation der Geräte innerhalb der Homebridge UI.",
   "accessories.support.rooms_2": "Du kannst einen Raum umbenennen oder löschen, indem du auf das Zahnrad neben seinem Namen klickst, wenn das Layout entsperrt ist.",
   "accessories.support.rooms_3": "Du musst mindestens einen Raum haben und genau einen Standardraum, in den neue Geräte kommen.",

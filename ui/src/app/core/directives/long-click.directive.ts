@@ -7,6 +7,7 @@ import { RE_IPAD_IPHONE_IPOD, RE_NON_SAFARI, RE_SAFARI } from '@/app/core/regex.
   standalone: true,
   host: {
     '(keyup.enter)': 'onEnter($event)',
+    '(keydown.shift.enter)': 'onLongKey($event)',
     '(mouseup)': 'onMouseUp($event)',
     '(touchend)': 'onTouchEnd($event)',
     '(touchstart)': 'onMouseDown($event)',
@@ -20,14 +21,33 @@ export class LongClickDirective implements OnDestroy {
   private done = false
   private touchInProgress = false
   private lastTouchTime = 0
+  private lastLongKeyTime = 0
 
   public readonly duration = input(350)
 
-  public readonly longClick = output<MouseEvent | TouchEvent>()
+  public readonly longClick = output<MouseEvent | TouchEvent | KeyboardEvent>()
   public readonly shortClick = output<MouseEvent | KeyboardEvent | TouchEvent>()
 
   public onEnter(event: Event) {
+    // The Enter of a Shift + Enter, let go just after the Shift key: it was the long press, not a tap as well
+    if (Date.now() - this.lastLongKeyTime < 500) {
+      return
+    }
     this.shortClick.emit(event as KeyboardEvent)
+  }
+
+  /**
+   * Shift + Enter is the long press of a keyboard: holding a key down cannot stand in for it, as a held key repeats.
+   * Without this, what a long press opens (the extra controls of an accessory) could not be reached by keyboard.
+   */
+  public onLongKey(event: Event) {
+    event.preventDefault()
+    // A key held down sends this event again and again
+    if ((event as KeyboardEvent).repeat) {
+      return
+    }
+    this.lastLongKeyTime = Date.now()
+    this.longClick.emit(event as KeyboardEvent)
   }
 
   public onMouseUp(event: MouseEvent): void {

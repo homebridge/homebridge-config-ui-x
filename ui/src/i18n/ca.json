@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Persianes",
   "accessories.support.acc_1": "Els accessoris poden trigar uns minuts a aparèixer en aquesta pantalla després de reiniciar Homebridge o d'afegir-los. Si sempre falten accessoris, prova de canviar el mètode de difusió mDNS als ajustos.",
   "accessories.support.acc_2": "Pots canviar el tipus de certs accessoris a la UI (per exemple, mostrar un interruptor com a escalfador). Per fer-ho, fes clic a les tres barres que apareixen a la cantonada superior dreta de la fitxa de l'accessori quan hi passes el ratolí per sobre. Si l'accessori ho admet, apareixerà l'opció 'Tipus personalitzat'. Tingues en compte que això no canvia l'accessori a HomeKit (només un plugin ho pot fer).",
+  "accessories.support.acc_3": "Alguns accessoris tenen més controls, com la brillantor d'un llum. Per obrir-los, mantén premuda la fitxa de l'accessori. Amb el teclat, selecciona la fitxa i prem Shift + Enter.",
   "accessories.support.rooms_1": "Les habitacions creades aquí no apareixeran en HomeKit, només són per a organitzar els accessoris en Homebridge UI.",
   "accessories.support.rooms_2": "Pots canviar el nom d'una habitació o eliminar-la fent clic a la icona de l'engranatge al costat del seu nom quan la disposició està desbloquejada.",
   "accessories.support.rooms_3": "Has de tenir com a mínim una habitació i exactament una habitació per defecte, que és on aniran els accessoris nous.",

@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Persienner",
   "accessories.support.acc_1": "Det kan ta några minuter innan tillbehör visas på den här skärmen efter en omstart av Homebridge eller efter att de lagts till. Om tillbehör saknas hela tiden kan du prova att byta mDNS-annonsör i inställningarna.",
   "accessories.support.acc_2": "Du kan ändra typen för vissa tillbehör i UI:t (till exempel visa en brytare som en värmare). Det gör du genom att klicka på de tre strecken som visas i det övre högra hörnet av tillbehörsrutan när du håller muspekaren över den. Ett alternativ 'Anpassad typ' visas om tillbehöret har stöd för detta. Observera att detta inte ändrar tillbehöret i HomeKit (det kan bara ett plugin göra).",
+  "accessories.support.acc_3": "Vissa tillbehör har fler kontroller, till exempel ljusstyrkan för en lampa. Öppna dem genom att trycka och hålla på tillbehörsrutan. Med tangentbord markerar du rutan och trycker på Shift + Enter.",
   "accessories.support.rooms_1": "Rummen du skapar här visas inte i HomeKit, de är endast avsedda för organisering av tillbehör i Homebridge UI.",
   "accessories.support.rooms_2": "Du kan byta namn på eller radera ett rum genom att klicka på kugghjulsikonen bredvid namnet när layouten är upplåst.",
   "accessories.support.rooms_3": "Du måste ha minst ett rum, och exakt ett standardrum, dit nya tillbehör hamnar.",

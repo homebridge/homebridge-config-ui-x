@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "ブラインド",
   "accessories.support.acc_1": "Homebridge再起動後や追加後、アクセサリがこの画面に反映されるまで数分かかることがあります。常にアクセサリが表示されない場合は、設定でmDNSアドバタイザーを変更してみてください。",
   "accessories.support.acc_2": "UI上では一部のアクセサリのタイプを変更できます（例: スイッチをヒーターとして表示）。アクセサリタイルの右上にカーソルを合わせて三本線をクリックすると「カスタムタイプ」が表示されます。ただしこれはHomeKitには反映されず、プラグインのみが変更できます。",
+  "accessories.support.acc_3": "一部のアクセサリには、照明の明るさなどの追加の操作があります。開くには、アクセサリタイルを長押しします。キーボードでは、タイルを選択して Shift + Enter を押します。",
   "accessories.support.rooms_1": "ここで作成した部屋はHomebridge UI上でアクセサリを整理するためのもので、HomeKitアプリには反映されません。",
   "accessories.support.rooms_2": "レイアウトのロックを解除すると、部屋名の横にある歯車アイコンをクリックして名前の変更や削除ができます。",
   "accessories.support.rooms_3": "部屋は少なくとも1つ必要で、デフォルトの部屋はちょうど1つ必要です。新しいアクセサリはデフォルトの部屋に追加されます。",

@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Zonwering",
   "accessories.support.acc_1": "Het kan enkele minuten duren voordat accessoires op dit scherm verschijnen na een Homebridge herstart of nadat ze zijn toegevoegd. Als accessoires consequent ontbreken, probeer dan de mDNS advertiser in de instellingen te wijzigen.",
   "accessories.support.acc_2": "U kunt het type van bepaalde accessoires in de UI wijzigen (bijvoorbeeld een schakelaar tonen als verwarming). Dit doet u door te klikken op de drie streepjes die rechtsboven in de accessoiretegel verschijnen als u eroverheen beweegt. Er verschijnt een optie 'Aangepast Type' als het accessoire dit ondersteunt. Let op: dit wijzigt het accessoire niet in HomeKit (alleen een plugin kan dit doen).",
+  "accessories.support.acc_3": "Sommige accessoires hebben meer bedieningselementen, zoals de helderheid van een lamp. Houd de accessoiretegel ingedrukt om ze te openen. Met een toetsenbord selecteert u de tegel en drukt u op Shift + Enter.",
   "accessories.support.rooms_1": "De kamers die hier worden aangemaakt verschijnen niet in HomeKit. Ze zijn alleen voor de organisatie van accessoires in de Homebridge UI.",
   "accessories.support.rooms_2": "U kunt een kamer hernoemen of verwijderen door op het tandwiel-icoon naast de naam te klikken wanneer de indeling ontgrendeld is.",
   "accessories.support.rooms_3": "U moet minimaal één kamer hebben, en precies één standaardkamer. Daar komen nieuwe accessoires terecht.",

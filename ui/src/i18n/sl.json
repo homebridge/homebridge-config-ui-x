@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Žaluzije",
   "accessories.support.acc_1": "Po ponovnem zagonu Homebridgea ali po dodajanju lahko traja nekaj minut, preden se dodatki prikažejo na tem zaslonu. Če dodatki stalno manjkajo, poskusite v nastavitvah spremeniti oglaševalca mDNS.",
   "accessories.support.acc_2": "Vrsto nekaterih dodatkov lahko spremenite v vmesniku (npr. stikalo prikažete kot grelnik). To naredite tako, da kliknete tri črtice, ki se prikažejo v zgornjem desnem kotu ploščice dodatka, ko se z miško postavite nanjo. Če dodatek to podpira, se prikaže možnost »Vrsta po meri«. To ne spremeni dodatka v HomeKitu (to lahko stori samo vtičnik).",
+  "accessories.support.acc_3": "Nekateri dodatki imajo več kontrolnikov, na primer svetlost luči. Odprete jih tako, da pritisnete in pridržite ploščico dodatka. S tipkovnico izberite ploščico in pritisnite Shift + Enter.",
   "accessories.support.rooms_1": "Sobe, ki jih ustvarite tukaj, se ne bodo prikazale v HomeKitu. Namenjene so samo urejanju dodatkov v Homebridge UI.",
   "accessories.support.rooms_2": "Ko je postavitev odklenjena, lahko sobo preimenujete ali izbrišete s klikom na ikono zobnika ob njenem imenu.",
   "accessories.support.rooms_3": "Imeti morate vsaj eno sobo in natanko eno privzeto sobo, kamor bodo šli novi dodatki.",

@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Estores",
   "accessories.support.acc_1": "Os acessórios podem demorar alguns minutos a aparecer neste ecrã após um reinício do Homebridge ou depois de serem adicionados. Se os acessórios continuarem a não aparecer, experimente alterar o anunciador mDNS nas definições.",
   "accessories.support.acc_2": "Pode alterar o tipo de alguns acessórios no UI (por exemplo, mostrar um interruptor como um aquecedor). Para isso, clique nas três barras que aparecem no canto superior direito do mosaico do acessório quando passa o rato por cima. Se o acessório o suportar, aparece a opção 'Tipo Personalizado'. Tenha em atenção que isto não altera o acessório no HomeKit (só um plugin o pode fazer).",
+  "accessories.support.acc_3": "Alguns acessórios têm mais controlos, como o brilho de uma luz. Para os abrir, prima sem soltar o mosaico do acessório. Com o teclado, selecione o mosaico e prima Shift + Enter.",
   "accessories.support.rooms_1": "As divisões criadas aqui não aparecem no HomeKit, são apenas para a organização dos acessórios dentro do Homebridge UI.",
   "accessories.support.rooms_2": "Pode mudar o nome ou apagar uma divisão clicando no ícone da roda dentada junto ao seu nome quando a disposição está desbloqueada.",
   "accessories.support.rooms_3": "Tem de existir pelo menos uma divisão e exatamente uma divisão padrão, que é para onde vão os novos acessórios.",

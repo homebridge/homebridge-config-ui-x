@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Rèm cửa",
   "accessories.support.acc_1": "Phụ kiện có thể mất vài phút để hiển thị trên màn hình này sau khi khởi động lại Homebridge hoặc sau khi được thêm mới. Nếu phụ kiện thường xuyên bị thiếu, hãy thử thay đổi Trình quảng bá mDNS trong phần cài đặt.",
   "accessories.support.acc_2": "Bạn có thể thay đổi loại của một số phụ kiện trong UI (ví dụ hiển thị công tắc dưới dạng thiết bị sưởi). Nhấp vào biểu tượng ba gạch ở góc trên bên phải của ô phụ kiện khi di chuột qua. Tùy chọn 'Loại tùy chỉnh' sẽ xuất hiện nếu phụ kiện hỗ trợ. Lưu ý điều này không thay đổi phụ kiện trong HomeKit (chỉ plugin mới có thể thực hiện).",
+  "accessories.support.acc_3": "Một số phụ kiện có thêm các nút điều khiển, ví dụ độ sáng của đèn. Để mở, hãy nhấn và giữ ô phụ kiện. Với bàn phím, hãy chọn ô đó rồi nhấn Shift + Enter.",
   "accessories.support.rooms_1": "Các phòng bạn tạo tại đây sẽ không xuất hiện trong HomeKit, chúng chỉ dùng để tổ chức phụ kiện trong Homebridge UI.",
   "accessories.support.rooms_2": "Bạn có thể đổi tên hoặc xóa phòng bằng cách nhấp vào biểu tượng bánh răng bên cạnh tên phòng khi bố cục đã được mở khóa.",
   "accessories.support.rooms_3": "Bạn phải có ít nhất một phòng và đúng một phòng mặc định, là nơi các phụ kiện mới sẽ được đưa vào.",

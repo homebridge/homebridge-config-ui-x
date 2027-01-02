@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Persianas",
   "accessories.support.acc_1": "Los accesorios pueden tardar unos minutos en aparecer en esta pantalla después de un reinicio de Homebridge o después de ser añadidos. Si los accesorios faltan constantemente, intenta cambiar el anunciante mDNS en la configuración.",
   "accessories.support.acc_2": "Puedes cambiar el tipo de ciertos accesorios en la interfaz (por ejemplo, mostrar un interruptor como un calefactor). Para ello, haz clic en las tres barras que aparecen en la esquina superior derecha del icono del accesorio al pasar el cursor sobre él. Aparecerá una opción 'Tipo personalizado' si el accesorio lo admite. Ten en cuenta que esto no cambiará el accesorio en HomeKit (solo un plugin puede hacerlo).",
+  "accessories.support.acc_3": "Algunos accesorios tienen más controles, como el brillo de una luz. Para abrirlos, mantén pulsado el icono del accesorio. Con el teclado, selecciona el icono y pulsa Shift + Enter.",
   "accessories.support.rooms_1": "Las habitaciones creadas aquí no aparecerán en HomeKit, son solo para organizar los accesorios en Homebridge UI.",
   "accessories.support.rooms_2": "Puedes renombrar o eliminar una habitación haciendo clic en el icono del engranaje junto a su nombre cuando el diseño esté desbloqueado.",
   "accessories.support.rooms_3": "Debes tener al menos una habitación, y exactamente una habitación predeterminada, que es donde irán los nuevos accesorios.",

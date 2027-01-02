@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "窗帘",
   "accessories.support.acc_1": "Homebridge 重启或添加后，配件可能需要几分钟才会出现在此页面。如果配件持续缺失，请尝试在设置中更改 mDNS 广播器。",
   "accessories.support.acc_2": "您可以在 UI 中更改某些配件的类型（例如将开关显示为加热器）。将鼠标悬停在配件卡片上，点击右上角出现的三条横线即可操作。如果该配件支持，将显示“自定义类型”选项。请注意，这不会改变 HomeKit 中的配件（只有插件才能做到）。",
+  "accessories.support.acc_3": "部分配件有更多控制项，例如灯的亮度。要打开它们，请长按配件卡片。使用键盘时，请选中卡片并按 Shift + Enter。",
   "accessories.support.rooms_1": "您在此创建的房间不会显示在 HomeKit 中，它们仅用于在 Homebridge UI 中组织配件。",
   "accessories.support.rooms_2": "布局解锁后，点击房间名称旁的齿轮图标即可重命名或删除该房间。",
   "accessories.support.rooms_3": "您必须至少有一个房间，并且只能有一个默认房间，新配件会放入默认房间。",

@@ -348,6 +348,50 @@ describe('longClickDirective', () => {
       expect(host.short).toBe(1)
       expect(host.long).toBe(0)
     })
+
+    it('reports Shift + Enter as a long press, the only way to make one with a keyboard', () => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      })
+      button.dispatchEvent(event)
+
+      expect(host.long).toBe(1)
+      expect(host.short).toBe(0)
+      expect(event.defaultPrevented).toBe(true)
+    })
+
+    it('does not also report a tap when Shift is let go before Enter', () => {
+      // Otherwise Shift + Enter opens the modal AND toggles the accessory
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }))
+      button.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
+
+      expect(host.long).toBe(1)
+      expect(host.short).toBe(0)
+    })
+
+    it('reports a later Enter as a tap again', async () => {
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }))
+      await vi.advanceTimersByTimeAsync(500)
+      button.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
+
+      expect(host.long).toBe(1)
+      expect(host.short).toBe(1)
+    })
+
+    it('reports one long press while Shift + Enter is held down', () => {
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }))
+      button.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        shiftKey: true,
+        repeat: true,
+        bubbles: true,
+      }))
+
+      expect(host.long).toBe(1)
+    })
   })
 
   it('leaves no pending long press behind when the tile goes away', async () => {

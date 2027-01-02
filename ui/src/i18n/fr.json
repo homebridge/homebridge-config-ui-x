@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Stores",
   "accessories.support.acc_1": "Les accessoires peuvent mettre quelques minutes à apparaître sur cet écran après un redémarrage d'Homebridge ou après leur ajout. Si des accessoires manquent systématiquement, essayez de changer le diffuseur mDNS dans les paramètres.",
   "accessories.support.acc_2": "Vous pouvez changer le type de certains accessoires dans l'interface (par exemple afficher un interrupteur comme un chauffage). Pour cela, cliquez sur les trois barres qui apparaissent en haut à droite de la tuile de l'accessoire lorsque vous la survolez. Une option « Type personnalisé » apparaîtra si l'accessoire le permet. Notez que cela ne modifie pas l'accessoire dans HomeKit (seul un plugin peut le faire).",
+  "accessories.support.acc_3": "Certains accessoires ont d'autres commandes, comme la luminosité d'une lampe. Pour les ouvrir, maintenez la tuile de l'accessoire enfoncée. Au clavier, sélectionnez la tuile et appuyez sur Shift + Enter.",
   "accessories.support.rooms_1": "Les pièces que vous créez ici n'apparaîtront pas dans HomeKit et ne sont utiles que pour aider à l'organisation des accessoires dans Homebridge UI.",
   "accessories.support.rooms_2": "Vous pouvez renommer ou supprimer une pièce en cliquant sur la roue crantée à côté de son nom lorsque la disposition est déverrouillée.",
   "accessories.support.rooms_3": "Vous devez avoir au moins une pièce, et exactement une pièce par défaut, qui accueillera les nouveaux accessoires.",

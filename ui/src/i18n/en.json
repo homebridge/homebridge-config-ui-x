@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Blinds",
   "accessories.support.acc_1": "Accessories may take a few minutes to appear on this screen after a Homebridge restart or after being added. If accessories are consistently missing, try changing the mDNS advertiser in the settings.",
   "accessories.support.acc_2": "You can change the type of certain accessories in the UI (like showing a switch as a heater). You can do this by clicking on the three bars that appear in the top-right corner of the accessory tile as you hover over it. A 'Custom Type' option will appear if the accessory supports this. Note this will not change the accessory in HomeKit (only a plugin can do this).",
+  "accessories.support.acc_3": "Some accessories have more controls, like the brightness of a light. To open them, press and hold the accessory tile. With a keyboard, select the tile and press Shift + Enter.",
   "accessories.support.rooms_1": "The rooms you create here will not appear in HomeKit. They are only for the organisation of accessories in the Homebridge UI.",
   "accessories.support.rooms_2": "You can rename or delete a room by clicking the cog icon next to its name when the layout is unlocked.",
   "accessories.support.rooms_3": "You must have at least one room, and exactly one default room, which is where new accessories will go.",

@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "窗簾",
   "accessories.support.acc_1": "Homebridge 重新啟動或加入配件後，配件可能需要幾分鐘才會顯示在此畫面。若配件持續缺漏，請嘗試變更設定中的 mDNS 廣播器。",
   "accessories.support.acc_2": "您可以在 UI 中變更特定配件的類型，例如將開關顯示為暖氣機。將滑鼠移至配件圖塊上，再按一下右上角出現的三條橫線即可。若配件支援此功能，便會顯示「自訂類型」選項。請注意，這不會變更 HomeKit 中的配件，只有外掛程式能進行這項變更。",
+  "accessories.support.acc_3": "部分配件有更多控制項，例如燈的亮度。若要開啟，請長按配件圖塊。使用鍵盤時，請選取圖塊並按 Shift + Enter。",
   "accessories.support.rooms_1": "在這裡建立的房間不會顯示在 HomeKit 中，只用於整理 Homebridge UI 中的配件。",
   "accessories.support.rooms_2": "版面配置解鎖時，您可以按一下房間名稱旁的齒輪圖示來重新命名或刪除房間。",
   "accessories.support.rooms_3": "您必須至少保留一個房間，而且只能指定一個預設房間；新配件將會加入該房間。",

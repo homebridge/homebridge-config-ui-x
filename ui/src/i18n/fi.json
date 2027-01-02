@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Kaihtimet",
   "accessories.support.acc_1": "Laitteiden ilmestyminen tälle näytölle voi kestää muutaman minuutin Homebridgen uudelleenkäynnistyksen tai lisäämisen jälkeen. Jos laitteita puuttuu jatkuvasti, kokeile vaihtaa mDNS-mainostajaa asetuksista.",
   "accessories.support.acc_2": "Voit vaihtaa joidenkin laitteiden tyyppiä käyttöliittymässä (esimerkiksi näyttää kytkimen lämmittimenä). Napsauta kolmea viivaa, jotka tulevat näkyviin laitteen ruudun oikeaan yläkulmaan, kun viet osoittimen sen päälle. Jos laite tukee tätä, näkyviin tulee 'Mukautettu tyyppi' -valinta. Huomaa, että tämä ei muuta laitetta HomeKitissä (vain laajennus voi tehdä sen).",
+  "accessories.support.acc_3": "Joillakin laitteilla on lisää säätimiä, esimerkiksi valon kirkkaus. Avaa ne painamalla laitteen ruutua pitkään. Näppäimistöllä valitse ruutu ja paina Shift + Enter.",
   "accessories.support.rooms_1": "Täällä luomasi huoneet eivät näy HomeKitissä. Ne ovat vain laitteiden järjestämiseen Homebridge UI:ssa.",
   "accessories.support.rooms_2": "Voit nimetä huoneen uudelleen tai poistaa sen napsauttamalla sen nimen vieressä olevaa ratassymbolia, kun asettelun lukitus on avattu.",
   "accessories.support.rooms_3": "Sinulla on oltava vähintään yksi huone ja täsmälleen yksi oletushuone, johon uudet laitteet sijoitetaan.",

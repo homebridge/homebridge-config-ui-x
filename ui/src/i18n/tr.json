@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Stor perde",
   "accessories.support.acc_1": "Aksesuarların Homebridge yeniden başlatıldıktan veya eklendikten sonra bu ekranda görünmesi birkaç dakika sürebilir. Aksesuarlar sürekli eksik görünüyorsa, ayarlardan mDNS yayınlayıcısını değiştirmeyi deneyin.",
   "accessories.support.acc_2": "Bazı aksesuarların arayüzdeki türünü değiştirebilirsiniz (örneğin bir anahtarı ısıtıcı olarak göstermek). Bunu, imleç aksesuar kutucuğunun üzerindeyken sağ üst köşede beliren üç çizgiye tıklayarak yapabilirsiniz. Aksesuar bunu destekliyorsa 'Özel Tür' seçeneği görünür. Bunun aksesuarı HomeKit'te değiştirmeyeceğini unutmayın (bunu yalnızca bir eklenti yapabilir).",
+  "accessories.support.acc_3": "Bazı aksesuarların, bir ışığın parlaklığı gibi başka kontrolleri de vardır. Bunları açmak için aksesuar kutucuğuna basılı tutun. Klavyeyle kutucuğu seçip Shift + Enter tuşlarına basın.",
   "accessories.support.rooms_1": "Burada oluşturduğunuz odalar HomeKit'te görünmez. Bunlar yalnızca Homebridge UI'deki aksesuarları düzenlemek içindir.",
   "accessories.support.rooms_2": "Düzen kilidi açıkken, bir odanın adının yanındaki dişli simgesine tıklayarak odayı yeniden adlandırabilir veya silebilirsiniz.",
   "accessories.support.rooms_3": "En az bir odanız ve yeni aksesuarların ekleneceği tam olarak bir varsayılan odanız olmalıdır.",

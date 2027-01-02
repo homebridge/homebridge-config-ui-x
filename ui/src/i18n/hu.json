@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Redőny",
   "accessories.support.acc_1": "A kiegészítők megjelenése ezen a képernyőn néhány percig is eltarthat a Homebridge újraindítása vagy a hozzáadásuk után. Ha a kiegészítők tartósan hiányoznak, próbálja meg módosítani az mDNS-hirdetőt a beállításokban.",
   "accessories.support.acc_2": "Egyes kiegészítők típusát módosíthatja a UI-ban (például egy kapcsolót fűtőtestként jeleníthet meg). Ehhez kattintson a három vonalra, amely a kiegészítő csempéjének jobb felső sarkában jelenik meg, amikor fölé viszi az egeret. Ha a kiegészítő támogatja, megjelenik az „Egyéni típus” lehetőség. Ez nem módosítja a kiegészítőt a HomeKitben (erre csak egy plugin képes).",
+  "accessories.support.acc_3": "Egyes kiegészítőknek további vezérlői is vannak, például egy lámpa fényereje. A megnyitásukhoz tartsa lenyomva a kiegészítő csempéjét. Billentyűzettel válassza ki a csempét, és nyomja meg a Shift + Enter billentyűket.",
   "accessories.support.rooms_1": "Az itt létrehozott szobák nem jelennek meg a HomeKitben. Csak a kiegészítők rendszerezésére szolgálnak a Homebridge UI-ban.",
   "accessories.support.rooms_2": "Egy szobát átnevezhet vagy törölhet a neve melletti fogaskerék ikonra kattintva, amikor az elrendezés zárolása fel van oldva.",
   "accessories.support.rooms_3": "Legalább egy szobának és pontosan egy alapértelmezett szobának kell lennie; az új kiegészítők ide kerülnek.",

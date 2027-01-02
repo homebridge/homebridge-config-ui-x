@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Persianas",
   "accessories.support.acc_1": "Os acessórios podem levar alguns minutos para aparecer nesta tela depois de reiniciar o Homebridge ou depois de serem adicionados. Se acessórios faltarem com frequência, tente mudar o anunciante mDNS nas configurações.",
   "accessories.support.acc_2": "Você pode mudar o tipo de certos acessórios na interface (por exemplo, mostrar um interruptor como aquecedor). Para isso, clique nas três barras que aparecem no canto superior direito do bloco do acessório ao passar o mouse sobre ele. Uma opção 'Tipo Personalizado' aparecerá se o acessório for compatível. Isso não altera o acessório no HomeKit (apenas um plugin pode fazer isso).",
+  "accessories.support.acc_3": "Alguns acessórios têm mais controles, como o brilho de uma luz. Para abri-los, toque e segure o bloco do acessório. Com o teclado, selecione o bloco e pressione Shift + Enter.",
   "accessories.support.rooms_1": "Os cômodos criados aqui não aparecem no HomeKit, são apenas para a organização dos acessórios dentro do Homebridge UI.",
   "accessories.support.rooms_2": "Você pode renomear ou excluir um cômodo clicando no ícone de engrenagem ao lado do nome dele quando o layout estiver desbloqueado.",
   "accessories.support.rooms_3": "É necessário ter pelo menos um cômodo e exatamente um cômodo padrão, que é para onde vão os novos acessórios.",

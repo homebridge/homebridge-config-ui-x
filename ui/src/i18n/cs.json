@@ -318,6 +318,7 @@
   "accessories.subcategories.windowcovering": "Žaluzie",
   "accessories.support.acc_1": "Příslušenství se může na této obrazovce objevit až po několika minutách po restartu Homebridge nebo po přidání. Pokud příslušenství opakovaně chybí, zkuste změnit inzerenta mDNS v nastavení.",
   "accessories.support.acc_2": "U některých příslušenství můžete v rozhraní změnit typ (například zobrazit spínač jako ohřívač). Uděláte to kliknutím na tři čárky, které se objeví v pravém horním rohu dlaždice příslušenství, když na ni najedete myší. Pokud to příslušenství podporuje, zobrazí se volba „Vlastní typ“. Tím se příslušenství v HomeKitu nezmění (to dokáže pouze plugin).",
+  "accessories.support.acc_3": "Některá příslušenství mají další ovládací prvky, například jas světla. Otevřete je stisknutím a podržením dlaždice příslušenství. Na klávesnici vyberte dlaždici a stiskněte Shift + Enter.",
   "accessories.support.rooms_1": "Místnosti, které zde vytvoříte, se neobjeví v HomeKit, slouží pouze k organizaci příslušenství v rozhraní Homebridge UI.",
   "accessories.support.rooms_2": "Místnost můžete přejmenovat nebo smazat kliknutím na ikonu ozubeného kola vedle jejího názvu, když je rozvržení odemčené.",
   "accessories.support.rooms_3": "Musíte mít alespoň jednu místnost a právě jednu výchozí místnost, do které se přidává nové příslušenství.",
