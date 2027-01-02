@@ -70,6 +70,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(plugins): ask before closing a plugin's settings page with unsaved changes (#3230) (@n0rt0nthec4t)
 - fix(accessories): show the name of a matter part once when it repeats the accessory name (#3260)
 - fix(plugins): show radio buttons in plugin settings in dark mode, with space before the text
+- fix(plugins): show the description of a list or group in plugin settings small and grey
 
 ### Other Changes
 

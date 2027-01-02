@@ -1,5 +1,5 @@
 diff --git a/node_modules/@ng-formworks/core/fesm2022/ng-formworks-core.mjs b/node_modules/@ng-formworks/core/fesm2022/ng-formworks-core.mjs
-index 33dd350..b8bf514 100644
+index 33dd350..448bd70 100644
 --- a/node_modules/@ng-formworks/core/fesm2022/ng-formworks-core.mjs
 +++ b/node_modules/@ng-formworks/core/fesm2022/ng-formworks-core.mjs
 @@ -7,22 +7,29 @@ import addFormats from 'ajv-formats';
@@ -403,7 +403,24 @@ index 33dd350..b8bf514 100644
                  <input type="radio"
                    [attr.aria-describedby]="'control' + layoutNode()?._id + 'Status'"
                    [attr.readonly]="options?.readonly ? 'readonly' : null"
-@@ -10397,7 +10507,7 @@ class SectionComponent {
+@@ -10366,7 +10476,7 @@ class SectionComponent {
+           <div>
+             @if (options?.description) {
+               <p
+-                class="help-block"
++                class="help-block grey-text small"
+                 [class]="options?.labelHelpBlockClass || ''"
+               [innerHTML]="options?.description"></p>
+             }
+@@ -10390,14 +10500,14 @@ class SectionComponent {
+           <div>
+             @if (options?.description) {
+               <p
+-                class="help-block"
++                class="help-block grey-text small"
+                 [class]="options?.labelHelpBlockClass || ''"
+               [innerHTML]="options?.description"></p>
+             }
            </div>
          }
        </fieldset>
@@ -412,7 +429,24 @@ index 33dd350..b8bf514 100644
  }
  i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImport: i0, type: SectionComponent, decorators: [{
              type: Component,
-@@ -10478,7 +10588,7 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImpor
+@@ -10447,7 +10557,7 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImpor
+           <div>
+             @if (options?.description) {
+               <p
+-                class="help-block"
++                class="help-block grey-text small"
+                 [class]="options?.labelHelpBlockClass || ''"
+               [innerHTML]="options?.description"></p>
+             }
+@@ -10471,14 +10581,14 @@ i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "21.0.2", ngImpor
+           <div>
+             @if (options?.description) {
+               <p
+-                class="help-block"
++                class="help-block grey-text small"
+                 [class]="options?.labelHelpBlockClass || ''"
+               [innerHTML]="options?.description"></p>
+             }
            </div>
          }
        </fieldset>
