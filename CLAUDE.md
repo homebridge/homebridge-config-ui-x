@@ -35,8 +35,7 @@ npm run lint
 npm run lint:fix
 
 # Typecheck (server code + server tests, then the UI tests; the builds only check shipped code).
-# The server part then runs again with strictNullChecks on (scripts/typecheck-strict-null.mjs):
-# an error fails it, except in the folders that the script lists as not strict yet.
+# The server has strictNullChecks on (tsconfig.json). Its other strict settings are still off.
 npm run typecheck
 
 # Tests
@@ -145,6 +144,7 @@ Set by `hb-service`, the watch script, Docker/packages, or the user. Most are re
 ## Things that bite
 
 - **ESM throughout**: both packages have `"type": "module"`. Local imports must use the `.js` extension even from `.ts` source (e.g. `import { Foo } from './foo.js'`). The compiled output is what runs.
+- **For the compiler, `process.env.X` can always be missing** (the server has `strictNullChecks` on). Read the UI's own folder with `uiBasePath()` (`src/core/base-path.ts`), and in the server specs the test folders with `testStoragePath()` / `testConfigPath()` (`test/env.ts`): they give a string, and throw when the variable is not set.
 - **Backend constructor params need `@Inject(Token)`**: e.g. `@Inject(ConfigService) private readonly configService: ConfigService`. The dev server (`npm start`, `npm run watch`) runs through SWC (`@swc-node/register`), which emits decorator metadata like the `tsc` build does, so dev and release now match. Keep the explicit `@Inject` anyway: anything run with `tsx` (such as `scripts/`) still gets no metadata, and a param without `@Inject` is then `undefined`.
 - **Nest 12 does not inherit `@Optional()`**: a class that extends a Nest class with `@Optional()` params and has no constructor of its own fails with "Nest can't resolve dependencies". Redeclare the constructor with its own `@Optional()` params.
 - **Angular `inject()` dies after the first `await`** (NG0203) in guards and other functional code. Capture what you need, or the `Injector`, before awaiting — `core/auth/guards/logs.guard.ts` uses `runInInjectionContext` for this.
