@@ -1,7 +1,7 @@
 import type { OnApplicationBootstrap } from '@nestjs/common'
 import type { } from 'node:path'
 
-import type { AccessoryConfig, HomebridgeConfig, HomebridgeUiBridgeConfig, PlatformConfig } from '../../core/config/config.interfaces.js'
+import type { AccessoryConfig, HomebridgeConfig, HomebridgeUiBridgeConfig, NormalisedConfig, PlatformConfig } from '../../core/config/config.interfaces.js'
 import type { } from '../../core/logger/logger.service.js'
 import type { MatterConfig } from '../../core/matter/matter.interfaces.js'
 import type { ChildBridgeMetadata } from '../child-bridges/child-bridges.interfaces.js'
@@ -118,7 +118,7 @@ export class ConfigEditorService implements OnApplicationBootstrap {
   /**
    * Returns the config file
    */
-  public async getConfigFile(): Promise<HomebridgeConfig> {
+  public async getConfigFile(): Promise<NormalisedConfig> {
     const config = await readJson(this.configService.configPath)
 
     // Ensure bridge is an object
@@ -180,7 +180,7 @@ export class ConfigEditorService implements OnApplicationBootstrap {
    * well-formed. Shared by the full-file save path and the locked
    * read-modify-write path so both persist the same shape.
    */
-  private normaliseConfig(config: HomebridgeConfig | null): HomebridgeConfig {
+  private normaliseConfig(config: HomebridgeConfig | null): NormalisedConfig {
     if (!config) {
       config = {} as HomebridgeConfig
     }
@@ -269,7 +269,8 @@ export class ConfigEditorService implements OnApplicationBootstrap {
       delete config.disabledPlugins
     }
 
-    return config
+    // Both lists were made above where they were missing
+    return config as NormalisedConfig
   }
 
   /**
@@ -346,13 +347,14 @@ export class ConfigEditorService implements OnApplicationBootstrap {
    * caller intentionally supplies the entire config, stay on
    * updateConfigFile().
    */
-  private async mutateConfigFile<R>(mutator: (config: HomebridgeConfig) => R | Promise<R>): Promise<R> {
+  private async mutateConfigFile<R>(mutator: (config: NormalisedConfig) => R | Promise<R>): Promise<R> {
     // Wait until bootstrap-time migration has finished, same as
     // updateConfigFile().
     await this.ready
     const now = new Date()
 
-    let result: R
+    // Set before it is read: the store always calls the function before `mutate()` is done
+    let result!: R
     await this.jsonStore.mutate<HomebridgeConfig>(
       this.configService.configPath,
       async (current) => {
@@ -436,7 +438,8 @@ export class ConfigEditorService implements OnApplicationBootstrap {
       if (typeof block !== 'object' || Array.isArray(block)) {
         throw new BadRequestException('Plugin config must be an array of objects.')
       }
-      block[plugin.pluginType] = plugin.pluginAlias
+      // A plugin schema that has an alias but no type gives the key `null` here, as it always has
+      block[String(plugin.pluginType)] = plugin.pluginAlias
     }
 
     // Try and keep any _bridge object 'clean'
@@ -476,7 +479,7 @@ export class ConfigEditorService implements OnApplicationBootstrap {
     // location, against a fresh read of the config inside the lock.
     const change = await this.mutateConfigFile((config) => {
       const removed: Record<string, any>[] = []
-      let positionIndices: number
+      let positionIndices: number | undefined
 
       const removeExisting = (block: Record<string, any>, index: number) => {
         if (this.pluginsService.isPluginBlock(block, pluginName, plugin)) {
@@ -652,7 +655,7 @@ export class ConfigEditorService implements OnApplicationBootstrap {
         current = current[pathSegment]
       }
 
-      current[properties.at(-1)] = value
+      current[properties[properties.length - 1]] = value
     } else {
       pluginConfig[property] = value
     }
@@ -665,7 +668,7 @@ export class ConfigEditorService implements OnApplicationBootstrap {
    * standalone mode), but the mutation endpoints below dereference the block
    * unconditionally and each returned a 500 TypeError in that state.
    */
-  private findOrCreateUiConfigBlock(config: HomebridgeConfig): PlatformConfig {
+  private findOrCreateUiConfigBlock(config: NormalisedConfig): PlatformConfig {
     let pluginConfig = config.platforms.find(x => x.platform === 'config') as PlatformConfig | undefined
     if (!pluginConfig) {
       pluginConfig = { platform: 'config' } as PlatformConfig
@@ -919,7 +922,7 @@ export class ConfigEditorService implements OnApplicationBootstrap {
    * What decides how every plugin stands in a config: the lists, and the bridge
    * of each block beside the name the block is there under.
    */
-  private standingsIn({ accessories, disabledPlugins, platforms, plugins }: HomebridgeConfig) {
+  private standingsIn({ accessories = [], disabledPlugins, platforms = [], plugins }: HomebridgeConfig) {
     return {
       accessories: accessories.map(block => [block?.accessory, block?._bridge]),
       disabledPlugins,
@@ -1064,7 +1067,7 @@ export class ConfigEditorService implements OnApplicationBootstrap {
         const values = alias.pluginType === 'accessory'
           ? accessory
           : platform
-        blocks.forEach(block => values.add(block[alias.pluginType]))
+        blocks.forEach(block => values.add(block[String(alias.pluginType)]))
       }
     }
 
@@ -1129,7 +1132,7 @@ export class ConfigEditorService implements OnApplicationBootstrap {
           return null
         }
       })
-      .filter(x => x && !Number.isNaN(x.timestamp.getTime()))
+      .filter((x): x is NonNullable<typeof x> => !!x && !Number.isNaN(x.timestamp.getTime()))
       .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
   }
 
@@ -1334,7 +1337,7 @@ export class ConfigEditorService implements OnApplicationBootstrap {
   /**
    * Set the Matter port range configuration
    */
-  public async setMatterPortRange(value: { start?: number, end?: number }): Promise<void> {
+  public async setMatterPortRange(value: { start?: number | null, end?: number | null }): Promise<void> {
     this.validateMatterPortRange(value)
 
     const config = await this.getConfigFile()
@@ -1383,7 +1386,7 @@ export class ConfigEditorService implements OnApplicationBootstrap {
   /**
    * Validate the Matter port range configuration
    */
-  private validateMatterPortRange(value: { start?: number, end?: number }): void {
+  private validateMatterPortRange(value: { start?: number | null, end?: number | null }): void {
     if (value.start !== null && value.start !== undefined) {
       if (typeof value.start !== 'number' || value.start < 1025 || value.start > 65533) {
         throw new BadRequestException('Matter port range start must be a number between 1025 and 65533.')

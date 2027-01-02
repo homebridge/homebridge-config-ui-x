@@ -57,6 +57,12 @@ export interface AccessoryConfig {
   [key: string]: any
 }
 
+/**
+ * A config as the config editor hands it out (`getConfigFile()` and the function given to its `mutateConfigFile()`):
+ * both lists are always there, as it adds an empty one where config.json has none.
+ */
+export type NormalisedConfig = HomebridgeConfig & { accessories: AccessoryConfig[], platforms: PlatformConfig[] }
+
 export interface HomebridgeConfig {
   bridge: {
     username: string

@@ -104,6 +104,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(accessories): ignore a control message for a hap service that names no characteristic
 - refactor(accessories): make the accessories folder pass with strict null checks
 - refactor(log): make the log folder pass with strict null checks
+- refactor(config-editor): make the config editor folder pass with strict null checks
 
 ### Homebridge Dependencies
 
