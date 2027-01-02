@@ -56,8 +56,8 @@ export class AptPackageService {
       this.canStartJobs(),
     ])
     const channel = sourceChannel ?? this.getChannel(String(prerelease(currentVersion)?.[0] ?? 'stable'))
-    const latestVersion = channelVersions[channel] ?? null
-    const updateAvailable = Boolean(valid(currentVersion) && valid(latestVersion) && gt(latestVersion, currentVersion))
+    const latestVersion = (channel && channelVersions[channel]) ?? null
+    const updateAvailable = !!latestVersion && !!valid(currentVersion) && !!valid(latestVersion) && gt(latestVersion, currentVersion)
 
     return {
       currentVersion,
@@ -167,7 +167,11 @@ export class AptPackageService {
       return true
     }
     try {
-      const [, major, minor] = (await this.run('pkaction', ['--version'])).match(/(\d+)(?:\.(\d+))?/)
+      const version = (await this.run('pkaction', ['--version'])).match(/(\d+)(?:\.(\d+))?/)
+      if (!version) {
+        throw new Error('pkaction gave no version')
+      }
+      const [, major, minor] = version
       return Number(major) > 0 || Number(minor) >= 106
     } catch (e) {
       this.logger.debug(`Failed to check the version of polkit as ${e.message}.`)

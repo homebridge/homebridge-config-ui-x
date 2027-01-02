@@ -24,7 +24,6 @@ import { fileURLToPath } from 'node:url'
 
 /** Paths from the repo root. A folder ends in `/`. */
 const NOT_YET_STRICT = [
-  'src/modules/platform-tools/linux/apt-package.service.ts',
 ]
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')

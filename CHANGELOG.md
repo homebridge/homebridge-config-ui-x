@@ -114,6 +114,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - refactor(plugins): make the plugins folder pass with strict null checks
 - refactor: say in the types where a node version, a run-as user or a homebridge path can be missing
 - test: make the server tests pass with strict null checks
+- refactor(platform-tools): make the platform tools folder pass with strict null checks
 
 ### Homebridge Dependencies
 
