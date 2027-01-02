@@ -90,6 +90,7 @@
                     [formControl]="hbNameFormControl"
                     [attr.aria-label]="'settings.name' | translate"
                     [class.is-invalid]="hbNameIsInvalid()"
+                    [attr.aria-invalid]="!!hbNameIsInvalid()"
                   />
                   @if (hbNameIsSaving()) {
                     <i
@@ -1006,6 +1007,7 @@
                     [formControl]="hbPortFormControl"
                     [attr.aria-label]="'settings.network.port_hb' | translate"
                     [class.is-invalid]="hbPortIsInvalid()"
+                    [attr.aria-invalid]="!!hbPortIsInvalid()"
                   />
                   @if (hbPortIsSaving()) {
                     <i
@@ -1043,6 +1045,7 @@
                       [formControl]="hbStartPortFormControl"
                       [attr.aria-label]="'settings.network.port_range' | translate"
                       [class.is-invalid]="hbStartPortIsInvalid()"
+                      [attr.aria-invalid]="!!hbStartPortIsInvalid()"
                     />
                     <input
                       class="form-control custom-input font-monospace flex-fill"
@@ -1053,6 +1056,7 @@
                       [formControl]="hbEndPortFormControl"
                       [attr.aria-label]="'settings.network.port_end' | translate"
                       [class.is-invalid]="hbEndPortIsInvalid()"
+                      [attr.aria-invalid]="!!hbEndPortIsInvalid()"
                     />
                   </div>
                 </div>
@@ -1150,6 +1154,7 @@
                     [formControl]="uiWebRootFormControl"
                     [attr.aria-label]="'settings.network.web_root' | translate"
                     [class.is-invalid]="uiWebRootIsInvalid()"
+                    [attr.aria-invalid]="!!uiWebRootIsInvalid()"
                   />
                   @if (uiWebRootIsSaving()) {
                     <i
@@ -1186,6 +1191,7 @@
                     [formControl]="uiPortFormControl"
                     [attr.aria-label]="'settings.network.port_ui' | translate"
                     [class.is-invalid]="uiPortIsInvalid()"
+                    [attr.aria-invalid]="!!uiPortIsInvalid()"
                   />
                   @if (uiPortIsSaving()) {
                     <i
@@ -1481,6 +1487,7 @@
                       [formControl]="matterPortFormControl"
                       [attr.aria-label]="'settings.matter.port' | translate"
                       [class.is-invalid]="matterPortIsInvalid()"
+                      [attr.aria-invalid]="!!matterPortIsInvalid()"
                     />
                     @if (matterPortIsSaving()) {
                       <i
@@ -1519,6 +1526,7 @@
                       [formControl]="matterStartPortFormControl"
                       [attr.aria-label]="'settings.network.port_range' | translate"
                       [class.is-invalid]="matterStartPortIsInvalid()"
+                      [attr.aria-invalid]="!!matterStartPortIsInvalid()"
                     />
                     <input
                       class="form-control custom-input font-monospace flex-fill"
@@ -1529,6 +1537,7 @@
                       [formControl]="matterEndPortFormControl"
                       [attr.aria-label]="'settings.network.port_range' | translate"
                       [class.is-invalid]="matterEndPortIsInvalid()"
+                      [attr.aria-invalid]="!!matterEndPortIsInvalid()"
                     />
                   </div>
                 </div>
@@ -1618,6 +1627,7 @@
                     [formControl]="hbLogSizeFormControl"
                     [attr.aria-label]="'settings.terminal.log_max' | translate"
                     [class.is-invalid]="hbLogSizeIsInvalid()"
+                    [attr.aria-invalid]="!!hbLogSizeIsInvalid()"
                   />
                   @if (hbLogSizeIsSaving()) {
                     <i
@@ -1648,6 +1658,7 @@
                       [formControl]="hbLogTruncateFormControl"
                       [attr.aria-label]="'settings.terminal.log_truncate' | translate"
                       [class.is-invalid]="hbLogTruncateIsInvalid()"
+                      [attr.aria-invalid]="!!hbLogTruncateIsInvalid()"
                     />
                     @if (hbLogTruncateIsSaving()) {
                       <i
@@ -1742,6 +1753,7 @@
                         [formControl]="uiTerminalBufferSizeFormControl"
                         [attr.aria-label]="'settings.terminal.buffer_size' | translate"
                         [class.is-invalid]="uiTerminalBufferSizeIsInvalid()"
+                        [attr.aria-invalid]="!!uiTerminalBufferSizeIsInvalid()"
                       />
                       @if (uiTerminalBufferSizeIsSaving()) {
                         <i
@@ -1867,6 +1879,7 @@
                           [formControl]="uiSessionTimeoutDaysFormControl"
                           [attr.aria-label]="'settings.startup.session_days' | translate"
                           [class.is-invalid]="uiSessionTimeoutDaysIsInvalid()"
+                          [attr.aria-invalid]="!!uiSessionTimeoutDaysIsInvalid()"
                         />
                         <label for="session-timeout-days" class="ms-1 me-2 mb-0 text-nowrap grey-text small">{{
                           'settings.startup.session_days' | translate
@@ -1883,6 +1896,7 @@
                           [formControl]="uiSessionTimeoutHoursFormControl"
                           [attr.aria-label]="'settings.startup.session_hours' | translate"
                           [class.is-invalid]="uiSessionTimeoutHoursIsInvalid()"
+                          [attr.aria-invalid]="!!uiSessionTimeoutHoursIsInvalid()"
                         />
                         <label for="session-timeout-hours" class="ms-1 me-2 mb-0 text-nowrap grey-text small">{{
                           'settings.startup.session_hours' | translate
@@ -1899,6 +1913,7 @@
                           [formControl]="uiSessionTimeoutMinutesFormControl"
                           [attr.aria-label]="'settings.startup.session_minutes' | translate"
                           [class.is-invalid]="uiSessionTimeoutMinutesIsInvalid()"
+                          [attr.aria-invalid]="!!uiSessionTimeoutMinutesIsInvalid()"
                         />
                         <label for="session-timeout-minutes" class="ms-1 me-2 mb-0 text-nowrap grey-text small">{{
                           'settings.startup.session_minutes' | translate

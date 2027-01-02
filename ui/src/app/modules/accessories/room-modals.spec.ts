@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { describe, expect, it } from 'vitest'
 
@@ -192,6 +193,22 @@ describe('the room modals', () => {
 
       modal.roomForm.patchValue({ roomName: 'Bedroom' })
       expect(modal.roomForm.valid).toBe(true)
+    })
+
+    it('tells a screen reader that the name is not valid, not only by a red border', async () => {
+      await openAdd([
+        { name: 'Kitchen' },
+      ])
+      // The modal that openAdd has just put on the page
+      const input = document.querySelector<HTMLInputElement>('#form-name')!
+      expect(input.getAttribute('aria-invalid')).toBe('false')
+
+      // Leaving the field empty: the name is required
+      input.dispatchEvent(new Event('blur'))
+      await TestBed.inject(ApplicationRef).whenStable()
+
+      expect(input.classList).toContain('is-invalid')
+      expect(input.getAttribute('aria-invalid')).toBe('true')
     })
 
     it('closes with the name and the default flag', async () => {

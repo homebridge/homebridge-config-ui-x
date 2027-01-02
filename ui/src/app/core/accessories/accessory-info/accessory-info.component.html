@@ -72,6 +72,7 @@
                   autocomplete="off"
                   class="form-control custom-input"
                   [class.is-invalid]="newRoomError"
+                  [attr.aria-invalid]="!!newRoomError"
                   [attr.aria-label]="'accessories.room_name' | translate"
                   [(ngModel)]="newRoomName"
                   (keyup.enter)="addNewRoom()"

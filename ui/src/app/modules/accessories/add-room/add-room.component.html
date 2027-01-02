@@ -29,6 +29,7 @@
               formControlName="roomName"
               [attr.aria-label]="'accessories.room_name' | translate"
               [class.is-invalid]="roomForm.controls.roomName.touched && roomForm.controls.roomName.invalid"
+              [attr.aria-invalid]="!!(roomForm.controls.roomName.touched && roomForm.controls.roomName.invalid)"
             />
           </div>
         </li>

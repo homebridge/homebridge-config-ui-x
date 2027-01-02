@@ -185,6 +185,7 @@
                   type="text"
                   class="form-control custom-input"
                   [class.is-invalid]="getHapNameValidationError(selectedBlock())"
+                  [attr.aria-invalid]="!!getHapNameValidationError(selectedBlock())"
                   [(ngModel)]="configBlocks()[+selectedBlock()]._bridge.name"
                 />
                 @if (getHapNameValidationError(selectedBlock())) {
@@ -614,6 +615,7 @@
                       min="1025"
                       max="65533"
                       [class.is-invalid]="getHapPortValidationError(selectedBlock())"
+                      [attr.aria-invalid]="!!getHapPortValidationError(selectedBlock())"
                       [(ngModel)]="configBlocks()[+selectedBlock()]._bridge.port"
                     />
                     @if (getHapPortValidationError(selectedBlock())) {
@@ -837,6 +839,7 @@
                       max="65535"
                       placeholder="e.g. 5540"
                       [class.is-invalid]="getMatterPortValidationError(selectedBlock())"
+                      [attr.aria-invalid]="!!getMatterPortValidationError(selectedBlock())"
                       [(ngModel)]="configBlocks()[+selectedBlock()]._bridge.matter.port"
                     />
                   </div>

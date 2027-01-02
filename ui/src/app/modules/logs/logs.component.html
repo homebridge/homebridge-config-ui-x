@@ -149,6 +149,7 @@
           [class.search-bar-light]="terminalTheme === 'light'"
           [placeholder]="'logs.placeholder_search_logs' | translate"
           [class.is-invalid]="searchInputInvalid"
+          [attr.aria-invalid]="!!searchInputInvalid"
         />
         @if (form.get('query')?.value) {
           <button

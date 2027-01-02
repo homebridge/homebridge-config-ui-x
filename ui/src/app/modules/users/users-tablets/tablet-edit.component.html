@@ -24,6 +24,7 @@
               type="text"
               maxlength="64"
               [class.is-invalid]="nameControl.touched && nameControl.invalid"
+              [attr.aria-invalid]="!!(nameControl.touched && nameControl.invalid)"
               [formControl]="nameControl"
               [placeholder]="'kiosk.tablets.name_placeholder' | translate"
             />

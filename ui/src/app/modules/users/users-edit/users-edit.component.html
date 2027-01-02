@@ -33,6 +33,7 @@
               autocapitalize="none"
               class="form-control custom-input"
               [class.is-invalid]="form.controls.username.touched && form.controls.username.invalid"
+              [attr.aria-invalid]="!!(form.controls.username.touched && form.controls.username.invalid)"
               [attr.aria-label]="'users.label_username' | translate"
             />
           </div>
@@ -49,6 +50,7 @@
               autocomplete="name"
               class="form-control custom-input"
               [class.is-invalid]="form.controls.name.touched && form.controls.name.invalid"
+              [attr.aria-invalid]="!!(form.controls.name.touched && form.controls.name.invalid)"
               [attr.aria-label]="'users.label_full_name' | translate"
             />
           </div>
@@ -68,6 +70,7 @@
               id="form-pass"
               class="form-control custom-input"
               [class.is-invalid]="form.controls.password.touched && form.controls.password.invalid"
+              [attr.aria-invalid]="!!(form.controls.password.touched && form.controls.password.invalid)"
               [attr.aria-label]="'users.label_new_password' | translate"
             />
           </div>
@@ -85,6 +88,7 @@
                 id="form-pass-confirm"
                 class="form-control custom-input"
                 [class.is-invalid]="form.controls.passwordConfirm.touched && form.controls.passwordConfirm.invalid"
+                [attr.aria-invalid]="!!(form.controls.passwordConfirm.touched && form.controls.passwordConfirm.invalid)"
                 [attr.aria-label]="'users.label_confirm_password' | translate"
               />
             </div>
