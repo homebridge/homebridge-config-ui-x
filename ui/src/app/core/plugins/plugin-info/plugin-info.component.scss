@@ -90,3 +90,20 @@
   height: 20px;
   width: 20px;
 }
+
+// The buttons at the end of the footer stay together. In a language with long texts they do not fit next to "Close" on
+// a phone: then they go below it, and when they do not fit next to each other either, each one fills its own line
+.footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+
+  // At the end of its line. This takes the place of the space that the footer gives each of its parts
+  margin-inline-start: auto;
+  padding-inline-start: calc(var(--bs-modal-footer-gap) * 0.5);
+
+  .btn {
+    flex: 1 1 auto;
+  }
+}

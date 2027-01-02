@@ -25,6 +25,7 @@ import { PluginBridgeComponent } from '@/app/core/plugins/plugin-bridge/plugin-b
 import { PluginCompatibilityComponent } from '@/app/core/plugins/plugin-compatibility/plugin-compatibility.component'
 import { PluginConfigComponent } from '@/app/core/plugins/plugin-config/plugin-config.component'
 import { PluginExternalsComponent } from '@/app/core/plugins/plugin-externals/plugin-externals.component'
+import { PluginInfoComponent } from '@/app/core/plugins/plugin-info/plugin-info.component'
 import { ResetAccessoriesComponent } from '@/app/core/plugins/reset-accessories/reset-accessories.component'
 import { SwitchToScopedComponent } from '@/app/core/plugins/switch-to-scoped/switch-to-scoped.component'
 import { UninstallPluginComponent } from '@/app/core/plugins/uninstall-plugin/uninstall-plugin.component'
@@ -793,6 +794,41 @@ describe('managePluginsService', () => {
 
       expect(modal.lastOpened()!.content).toBe(PluginExternalsComponent)
       expect(modal.dataFor(PLUGIN_EXTERNALS_MODAL_DATA)?.plugin).toBe(plugin)
+    })
+
+    it('shows the information about a plugin', () => {
+      const plugin = makePlugin()
+
+      void service.pluginInfo(plugin)
+
+      expect(modal.lastOpened()!.content).toBe(PluginInfoComponent)
+      expect(modal.dataFor(PLUGIN_MODAL_DATA)?.plugin).toBe(plugin)
+    })
+
+    it('starts the normal install when the information window asks for it', async () => {
+      // A plugin that is too new for the list of the Add Plugins page can only be reached through this window
+      const plugin = makePlugin({ installedVersion: undefined as any })
+
+      void service.pluginInfo(plugin)
+      modal.lastOpened()!.ref.close('install')
+      await settle()
+
+      // The version list, as from the Install button of a card
+      expect(modal.opened.map(x => x.content)).toEqual([PluginInfoComponent, ManageVersionComponent])
+      expect(modal.dataFor(MANAGE_VERSION_MODAL_DATA)?.plugin).toBe(plugin)
+
+      modal.lastOpened()!.ref.close({ action: 'install', version: '1.1.0', engines: {} })
+      await settle()
+
+      expect(modal.dataFor(MANAGE_PLUGIN_MODAL_DATA)).toMatchObject({ action: 'Install', targetVersion: '1.1.0' })
+    })
+
+    it('installs nothing when the information window is only closed', async () => {
+      void service.pluginInfo(makePlugin({ installedVersion: undefined as any }))
+      modal.lastOpened()!.ref.dismiss('Dismiss')
+      await settle()
+
+      expect(modal.opened).toHaveLength(1)
     })
 
     it('opens the bridge reset modal with the bridges to reset', async () => {
