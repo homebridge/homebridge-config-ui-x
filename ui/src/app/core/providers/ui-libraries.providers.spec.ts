@@ -1,11 +1,13 @@
 /// <reference types="vite/client" />
 
 import { TestBed } from '@angular/core/testing'
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { ToastrService } from 'ngx-toastr'
 import { describe, expect, it } from 'vitest'
 
 import { AppToastComponent } from '@/app/core/components/app-toast/app-toast.component'
 import { provideUiLibraries } from '@/app/core/providers/ui-libraries.providers'
+import { LabelledModalService } from '@/app/core/ui/labelled-modal.service'
 
 /**
  * The third-party UI libraries, and the build configuration one of them depends
@@ -164,6 +166,21 @@ describe('the ui library configuration', () => {
       expect(config.positionClass).toBe('toast-bottom-right')
       expect(config.newestOnTop).toBe(false)
       expect(config.closeButton).toBe(true)
+    })
+  })
+
+  describe('modals', () => {
+    it('opens every modal through the service that names the dialog after its title', () => {
+      // NgbModule brings a provider of NgbModal of its own. If that one won, a screen reader would only say
+      // "dialog" when a modal opens
+      TestBed.resetTestingModule()
+      TestBed.configureTestingModule({
+        providers: [
+          provideUiLibraries(),
+        ],
+      })
+
+      expect(TestBed.inject(NgbModal)).toBeInstanceOf(LabelledModalService)
     })
   })
 })
