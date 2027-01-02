@@ -186,6 +186,36 @@ describe('SetupWizard (e2e)', () => {
     expect(res.json().expires_in).toBe(300)
   })
 
+  it('GET /get-setup-wizard-token (rejects a host name from the internet)', async () => {
+    // Before the first user exists, this token is an admin token with no login: a web page elsewhere must not
+    // get it through the browser of someone on the network (DNS rebinding)
+    const res = await app.inject({
+      method: 'GET',
+      path: '/setup-wizard/get-setup-wizard-token',
+      headers: { host: 'evil.example.net:8581' },
+    })
+
+    expect(res.statusCode).toBe(403)
+    expect(res.json()).not.toHaveProperty('access_token')
+  })
+
+  it('POST /create-first-user (rejects a host name from the internet)', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      path: '/setup-wizard/create-first-user',
+      headers: { host: 'evil.example.net:8581' },
+      payload: {
+        name: 'Tester',
+        username: 'test',
+        password: 'test',
+        admin: true,
+      },
+    })
+
+    expect(res.statusCode).toBe(403)
+    expect(configService.setupWizardComplete).toBe(false)
+  })
+
   it('GET /get-setup-wizard-token (rejects if setup wizard complete)', async () => {
     configService.setupWizardComplete = true
 

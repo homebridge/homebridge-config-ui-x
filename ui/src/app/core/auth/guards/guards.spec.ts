@@ -104,6 +104,31 @@ describe('route guards', () => {
       expect(auth.noauth).toHaveBeenCalled()
     })
 
+    it('says why when the server gives no token at this host name, and does not leave a blank page', async () => {
+      configure({
+        settings: { formAuth: false },
+      })
+      const refused = {
+        status: 403,
+        error: { message: 'The UI cannot be used without a login at the host name "home.example.com".' },
+      }
+      vi.mocked(auth.noauth).mockRejectedValue(refused)
+
+      await expect(run(authGuard)).resolves.toBe(false)
+
+      expect(toastr.error).toHaveBeenCalledWith(refused.error.message, expect.any(String), { disableTimeOut: true })
+    })
+
+    it('still fails on any other error of the silent sign-in', async () => {
+      configure({
+        settings: { formAuth: false },
+      })
+      vi.mocked(auth.noauth).mockRejectedValue({ status: 500 })
+
+      await expect(run(authGuard)).rejects.toEqual({ status: 500 })
+      expect(toastr.error).not.toHaveBeenCalled()
+    })
+
     it('tops up the session on the way through', async () => {
       configure({ authenticated: true })
 

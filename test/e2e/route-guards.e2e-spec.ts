@@ -21,7 +21,6 @@ const notAdminOnly: Record<string, string[]> = {
   'AppController.getHello': [],
   'AuthController.signIn': [],
   'AuthController.restoreSession': [],
-  'AuthController.getToken': [], // refused by the service unless auth is turned off
   'AuthController.getCustomWallpaper': [],
   'KioskController.pair': [],
   // The page inside the plugin settings frame: a frame cannot send the token, so these take a one-time ticket
@@ -32,8 +31,10 @@ const notAdminOnly: Record<string, string[]> = {
   'AuthController.getSettings': ['CustomGuard'],
   'AuthController.logout': ['CustomGuard'],
   'KioskController.session': ['KioskDeviceGuard'],
-  'SetupWizardController.setupFirstUser': ['SetupWizardGuard'],
-  'SetupWizardController.generateSetupWizardToken': ['SetupWizardGuard'],
+  // These give out a token with no login, so they also check the host name of the request (DNS rebinding)
+  'AuthController.getToken': ['LocalHostGuard'], // also refused by the service unless auth is turned off
+  'SetupWizardController.setupFirstUser': ['SetupWizardGuard', 'LocalHostGuard'],
+  'SetupWizardController.generateSetupWizardToken': ['SetupWizardGuard', 'LocalHostGuard'],
 
   // Every signed-in user: their own session, password and 2fa
   'AuthController.checkAuth': ['JwtAuthGuard'],

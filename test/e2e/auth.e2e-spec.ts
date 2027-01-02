@@ -846,6 +846,59 @@ describe('AuthController (e2e)', () => {
     expect(cookies.some(cookie => cookie?.startsWith('hb-session='))).toBe(false)
   })
 
+  describe('POST /auth/noauth and the host name of the request', () => {
+    let thisConfigService: ConfigService
+
+    beforeEach(() => {
+      thisConfigService = app.get(ConfigService)
+      thisConfigService.ui.auth = 'none'
+      thisConfigService.ui.proxyHost = 'home.example.com:8443'
+    })
+
+    afterEach(() => {
+      delete thisConfigService.ui.proxyHost
+    })
+
+    const tokenAt = (host: string) => app.inject({
+      method: 'POST',
+      path: '/auth/noauth',
+      headers: { host },
+    })
+
+    it.each([
+      ['an ip address', '192.168.1.10:8581'],
+      ['an ipv6 address', '[fe80::1]:8581'],
+      ['a name that only exists on a network', 'homebridge.local:8581'],
+      ['a name with no dot', 'raspberrypi:8581'],
+      ['the name set as the proxy host', 'home.example.com'],
+    ])('gives the token when the ui is opened at %s', async (_label, host) => {
+      const res = await tokenAt(host)
+
+      expect(res.statusCode).toBe(201)
+      expect(res.json()).toHaveProperty('access_token')
+    })
+
+    it('gives no token under a host name from the internet, which is how another web page would ask', async () => {
+      // DNS rebinding: a page at a name of the attacker, which now points at this server
+      const warn = vi.spyOn(app.get(Logger), 'warn').mockImplementation(() => {})
+
+      const res = await tokenAt('evil.example.net:8581')
+      await tokenAt('evil.example.net:8581')
+
+      expect(res.statusCode).toBe(403)
+      expect(res.json()).not.toHaveProperty('access_token')
+      expect(res.json().message).toContain('evil.example.net:8581')
+      expect(res.headers['set-cookie']).toBeUndefined()
+      // Said once in the log, however often the page asks
+      expect(warn.mock.calls.filter(([line]) => String(line).includes('evil.example.net'))).toHaveLength(1)
+    })
+
+    it('does not take a name that only ends like the proxy host', async () => {
+      expect((await tokenAt('evilhome.example.com')).statusCode).toBe(403)
+      expect((await tokenAt('home.example.com.evil.net')).statusCode).toBe(403)
+    })
+  })
+
   it('GET /auth/check (valid token)', async () => {
     const accessToken = (await app.inject({
       method: 'POST',

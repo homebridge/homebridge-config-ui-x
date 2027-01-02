@@ -1,5 +1,7 @@
 import { inject } from '@angular/core'
 import { CanActivateFn, Router } from '@angular/router'
+import { TranslateService } from '@ngx-translate/core'
+import { ToastrService } from 'ngx-toastr'
 import { firstValueFrom } from 'rxjs'
 
 import { AuthHelperService } from '@/app/core/auth/auth-helper.service'
@@ -11,6 +13,8 @@ export const authGuard: CanActivateFn = async (_next, state) => {
   const $authHelper = inject(AuthHelperService)
   const $router = inject(Router)
   const $settings = inject(SettingsService)
+  const $toastr = inject(ToastrService)
+  const $translate = inject(TranslateService)
 
   // Ensure app settings are loaded
   if (!$settings.settingsLoaded) {
@@ -30,7 +34,17 @@ export const authGuard: CanActivateFn = async (_next, state) => {
 
   // If not using form auth, get a token automatically
   if ($settings.formAuth === false) {
-    await $auth.noauth()
+    try {
+      await $auth.noauth()
+    } catch (error: any) {
+      // The server gives no token under a host name it does not know (a name from the internet that is not set
+      // as the proxy host). Its message says what to do: without it the page would only stay blank
+      if (error?.status === 403 && typeof error.error?.message === 'string') {
+        $toastr.error(error.error.message, $translate.instant('toast.title_error'), { disableTimeOut: true })
+        return false
+      }
+      throw error
+    }
     return true
   }
 

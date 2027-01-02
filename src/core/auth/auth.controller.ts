@@ -26,6 +26,7 @@ import { AuthDto, LogoutDto, RefreshTokenDto } from './auth.dto.js'
 import { AuthService } from './auth.service.js'
 import { CustomGuard } from './guards/custom.guard.js'
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js'
+import { LocalHostGuard } from './guards/local-host.guard.js'
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -91,6 +92,7 @@ export class AuthController {
   }
 
   @ApiOperation({ summary: 'This method can be used to obtain an access token ONLY when authentication has been disabled.' })
+  @UseGuards(LocalHostGuard)
   @Post('/noauth')
   async getToken(@Request() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
     const result = await this.authService.generateNoAuthToken()
