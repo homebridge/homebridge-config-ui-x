@@ -349,6 +349,35 @@ describe('longClickDirective', () => {
       expect(host.long).toBe(0)
     })
 
+    it('reports Space as a tap, and stops it from scrolling the page', () => {
+      // Space is the key of a switch, and of a button as much as Enter is
+      const event = new KeyboardEvent('keydown', {
+        key: ' ',
+        code: 'Space',
+        bubbles: true,
+        cancelable: true,
+      })
+      button.dispatchEvent(event)
+      button.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true }))
+
+      expect(host.short).toBe(1)
+      expect(host.long).toBe(0)
+      expect(event.defaultPrevented).toBe(true)
+    })
+
+    it('reports one tap while Space is held down', () => {
+      // A held key repeats: a light would go on, off and on again
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true }))
+      button.dispatchEvent(new KeyboardEvent('keydown', {
+        key: ' ',
+        code: 'Space',
+        repeat: true,
+        bubbles: true,
+      }))
+
+      expect(host.short).toBe(1)
+    })
+
     it('reports Shift + Enter as a long press, the only way to make one with a keyboard', () => {
       const event = new KeyboardEvent('keydown', {
         key: 'Enter',

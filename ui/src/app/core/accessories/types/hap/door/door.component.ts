@@ -1,4 +1,3 @@
-import { LowerCasePipe } from '@angular/common'
 import { ChangeDetectionStrategy, Component, createEnvironmentInjector, EnvironmentInjector, inject, input } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslatePipe } from '@ngx-translate/core'
@@ -8,14 +7,15 @@ import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { ACCESSORY_MANAGE_MODAL_DATA } from '@/app/core/accessories/types/base-manage.component'
 import { DoorManageComponent } from '@/app/core/accessories/types/hap/door/door.manage.component'
 import { HapNumberPipe } from '@/app/core/accessories/types/hap/hap-number.pipe'
+import { TileBoxComponent } from '@/app/core/accessories/types/tile-box.component'
 import { LongClickDirective } from '@/app/core/directives/long-click.directive'
 
 @Component({
   selector: 'app-door',
   imports: [
+    TileBoxComponent,
     HapNumberPipe,
     LongClickDirective,
-    LowerCasePipe,
     TranslatePipe,
   ],
   standalone: true,

@@ -1,11 +1,13 @@
 <div
   class="accessory-box"
+  appTileBox
+  [tileType]="'accessories.core.stateless_programmable_switch' | translate"
   [class.press-single]="service().values.ProgrammableSwitchEvent === 0"
   [class.press-double]="service().values.ProgrammableSwitchEvent === 1"
   [class.press-long]="service().values.ProgrammableSwitchEvent === 2"
 >
-  <div class="d-flex flex-column h-100">
-    <div class="accessory-svg" [attr.aria-label]="'accessories.core.stateless_programmable_switch' | translate">
+  <div class="d-flex flex-column h-100" aria-hidden="true">
+    <div class="accessory-svg">
       <svg width="32px" height="32px" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
         <!-- frame -->
         <rect x="1" y="1" width="30" height="30" rx="3" stroke="#7f7f7f" fill="none" stroke-width="2" />

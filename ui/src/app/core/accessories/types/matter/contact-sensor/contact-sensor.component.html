@@ -1,16 +1,13 @@
 @let open = isOpen();
 @let stateText = open ? ('accessories.control.open' | translate) : ('accessories.control.closed' | translate);
 
-@let srBaseName = (service().customName || service().serviceName || '').trim();
-@let srType = 'accessories.core.contact_sensor' | translate;
-@let includeType = !(srBaseName | lowercase).includes(srType | lowercase);
-
-@let srText = `${srBaseName + (includeType ? `, ${srType}` : '')}, ${stateText}`;
-
-<div class="accessory-box" [class.accessory-on]="open">
-  <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-    {{ srText }}
-  </span>
+<div
+  class="accessory-box"
+  appTileBox
+  [tileType]="'accessories.core.contact_sensor' | translate"
+  [tileState]="stateText"
+  [class.accessory-on]="open"
+>
   <div class="d-flex flex-column h-100">
     <div class="accessory-svg" aria-hidden="true">
       <svg

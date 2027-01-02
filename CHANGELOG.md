@@ -62,6 +62,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(status): show the version of the docker image, not of the apt package inside it
 - feat(plugins): add plugins page to browse and install plugins, in place of search and statistics
 - feat(plugins): translate the voice category of the add plugins page (#3258)
+- fix(accessories): name every accessory tile for screen readers, and tap it with the space key
 
 ### Other Changes
 

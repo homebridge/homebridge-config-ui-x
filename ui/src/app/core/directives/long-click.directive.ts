@@ -7,6 +7,7 @@ import { RE_IPAD_IPHONE_IPOD, RE_NON_SAFARI, RE_SAFARI } from '@/app/core/regex.
   standalone: true,
   host: {
     '(keyup.enter)': 'onEnter($event)',
+    '(keydown.space)': 'onSpace($event)',
     '(keydown.shift.enter)': 'onLongKey($event)',
     '(mouseup)': 'onMouseUp($event)',
     '(touchend)': 'onTouchEnd($event)',
@@ -31,6 +32,19 @@ export class LongClickDirective implements OnDestroy {
   public onEnter(event: Event) {
     // The Enter of a Shift + Enter, let go just after the Shift key: it was the long press, not a tap as well
     if (Date.now() - this.lastLongKeyTime < 500) {
+      return
+    }
+    this.shortClick.emit(event as KeyboardEvent)
+  }
+
+  /**
+   * Space is a tap as well, as on any button or switch. It would also scroll the page, so that is stopped.
+   * Here, and not in each tile, so a tile cannot be without it or act on it twice.
+   */
+  public onSpace(event: Event) {
+    event.preventDefault()
+    // A key held down sends this event again and again, which would turn a light on and off and on
+    if ((event as KeyboardEvent).repeat) {
       return
     }
     this.shortClick.emit(event as KeyboardEvent)

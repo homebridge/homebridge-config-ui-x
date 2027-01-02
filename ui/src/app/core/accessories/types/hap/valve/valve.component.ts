@@ -20,11 +20,13 @@ import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { ACCESSORY_MANAGE_MODAL_DATA } from '@/app/core/accessories/types/base-manage.component'
 import { numberValue } from '@/app/core/accessories/types/hap/hap-values'
 import { ValveManageComponent } from '@/app/core/accessories/types/hap/valve/valve.manage.component'
+import { TileBoxComponent } from '@/app/core/accessories/types/tile-box.component'
 import { LongClickDirective } from '@/app/core/directives/long-click.directive'
 
 @Component({
   selector: 'app-valve',
   imports: [
+    TileBoxComponent,
     LongClickDirective,
     TranslatePipe,
   ],
@@ -50,6 +52,20 @@ export class ValveComponent implements OnInit {
     // Set up the RemainingDuration countdown handlers, if the valve has the RemainingDuration Characteristic
     if ('SetDuration' in this.service().values) {
       this.setupRemainingDurationCounter()
+    }
+  }
+
+  /** The kind of valve, in words: the same four kinds that the icons show */
+  public typeKey(): string {
+    switch (this.service().values.ValveType) {
+      case 1:
+        return 'accessories.core.irrigation_valve'
+      case 2:
+        return 'accessories.core.shower_head_valve'
+      case 3:
+        return 'accessories.core.faucet_valve'
+      default:
+        return 'accessories.core.generic_valve'
     }
   }
 

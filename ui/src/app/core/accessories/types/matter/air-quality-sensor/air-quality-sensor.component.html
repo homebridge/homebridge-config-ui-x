@@ -1,30 +1,24 @@
 @let aq = airQuality() || 0;
 @let aqLabel = labels[aq] | translate;
 
-@let srBaseName = (service().customName || service().displayName || service().serviceName || '').trim();
-@let srType = 'accessories.core.air_quality_sensor' | translate;
-@let includeType = !(srBaseName | lowercase).includes(srType | lowercase);
-
-@let srText = `${srBaseName + (includeType ? `, ${srType}` : '')}, ${aqLabel}`;
-
+<!-- The shared tile box (appTileBox) makes this focusable, which the lint rule cannot see -->
+<!-- eslint-disable-next-line angular-template/interactive-supports-focus -->
 <div
   class="accessory-box"
+  appTileBox
   appLongClick
+  [tileKind]="canShowModal() ? 'dialog' : 'info'"
+  [tileType]="'accessories.core.air_quality_sensor' | translate"
+  [tileState]="aqLabel"
   [class.cursor-pointer]="canShowModal()"
   [class.accessory-on]="aq === 5"
   [class.fill-red]="aq === 5"
   [class.fill-orange]="[3, 4].includes(aq)"
   [class.fill-green]="[1, 2].includes(aq)"
-  [attr.role]="canShowModal() ? 'button' : null"
-  [attr.tabindex]="canShowModal() ? 0 : null"
-  [attr.aria-label]="canShowModal() ? srText : null"
   (longClick)="onLongClick()"
   (keydown.enter)="canShowModal() && onLongClick()"
   (keydown.space)="canShowModal() && onLongClick()"
 >
-  <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-    {{ srText }}
-  </span>
   <div class="d-flex flex-column h-100">
     <div class="accessory-svg" aria-hidden="true">
       <svg

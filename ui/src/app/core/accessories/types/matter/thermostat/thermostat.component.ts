@@ -1,4 +1,4 @@
-import { DecimalPipe, LowerCasePipe, UpperCasePipe } from '@angular/common'
+import { DecimalPipe, UpperCasePipe } from '@angular/common'
 import { ChangeDetectionStrategy, Component, computed, createEnvironmentInjector, EnvironmentInjector, inject, input } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslatePipe } from '@ngx-translate/core'
@@ -8,6 +8,7 @@ import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { ACCESSORY_MANAGE_MODAL_DATA } from '@/app/core/accessories/types/base-manage.component'
 import { getThermostatLocalTemperature, getThermostatSystemMode, isThermostatOn } from '@/app/core/accessories/types/matter/matter-device.utils'
 import { MatterThermostatManageComponent } from '@/app/core/accessories/types/matter/thermostat/thermostat.manage.component'
+import { TileBoxComponent } from '@/app/core/accessories/types/tile-box.component'
 import { LongClickDirective } from '@/app/core/directives/long-click.directive'
 import { ConvertTempPipe } from '@/app/core/pipes/convert-temp.pipe'
 import { SettingsService } from '@/app/core/ui/settings.service'
@@ -15,9 +16,9 @@ import { SettingsService } from '@/app/core/ui/settings.service'
 @Component({
   selector: 'app-matter-thermostat',
   imports: [
+    TileBoxComponent,
     LongClickDirective,
     DecimalPipe,
-    LowerCasePipe,
     TranslatePipe,
     ConvertTempPipe,
     UpperCasePipe,

@@ -2,19 +2,18 @@
 @let name = (service().customName || service().serviceName || '').trim();
 @let stateText = motionDetected() ? ('accessories.control.detected' | translate) : kind;
 @let motionText = `${('accessories.core.motion_sensor' | translate)} ${stateText}`;
-@let srText = `${name}, ${kind}${motionDetected() ? `, ${motionText}` : ''}`;
 
 <div
   class="accessory-box cursor-pointer"
-  tabindex="0"
+  appTileBox
+  tileKind="dialog"
+  [tileType]="kind"
+  [tileState]="motionDetected() ? motionText : ''"
   [class.accessory-on]="motionDetected()"
   [class.on-snapshot]="snapshotUrl()"
   (longClick)="onClick()"
   (shortClick)="onClick()"
 >
-  <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-    {{ srText }}
-  </span>
   @if (snapshotUrl(); as url) {
     <img class="accessory-snapshot" alt="" aria-hidden="true" draggable="false" [src]="url" />
     <div class="accessory-shade" aria-hidden="true"></div>

@@ -1,29 +1,17 @@
 @let mode = systemMode();
 @let modeText = modeKey() | translate;
 
-@let srBaseName = (service().customName || service().serviceName || service().displayName || '').trim();
-@let srType = 'accessories.core.thermostat' | translate;
-@let includeType = !(srBaseName | lowercase).includes(srType | lowercase);
-
-@let srText =
-  modeText
-    ? `${srBaseName + (includeType ? `, ${srType}` : '')}, ${modeText}`
-    : `${srBaseName + (includeType ? `, ${srType}` : '')}`;
-
 <div
   class="accessory-box"
-  role="button"
-  tabindex="0"
+  appTileBox
+  tileKind="dialog"
+  [tileType]="'accessories.core.thermostat' | translate"
+  [tileState]="modeText"
   [class.accessory-on]="isOn()"
   [class.cursor-pointer]="readyForControl()"
-  [attr.aria-label]="srText"
   (longClick)="onClick()"
   (shortClick)="onClick()"
-  (keydown.space)="onClick()"
 >
-  <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-    {{ srText }}
-  </span>
   <div class="d-flex flex-column h-100">
     <div class="accessory-svg" aria-hidden="true">
       <svg

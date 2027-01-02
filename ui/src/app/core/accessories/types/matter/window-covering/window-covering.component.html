@@ -3,36 +3,24 @@
 @let stateText =
   pos === 0 ? ('accessories.control.closed' | translate) : pos === 100 ? openText : `${openText} ${pos}%`;
 
-@let srBaseName = (service().customName || service().serviceName || service().displayName || '').trim();
-@let srType =
-  isDoor()
-    ? ('accessories.core.door' | translate)
-    : isWindow()
-      ? ('accessories.core.window' | translate)
-      : ('accessories.core.window_covering' | translate);
-@let includeType = !(srBaseName | lowercase).includes(srType | lowercase);
-
-@let srText = `${srBaseName + (includeType ? `, ${srType}` : '')}, ${stateText}`;
-
 <div
   class="accessory-box"
-  role="slider"
-  tabindex="0"
+  appTileBox
+  tileKind="button"
+  [tileType]="
+    isDoor()
+      ? ('accessories.core.door' | translate)
+      : isWindow()
+        ? ('accessories.core.window' | translate)
+        : ('accessories.core.window_covering' | translate)
+  "
+  [tileState]="stateText"
   [class.accessory-on]="pos > 0"
   [class.cursor-pointer]="readyForControl()"
   [style.--position]="pos / 100"
-  [attr.aria-valuemin]="0"
-  [attr.aria-valuemax]="100"
-  [attr.aria-valuenow]="pos"
-  [attr.aria-valuetext]="stateText"
-  [attr.aria-label]="srText"
   (longClick)="onLongClick()"
   (shortClick)="onClick()"
-  (keydown.space)="onClick()"
 >
-  <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-    {{ srText }}
-  </span>
   <div class="d-flex flex-column h-100">
     <!-- Window Covering Icon -->
     @if (isWindowCovering()) {

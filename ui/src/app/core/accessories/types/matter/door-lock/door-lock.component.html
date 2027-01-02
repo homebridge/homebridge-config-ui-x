@@ -2,32 +2,19 @@
 @let isLocked = state === 1;
 @let stateText = stateKey() | translate;
 
-@let srBaseName = (service().customName || service().serviceName || service().displayName || '').trim();
-@let srType = 'accessories.core.lock_mechanism' | translate;
-@let includeType = !(srBaseName | lowercase).includes(srType | lowercase);
-
-@let srText =
-  stateText
-    ? `${srBaseName + (includeType ? `, ${srType}` : '')}, ${stateText}`
-    : `${srBaseName + (includeType ? `, ${srType}` : '')}`;
-
 <div
   class="accessory-box"
-  role="switch"
-  tabindex="0"
+  appTileBox
+  tileKind="button"
+  [tileType]="'accessories.core.lock_mechanism' | translate"
+  [tileState]="stateText"
   [class.accessory-on]="state !== 1"
   [class.unlocked]="state === 2"
   [class.jammed]="state === 0"
   [class.cursor-pointer]="readyForControl()"
-  [attr.aria-checked]="isLocked"
-  [attr.aria-label]="srText"
   (shortClick)="onClick()"
   (longClick)="onLongClick()"
-  (keydown.space)="onClick()"
 >
-  <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-    {{ srText }}
-  </span>
   <div class="d-flex flex-column h-100">
     <div class="accessory-svg" aria-hidden="true">
       <svg

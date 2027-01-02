@@ -20,12 +20,14 @@ import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { ACCESSORY_MANAGE_MODAL_DATA } from '@/app/core/accessories/types/base-manage.component'
 import { numberValue } from '@/app/core/accessories/types/hap/hap-values'
 import { LIGHTBULB_ADAPTIVE_LIGHTING, LightbulbManageComponent } from '@/app/core/accessories/types/hap/lightbulb/lightbulb.manage.component'
+import { TileBoxComponent } from '@/app/core/accessories/types/tile-box.component'
 import { LongClickDirective } from '@/app/core/directives/long-click.directive'
 import { ColourService } from '@/app/core/utilities/colour.service'
 
 @Component({
   selector: 'app-lightbulb',
   imports: [
+    TileBoxComponent,
     LongClickDirective,
     TranslatePipe,
   ],

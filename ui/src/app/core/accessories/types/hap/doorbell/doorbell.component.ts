@@ -14,11 +14,13 @@ import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { ACCESSORY_MANAGE_MODAL_DATA } from '@/app/core/accessories/types/base-manage.component'
 import { DoorbellManageComponent } from '@/app/core/accessories/types/hap/doorbell/doorbell.manage.component'
 import { isOneOf, numberValue } from '@/app/core/accessories/types/hap/hap-values'
+import { TileBoxComponent } from '@/app/core/accessories/types/tile-box.component'
 import { LongClickDirective } from '@/app/core/directives/long-click.directive'
 
 @Component({
   selector: 'app-doorbell',
   imports: [
+    TileBoxComponent,
     LongClickDirective,
     TranslatePipe,
   ],

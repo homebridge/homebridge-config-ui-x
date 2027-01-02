@@ -5,16 +5,7 @@
     ? `${(lux ?? 0) < 1 ? (lux | number: '0.1-1') : (lux | number: '1.0-0')} lux`
     : ('accessories.control.no_data' | translate);
 
-@let srBaseName = (service().customName || service().serviceName || '').trim();
-@let srType = 'accessories.core.light_sensor' | translate;
-@let includeType = !(srBaseName | lowercase).includes(srType | lowercase);
-
-@let srText = `${srBaseName + (includeType ? `, ${srType}` : '')}, ${luxText}`;
-
-<div class="accessory-box">
-  <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-    {{ srText }}
-  </span>
+<div class="accessory-box" appTileBox [tileType]="'accessories.core.light_sensor' | translate" [tileState]="luxText">
   <div class="d-flex flex-column h-100">
     <div class="accessory-svg" aria-hidden="true">
       <svg

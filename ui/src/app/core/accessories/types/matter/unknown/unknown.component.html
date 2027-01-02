@@ -1,9 +1,6 @@
-@let srBaseName = (service().customName || service().serviceName || '').trim();
-@let srType = service().humanType || '';
-
-<div class="accessory-box" role="group" [attr.aria-label]="srType ? `${srBaseName}, ${srType}` : srBaseName">
-  <div class="d-flex flex-column h-100">
-    <div class="accessory-svg" aria-hidden="true">
+<div class="accessory-box" appTileBox [tileType]="service().humanType">
+  <div class="d-flex flex-column h-100" aria-hidden="true">
+    <div class="accessory-svg">
       <svg
         width="32px"
         height="32px"
@@ -37,7 +34,7 @@
         />
       </svg>
     </div>
-    <div class="accessory-label mt-auto" aria-hidden="true">{{ service().customName || service().serviceName }}</div>
-    <div class="accessory-label grey-text" aria-hidden="true">{{ service().humanType }}</div>
+    <div class="accessory-label mt-auto">{{ service().customName || service().serviceName }}</div>
+    <div class="accessory-label grey-text">{{ service().humanType }}</div>
   </div>
 </div>
