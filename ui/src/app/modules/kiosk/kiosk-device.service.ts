@@ -10,6 +10,7 @@ import { firstValueFrom } from 'rxjs'
 
 import { attachControlHelpers } from '@/app/core/accessories/accessory-control'
 import { isMatterService } from '@/app/core/accessories/filters/service-helpers'
+import { retryWhileShown } from '@/app/core/communication/socket-retry'
 import { SOCKET_FACTORY } from '@/app/core/communication/socket.factory'
 import { environment } from '@/environments/environment'
 
@@ -84,6 +85,7 @@ export class KioskDeviceService {
   private $http = new HttpClient(inject(HttpBackend))
 
   private socket: Socket | undefined
+  private stopRetrying: (() => void) | undefined
   private hapReadyForControl = false
   private matterReadyForControl = false
 
@@ -155,6 +157,8 @@ export class KioskDeviceService {
   }
 
   public disconnect(): void {
+    this.stopRetrying?.()
+    this.stopRetrying = undefined
     this.socket?.disconnect()
     this.socket = undefined
     this.connected.set(false)
@@ -184,6 +188,8 @@ export class KioskDeviceService {
       reconnectionDelayMax: 30000,
     })
     this.socket = socket
+    // A tablet on a wall is not reloaded by anyone, so it must come back by itself however long the server was away
+    this.stopRetrying = retryWhileShown(socket)
 
     const channel = {
       send: (payload: Record<string, unknown>) => socket.emit('accessory-control', payload),

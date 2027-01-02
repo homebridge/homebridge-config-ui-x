@@ -30,6 +30,10 @@ function fakeSocket() {
   const handlers = new Map<string, Handler[]>()
   return {
     connected: false,
+    io: {
+      on: vi.fn(),
+      off: vi.fn(),
+    },
     on: vi.fn((event: string, handler: Handler) => {
       handlers.set(event, [
         ...(handlers.get(event) ?? []),

@@ -49,6 +49,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(settings): restart homebridge once, not twice, when hap or matter is turned off
 - fix(plugins): answer a search for a scope name like @homebridge-plugins, not fail with an error
 - feat(plugins): a plugin that states liveConfig in its settings schema is saved without a restart prompt.
+- fix(ws): keep trying to reconnect while the page is shown, not stop for good after 10 tries
 
 ### Other Changes
 

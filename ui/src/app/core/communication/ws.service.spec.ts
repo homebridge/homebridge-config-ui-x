@@ -52,6 +52,25 @@ describe('WsService', () => {
       expect(options).toMatchObject({ reconnectionAttempts: 10, reconnectionDelayMax: 30000 })
     })
 
+    it('starts the tries again when socket.io gives up on a shared socket', () => {
+      service.connectToNamespace('status')
+
+      sockets[0].fireManager('reconnect_failed')
+
+      expect(sockets[0].connect).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not bring back a socket of its own that the caller has ended', () => {
+      const owned = service.connectToOwnedNamespace('log')
+      sockets[0].fireManager('reconnect_failed')
+      expect(sockets[0].connect).toHaveBeenCalledTimes(1)
+
+      owned.end()
+      sockets[0].fireManager('reconnect_failed')
+
+      expect(sockets[0].connect).toHaveBeenCalledTimes(1)
+    })
+
     it('connects on the path under the web root, which is all a reverse proxy may pass on', () => {
       const original = environment.api.socketPath
       try {

@@ -3,6 +3,7 @@ import { Observable, ReplaySubject } from 'rxjs'
 import { Socket } from 'socket.io-client'
 
 import { AuthService } from '@/app/core/auth/auth.service'
+import { retryWhileShown } from '@/app/core/communication/socket-retry'
 import { SOCKET_FACTORY } from '@/app/core/communication/socket.factory'
 import { environment } from '@/environments/environment'
 
@@ -59,6 +60,9 @@ export class WsService {
     /* first time connecting to namespace */
     const io: IoNamespace = this.establishConnectionToNamespace(namespace)
 
+    // A shared socket is never disconnected, so it keeps trying for as long as the app is open
+    retryWhileShown(io.socket)
+
     // Define end function. It only tells the server the session is over. We
     // deliberately do NOT disconnect the socket, call removeAllListeners()
     // or complete() the shared `connected` ReplaySubject here, as the
@@ -87,9 +91,11 @@ export class WsService {
    */
   public connectToOwnedNamespace(namespace: string): OwnedIoNamespace {
     const io = this.establishConnectionToNamespace(namespace)
+    const stopRetrying = retryWhileShown(io.socket)
     return {
       ...io,
       end: () => {
+        stopRetrying()
         io.socket.disconnect()
       },
     }
@@ -129,6 +135,7 @@ export class WsService {
       auth: (cb: (data: Record<string, any>) => void) => cb({ token: this.$auth.token }),
       // Under the web root, when the UI has one: a reverse proxy may pass on nothing else
       path: environment.api.socketPath,
+      // Not the end of the tries for a tab that is shown: see retryWhileShown
       reconnectionAttempts: 10,
       reconnectionDelayMax: 30000,
     })

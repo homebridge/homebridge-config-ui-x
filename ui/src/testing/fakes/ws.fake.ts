@@ -10,7 +10,9 @@ type AckResponder = (payload: any) => any
 
 export interface FakeSocket {
   connected: boolean
+  active: boolean
   id: string
+  connect: Mock<() => FakeSocket>
   on: Mock<(event: string, handler: Handler) => FakeSocket>
   off: Mock<(event: string, handler?: Handler) => FakeSocket>
   emit: Mock<(event: string, ...args: any[]) => FakeSocket>
@@ -49,6 +51,13 @@ export interface FakeSocket {
    * @param response - the acknowledgement value, or a function returning it
    */
   respondTo: (event: string, response: AckResponder | any) => FakeSocket
+
+  /**
+   * Deliver an event of the socket's manager (`socket.io`), such as
+   * `reconnect_failed`, which socket.io sends when it has given up.
+   * @param event - the event name
+   */
+  fireManager: (event: string) => void
 }
 
 export interface FakeIoNamespace extends IoNamespace {
@@ -78,10 +87,30 @@ export function fakeSocket(connected = true): FakeSocket {
   const responders = new Map<string, AckResponder>()
   const emitted: Array<{ event: string, args: any[] }> = []
 
+  // The manager: only its listeners, which is all the app uses of it
+  const managerHandlers = new Map<string, Handler[]>()
+  const manager = {
+    on: vi.fn((event: string, handler: Handler) => {
+      managerHandlers.set(event, [
+        ...(managerHandlers.get(event) ?? []),
+        handler,
+      ])
+      return manager
+    }),
+    off: vi.fn((event: string, handler: Handler) => {
+      managerHandlers.set(event, (managerHandlers.get(event) ?? []).filter(existing => existing !== handler))
+      return manager
+    }),
+  }
+
   const socket = {
     connected,
+    // As in socket.io: true until the owner calls disconnect()
+    active: true,
+    io: manager,
     id: 'fake-socket',
     emitted,
+    connect: vi.fn(() => socket),
     on: vi.fn((event: string, handler: Handler) => {
       handlers.set(event, [
         ...(handlers.get(event) ?? []),
@@ -107,6 +136,7 @@ export function fakeSocket(connected = true): FakeSocket {
     }),
     disconnect: vi.fn(() => {
       socket.connected = false
+      socket.active = false
       return socket
     }),
     emit: vi.fn((event: string, ...args: any[]) => {
@@ -126,6 +156,11 @@ export function fakeSocket(connected = true): FakeSocket {
     // Snapshot: a handler is allowed to detach itself while being called
     for (const handler of (handlers.get(event) ?? [])) {
       handler(...args)
+    }
+  }
+  socket.fireManager = (event: string) => {
+    for (const handler of (managerHandlers.get(event) ?? [])) {
+      handler()
     }
   }
   socket.handlers = (event: string) => [
