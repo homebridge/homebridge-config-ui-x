@@ -2,6 +2,7 @@ import type { FakeApi, FakeToastr } from '@/testing'
 
 import { TestBed } from '@angular/core/testing'
 import { Title } from '@angular/platform-browser'
+import { TranslateService } from '@ngx-translate/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SettingsService } from '@/app/core/ui/settings.service'
@@ -593,6 +594,29 @@ describe('SettingsService', () => {
 
       expect(window.localStorage.getItem('uix.lang')).toBeNull()
       expect(service.env.lang).toBe('auto')
+    })
+
+    it('follows the browser when the language is auto', () => {
+      const translate = TestBed.inject(TranslateService)
+      vi.spyOn(translate, 'getBrowserLang').mockReturnValue('fr')
+      service.setLang('de')
+
+      // The server sends no language for "auto"
+      service.setLang(null as any)
+
+      expect(translate.getCurrentLang()).toBe('fr')
+      expect(service.env.lang).toBe('auto')
+    })
+
+    it('uses english for auto when the app does not ship the language of the browser', () => {
+      const translate = TestBed.inject(TranslateService)
+      vi.spyOn(translate, 'getBrowserLang').mockReturnValue('kl')
+      vi.spyOn(translate, 'getBrowserCultureLang').mockReturnValue('kl-GL')
+      service.setLang('de')
+
+      service.setLang('')
+
+      expect(translate.getCurrentLang()).toBe('en')
     })
 
     it('survives a browser that blocks local storage', () => {

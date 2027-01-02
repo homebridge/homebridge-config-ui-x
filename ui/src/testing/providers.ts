@@ -41,7 +41,6 @@ export interface TestFakes {
 export function provideTestTranslate(): Provider[] {
   return provideTranslateService({
     fallbackLang: 'en',
-    lang: 'en',
   }) as unknown as Provider[]
 }
 

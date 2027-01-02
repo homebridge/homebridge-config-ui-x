@@ -10,6 +10,7 @@ import { first, takeUntil } from 'rxjs/operators'
 
 import { ApiService } from '@/app/core/communication/api.service'
 import { RestartToastComponent } from '@/app/core/components/restart-toast/restart-toast.component'
+import { chooseStartupLanguage } from '@/app/core/locales'
 import { AppSettingsInterface, EnvInterface } from '@/app/core/settings.interfaces'
 
 /** The font the terminals and the log view show their text in. */
@@ -267,6 +268,11 @@ export class SettingsService implements OnDestroy {
       } catch {
         // ignored
       }
+      // "Auto" follows the browser. Set it here too, not only when the app starts: the language may have been
+      // another one until now (changed in the settings, or stored in this browser from an earlier choice)
+      this.$translate.use(
+        chooseStartupLanguage(this.$translate.getBrowserLang(), this.$translate.getBrowserCultureLang()) ?? 'en',
+      )
     }
     this.env.lang = lang
   }

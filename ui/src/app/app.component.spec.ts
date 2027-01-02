@@ -3,11 +3,12 @@ import type { FakeSettings } from '@/testing'
 import { NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { NavigationError, provideRouter, Router } from '@angular/router'
-import { provideTranslateService, TranslateService } from '@ngx-translate/core'
+import { TranslateService } from '@ngx-translate/core'
 import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppComponent } from '@/app/app.component'
+import { provideAppTranslation } from '@/app/core/providers/translation.providers'
 import { AVAILABLE_WIDGETS, WIDGETS_WITH_SETTINGS } from '@/app/modules/status/widgets/widgets.component'
 import { fireMatchMediaChange, locationReload, makeSettings, setMatchMedia } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
@@ -42,12 +43,12 @@ describe('appComponent', () => {
       imports: [AppComponent],
       providers: [
         provideRouter([]),
-        // ⚠️ NOT `provideTestTranslate()` here. That presets `lang: 'en'`, and
-        // the shell only picks a language when none is set yet ("do not override
-        // one SettingsService already chose") - so with a preset the whole
-        // language-selection branch is unreachable and every assertion about it
-        // would pass for the wrong reason
-        provideTranslateService({ fallbackLang: 'en' }),
+        // ⚠️ The app's own translate providers, NOT a copy of them. The shell only
+        // picks a language when none is set yet ("do not override one
+        // SettingsService already chose"), and the app's providers used to preset
+        // `lang: 'en'`: the whole language-selection branch was unreachable in the
+        // real app, while a copy here without the preset kept these tests green
+        provideAppTranslation(),
         provideFakes({ settings }),
       ],
     })
