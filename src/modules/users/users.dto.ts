@@ -62,6 +62,15 @@ export class UserDto {
   @ApiProperty({ writeOnly: true, type: String })
   password?: string
 
+  /**
+   * Keep this user signed in on a device until they sign out themselves, their password changes or an admin turns
+   * this off: for wall tablets and other shared screens nobody is there to sign back in to.
+   */
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({ type: Boolean, required: false })
+  sessionNeverExpires?: boolean
+
   @Equals(undefined)
   hashedPassword?: string
 

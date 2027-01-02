@@ -9,6 +9,9 @@ import { ApiService } from '@/app/core/communication/api.service'
 import { NotificationService } from '@/app/core/communication/notification.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
 
+/** How often a user who never signs out renews the cookie that keeps the browser signed in */
+export const NEVER_EXPIRES_REFRESH_MS = 24 * 60 * 60 * 1000
+
 @Injectable({
   providedIn: 'root',
 })
@@ -174,6 +177,11 @@ export class AuthService {
 
   private setLogoutTimer() {
     clearTimeout(this.logoutTimer)
+    // A user set to never sign out has no timer: their session ends only when it is revoked, which the server
+    // reports as a 401 on the next request or refresh
+    if (this.user?.sessionNeverExpires) {
+      return
+    }
     if (this.token && !this.$jwtHelper.isTokenExpired(this.token, this.$settings.serverTimeOffset)) {
       // setTimeout accepts a signed 32-bit ms count (max ≈ 24.8 days).
       // sessionTimeout is admin-configurable seconds; values that produce
@@ -218,7 +226,40 @@ export class AuthService {
    * Check if the session needs to be refreshed and do so if needed
    * Called on user navigation/interaction
    */
+  /**
+   * The server closed one of this browser's live connections, which it does when the account's sessions end: log out
+   * of all devices, a new password, Never Sign Out turned off, the user removed. Ask whether this session still
+   * stands. A refusal signs this browser out now (refreshSession does that on a 401), rather than leaving a screen
+   * nobody is watching, such as a wall tablet set to never sign out, on stale data until its next daily refresh.
+   * Resolves true when the session still stands.
+   */
+  public async verifySessionAfterDisconnect(): Promise<boolean> {
+    if (!this.$settings.formAuth || !this.token) {
+      return false
+    }
+    try {
+      await this.refreshSession()
+      return true
+    } catch {
+      return false
+    }
+  }
+
   public async checkAndRefreshIfNeeded(): Promise<void> {
+    // A user set to never sign out refreshes once a day whatever the timeout settings say. The token itself does not
+    // run out, but the cookie that signs the browser back in on a reload does (browsers keep one for 400 days at
+    // most), and each refresh sets it again.
+    if (this.$settings.formAuth && this.user?.sessionNeverExpires) {
+      if (this.token && this.isLoggedIn() && !this.isRefreshing && Date.now() - this.lastRefreshTime > NEVER_EXPIRES_REFRESH_MS) {
+        try {
+          await this.refreshSession('session-extension')
+        } catch (err) {
+          console.error('Failed to refresh session:', err)
+        }
+      }
+      return
+    }
+
     // Only perform refresh if form auth is enabled and the feature is enabled
     if (!this.$settings.formAuth || !this.$settings.sessionTimeoutInactivityBased) {
       return

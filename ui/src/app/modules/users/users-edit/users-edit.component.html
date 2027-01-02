@@ -128,6 +128,22 @@
             <label for="isAdmin" class="rendux-label ms-3"></label>
           </div>
         </li>
+        <li class="list-group-item d-flex justify-content-between align-items-center flex-row pb-2">
+          <span class="text-start pe-3">
+            <label for="sessionNeverExpires-edit" class="d-block">{{ 'users.label_never_expires' | translate }}</label>
+            <small class="grey-text d-block">{{ 'users.label_never_expires_help' | translate }}</small>
+          </span>
+          <div class="text-end grey-text d-flex align-items-center">
+            <input
+              type="checkbox"
+              class="rendux-input"
+              formControlName="sessionNeverExpires"
+              id="sessionNeverExpires-edit"
+              [attr.aria-label]="'users.label_never_expires' | translate"
+            />
+            <label for="sessionNeverExpires-edit" class="rendux-label ms-3"></label>
+          </div>
+        </li>
       </ul>
       @if (deleteMode()) {
         <div class="alert alert-warning mb-0">

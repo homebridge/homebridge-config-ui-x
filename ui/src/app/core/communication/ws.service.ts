@@ -153,6 +153,19 @@ export class WsService {
       })
     })
 
+    // socket.io never reconnects a socket the server closed, and the server closes them when the account's sessions
+    // end. Check the session: a refusal signs this browser out, and one that still stands (an admin demoted, say)
+    // has a new token by then, so the socket connects again with it.
+    socket.on('disconnect', (reason: string) => {
+      if (reason === 'io server disconnect') {
+        void this.$auth.verifySessionAfterDisconnect().then((stillSignedIn) => {
+          if (stillSignedIn) {
+            socket.connect()
+          }
+        })
+      }
+    })
+
     // Wait for the connection and broadcast when ready.
     const connected = new ReplaySubject<void>(1)
     socket.on('connect', () => {

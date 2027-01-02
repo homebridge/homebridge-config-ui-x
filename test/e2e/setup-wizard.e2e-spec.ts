@@ -86,6 +86,7 @@ describe('SetupWizard (e2e)', () => {
       admin: true,
       otpActive: false,
       otpLegacySecret: false,
+      sessionNeverExpires: false,
     })
 
     // check the user was saved to the auth.json file
@@ -115,6 +116,7 @@ describe('SetupWizard (e2e)', () => {
       admin: true,
       otpActive: false,
       otpLegacySecret: false,
+      sessionNeverExpires: false,
     })
 
     // check the user was saved to the auth.json file

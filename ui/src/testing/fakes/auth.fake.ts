@@ -45,6 +45,7 @@ export function makeAuth(overrides: MakeAuthOverrides = {}): FakeAuth {
     checkToken: vi.fn(async () => undefined),
     refreshSession: vi.fn(async () => undefined),
     checkAndRefreshIfNeeded: vi.fn(async () => undefined),
+    verifySessionAfterDisconnect: vi.fn(async () => true),
   } as unknown as FakeAuth
 
   return Object.assign(auth, rest)

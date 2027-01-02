@@ -38,6 +38,11 @@
                 <i class="fas" aria-hidden="true" [class.fa-user-secret]="user.admin" [class.fa-user]="!user.admin"></i>
                 {{ user.username }}
               </h5>
+              @if (user.sessionNeverExpires) {
+                <span class="badge bg-secondary">
+                  <i class="fas fa-infinity me-1" aria-hidden="true"></i>{{ 'users.badge_never_expires' | translate }}
+                </span>
+              }
             </span>
           </div>
           <div class="d-flex flex-row justify-content-between">

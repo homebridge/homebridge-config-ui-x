@@ -72,6 +72,7 @@ export class UsersEditComponent implements OnInit {
     }),
     passwordConfirm: new FormControl('', { nonNullable: true }),
     admin: new FormControl(true, { nonNullable: true }),
+    sessionNeverExpires: new FormControl(false, { nonNullable: true }),
   }, this.matchPassword)
 
   // Computed signals
