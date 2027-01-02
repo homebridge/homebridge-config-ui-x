@@ -411,8 +411,10 @@ export class StatusService {
     // Cleanup on disconnect
     const onEnd = () => {
       disposed = true
-      client.removeAllListeners('end')
-      client.removeAllListeners('disconnect')
+      // Take off only this watch's own handlers. The socket has other 'disconnect' handlers (the gateway's, and the
+      // one that forgets a closed socket), and removing every handler would remove those too
+      client.off('end', onEnd)
+      client.off('disconnect', onEnd)
 
       if (homebridgeStatusInterval) {
         clearInterval(homebridgeStatusInterval)
@@ -421,8 +423,8 @@ export class StatusService {
       homebridgeStatusChangeSub.unsubscribe()
     }
 
-    client.on('end', onEnd.bind(this))
-    client.on('disconnect', onEnd.bind(this))
+    client.on('end', onEnd)
+    client.on('disconnect', onEnd)
   }
 
   /**

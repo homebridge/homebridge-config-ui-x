@@ -391,8 +391,10 @@ export class PluginsSettingsUiService {
         }, 5000)
       }
 
-      client.removeAllListeners('end')
-      client.removeAllListeners('disconnect')
+      // Take off only this session's own handlers. The socket has other 'disconnect' handlers (the gateway's, and the
+      // one that forgets a closed socket), and removing every handler would remove those too
+      client.off('end', cleanup)
+      client.off('disconnect', cleanup)
       client.removeAllListeners('request')
       this.customUiCleanups.delete(client)
     }

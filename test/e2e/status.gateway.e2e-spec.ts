@@ -634,6 +634,18 @@ describe('StatusGateway (e2e)', () => {
       }))
     })
 
+    it('should leave the other disconnect handlers of the socket in place when the watch ends', async () => {
+      const otherDisconnect = vi.fn()
+      client.on('disconnect', otherDisconnect)
+      client.data = admin.data
+      await statusService.watchStats(client)
+
+      client.emit('end')
+
+      expect(client.listeners('disconnect')).toEqual([otherDisconnect])
+      expect(client.listenerCount('end')).toBe(0)
+    })
+
     it('should emit updated status when homebridge status changes', async () => {
       await statusGateway.serverStatus(client)
       await new Promise(res => setTimeout(res, 100))

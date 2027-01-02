@@ -42,6 +42,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(ui): close the hint of a button after a tap on a touch screen
 - fix(status): on synology, leave node.js updates to package center, not nodejs.org
 - fix(status): on synology, do not ask users on node.js v22 to move to v24
+- fix(accessories): end a camera view when its browser tab is closed after a change of page
 
 ### Other Changes
 

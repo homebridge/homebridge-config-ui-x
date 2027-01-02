@@ -288,6 +288,23 @@ describe('ChildBridges (e2e)', () => {
       expect(client.emit).toHaveBeenCalledWith('child-bridge-status-update', statusData)
     })
 
+    it('should leave the other disconnect handlers of the socket in place when the watch ends', async () => {
+      // The gateway and the auth service each have a 'disconnect' handler of their own on the socket. The page
+      // sends 'end' when it is left, and the socket stays open
+      const otherDisconnect = vi.fn()
+      const otherEnd = vi.fn()
+      client.on('disconnect', otherDisconnect)
+      client.on('end', otherEnd)
+      await childBridgesService.watchChildBridgeStatus(client)
+
+      client.emit('end')
+
+      expect(client.listeners('disconnect')).toEqual([otherDisconnect])
+      expect(client.listeners('end')).toEqual([otherEnd])
+      client.emit('disconnect')
+      expect(otherDisconnect).toHaveBeenCalledOnce()
+    })
+
     it('should only include the pairing fields in an update for an admin', async () => {
       const { pin, setupUri, matterPin, matterSetupUri, ...rest } = pairingBridge
       const adminClient: any = Object.assign(new EventEmitter(), admin)

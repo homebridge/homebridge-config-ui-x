@@ -161,8 +161,10 @@ export class TerminalService {
 
       client.removeAllListeners('stdin')
       client.removeAllListeners('resize')
-      client.removeAllListeners('end')
-      client.removeAllListeners('disconnect')
+      // Take off only this session's own handlers. The socket has other 'disconnect' handlers (the gateway's, and the
+      // one that forgets a closed socket), and removing every handler would remove those too
+      client.off('end', onEnd)
+      client.off('disconnect', onEnd)
 
       try {
         this.logger.debug('Terminal session ended.')
@@ -322,8 +324,10 @@ export class TerminalService {
       // Remove all listeners from this specific client
       client.removeAllListeners('stdin')
       client.removeAllListeners('resize')
-      client.removeAllListeners('end')
-      client.removeAllListeners('disconnect')
+      // Take off only this session's own handlers. The socket has other 'disconnect' handlers (the gateway's, and the
+      // one that forgets a closed socket), and removing every handler would remove those too
+      client.off('end', onEnd)
+      client.off('disconnect', onEnd)
 
       // Remove client from connected clients set
       if (TerminalService.connectedClients.has(client)) {

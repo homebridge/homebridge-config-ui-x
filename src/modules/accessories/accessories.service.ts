@@ -451,8 +451,10 @@ export class AccessoriesService {
       clearTimeout(secondaryLoadTimeout)
       clearTimeout(reloadTimeout)
       this.clientSessions.delete(client)
-      client.removeAllListeners('end')
-      client.removeAllListeners('disconnect')
+      // Take off only this watch's own handlers. The socket has other 'disconnect' handlers (the gateway's, and the
+      // one that forgets a closed socket), and removing every handler would remove those too
+      client.off('end', onEnd)
+      client.off('disconnect', onEnd)
       client.removeAllListeners('accessory-control')
       // Only detach THIS client's listener. The monitor is shared by every
       // connected client, so removing all listeners or finishing it here
@@ -475,8 +477,8 @@ export class AccessoriesService {
       // stays at >0 and the start-up race only ever happens once.
     }
 
-    client.on('disconnect', onEnd.bind(this))
-    client.on('end', onEnd.bind(this))
+    client.on('disconnect', onEnd)
+    client.on('end', onEnd)
 
     // Send a refresh instances request
     this.hapClient.refreshInstances()
