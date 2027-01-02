@@ -2241,7 +2241,7 @@ describe('SettingsComponent', () => {
         await settleMicrotasks()
 
         expect(navigate).toHaveBeenCalledWith(['/restart'], {
-          queryParams: { alreadyRestarting: 'true' },
+          queryParams: { restarting: true },
         })
       })
 

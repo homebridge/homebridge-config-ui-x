@@ -2480,7 +2480,9 @@ export class SettingsComponent implements OnInit {
           }
 
           void this.$router.navigate(['/restart'], {
-            queryParams: { alreadyRestarting: 'true' },
+            // `restarting` is the name the restart page reads. The request below makes the server restart
+            // Homebridge itself, so the page must only wait, not ask for a second restart
+            queryParams: { restarting: true },
           })
           if (this.allowMatterDisableInPlace) {
             // Non-destructive disable: keep the config block + commissioning
@@ -2679,7 +2681,9 @@ export class SettingsComponent implements OnInit {
           }
 
           void this.$router.navigate(['/restart'], {
-            queryParams: { alreadyRestarting: 'true' },
+            // `restarting` is the name the restart page reads. The request below makes the server restart
+            // Homebridge itself, so the page must only wait, not ask for a second restart
+            queryParams: { restarting: true },
           })
           await this.$api.put('/config-editor/hap', {
             enabled: false,

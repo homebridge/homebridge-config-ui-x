@@ -46,6 +46,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(i18n): follow the language of the browser again when the language is set to auto
 - feat(accessories): open the extra controls of an accessory with shift + enter on a keyboard
 - fix(ui): show where the keyboard focus is on close buttons, menus and the settings button of a tile
+- fix(settings): restart homebridge once, not twice, when hap or matter is turned off
 
 ### Other Changes
 
