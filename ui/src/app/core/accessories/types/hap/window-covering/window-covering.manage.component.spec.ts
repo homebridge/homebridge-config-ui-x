@@ -106,6 +106,11 @@ describe('the HAP window covering position slider', () => {
     return fixture.debugElement.query(By.directive(NouisliderComponent))
   }
 
+  /** The handle of that slider. */
+  function handle(): HTMLElement {
+    return fixture.nativeElement.querySelector('.noUi-handle')
+  }
+
   /** The position writes so far. */
   function writes(service: ServiceTypeX) {
     return vi.mocked(service.getCharacteristic!('TargetPosition')!.setValue!).mock.calls.map(call => call[0])
@@ -135,32 +140,33 @@ describe('the HAP window covering position slider', () => {
     const service = blind()
     await open(service)
 
-    slider().triggerEventHandler('change', 25)
+    handle().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
     await report(service, 46)
     await vi.advanceTimersByTimeAsync(500)
 
     expect(fixture.componentInstance.targetPosition.value).toBe(46)
-    expect(writes(service)).toEqual([25])
+    expect(writes(service)).toEqual([49])
   })
 
   it('sends a position picked with the keyboard', async () => {
     const service = blind()
     await open(service)
 
-    const handle: HTMLElement = fixture.nativeElement.querySelector('.noUi-handle')
-    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    handle().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
     await vi.advanceTimersByTimeAsync(500)
 
     expect(fixture.componentInstance.targetPosition.value).toBe(49)
     expect(writes(service)).toEqual([49])
   })
 
-  it('ignores a change event that carries no position', async () => {
+  it('sends nothing when the user only takes hold of the handle', async () => {
     const service = blind()
     await open(service)
+    await report(service, 46)
 
-    // A change event of the page itself reaches the same handler as the slider's own
-    slider().triggerEventHandler('change', new Event('change'))
+    // Press and let go, with no move in between: the blind keeps the target it reported
+    handle().dispatchEvent(new MouseEvent('mousedown', { bubbles: true, buttons: 1 }))
+    document.documentElement.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
     await vi.advanceTimersByTimeAsync(500)
 
     expect(writes(service)).toEqual([])

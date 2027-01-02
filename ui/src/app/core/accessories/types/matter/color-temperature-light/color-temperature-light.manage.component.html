@@ -37,7 +37,7 @@
         [max]="targetBrightness.max"
         [step]="targetBrightness.step"
         [(ngModel)]="targetBrightness.value"
-        (ngModelChange)="onBrightnessStateChange()"
+        (userMove)="onBrightnessStateChange($event.value)"
       />
     </div>
     <h6 class="mt-4">
@@ -49,7 +49,8 @@
         [max]="targetColorTemperature.max"
         [step]="targetColorTemperature.step"
         [(ngModel)]="targetColorTemperature.value"
-        (ngModelChange)="onColorTemperatureStateChange()"
+        (ngModelChange)="showColorTemperature()"
+        (userMove)="onColorTemperatureStateChange($event.value)"
       />
     </div>
   </div>

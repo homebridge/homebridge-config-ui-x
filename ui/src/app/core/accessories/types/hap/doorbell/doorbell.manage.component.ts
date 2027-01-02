@@ -7,12 +7,14 @@ import { NouisliderComponent } from 'ng2-nouislider'
 import { Subject } from 'rxjs'
 
 import { BaseManageComponent } from '@/app/core/accessories/types/base-manage.component'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 
 @Component({
   selector: 'app-doorbell-manage',
   imports: [
     FormsModule,
     NouisliderComponent,
+    SliderUserMoveDirective,
     TranslatePipe,
   ],
   standalone: true,
@@ -25,8 +27,8 @@ export class DoorbellManageComponent extends BaseManageComponent {
   public targetVolumeChanged: Subject<number> = new Subject<number>()
 
   protected setupComponent() {
-    this.createDebouncedSubscription(this.targetVolumeChanged, () => {
-      void this.service.getCharacteristic?.('Volume')?.setValue?.(this.targetVolume.value)
+    this.createDebouncedSubscription(this.targetVolumeChanged, (volume) => {
+      void this.service.getCharacteristic?.('Volume')?.setValue?.(volume)
     })
 
     this.targetMode = !!this.service.values.Mute
@@ -59,8 +61,8 @@ export class DoorbellManageComponent extends BaseManageComponent {
     this.blurTarget(event)
   }
 
-  public onVolumeStateChange() {
-    this.targetVolumeChanged.next(this.targetVolume.value)
+  public onVolumeStateChange(volume: number) {
+    this.targetVolumeChanged.next(volume)
   }
 
   private loadTargetVolume() {

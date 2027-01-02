@@ -14,11 +14,13 @@ import {
   setWindowCoveringPosition,
   setWindowCoveringTiltPosition,
 } from '@/app/core/accessories/types/matter/matter-device.utils'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 
 @Component({
   selector: 'app-window-covering-manage',
   imports: [
     NouisliderComponent,
+    SliderUserMoveDirective,
     FormsModule,
     TranslatePipe,
   ],
@@ -66,10 +68,10 @@ export class WindowCoveringManageComponent extends BaseManageComponent {
     // Subscribe to target position changes with debounce
     this.createDebouncedSubscription(
       this.targetPositionChanged,
-      async () => {
+      async (position) => {
         const previousPosition = getWindowCoveringPercentage(this.service)
         try {
-          await setWindowCoveringPosition(this.service, this.targetPosition.value)
+          await setWindowCoveringPosition(this.service, position)
         } catch (error) {
           this.showGenericErrorToast(error)
           // Revert to previous value on error
@@ -81,10 +83,10 @@ export class WindowCoveringManageComponent extends BaseManageComponent {
 
     this.createDebouncedSubscription(
       this.targetTiltChanged,
-      async () => {
+      async (tilt) => {
         const previousTilt = getWindowCoveringTiltPercentage(this.service)
         try {
-          await setWindowCoveringTiltPosition(this.service, this.targetTilt.value)
+          await setWindowCoveringTiltPosition(this.service, tilt)
         } catch (error) {
           this.showGenericErrorToast(error)
           // Revert to previous value on error
@@ -104,12 +106,12 @@ export class WindowCoveringManageComponent extends BaseManageComponent {
     }
   }
 
-  public onTargetPositionChange() {
-    this.targetPositionChanged.next(this.targetPosition.value)
+  public onTargetPositionChange(position: number) {
+    this.targetPositionChanged.next(position)
   }
 
-  public onTargetTiltChange() {
-    this.targetTiltChanged.next(this.targetTilt.value)
+  public onTargetTiltChange(tilt: number) {
+    this.targetTiltChanged.next(tilt)
   }
 
   private loadTargetPosition() {

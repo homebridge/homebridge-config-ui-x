@@ -208,7 +208,7 @@ describe('HAP light and climate manage modals', () => {
       const bulb = colourBulb({ on: true, brightness: 65 })
       const component = create(LightbulbManageComponent, bulb)
       component.targetBrightness.value = 66
-      component.onBrightnessStateChange()
+      component.onBrightnessStateChange(66)
       component.setTargetMode(false, {
         target: {
           blur() {},
@@ -230,7 +230,7 @@ describe('HAP light and climate manage modals', () => {
 
       await slide(() => {
         component.targetBrightness.value = 30
-        component.onBrightnessStateChange()
+        component.onBrightnessStateChange(30)
       })
 
       expect(writesTo(bulb)).toEqual([
@@ -245,7 +245,7 @@ describe('HAP light and climate manage modals', () => {
 
       await slide(() => {
         component.targetBrightness.value = 40
-        component.onBrightnessStateChange()
+        component.onBrightnessStateChange(40)
       })
 
       expect(writesTo(bulb)).toEqual([
@@ -261,7 +261,7 @@ describe('HAP light and climate manage modals', () => {
 
       await slide(() => {
         component.targetBrightness.value = 0
-        component.onBrightnessStateChange()
+        component.onBrightnessStateChange(0)
       })
 
       expect(writesTo(bulb)).toEqual([
@@ -277,7 +277,7 @@ describe('HAP light and climate manage modals', () => {
 
       await slide(() => {
         component.targetBrightness.value = 90
-        component.onBrightnessStateChange()
+        component.onBrightnessStateChange(90)
       })
 
       expect(writesTo(bulb).filter(write => write.type === 'On')).toEqual([])
@@ -290,9 +290,9 @@ describe('HAP light and climate manage modals', () => {
 
       await slide(() => {
         component.targetHue.value = 200
-        component.onHueStateChange()
+        component.onHueStateChange(200)
         component.targetSaturation.value = 50
-        component.onSaturationStateChange()
+        component.onSaturationStateChange(50)
       })
 
       expect(writesTo(bulb)).toEqual([
@@ -307,7 +307,7 @@ describe('HAP light and climate manage modals', () => {
 
       await slide(() => {
         component.targetColorTemperature.value = 2500
-        component.onColorTemperatureStateChange()
+        component.onColorTemperatureStateChange(2500)
       })
 
       expect(writesTo(bulb)).toEqual([
@@ -336,16 +336,20 @@ describe('HAP light and climate manage modals', () => {
       ])
     })
 
-    it('moves the slider to full when switching on a bulb sitting at zero', () => {
-      // Only the local slider moves - the brightness itself is left to the
-      // accessory, which restores whatever level it remembers
+    it('moves the slider to full when switching on a bulb sitting at zero, and sends that brightness', async () => {
+      // ⚠️ The window sends the full brightness itself. It used to reach the bulb only by accident: the slider
+      // gave every new value back as a change, also one it was set to. Now only a move by the user comes out of
+      // the slider, and a bulb switched on at 0% would stay dark
       const bulb = colourBulb({ on: false, brightness: 0 })
       const component = create(LightbulbManageComponent, bulb)
 
-      component.setTargetMode(true, mouseEvent())
+      await slide(() => component.setTargetMode(true, mouseEvent()))
 
       expect(component.targetBrightness.value).toBe(100)
       expect(writesTo(bulb)).toEqual([
+        { type: 'On', value: true },
+        { type: 'Brightness', value: 100 },
+        // The bulb has not reported that it is on yet, so the brightness change switches it on as well
         { type: 'On', value: true },
       ])
     })
@@ -459,13 +463,29 @@ describe('HAP light and climate manage modals', () => {
       expect(component.targetStateValidValues).toEqual([0, 1, 2])
     })
 
-    it('writes both setpoints together, because auto mode needs the pair', async () => {
+    it('writes only the setpoint whose handle was moved on the slider with two', async () => {
+      // ⚠️ The other handle holds a value the accessory reported, rounded to the steps of the slider. Nobody
+      // picked it, so it is not sent. The two were never one message: each write goes out on its own
       const unit = heaterCooler()
       const component = create(HeaterCoolerManageComponent, unit)
 
       await slide(() => {
-        component.autoTemp = [20, 26]
-        component.onAutoTemperatureStateChange()
+        component.autoTemp = [20, 24]
+        component.onAutoTemperatureStateChange({ handle: 0, value: 20 })
+      })
+
+      expect(writesTo(unit)).toEqual([
+        { type: 'HeatingThresholdTemperature', value: 20 },
+      ])
+    })
+
+    it('writes both setpoints when both handles were moved, one just after the other', async () => {
+      const unit = heaterCooler()
+      const component = create(HeaterCoolerManageComponent, unit)
+
+      await slide(() => {
+        component.onAutoTemperatureStateChange({ handle: 0, value: 20 })
+        component.onAutoTemperatureStateChange({ handle: 1, value: 26 })
       })
 
       expect(writesTo(unit)).toEqual([
@@ -474,18 +494,16 @@ describe('HAP light and climate manage modals', () => {
       ])
     })
 
-    it('keeps the paired range in step with a single setpoint change', async () => {
+    it('writes a single setpoint to its own characteristic', async () => {
       const unit = heaterCooler()
       const component = create(HeaterCoolerManageComponent, unit)
 
       await slide(() => {
         component.targetCoolingTemp = 30
-        component.onTemperatureStateChange()
+        component.onCoolingThresholdChange(30)
       })
 
-      expect(component.autoTemp).toEqual([18, 30])
       expect(writesTo(unit)).toEqual([
-        { type: 'HeatingThresholdTemperature', value: 18 },
         { type: 'CoolingThresholdTemperature', value: 30 },
       ])
     })
@@ -536,7 +554,7 @@ describe('HAP light and climate manage modals', () => {
 
       await slide(() => {
         component.targetRotationSpeed.value = 75
-        component.onTargetRotationSpeedChange()
+        component.onTargetRotationSpeedChange(75)
       })
 
       expect(writesTo(fan)).toEqual([
@@ -695,7 +713,7 @@ describe('HAP light and climate manage modals', () => {
 
       await slide(() => {
         component.targetTemperature.value = 23
-        component.onTemperatureStateChange()
+        component.onTemperatureStateChange(23)
       })
 
       expect(writesTo(service)).toEqual([
@@ -703,13 +721,29 @@ describe('HAP light and climate manage modals', () => {
       ])
     })
 
-    it('writes both thresholds together in auto mode', async () => {
+    it('writes only the threshold whose handle was moved in auto mode', async () => {
+      // ⚠️ The other handle holds a value the accessory reported, rounded to the steps of the slider. Nobody
+      // picked it, so it is not sent
       const service = thermostat({ mode: 3 })
       const component = create(ThermostatManageComponent, service)
 
       await slide(() => {
-        component.autoTemp = [19, 26]
-        component.onAutoThresholdStateChange()
+        component.autoTemp = [18, 26]
+        component.onAutoThresholdStateChange({ handle: 1, value: 26 })
+      })
+
+      expect(writesTo(service)).toEqual([
+        { type: 'CoolingThresholdTemperature', value: 26 },
+      ])
+    })
+
+    it('writes both thresholds when both handles were moved, one just after the other', async () => {
+      const service = thermostat({ mode: 3 })
+      const component = create(ThermostatManageComponent, service)
+
+      await slide(() => {
+        component.onAutoThresholdStateChange({ handle: 0, value: 19 })
+        component.onAutoThresholdStateChange({ handle: 1, value: 26 })
       })
 
       expect(writesTo(service)).toEqual([
@@ -718,16 +752,18 @@ describe('HAP light and climate manage modals', () => {
       ])
     })
 
-    it('keeps the paired range in step with a single threshold change', async () => {
+    it('writes a single threshold to its own characteristic', async () => {
       const service = thermostat({ mode: 3 })
       const component = create(ThermostatManageComponent, service)
 
       await slide(() => {
         component.targetHeatingTemp = 20
-        component.onThresholdStateChange()
+        component.onHeatingThresholdChange(20)
       })
 
-      expect(component.autoTemp).toEqual([20, 24])
+      expect(writesTo(service)).toEqual([
+        { type: 'HeatingThresholdTemperature', value: 20 },
+      ])
     })
 
     it('writes the mode to TargetHeatingCoolingState', () => {
@@ -900,8 +936,8 @@ describe('HAP light and climate manage modals', () => {
       const component = create(HumidifierDehumidifierManageComponent, service)
 
       await slide(() => {
-        component.autoHumidity = [40, 70]
-        component.onAutoHumidityStateChange()
+        component.onAutoHumidityStateChange({ handle: 0, value: 40 })
+        component.onAutoHumidityStateChange({ handle: 1, value: 70 })
       })
 
       expect(writesTo(service)).toEqual([
@@ -917,7 +953,7 @@ describe('HAP light and climate manage modals', () => {
 
       await slide(() => {
         component.targetRotationSpeed.value = 75
-        component.onTargetRotationSpeedChange()
+        component.onTargetRotationSpeedChange(75)
       })
 
       expect(writesTo(fan)).toEqual([
@@ -964,21 +1000,20 @@ describe('HAP light and climate manage modals', () => {
       expect(component.targetMode).toBe(1)
     })
 
-    it('writes both thresholds when one of the pair is moved', async () => {
-      // ⚠️ They are one control with two handles. Writing only the moved handle
-      // leaves the other showing a value the accessory never received
+    it('writes only the threshold that was moved', async () => {
+      // ⚠️ The other threshold holds a value the accessory reported, rounded to the steps of the slider. Nobody
+      // picked it, so it is not sent. A threshold that was moved just before is not lost: each one waits out
+      // its own delay
       const service = unit()
       const component = create(HumidifierDehumidifierManageComponent, service)
 
       await slide(() => {
         component.targetHumidifierHumidity = 35
-        component.onHumidityStateChange()
+        component.onHumidifierThresholdChange(35)
       })
 
-      expect(component.autoHumidity).toEqual([35, 60])
       expect(writesTo(service)).toEqual([
         { type: 'RelativeHumidityHumidifierThreshold', value: 35 },
-        { type: 'RelativeHumidityDehumidifierThreshold', value: 60 },
       ])
     })
 
@@ -1082,7 +1117,7 @@ describe('HAP light and climate manage modals', () => {
 
       await slide(() => {
         component.targetRotationSpeed.value = 40
-        component.onTargetRotationSpeedChange()
+        component.onTargetRotationSpeedChange(40)
       })
 
       expect(writesTo(service)).toEqual([
@@ -1097,7 +1132,7 @@ describe('HAP light and climate manage modals', () => {
 
       await slide(() => {
         component.targetRotationSpeed.value = 0
-        component.onTargetRotationSpeedChange()
+        component.onTargetRotationSpeedChange(0)
       })
 
       expect(writesTo(service)).toEqual([
@@ -1121,7 +1156,7 @@ describe('HAP light and climate manage modals', () => {
 
       await slide(() => {
         component.targetRotationSpeed.value = 40
-        component.onTargetRotationSpeedChange()
+        component.onTargetRotationSpeedChange(40)
       })
 
       expect(writesTo(service)).toEqual([
@@ -1136,7 +1171,7 @@ describe('HAP light and climate manage modals', () => {
 
       await slide(() => {
         component.targetRotationSpeed.value = 0
-        component.onTargetRotationSpeedChange()
+        component.onTargetRotationSpeedChange(0)
       })
 
       expect(writesTo(service)).toEqual([

@@ -195,7 +195,7 @@ describe('windowCoveringManageComponent', () => {
 
       await slide(() => {
         modal.targetPosition.value = 75
-        modal.onTargetPositionChange()
+        modal.onTargetPositionChange(75)
       })
 
       expect(service.writes).toEqual([
@@ -214,7 +214,7 @@ describe('windowCoveringManageComponent', () => {
 
       await slide(() => {
         modal.targetTilt.value = 100
-        modal.onTargetTiltChange()
+        modal.onTargetTiltChange(100)
       })
 
       expect(service.writes).toEqual([
@@ -232,11 +232,11 @@ describe('windowCoveringManageComponent', () => {
 
       await slide(() => {
         modal.targetPosition.value = 60
-        modal.onTargetPositionChange()
+        modal.onTargetPositionChange(60)
         modal.targetPosition.value = 70
-        modal.onTargetPositionChange()
+        modal.onTargetPositionChange(70)
         modal.targetPosition.value = 80
-        modal.onTargetPositionChange()
+        modal.onTargetPositionChange(80)
       })
 
       expect(service.writes).toHaveLength(1)
@@ -251,7 +251,7 @@ describe('windowCoveringManageComponent', () => {
 
       await slide(() => {
         modal.targetPosition.value = 90
-        modal.onTargetPositionChange()
+        modal.onTargetPositionChange(90)
       })
 
       expect(modal.targetPosition.value).toBe(50)
@@ -265,7 +265,7 @@ describe('windowCoveringManageComponent', () => {
 
       await slide(() => {
         modal.targetTilt.value = 90
-        modal.onTargetTiltChange()
+        modal.onTargetTiltChange(90)
       })
 
       expect(modal.targetTilt.value).toBe(25)

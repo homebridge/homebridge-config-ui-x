@@ -90,6 +90,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(logs): make red, blue and grey text readable on the dark log page, log widget and terminal
 - fix(i18n): change to the language of the browser at once when auto is chosen in the language list
 - fix(status): show the close button of the system updates window in the middle
+- fix(accessories): send only the values the user picks with a slider
 
 ### Other Changes
 

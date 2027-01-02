@@ -29,7 +29,7 @@
         [max]="targetPosition.max"
         [step]="targetPosition.step"
         [(ngModel)]="targetPosition.value"
-        (ngModelChange)="onTargetPositionChange()"
+        (userMove)="onTargetPositionChange($event.value)"
       />
       <div class="d-flex justify-content-between align-items-center mt-0 mb-1">
         <span class="grey-text small">{{ 'accessories.control.closed' | translate }}</span>
@@ -50,7 +50,7 @@
         [max]="targetTilt.max"
         [step]="targetTilt.step"
         [(ngModel)]="targetTilt.value"
-        (ngModelChange)="onTargetTiltChange()"
+        (userMove)="onTargetTiltChange($event.value)"
       />
       <div class="d-flex justify-content-between align-items-center mt-0 mb-1">
         <span class="grey-text small">{{ 'accessories.control.closed' | translate }}</span>

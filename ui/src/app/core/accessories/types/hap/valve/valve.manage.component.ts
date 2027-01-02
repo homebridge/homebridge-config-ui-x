@@ -7,6 +7,7 @@ import { NouisliderComponent } from 'ng2-nouislider'
 import { Subject } from 'rxjs'
 
 import { BaseManageComponent } from '@/app/core/accessories/types/base-manage.component'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 import { DurationPipe } from '@/app/core/pipes/duration.pipe'
 
 @Component({
@@ -14,6 +15,7 @@ import { DurationPipe } from '@/app/core/pipes/duration.pipe'
   imports: [
     FormsModule,
     NouisliderComponent,
+    SliderUserMoveDirective,
     TranslatePipe,
     DurationPipe,
   ],
@@ -27,8 +29,8 @@ export class ValveManageComponent extends BaseManageComponent {
   public targetSetDurationChanged: Subject<number> = new Subject<number>()
 
   protected setupComponent() {
-    this.createDebouncedSubscription(this.targetSetDurationChanged, () => {
-      void this.service.getCharacteristic?.('SetDuration')?.setValue?.(this.targetSetDuration.value)
+    this.createDebouncedSubscription(this.targetSetDurationChanged, (duration) => {
+      void this.service.getCharacteristic?.('SetDuration')?.setValue?.(duration)
     })
 
     this.targetMode = !!this.service.values.Active
@@ -50,8 +52,8 @@ export class ValveManageComponent extends BaseManageComponent {
     this.blurTarget(event)
   }
 
-  public onSetDurationStateChange() {
-    this.targetSetDurationChanged.next(this.targetSetDuration.value)
+  public onSetDurationStateChange(duration: number) {
+    this.targetSetDurationChanged.next(duration)
   }
 
   private loadTargetSetDuration() {

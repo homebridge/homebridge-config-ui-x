@@ -16,6 +16,7 @@ import {
   hasColorTemperature,
   levelToPercentage,
 } from '@/app/core/accessories/types/matter/matter-device.utils'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 import { ConvertMiredPipe } from '@/app/core/pipes/convert-mired.pipe'
 import { ColourService } from '@/app/core/utilities/colour.service'
 
@@ -24,6 +25,7 @@ import { ColourService } from '@/app/core/utilities/colour.service'
   imports: [
     FormsModule,
     NouisliderComponent,
+    SliderUserMoveDirective,
     TranslatePipe,
     ConvertMiredPipe,
   ],
@@ -47,10 +49,10 @@ export class ExtendedColorLightManageComponent extends BaseManageComponent {
   protected setupComponent() {
     this.createDebouncedSubscription(
       this.targetBrightnessChanged,
-      async () => {
+      async (level) => {
         const previousBrightness = getBrightnessLevel(this.service)
         try {
-          if (this.targetBrightness.value === MatterBrightness.Min) {
+          if (level === MatterBrightness.Min) {
             // Turning off - use onOff cluster
             const cluster = this.service.getCluster?.('onOff')
             if (!cluster) {
@@ -63,7 +65,7 @@ export class ExtendedColorLightManageComponent extends BaseManageComponent {
             if (!cluster) {
               throw new Error('LevelControl cluster not found')
             }
-            await cluster.setAttributes({ currentLevel: this.targetBrightness.value })
+            await cluster.setAttributes({ currentLevel: level })
             // A raw level write does not run Matter's on/off coupling, so a
             // slider move while off must also set onOff or the light state
             // never reads as on
@@ -77,7 +79,7 @@ export class ExtendedColorLightManageComponent extends BaseManageComponent {
           }
 
           // Update local state
-          this.targetMode = this.targetBrightness.value > 0
+          this.targetMode = level > 0
         } catch (error) {
           this.showGenericErrorToast(error)
           // Revert to previous value on error
@@ -112,7 +114,7 @@ export class ExtendedColorLightManageComponent extends BaseManageComponent {
 
     this.createDebouncedSubscription(
       this.targetHueChanged,
-      async () => {
+      async (hue) => {
         const previousHue = getHue(this.service)
         const previousSaturation = getSaturation(this.service)
         try {
@@ -120,8 +122,9 @@ export class ExtendedColorLightManageComponent extends BaseManageComponent {
           if (!cluster) {
             throw new Error('ColorControl cluster not found')
           }
+          // Hue and saturation are written together: the hue the user picked, with the saturation that is shown
           await cluster.setAttributes({
-            currentHue: this.targetHue.value,
+            currentHue: hue,
             currentSaturation: this.targetSaturation.value,
           })
         } catch (error) {
@@ -138,7 +141,7 @@ export class ExtendedColorLightManageComponent extends BaseManageComponent {
 
     this.createDebouncedSubscription(
       this.targetSaturationChanged,
-      async () => {
+      async (saturation) => {
         const previousHue = getHue(this.service)
         const previousSaturation = getSaturation(this.service)
         try {
@@ -146,9 +149,10 @@ export class ExtendedColorLightManageComponent extends BaseManageComponent {
           if (!cluster) {
             throw new Error('ColorControl cluster not found')
           }
+          // The saturation the user picked, with the hue that is shown
           await cluster.setAttributes({
             currentHue: this.targetHue.value,
-            currentSaturation: this.targetSaturation.value,
+            currentSaturation: saturation,
           })
         } catch (error) {
           this.showGenericErrorToast(error)
@@ -230,25 +234,28 @@ export class ExtendedColorLightManageComponent extends BaseManageComponent {
     }
   }
 
-  public onBrightnessStateChange() {
-    this.targetBrightnessChanged.next(this.targetBrightness.value)
+  public onBrightnessStateChange(level: number) {
+    this.targetBrightnessChanged.next(level)
   }
 
-  public onColorTemperatureStateChange() {
-    const miredValue = this.$colour.kelvinToMired(this.targetColorTemperature.value)
-    this.targetColorTemperature.mired = miredValue
-    this.targetColorTemperatureChanged.next(miredValue)
+  public onColorTemperatureStateChange(kelvin: number) {
+    this.targetColorTemperatureChanged.next(this.$colour.kelvinToMired(kelvin))
   }
 
-  public onHueStateChange() {
-    this.targetHueChanged.next(this.targetHue.value)
-
-    // Update saturation slider gradient to reflect new hue
-    this.updateSaturationSliderGradient()
+  /**
+   * The text next to the colour temperature slider, while the slider moves. It sends nothing: a value the
+   * accessory reports moves the slider too.
+   */
+  protected showColorTemperature() {
+    this.targetColorTemperature.mired = this.$colour.kelvinToMired(this.targetColorTemperature.value)
   }
 
-  public onSaturationStateChange() {
-    this.targetSaturationChanged.next(this.targetSaturation.value)
+  public onHueStateChange(hue: number) {
+    this.targetHueChanged.next(hue)
+  }
+
+  public onSaturationStateChange(saturation: number) {
+    this.targetSaturationChanged.next(saturation)
   }
 
   private loadTargetBrightness() {
@@ -339,9 +346,9 @@ export class ExtendedColorLightManageComponent extends BaseManageComponent {
   }
 
   /**
-   * Update the saturation slider gradient to match the current hue
+   * Update the saturation slider gradient to match the current hue, while the hue slider moves. It sends nothing.
    */
-  private updateSaturationSliderGradient() {
+  protected updateSaturationSliderGradient() {
     const hDegrees = (this.targetHue.value / 254) * 360
     // White at zero saturation, not grey - matching how the tile paints the bulb
     this.applySliderGradient(`linear-gradient(to right, ${this.$colour.hueSaturationToHsl(hDegrees, 0)}, ${this.$colour.hueSaturationToHsl(hDegrees, 100)})`, '.saturation-slider .noUi-target')

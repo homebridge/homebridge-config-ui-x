@@ -33,7 +33,7 @@
       [max]="targetPosition.max"
       [step]="targetPosition.step"
       [(ngModel)]="targetPosition.value"
-      (change)="onTargetPositionChange($event)"
+      (userMove)="onTargetPositionChange($event.value)"
     />
     <div class="d-flex justify-content-between align-items-center mt-0 mb-1">
       <span class="grey-text small">{{ 'accessories.control.closed' | translate }}</span>
@@ -64,7 +64,7 @@
         [max]="targetHorizontalTilt.max"
         [step]="targetHorizontalTilt.step"
         [(ngModel)]="targetHorizontalTilt.value"
-        (ngModelChange)="onTargetHorizontalTiltChange()"
+        (userMove)="onTargetHorizontalTiltChange($event.value)"
       />
       <h6 class="mt-4">
         {{ 'accessories.control.tilt_horizontal_current' | translate }}: {{ currentHorizontalTilt }}°
@@ -88,7 +88,7 @@
         [max]="targetVerticalTilt.max"
         [step]="targetVerticalTilt.step"
         [(ngModel)]="targetVerticalTilt.value"
-        (ngModelChange)="onTargetVerticalTiltChange()"
+        (userMove)="onTargetVerticalTiltChange($event.value)"
       />
       <h6 class="mt-4">{{ 'accessories.control.tilt_vertical_current' | translate }}: {{ currentVerticalTilt }}°</h6>
       <nouislider

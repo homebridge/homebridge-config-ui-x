@@ -69,7 +69,7 @@
         [max]="targetTemperature.max!"
         [step]="targetTemperature.step!"
         [(ngModel)]="targetTemperature.value"
-        (ngModelChange)="onTemperatureStateChange()"
+        (userMove)="onTemperatureStateChange($event.value)"
       />
     }
     @if (targetStateValidValues.includes(3)) {
@@ -84,7 +84,7 @@
           [max]="CoolingThresholdTemperature.maxValue!"
           [step]="CoolingThresholdTemperature.minStep!"
           [(ngModel)]="autoTemp"
-          (ngModelChange)="onAutoThresholdStateChange()"
+          (userMove)="onAutoThresholdStateChange($event)"
         />
       } @else if (HeatingThresholdTemperature && !CoolingThresholdTemperature) {
         <h6 class="mt-4">
@@ -96,7 +96,7 @@
           [max]="HeatingThresholdTemperature.maxValue!"
           [step]="HeatingThresholdTemperature.minStep!"
           [(ngModel)]="targetHeatingTemp"
-          (ngModelChange)="onThresholdStateChange()"
+          (userMove)="onHeatingThresholdChange($event.value)"
         />
       } @else if (!HeatingThresholdTemperature && CoolingThresholdTemperature) {
         <h6 class="mt-4">
@@ -108,7 +108,7 @@
           [max]="CoolingThresholdTemperature.maxValue!"
           [step]="CoolingThresholdTemperature.minStep!"
           [(ngModel)]="targetCoolingTemp"
-          (ngModelChange)="onThresholdStateChange()"
+          (userMove)="onCoolingThresholdChange($event.value)"
         />
       }
     }

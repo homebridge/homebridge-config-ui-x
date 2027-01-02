@@ -1,3 +1,5 @@
+import type { SliderMove } from '@/app/core/accessories/types/slider-user-move.directive'
+
 import { DecimalPipe, UpperCasePipe } from '@angular/common'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms'
@@ -17,6 +19,7 @@ import {
   setThermostatHeatingSetpoint,
   setThermostatSystemMode,
 } from '@/app/core/accessories/types/matter/matter-device.utils'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 import { ConvertTempPipe } from '@/app/core/pipes/convert-temp.pipe'
 import { SettingsService } from '@/app/core/ui/settings.service'
 
@@ -25,6 +28,7 @@ import { SettingsService } from '@/app/core/ui/settings.service'
   imports: [
     FormsModule,
     NouisliderComponent,
+    SliderUserMoveDirective,
     DecimalPipe,
     TranslatePipe,
     ConvertTempPipe,
@@ -48,7 +52,6 @@ export class MatterThermostatManageComponent extends BaseManageComponent {
 
   private heatingTempChanged: Subject<number> = new Subject<number>()
   private coolingTempChanged: Subject<number> = new Subject<number>()
-  private autoTempChanged: Subject<[number, number]> = new Subject<[number, number]>()
 
   // Temperature range limits (in Celsius, will be converted if needed)
   public minHeatSetpoint: number = 7
@@ -59,38 +62,28 @@ export class MatterThermostatManageComponent extends BaseManageComponent {
   protected setupComponent() {
     this.supportedModes = getThermostatSupportedModes(this.service)
 
-    this.createDebouncedSubscription(this.heatingTempChanged, async () => {
+    // Each limit is sent on its own, and only when the user moved it. In auto mode the other handle holds a value
+    // the thermostat reported, which the slider has rounded to its steps.
+    this.createDebouncedSubscription(this.heatingTempChanged, async (temperature) => {
       try {
-        await setThermostatHeatingSetpoint(this.service, this.targetHeatingTemp)
+        await setThermostatHeatingSetpoint(this.service, temperature)
       } catch (error) {
         this.showGenericErrorToast(error)
         // Revert to current value on error
         this.targetHeatingTemp = getThermostatHeatingSetpoint(this.service)
+        this.autoTemp = [this.targetHeatingTemp, this.autoTemp[1]]
         this.cdr.markForCheck()
       }
     })
 
-    this.createDebouncedSubscription(this.coolingTempChanged, async () => {
+    this.createDebouncedSubscription(this.coolingTempChanged, async (temperature) => {
       try {
-        await setThermostatCoolingSetpoint(this.service, this.targetCoolingTemp)
+        await setThermostatCoolingSetpoint(this.service, temperature)
       } catch (error) {
         this.showGenericErrorToast(error)
         // Revert to current value on error
         this.targetCoolingTemp = getThermostatCoolingSetpoint(this.service)
-        this.cdr.markForCheck()
-      }
-    })
-
-    this.createDebouncedSubscription(this.autoTempChanged, async () => {
-      try {
-        await setThermostatHeatingSetpoint(this.service, this.autoTemp[0])
-        await setThermostatCoolingSetpoint(this.service, this.autoTemp[1])
-      } catch (error) {
-        this.showGenericErrorToast(error)
-        // Revert to current values on error
-        this.targetHeatingTemp = getThermostatHeatingSetpoint(this.service)
-        this.targetCoolingTemp = getThermostatCoolingSetpoint(this.service)
-        this.autoTemp = [this.targetHeatingTemp, this.targetCoolingTemp]
+        this.autoTemp = [this.autoTemp[0], this.targetCoolingTemp]
         this.cdr.markForCheck()
       }
     })
@@ -171,18 +164,24 @@ export class MatterThermostatManageComponent extends BaseManageComponent {
     }
   }
 
-  public onHeatingTempChange() {
-    this.heatingTempChanged.next(this.targetHeatingTemp)
+  public onHeatingTempChange(temperature: number) {
+    this.heatingTempChanged.next(temperature)
   }
 
-  public onCoolingTempChange() {
-    this.coolingTempChanged.next(this.targetCoolingTemp)
+  public onCoolingTempChange(temperature: number) {
+    this.coolingTempChanged.next(temperature)
   }
 
-  public onAutoTempChange() {
-    this.targetHeatingTemp = this.autoTemp[0]
-    this.targetCoolingTemp = this.autoTemp[1]
-    this.autoTempChanged.next(this.autoTemp)
+  /** The slider with both limits: the lower handle is the heating limit, the upper one the cooling limit. */
+  public onAutoTempChange(move: SliderMove) {
+    if (move.handle === 0) {
+      // The slider of heat mode shows the same limit
+      this.targetHeatingTemp = move.value
+      this.onHeatingTempChange(move.value)
+    } else {
+      this.targetCoolingTemp = move.value
+      this.onCoolingTempChange(move.value)
+    }
   }
 
   public get currentTemperature(): number | null {

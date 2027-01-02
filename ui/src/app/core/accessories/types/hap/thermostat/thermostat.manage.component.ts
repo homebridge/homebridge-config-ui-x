@@ -1,4 +1,5 @@
 import type { SliderControlConfig } from '@/app/core/accessories/accessories.interfaces'
+import type { SliderMove } from '@/app/core/accessories/types/slider-user-move.directive'
 import type { CharacteristicType } from '@homebridge/hap-client'
 
 import { DecimalPipe, UpperCasePipe } from '@angular/common'
@@ -10,6 +11,7 @@ import { Subject } from 'rxjs'
 
 import { BaseManageComponent } from '@/app/core/accessories/types/base-manage.component'
 import { numberList, numberValue } from '@/app/core/accessories/types/hap/hap-values'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 import { ConvertTempPipe } from '@/app/core/pipes/convert-temp.pipe'
 import { SettingsService } from '@/app/core/ui/settings.service'
 
@@ -18,6 +20,7 @@ import { SettingsService } from '@/app/core/ui/settings.service'
   imports: [
     FormsModule,
     NouisliderComponent,
+    SliderUserMoveDirective,
     DecimalPipe,
     TranslatePipe,
     ConvertTempPipe,
@@ -33,7 +36,8 @@ export class ThermostatManageComponent extends BaseManageComponent {
   public targetMode: number | undefined
   public targetTemperature!: SliderControlConfig
   public targetTemperatureChanged: Subject<number> = new Subject<number>()
-  public targetThresholdChanged: Subject<undefined> = new Subject<undefined>()
+  public heatingThresholdChanged: Subject<number> = new Subject<number>()
+  public coolingThresholdChanged: Subject<number> = new Subject<number>()
   public targetStateValidValues: number[] = []
   public CoolingThresholdTemperature: CharacteristicType | undefined
   public HeatingThresholdTemperature: CharacteristicType | undefined
@@ -44,17 +48,18 @@ export class ThermostatManageComponent extends BaseManageComponent {
   public temperatureUnits = this.$settings.env.temperatureUnits
 
   protected setupComponent() {
-    this.createDebouncedSubscription(this.targetTemperatureChanged, () => {
-      void this.service.getCharacteristic?.('TargetTemperature')?.setValue?.(this.targetTemperature.value)
+    this.createDebouncedSubscription(this.targetTemperatureChanged, (temperature) => {
+      void this.service.getCharacteristic?.('TargetTemperature')?.setValue?.(temperature)
     })
 
-    this.createDebouncedSubscription(this.targetThresholdChanged, () => {
-      if (this.HeatingThresholdTemperature) {
-        void this.service.getCharacteristic?.('HeatingThresholdTemperature')?.setValue?.(this.targetHeatingTemp)
-      }
-      if (this.CoolingThresholdTemperature) {
-        void this.service.getCharacteristic?.('CoolingThresholdTemperature')?.setValue?.(this.targetCoolingTemp)
-      }
+    // Each limit is sent on its own, and only when the user moved it. The other one holds a value the accessory
+    // reported, which the slider has rounded to its steps.
+    this.createDebouncedSubscription(this.heatingThresholdChanged, (temperature) => {
+      void this.service.getCharacteristic?.('HeatingThresholdTemperature')?.setValue?.(temperature)
+    })
+
+    this.createDebouncedSubscription(this.coolingThresholdChanged, (temperature) => {
+      void this.service.getCharacteristic?.('CoolingThresholdTemperature')?.setValue?.(temperature)
     })
 
     this.targetMode = numberValue(this.service.values, 'TargetHeatingCoolingState')
@@ -113,19 +118,25 @@ export class ThermostatManageComponent extends BaseManageComponent {
     this.applyThermostatGradient()
   }
 
-  public onTemperatureStateChange() {
-    this.targetTemperatureChanged.next(this.targetTemperature.value)
+  public onTemperatureStateChange(temperature: number) {
+    this.targetTemperatureChanged.next(temperature)
   }
 
-  public onThresholdStateChange() {
-    this.autoTemp = [this.targetHeatingTemp, this.targetCoolingTemp]
-    this.targetThresholdChanged.next(undefined)
+  public onHeatingThresholdChange(temperature: number) {
+    this.heatingThresholdChanged.next(temperature)
   }
 
-  public onAutoThresholdStateChange() {
-    this.targetHeatingTemp = this.autoTemp[0]
-    this.targetCoolingTemp = this.autoTemp[1]
-    this.targetThresholdChanged.next(undefined)
+  public onCoolingThresholdChange(temperature: number) {
+    this.coolingThresholdChanged.next(temperature)
+  }
+
+  /** The slider with both limits: the lower handle is the heating limit, the upper one the cooling limit. */
+  public onAutoThresholdStateChange(move: SliderMove) {
+    if (move.handle === 0) {
+      this.onHeatingThresholdChange(move.value)
+    } else {
+      this.onCoolingThresholdChange(move.value)
+    }
   }
 
   private loadTargetTemperature() {

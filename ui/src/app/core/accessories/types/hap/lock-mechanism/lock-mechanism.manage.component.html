@@ -45,7 +45,7 @@
         [max]="targetLockManagementAutoSecurityTimeout.max!"
         [step]="10"
         [(ngModel)]="targetLockManagementAutoSecurityTimeout.value"
-        (ngModelChange)="onLockManagementAutoSecurityTimeoutStateChange()"
+        (userMove)="onLockManagementAutoSecurityTimeoutStateChange($event.value)"
       />
     }
   </div>

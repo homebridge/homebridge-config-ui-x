@@ -8,12 +8,14 @@ import { Subject } from 'rxjs'
 
 import { BaseManageComponent } from '@/app/core/accessories/types/base-manage.component'
 import { numberList, numberValue } from '@/app/core/accessories/types/hap/hap-values'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 
 @Component({
   selector: 'app-air-purifier-manage',
   imports: [
     FormsModule,
     NouisliderComponent,
+    SliderUserMoveDirective,
     TranslatePipe,
   ],
   standalone: true,
@@ -29,18 +31,18 @@ export class AirPurifierManageComponent extends BaseManageComponent {
   public targetRotationSpeedChanged: Subject<number> = new Subject<number>()
 
   protected setupComponent() {
-    this.createDebouncedSubscription(this.targetRotationSpeedChanged, () => {
-      void this.service.getCharacteristic?.('RotationSpeed')?.setValue?.(this.targetRotationSpeed.value)
+    this.createDebouncedSubscription(this.targetRotationSpeedChanged, (speed) => {
+      void this.service.getCharacteristic?.('RotationSpeed')?.setValue?.(speed)
 
       // Turn the air purifier on or off when rotation speed is adjusted
-      if (this.targetRotationSpeed.value && !this.targetState) {
+      if (speed && !this.targetState) {
         this.targetState = 1
         if ('Active' in this.service.values) {
           void this.service.getCharacteristic?.('Active')?.setValue?.(1)
         } else if ('On' in this.service.values) {
           void this.service.getCharacteristic?.('On')?.setValue?.(true)
         }
-      } else if (!this.targetRotationSpeed.value && this.targetState) {
+      } else if (!speed && this.targetState) {
         this.targetState = 0
         if ('Active' in this.service.values) {
           void this.service.getCharacteristic?.('Active')?.setValue?.(0)
@@ -88,8 +90,8 @@ export class AirPurifierManageComponent extends BaseManageComponent {
     this.blurTarget(event)
   }
 
-  public onTargetRotationSpeedChange() {
-    this.targetRotationSpeedChanged.next(this.targetRotationSpeed.value)
+  public onTargetRotationSpeedChange(speed: number) {
+    this.targetRotationSpeedChanged.next(speed)
   }
 
   private loadRotationSpeed() {

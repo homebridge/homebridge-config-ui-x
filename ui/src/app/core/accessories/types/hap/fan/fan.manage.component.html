@@ -74,7 +74,7 @@
         [max]="targetRotationSpeed.max!"
         [step]="targetRotationSpeed.step!"
         [(ngModel)]="targetRotationSpeed.value"
-        (ngModelChange)="onTargetRotationSpeedChange()"
+        (userMove)="onTargetRotationSpeedChange($event.value)"
       />
     }
   </div>

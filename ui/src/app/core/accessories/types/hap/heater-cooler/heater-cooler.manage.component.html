@@ -83,7 +83,7 @@
             [max]="CoolingThresholdTemperature.maxValue!"
             [step]="CoolingThresholdTemperature.minStep!"
             [(ngModel)]="autoTemp"
-            (ngModelChange)="onAutoTemperatureStateChange()"
+            (userMove)="onAutoTemperatureStateChange($event)"
           />
         </div>
       } @else if (
@@ -99,7 +99,7 @@
             [max]="HeatingThresholdTemperature.maxValue!"
             [step]="HeatingThresholdTemperature.minStep!"
             [(ngModel)]="targetHeatingTemp"
-            (ngModelChange)="onTemperatureStateChange()"
+            (userMove)="onHeatingThresholdChange($event.value)"
           />
         </div>
       } @else if (
@@ -115,7 +115,7 @@
             [max]="CoolingThresholdTemperature.maxValue!"
             [step]="CoolingThresholdTemperature.minStep!"
             [(ngModel)]="targetCoolingTemp"
-            (ngModelChange)="onTemperatureStateChange()"
+            (userMove)="onCoolingThresholdChange($event.value)"
           />
         </div>
       }
@@ -135,7 +135,7 @@
           [max]="targetRotationSpeed.max"
           [step]="targetRotationSpeed.step"
           [(ngModel)]="targetRotationSpeed.value"
-          (ngModelChange)="onTargetRotationSpeedChange()"
+          (userMove)="onTargetRotationSpeedChange($event.value)"
         />
       </div>
     }

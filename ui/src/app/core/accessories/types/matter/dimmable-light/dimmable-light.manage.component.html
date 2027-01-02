@@ -36,7 +36,7 @@
       [max]="targetBrightness.max"
       [step]="targetBrightness.step"
       [(ngModel)]="targetBrightness.value"
-      (ngModelChange)="onBrightnessStateChange()"
+      (userMove)="onBrightnessStateChange($event.value)"
     />
   </div>
   <div class="modal-footer"></div>

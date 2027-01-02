@@ -80,7 +80,7 @@
             [max]="RelativeHumidityDehumidifierThreshold.maxValue!"
             [step]="RelativeHumidityDehumidifierThreshold.minStep!"
             [(ngModel)]="autoHumidity"
-            (ngModelChange)="onAutoHumidityStateChange()"
+            (userMove)="onAutoHumidityStateChange($event)"
           />
         </div>
       } @else if (
@@ -96,7 +96,7 @@
             [max]="RelativeHumidityHumidifierThreshold.maxValue!"
             [step]="RelativeHumidityHumidifierThreshold.minStep!"
             [(ngModel)]="targetHumidifierHumidity"
-            (ngModelChange)="onHumidityStateChange()"
+            (userMove)="onHumidifierThresholdChange($event.value)"
           />
         </div>
       } @else if (
@@ -112,7 +112,7 @@
             [max]="RelativeHumidityDehumidifierThreshold.maxValue!"
             [step]="RelativeHumidityDehumidifierThreshold.minStep!"
             [(ngModel)]="targetDehumidifierHumidity"
-            (ngModelChange)="onHumidityStateChange()"
+            (userMove)="onDehumidifierThresholdChange($event.value)"
           />
         </div>
       }
@@ -131,7 +131,7 @@
           [max]="targetRotationSpeed.max"
           [step]="targetRotationSpeed.step"
           [(ngModel)]="targetRotationSpeed.value"
-          (ngModelChange)="onTargetRotationSpeedChange()"
+          (userMove)="onTargetRotationSpeedChange($event.value)"
         />
       </div>
     }

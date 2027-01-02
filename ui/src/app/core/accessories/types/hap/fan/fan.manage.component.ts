@@ -7,12 +7,14 @@ import { NouisliderComponent } from 'ng2-nouislider'
 import { Subject } from 'rxjs'
 
 import { BaseManageComponent } from '@/app/core/accessories/types/base-manage.component'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 
 @Component({
   selector: 'app-fan-manage',
   imports: [
     FormsModule,
     NouisliderComponent,
+    SliderUserMoveDirective,
     TranslatePipe,
   ],
   standalone: true,
@@ -26,18 +28,18 @@ export class FanManageComponent extends BaseManageComponent {
   public hasRotationDirection = false
 
   protected setupComponent() {
-    this.createDebouncedSubscription(this.targetRotationSpeedChanged, () => {
-      void this.service.getCharacteristic?.('RotationSpeed')?.setValue?.(this.targetRotationSpeed.value)
+    this.createDebouncedSubscription(this.targetRotationSpeedChanged, (speed) => {
+      void this.service.getCharacteristic?.('RotationSpeed')?.setValue?.(speed)
 
       // Turn the fan on or off when rotation speed is adjusted
-      if (this.targetRotationSpeed.value && !this.targetMode) {
+      if (speed && !this.targetMode) {
         this.targetMode = true
         if ('On' in this.service.values) {
           void this.service.getCharacteristic?.('On')?.setValue?.(this.targetMode)
         } else if ('Active' in this.service.values) {
           void this.service.getCharacteristic?.('Active')?.setValue?.(this.targetMode ? 1 : 0)
         }
-      } else if (!this.targetRotationSpeed.value && this.targetMode) {
+      } else if (!speed && this.targetMode) {
         this.targetMode = false
         if ('On' in this.service.values) {
           void this.service.getCharacteristic?.('On')?.setValue?.(this.targetMode)
@@ -79,13 +81,15 @@ export class FanManageComponent extends BaseManageComponent {
     // Set the rotation speed to max if on 0% when turned on
     if (this.targetMode && this.targetRotationSpeed && !this.targetRotationSpeed.value) {
       this.targetRotationSpeed.value = this.service.getCharacteristic?.('RotationSpeed')?.maxValue as number
+      // A value the window sets by itself does not count as a move of the slider, so it is sent from here
+      this.onTargetRotationSpeedChange(this.targetRotationSpeed.value)
     }
 
     this.blurTarget(event)
   }
 
-  public onTargetRotationSpeedChange() {
-    this.targetRotationSpeedChanged.next(this.targetRotationSpeed.value)
+  public onTargetRotationSpeedChange(speed: number) {
+    this.targetRotationSpeedChanged.next(speed)
   }
 
   public setRotationDirection(value: number, event: MouseEvent) {

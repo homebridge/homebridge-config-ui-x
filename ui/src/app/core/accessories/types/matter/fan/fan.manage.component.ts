@@ -6,12 +6,14 @@ import { Subject } from 'rxjs'
 
 import { BaseManageComponent } from '@/app/core/accessories/types/base-manage.component'
 import { getFanPercentSetting, isFanOn, setFanSpeed } from '@/app/core/accessories/types/matter/matter-device.utils'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 
 @Component({
   selector: 'app-fan-manage',
   imports: [
     FormsModule,
     NouisliderComponent,
+    SliderUserMoveDirective,
     TranslatePipe,
   ],
   standalone: true,
@@ -32,10 +34,10 @@ export class MatterFanManageComponent extends BaseManageComponent {
   protected setupComponent() {
     this.createDebouncedSubscription(
       this.targetSpeedChanged,
-      async () => {
+      async (speed) => {
         const previousSpeed = getFanPercentSetting(this.service)
         try {
-          await setFanSpeed(this.service, this.targetSpeed.value)
+          await setFanSpeed(this.service, speed)
         } catch (error) {
           this.showGenericErrorToast(error)
           // Revert to previous value on error
@@ -85,11 +87,11 @@ export class MatterFanManageComponent extends BaseManageComponent {
     }
   }
 
-  public onTargetSpeedChange() {
-    this.targetSpeedChanged.next(this.targetSpeed.value)
+  public onTargetSpeedChange(speed: number) {
+    this.targetSpeedChanged.next(speed)
 
     // Update targetMode based on speed
-    this.targetMode = this.targetSpeed.value > 0
+    this.targetMode = speed > 0
   }
 
   private loadSpeed() {

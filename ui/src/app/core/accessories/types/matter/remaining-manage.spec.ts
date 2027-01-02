@@ -153,7 +153,7 @@ describe('the remaining matter manage modals', () => {
 
       await slide(() => {
         component.targetHeatingTemp = 22
-        component.onHeatingTempChange()
+        component.onHeatingTempChange(22)
       })
 
       expect(service.writes).toEqual([
@@ -170,7 +170,7 @@ describe('the remaining matter manage modals', () => {
 
       await slide(() => {
         component.targetCoolingTemp = 26
-        component.onCoolingTempChange()
+        component.onCoolingTempChange(26)
       })
 
       expect(service.writes).toEqual([
@@ -181,13 +181,32 @@ describe('the remaining matter manage modals', () => {
       ])
     })
 
-    it('writes both setpoints in auto mode, heating first', async () => {
+    it('writes only the setpoint whose handle was moved in auto mode', async () => {
+      // ⚠️ The other handle holds a value the thermostat reported, rounded to the steps of the slider. Nobody
+      // picked it, so it is not sent
       const service = thermostat({ systemMode: 1 })
       const component = create(MatterThermostatManageComponent, service)
 
       await slide(() => {
-        component.autoTemp = [19, 27]
-        component.onAutoTempChange()
+        component.autoTemp = [20, 27]
+        component.onAutoTempChange({ handle: 1, value: 27 })
+      })
+
+      expect(service.writes).toEqual([
+        {
+          cluster: 'thermostat',
+          attributes: { occupiedCoolingSetpoint: 2700 },
+        },
+      ])
+    })
+
+    it('writes both setpoints when both handles were moved, one just after the other', async () => {
+      const service = thermostat({ systemMode: 1 })
+      const component = create(MatterThermostatManageComponent, service)
+
+      await slide(() => {
+        component.onAutoTempChange({ handle: 0, value: 19 })
+        component.onAutoTempChange({ handle: 1, value: 27 })
       })
 
       expect(service.writes).toEqual([
@@ -205,8 +224,8 @@ describe('the remaining matter manage modals', () => {
     it('keeps the pair in step when the auto range moves', () => {
       const component = create(MatterThermostatManageComponent, thermostat())
 
-      component.autoTemp = [18, 28]
-      component.onAutoTempChange()
+      component.onAutoTempChange({ handle: 0, value: 18 })
+      component.onAutoTempChange({ handle: 1, value: 28 })
 
       expect(component.targetHeatingTemp).toBe(18)
       expect(component.targetCoolingTemp).toBe(28)
@@ -219,7 +238,7 @@ describe('the remaining matter manage modals', () => {
 
       await slide(() => {
         component.targetHeatingTemp = 22
-        component.onHeatingTempChange()
+        component.onHeatingTempChange(22)
       })
 
       expect(component.targetHeatingTemp).toBe(20)
@@ -236,7 +255,8 @@ describe('the remaining matter manage modals', () => {
 
       await slide(() => {
         component.autoTemp = [15, 30]
-        component.onAutoTempChange()
+        component.onAutoTempChange({ handle: 0, value: 15 })
+        component.onAutoTempChange({ handle: 1, value: 30 })
       })
 
       expect(component.targetHeatingTemp).toBe(20)
@@ -378,7 +398,7 @@ describe('the remaining matter manage modals', () => {
 
       await slide(() => {
         component.targetSpeed.value = 25
-        component.onTargetSpeedChange()
+        component.onTargetSpeedChange(25)
       })
 
       expect(service.writes.map(write => write.cluster)).toEqual(['fanControl'])
@@ -419,7 +439,7 @@ describe('the remaining matter manage modals', () => {
 
       await slide(() => {
         component.targetSpeed.value = 90
-        component.onTargetSpeedChange()
+        component.onTargetSpeedChange(90)
       })
 
       expect(component.targetSpeed.value).toBe(50)
@@ -437,7 +457,7 @@ describe('the remaining matter manage modals', () => {
 
       await slide(() => {
         component.targetSpeed.value = 90
-        component.onTargetSpeedChange()
+        component.onTargetSpeedChange(90)
       })
 
       expect(component.targetMode).toBe(false)

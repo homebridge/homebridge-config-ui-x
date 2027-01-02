@@ -4,6 +4,7 @@ import type { ComponentFixture } from '@angular/core/testing'
 
 import { NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
+import { By } from '@angular/platform-browser'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslatePipe } from '@ngx-translate/core'
 import { Subject } from 'rxjs'
@@ -161,7 +162,7 @@ describe('matter light manage modals', () => {
 
       await slide(() => {
         component.targetBrightness.value = 200
-        component.onBrightnessStateChange()
+        component.onBrightnessStateChange(200)
       })
 
       expect(service.writes).toEqual([
@@ -176,7 +177,7 @@ describe('matter light manage modals', () => {
       const component = create(type).componentInstance
 
       component.targetBrightness.value = 200
-      component.onBrightnessStateChange()
+      component.onBrightnessStateChange(200)
       await vi.advanceTimersByTimeAsync(299)
 
       expect(service.writes).toEqual([])
@@ -188,7 +189,7 @@ describe('matter light manage modals', () => {
       await slide(() => {
         for (const value of [130, 150, 180, 200]) {
           component.targetBrightness.value = value
-          component.onBrightnessStateChange()
+          component.onBrightnessStateChange(value)
         }
       })
 
@@ -213,7 +214,7 @@ describe('matter light manage modals', () => {
 
       await slide(() => {
         component.targetBrightness.value = 200
-        component.onBrightnessStateChange()
+        component.onBrightnessStateChange(200)
       })
 
       expect(service.writes).toEqual([
@@ -235,7 +236,7 @@ describe('matter light manage modals', () => {
 
       await slide(() => {
         component.targetBrightness.value = 0
-        component.onBrightnessStateChange()
+        component.onBrightnessStateChange(0)
       })
 
       expect(service.writes).toEqual([
@@ -328,7 +329,7 @@ describe('matter light manage modals', () => {
 
       await slide(() => {
         component.targetBrightness.value = 200
-        component.onBrightnessStateChange()
+        component.onBrightnessStateChange(200)
       })
 
       expect(component.targetBrightness.value).toBe(120)
@@ -345,7 +346,7 @@ describe('matter light manage modals', () => {
 
       await slide(() => {
         component.targetBrightness.value = 200
-        component.onBrightnessStateChange()
+        component.onBrightnessStateChange(200)
       })
 
       expect(service.writes).toEqual([])
@@ -392,7 +393,7 @@ describe('matter light manage modals', () => {
 
       await slide(() => {
         component.targetColorTemperature.value = 2500
-        component.onColorTemperatureStateChange()
+        component.onColorTemperatureStateChange(2500)
       })
 
       expect(service.writes).toEqual([
@@ -404,12 +405,15 @@ describe('matter light manage modals', () => {
     })
 
     it('records the mired value straight away so the label does not lag the slider', () => {
-      const component = create(type).componentInstance
+      const fixture = create(type)
+      const component = fixture.componentInstance
 
-      component.targetColorTemperature.value = 2500
-      component.onColorTemperatureStateChange()
+      // The slider tells each new value of a drag as a model change, before the user lets go
+      fixture.debugElement.query(By.css('.color-temp-slider nouislider')).triggerEventHandler('ngModelChange', 2500)
 
+      expect(component.targetColorTemperature.value).toBe(2500)
       expect(component.targetColorTemperature.mired).toBe(400)
+      expect(service.writes).toEqual([])
     })
 
     it('puts the slider back in kelvin when the write is refused', async () => {
@@ -418,7 +422,7 @@ describe('matter light manage modals', () => {
 
       await slide(() => {
         component.targetColorTemperature.value = 2500
-        component.onColorTemperatureStateChange()
+        component.onColorTemperatureStateChange(2500)
       })
 
       expect(component.targetColorTemperature.mired).toBe(250)
@@ -475,7 +479,7 @@ describe('matter light manage modals', () => {
 
       await slide(() => {
         component.targetHue.value = 100
-        component.onHueStateChange()
+        component.onHueStateChange(100)
       })
 
       expect(service.writes).toEqual([
@@ -491,7 +495,7 @@ describe('matter light manage modals', () => {
 
       await slide(() => {
         component.targetSaturation.value = 254
-        component.onSaturationStateChange()
+        component.onSaturationStateChange(254)
       })
 
       expect(service.writes).toEqual([
@@ -509,7 +513,7 @@ describe('matter light manage modals', () => {
       await slide(() => {
         component.targetHue.value = 100
         component.targetSaturation.value = 254
-        component.onHueStateChange()
+        component.onHueStateChange(100)
       })
 
       expect(component.targetHue.value).toBe(50)
@@ -526,7 +530,7 @@ describe('matter light manage modals', () => {
       await slide(() => {
         component.targetHue.value = 100
         component.targetSaturation.value = 254
-        component.onSaturationStateChange()
+        component.onSaturationStateChange(254)
       })
 
       expect(component.targetHue.value).toBe(50)
@@ -544,7 +548,7 @@ describe('matter light manage modals', () => {
 
       await slide(() => {
         component.targetSaturation.value = 254
-        component.onSaturationStateChange()
+        component.onSaturationStateChange(254)
       })
 
       expect(toastr.error).toHaveBeenCalled()

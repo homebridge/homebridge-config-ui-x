@@ -41,7 +41,7 @@
         [max]="targetSetDuration.max!"
         [step]="15"
         [(ngModel)]="targetSetDuration.value"
-        (ngModelChange)="onSetDurationStateChange()"
+        (userMove)="onSetDurationStateChange($event.value)"
       />
     }
   </div>

@@ -56,7 +56,7 @@
           [max]="targetBrightness.max!"
           [step]="targetBrightness.step!"
           [(ngModel)]="targetBrightness.value"
-          (ngModelChange)="onBrightnessStateChange()"
+          (userMove)="onBrightnessStateChange($event.value)"
         />
       </div>
     }
@@ -69,7 +69,8 @@
           [step]="1"
           [class.mb-1]="adaptiveLightingSignal?.()"
           [(ngModel)]="targetHue.value"
-          (ngModelChange)="onHueStateChange()"
+          (ngModelChange)="applySaturationGradient()"
+          (userMove)="onHueStateChange($event.value)"
         />
       </div>
       @if (adaptiveLightingSignal?.()) {
@@ -87,7 +88,7 @@
           [step]="1"
           [class.mb-1]="adaptiveLightingSignal?.()"
           [(ngModel)]="targetSaturation.value"
-          (ngModelChange)="onSaturationStateChange()"
+          (userMove)="onSaturationStateChange($event.value)"
         />
       </div>
       @if (adaptiveLightingSignal?.()) {
@@ -107,7 +108,8 @@
           [step]="targetColorTemperature.step!"
           [class.mb-1]="adaptiveLightingSignal?.()"
           [(ngModel)]="targetColorTemperature.value"
-          (ngModelChange)="onColorTemperatureStateChange()"
+          (ngModelChange)="showColorTemperature()"
+          (userMove)="onColorTemperatureStateChange($event.value)"
         />
       </div>
       @if (adaptiveLightingSignal?.()) {

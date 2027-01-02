@@ -1,3 +1,4 @@
+import type { SliderMove } from '@/app/core/accessories/types/slider-user-move.directive'
 import type { CharacteristicType } from '@homebridge/hap-client'
 
 import { ChangeDetectionStrategy, Component } from '@angular/core'
@@ -8,12 +9,14 @@ import { Subject } from 'rxjs'
 
 import { BaseManageComponent } from '@/app/core/accessories/types/base-manage.component'
 import { numberList, numberValue } from '@/app/core/accessories/types/hap/hap-values'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 
 @Component({
   selector: 'app-humidifier-dehumidifier-manage',
   imports: [
     FormsModule,
     NouisliderComponent,
+    SliderUserMoveDirective,
     TranslatePipe,
   ],
   standalone: true,
@@ -25,7 +28,8 @@ export class HumidifierDehumidifierManageComponent extends BaseManageComponent {
 
   public targetState: number | undefined
   public targetMode: number | undefined
-  public targetHumidityChanged: Subject<any> = new Subject<any>()
+  public humidifierThresholdChanged: Subject<number> = new Subject<number>()
+  public dehumidifierThresholdChanged: Subject<number> = new Subject<number>()
   public targetStateValidValues: number[] = []
   public RelativeHumidityDehumidifierThreshold: CharacteristicType | undefined
   public RelativeHumidityHumidifierThreshold: CharacteristicType | undefined
@@ -34,21 +38,22 @@ export class HumidifierDehumidifierManageComponent extends BaseManageComponent {
   public autoHumidity!: [number, number]
   public serviceFan: any
   public targetRotationSpeed: any
-  public targetRotationSpeedChanged: Subject<string> = new Subject<string>()
+  public targetRotationSpeedChanged: Subject<number> = new Subject<number>()
 
   protected setupComponent() {
-    this.createDebouncedSubscription(this.targetHumidityChanged, () => {
-      if (this.RelativeHumidityHumidifierThreshold) {
-        void this.service.getCharacteristic?.('RelativeHumidityHumidifierThreshold')?.setValue?.(this.targetHumidifierHumidity)
-      }
-      if (this.RelativeHumidityDehumidifierThreshold) {
-        void this.service.getCharacteristic?.('RelativeHumidityDehumidifierThreshold')?.setValue?.(this.targetDehumidifierHumidity)
-      }
+    // Each limit is sent on its own, and only when the user moved it. The other one holds a value the accessory
+    // reported, which the slider has rounded to its steps.
+    this.createDebouncedSubscription(this.humidifierThresholdChanged, (humidity) => {
+      void this.service.getCharacteristic?.('RelativeHumidityHumidifierThreshold')?.setValue?.(humidity)
     })
 
-    this.createDebouncedSubscription(this.targetRotationSpeedChanged, () => {
+    this.createDebouncedSubscription(this.dehumidifierThresholdChanged, (humidity) => {
+      void this.service.getCharacteristic?.('RelativeHumidityDehumidifierThreshold')?.setValue?.(humidity)
+    })
+
+    this.createDebouncedSubscription(this.targetRotationSpeedChanged, (speed) => {
       if (this.serviceFan) {
-        void this.serviceFan.getCharacteristic('RotationSpeed').setValue(this.targetRotationSpeed.value)
+        void this.serviceFan.getCharacteristic('RotationSpeed').setValue(speed)
       }
     })
 
@@ -139,19 +144,25 @@ export class HumidifierDehumidifierManageComponent extends BaseManageComponent {
     this.applyAllGradients()
   }
 
-  public onHumidityStateChange() {
-    this.autoHumidity = [this.targetHumidifierHumidity, this.targetDehumidifierHumidity]
-    this.targetHumidityChanged.next(undefined)
+  public onHumidifierThresholdChange(humidity: number) {
+    this.humidifierThresholdChanged.next(humidity)
   }
 
-  public onAutoHumidityStateChange() {
-    this.targetHumidifierHumidity = this.autoHumidity[0]
-    this.targetDehumidifierHumidity = this.autoHumidity[1]
-    this.targetHumidityChanged.next(undefined)
+  public onDehumidifierThresholdChange(humidity: number) {
+    this.dehumidifierThresholdChanged.next(humidity)
   }
 
-  public onTargetRotationSpeedChange() {
-    this.targetRotationSpeedChanged.next(this.targetRotationSpeed.value)
+  /** The slider with both limits: the lower handle is the humidifier limit, the upper one the dehumidifier limit. */
+  public onAutoHumidityStateChange(move: SliderMove) {
+    if (move.handle === 0) {
+      this.onHumidifierThresholdChange(move.value)
+    } else {
+      this.onDehumidifierThresholdChange(move.value)
+    }
+  }
+
+  public onTargetRotationSpeedChange(speed: number) {
+    this.targetRotationSpeedChanged.next(speed)
   }
 
   private loadRotationSpeed() {

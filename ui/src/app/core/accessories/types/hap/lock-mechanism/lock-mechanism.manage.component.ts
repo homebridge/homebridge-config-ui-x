@@ -10,6 +10,7 @@ import { takeUntil } from 'rxjs/operators'
 
 import { BaseManageComponent } from '@/app/core/accessories/types/base-manage.component'
 import { numberValue } from '@/app/core/accessories/types/hap/hap-values'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 import { DurationPipe } from '@/app/core/pipes/duration.pipe'
 
 @Component({
@@ -17,6 +18,7 @@ import { DurationPipe } from '@/app/core/pipes/duration.pipe'
   imports: [
     FormsModule,
     NouisliderComponent,
+    SliderUserMoveDirective,
     TranslatePipe,
     DurationPipe,
   ],
@@ -42,8 +44,8 @@ export class LockMechanismManageComponent extends BaseManageComponent {
     if (this.serviceManagement) {
       this.createDebouncedSubscription(
         this.targetLockManagementAutoSecurityTimeoutChanged,
-        () => {
-          void this.serviceManagement.getCharacteristic?.('LockManagementAutoSecurityTimeout')?.setValue?.(this.targetLockManagementAutoSecurityTimeout.value)
+        (timeout) => {
+          void this.serviceManagement.getCharacteristic?.('LockManagementAutoSecurityTimeout')?.setValue?.(timeout)
         },
         300,
       )
@@ -82,8 +84,8 @@ export class LockMechanismManageComponent extends BaseManageComponent {
     this.blurTarget(event)
   }
 
-  public onLockManagementAutoSecurityTimeoutStateChange() {
-    this.targetLockManagementAutoSecurityTimeoutChanged.next(this.targetLockManagementAutoSecurityTimeout.value)
+  public onLockManagementAutoSecurityTimeoutStateChange(timeout: number) {
+    this.targetLockManagementAutoSecurityTimeoutChanged.next(timeout)
   }
 
   private loadTargetLockManagementAutoSecurityTimeout() {

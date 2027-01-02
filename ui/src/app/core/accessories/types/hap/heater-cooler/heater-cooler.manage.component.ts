@@ -1,3 +1,4 @@
+import type { SliderMove } from '@/app/core/accessories/types/slider-user-move.directive'
 import type { CharacteristicType } from '@homebridge/hap-client'
 
 import { DecimalPipe, UpperCasePipe } from '@angular/common'
@@ -9,6 +10,7 @@ import { Subject } from 'rxjs'
 
 import { BaseManageComponent } from '@/app/core/accessories/types/base-manage.component'
 import { numberList, numberValue } from '@/app/core/accessories/types/hap/hap-values'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 import { ConvertTempPipe } from '@/app/core/pipes/convert-temp.pipe'
 import { SettingsService } from '@/app/core/ui/settings.service'
 
@@ -17,6 +19,7 @@ import { SettingsService } from '@/app/core/ui/settings.service'
   imports: [
     FormsModule,
     NouisliderComponent,
+    SliderUserMoveDirective,
     DecimalPipe,
     TranslatePipe,
     ConvertTempPipe,
@@ -34,7 +37,8 @@ export class HeaterCoolerManageComponent extends BaseManageComponent {
   public temperatureUnits = this.$settings.env.temperatureUnits
   public targetState: number | undefined
   public targetMode: number | undefined
-  public targetTemperatureChanged: Subject<any> = new Subject<any>()
+  public heatingThresholdChanged: Subject<number> = new Subject<number>()
+  public coolingThresholdChanged: Subject<number> = new Subject<number>()
   public targetStateValidValues: number[] = []
   public CoolingThresholdTemperature: CharacteristicType | undefined
   public HeatingThresholdTemperature: CharacteristicType | undefined
@@ -43,21 +47,22 @@ export class HeaterCoolerManageComponent extends BaseManageComponent {
   public autoTemp!: [number, number]
   public serviceFan: any
   public targetRotationSpeed: any
-  public targetRotationSpeedChanged: Subject<string> = new Subject<string>()
+  public targetRotationSpeedChanged: Subject<number> = new Subject<number>()
 
   protected setupComponent() {
-    this.createDebouncedSubscription(this.targetTemperatureChanged, () => {
-      if (this.HeatingThresholdTemperature) {
-        void this.service.getCharacteristic?.('HeatingThresholdTemperature')?.setValue?.(this.targetHeatingTemp)
-      }
-      if (this.CoolingThresholdTemperature) {
-        void this.service.getCharacteristic?.('CoolingThresholdTemperature')?.setValue?.(this.targetCoolingTemp)
-      }
+    // Each limit is sent on its own, and only when the user moved it. The other one holds a value the accessory
+    // reported, which the slider has rounded to its steps.
+    this.createDebouncedSubscription(this.heatingThresholdChanged, (temperature) => {
+      void this.service.getCharacteristic?.('HeatingThresholdTemperature')?.setValue?.(temperature)
     })
 
-    this.createDebouncedSubscription(this.targetRotationSpeedChanged, () => {
+    this.createDebouncedSubscription(this.coolingThresholdChanged, (temperature) => {
+      void this.service.getCharacteristic?.('CoolingThresholdTemperature')?.setValue?.(temperature)
+    })
+
+    this.createDebouncedSubscription(this.targetRotationSpeedChanged, (speed) => {
       if (this.serviceFan) {
-        void this.serviceFan.getCharacteristic('RotationSpeed').setValue(this.targetRotationSpeed.value)
+        void this.serviceFan.getCharacteristic('RotationSpeed').setValue(speed)
       }
     })
 
@@ -142,19 +147,25 @@ export class HeaterCoolerManageComponent extends BaseManageComponent {
     this.applyAllGradients()
   }
 
-  public onTemperatureStateChange() {
-    this.autoTemp = [this.targetHeatingTemp, this.targetCoolingTemp]
-    this.targetTemperatureChanged.next(undefined)
+  public onHeatingThresholdChange(temperature: number) {
+    this.heatingThresholdChanged.next(temperature)
   }
 
-  public onAutoTemperatureStateChange() {
-    this.targetHeatingTemp = this.autoTemp[0]
-    this.targetCoolingTemp = this.autoTemp[1]
-    this.targetTemperatureChanged.next(undefined)
+  public onCoolingThresholdChange(temperature: number) {
+    this.coolingThresholdChanged.next(temperature)
   }
 
-  public onTargetRotationSpeedChange() {
-    this.targetRotationSpeedChanged.next(this.targetRotationSpeed.value)
+  /** The slider with both limits: the lower handle is the heating limit, the upper one the cooling limit. */
+  public onAutoTemperatureStateChange(move: SliderMove) {
+    if (move.handle === 0) {
+      this.onHeatingThresholdChange(move.value)
+    } else {
+      this.onCoolingThresholdChange(move.value)
+    }
+  }
+
+  public onTargetRotationSpeedChange(speed: number) {
+    this.targetRotationSpeedChanged.next(speed)
   }
 
   private loadRotationSpeed() {

@@ -38,7 +38,7 @@
         [max]="targetSpeed.max"
         [step]="targetSpeed.step"
         [(ngModel)]="targetSpeed.value"
-        (ngModelChange)="onTargetSpeedChange()"
+        (userMove)="onTargetSpeedChange($event.value)"
       />
     }
   </div>

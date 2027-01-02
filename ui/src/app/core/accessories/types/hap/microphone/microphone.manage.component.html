@@ -117,7 +117,7 @@
         [max]="targetVolume.max!"
         [step]="targetVolume.step!"
         [(ngModel)]="targetVolume.value"
-        (ngModelChange)="onVolumeStateChange()"
+        (userMove)="onVolumeStateChange($event.value)"
       />
     }
   </div>

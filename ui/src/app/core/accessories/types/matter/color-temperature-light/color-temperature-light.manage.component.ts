@@ -7,6 +7,7 @@ import { Subject } from 'rxjs'
 import { BaseManageComponent } from '@/app/core/accessories/types/base-manage.component'
 import { MatterBrightness, MatterColorTemperature } from '@/app/core/accessories/types/matter/matter-device.constants'
 import { getBrightnessLevel, getColorTemperatureMireds, getOnOffState, levelToPercentage } from '@/app/core/accessories/types/matter/matter-device.utils'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 import { ConvertMiredPipe } from '@/app/core/pipes/convert-mired.pipe'
 import { ColourService } from '@/app/core/utilities/colour.service'
 
@@ -15,6 +16,7 @@ import { ColourService } from '@/app/core/utilities/colour.service'
   imports: [
     FormsModule,
     NouisliderComponent,
+    SliderUserMoveDirective,
     TranslatePipe,
     ConvertMiredPipe,
   ],
@@ -34,10 +36,10 @@ export class ColorTemperatureLightManageComponent extends BaseManageComponent {
   protected setupComponent() {
     this.createDebouncedSubscription(
       this.targetBrightnessChanged,
-      async () => {
+      async (level) => {
         const previousBrightness = getBrightnessLevel(this.service)
         try {
-          if (this.targetBrightness.value === MatterBrightness.Min) {
+          if (level === MatterBrightness.Min) {
             // Turning off - use onOff cluster
             const cluster = this.service.getCluster?.('onOff')
             if (!cluster) {
@@ -50,7 +52,7 @@ export class ColorTemperatureLightManageComponent extends BaseManageComponent {
             if (!cluster) {
               throw new Error('LevelControl cluster not found')
             }
-            await cluster.setAttributes({ currentLevel: this.targetBrightness.value })
+            await cluster.setAttributes({ currentLevel: level })
             // A raw level write does not run Matter's on/off coupling, so a
             // slider move while off must also set onOff or the light state
             // never reads as on
@@ -64,7 +66,7 @@ export class ColorTemperatureLightManageComponent extends BaseManageComponent {
           }
 
           // Update local state
-          this.targetMode = this.targetBrightness.value > 0
+          this.targetMode = level > 0
         } catch (error) {
           this.showGenericErrorToast(error)
           // Revert to previous value on error
@@ -152,14 +154,20 @@ export class ColorTemperatureLightManageComponent extends BaseManageComponent {
     }
   }
 
-  public onBrightnessStateChange() {
-    this.targetBrightnessChanged.next(this.targetBrightness.value)
+  public onBrightnessStateChange(level: number) {
+    this.targetBrightnessChanged.next(level)
   }
 
-  public onColorTemperatureStateChange() {
-    const miredValue = this.$colour.kelvinToMired(this.targetColorTemperature.value)
-    this.targetColorTemperature.mired = miredValue
-    this.targetColorTemperatureChanged.next(miredValue)
+  public onColorTemperatureStateChange(kelvin: number) {
+    this.targetColorTemperatureChanged.next(this.$colour.kelvinToMired(kelvin))
+  }
+
+  /**
+   * The text next to the colour temperature slider, while the slider moves. It sends nothing: a value the
+   * accessory reports moves the slider too.
+   */
+  protected showColorTemperature() {
+    this.targetColorTemperature.mired = this.$colour.kelvinToMired(this.targetColorTemperature.value)
   }
 
   private loadTargetBrightness() {

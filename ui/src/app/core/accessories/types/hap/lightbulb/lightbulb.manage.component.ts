@@ -12,6 +12,7 @@ import { NouisliderComponent } from 'ng2-nouislider'
 import { Subject } from 'rxjs'
 
 import { BaseManageComponent } from '@/app/core/accessories/types/base-manage.component'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 import { ConvertMiredPipe } from '@/app/core/pipes/convert-mired.pipe'
 import { ColourService } from '@/app/core/utilities/colour.service'
 
@@ -30,6 +31,7 @@ export const LIGHTBULB_ADAPTIVE_LIGHTING = new InjectionToken<Signal<boolean> | 
   imports: [
     FormsModule,
     NouisliderComponent,
+    SliderUserMoveDirective,
     TranslatePipe,
     ConvertMiredPipe,
   ],
@@ -129,30 +131,37 @@ export class LightbulbManageComponent extends BaseManageComponent {
     // Set the brightness to max if on 0% when turned on
     if (this.targetMode && this.targetBrightness && !this.targetBrightness.value) {
       this.targetBrightness.value = this.service.getCharacteristic?.('Brightness')?.maxValue as number
+      // A value the window sets by itself does not count as a move of the slider, so it is sent from here
+      this.onBrightnessStateChange(this.targetBrightness.value)
     }
 
     this.blurTarget(event)
   }
 
-  public onBrightnessStateChange() {
+  public onBrightnessStateChange(brightness: number) {
     this.brightnessPending = true
     this.brightnessPowerRevision = this.powerRevision
-    this.targetBrightnessChanged.next(this.targetBrightness.value)
+    this.targetBrightnessChanged.next(brightness)
   }
 
-  public onHueStateChange() {
-    this.targetHueChanged.next(this.targetHue.value)
-    this.applySaturationGradient()
+  public onHueStateChange(hue: number) {
+    this.targetHueChanged.next(hue)
   }
 
-  public onSaturationStateChange() {
-    this.targetSaturationChanged.next(this.targetSaturation.value)
+  public onSaturationStateChange(saturation: number) {
+    this.targetSaturationChanged.next(saturation)
   }
 
-  public onColorTemperatureStateChange() {
-    const miredValue = this.$colour.kelvinToMired(this.targetColorTemperature.value)
-    this.targetColorTemperature.mired = miredValue
-    this.targetColorTemperatureChanged.next(miredValue)
+  public onColorTemperatureStateChange(kelvin: number) {
+    this.targetColorTemperatureChanged.next(this.$colour.kelvinToMired(kelvin))
+  }
+
+  /**
+   * The text next to the colour temperature slider, while the slider moves. It sends nothing: a value the
+   * accessory reports moves the slider too.
+   */
+  protected showColorTemperature() {
+    this.targetColorTemperature.mired = this.$colour.kelvinToMired(this.targetColorTemperature.value)
   }
 
   private loadTargetBrightness() {
@@ -215,7 +224,8 @@ export class LightbulbManageComponent extends BaseManageComponent {
     }
   }
 
-  private applySaturationGradient() {
+  /** The colours of the saturation slider follow the hue slider, while that one moves. It sends nothing. */
+  protected applySaturationGradient() {
     const hue = this.targetHue?.value || 0
     // White at zero saturation, not grey - matching how the tile paints the bulb
     this.applySliderGradient(`linear-gradient(to right,

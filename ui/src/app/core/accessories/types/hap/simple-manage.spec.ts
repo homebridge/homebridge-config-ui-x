@@ -160,14 +160,14 @@ describe('the simple HAP manage modals', () => {
     }
 
     /**
-     * The user moves the slider. Door and window read the new position off the slider. The window covering takes it
-     * from the slider's change event, so a position the accessory reports is never sent back.
+     * The user moves the slider. The slider shows the new position, and the modal is told where the user left it,
+     * so a position the accessory reports is never sent back.
      * @param component - the modal
      * @param position - where the slider was moved to
      */
     function moveTo(component: DoorManageComponent, position: number) {
       component.targetPosition.value = position
-      ;(component.onTargetPositionChange as (position?: number) => void)(position)
+      component.onTargetPositionChange(position)
     }
 
     it('reads the slider range off the characteristic', () => {
@@ -277,7 +277,7 @@ describe('the simple HAP manage modals', () => {
 
       await slide(() => {
         component.targetVolume.value = 25
-        component.onVolumeStateChange()
+        component.onVolumeStateChange(25)
       })
 
       expect(writesTo(service)).toEqual([
@@ -367,7 +367,7 @@ describe('the simple HAP manage modals', () => {
 
       await slide(() => {
         component[field].value = 45
-        component[method]()
+        component[method](45)
       })
 
       expect(writesTo(service)).toEqual([
@@ -383,7 +383,7 @@ describe('the simple HAP manage modals', () => {
 
       await slide(() => {
         component.targetHorizontalTilt.value = 30
-        component.onTargetHorizontalTiltChange()
+        component.onTargetHorizontalTiltChange(30)
       })
 
       expect(writesTo(service)).toEqual([
@@ -515,7 +515,7 @@ describe('the simple HAP manage modals', () => {
 
       await slide(() => {
         component.targetRotationSpeed.value = 40
-        component.onTargetRotationSpeedChange()
+        component.onTargetRotationSpeedChange(40)
       })
 
       expect(writesTo(service)).toEqual([
@@ -530,7 +530,7 @@ describe('the simple HAP manage modals', () => {
 
       await slide(() => {
         component.targetRotationSpeed.value = 0
-        component.onTargetRotationSpeedChange()
+        component.onTargetRotationSpeedChange(0)
       })
 
       expect(writesTo(service)).toEqual([
@@ -548,7 +548,7 @@ describe('the simple HAP manage modals', () => {
 
       await slide(() => {
         component.targetRotationSpeed.value = 40
-        component.onTargetRotationSpeedChange()
+        component.onTargetRotationSpeedChange(40)
       })
 
       expect(writesTo(service)).toEqual([
@@ -563,7 +563,7 @@ describe('the simple HAP manage modals', () => {
 
       await slide(() => {
         component.targetRotationSpeed.value = 0
-        component.onTargetRotationSpeedChange()
+        component.onTargetRotationSpeedChange(0)
       })
 
       expect(writesTo(service)).toEqual([
@@ -602,7 +602,7 @@ describe('the simple HAP manage modals', () => {
 
       await slide(() => {
         component.targetRotationSpeed.value = 90
-        component.onTargetRotationSpeedChange()
+        component.onTargetRotationSpeedChange(90)
       })
 
       expect(writesTo(service)).toEqual([
@@ -610,13 +610,18 @@ describe('the simple HAP manage modals', () => {
       ])
     })
 
-    it('moves the slider to full when switching on a fan sitting at zero', () => {
+    it('moves the slider to full when switching on a fan sitting at zero, and sends that speed', async () => {
+      // ⚠️ The window sends the full speed itself: a value it sets does not come out of the slider as a move
       const service = fanV1(false, 0)
       const component = create(FanManageComponent, service)
 
-      component.setTargetMode(true, mouseEvent())
+      await slide(() => component.setTargetMode(true, mouseEvent()))
 
       expect(component.targetRotationSpeed.value).toBe(100)
+      expect(writesTo(service)).toEqual([
+        { type: 'On', value: true },
+        { type: 'RotationSpeed', value: 100 },
+      ])
     })
 
     it('offers the direction control only to a fan that has one', () => {
@@ -664,7 +669,7 @@ describe('the simple HAP manage modals', () => {
 
       await slide(() => {
         component.targetSetDuration.value = 600
-        component.onSetDurationStateChange()
+        component.onSetDurationStateChange(600)
       })
 
       expect(writesTo(service)).toEqual([
@@ -779,7 +784,7 @@ describe('the simple HAP manage modals', () => {
 
       await slide(() => {
         component.targetLockManagementAutoSecurityTimeout.value = 600
-        component.onLockManagementAutoSecurityTimeoutStateChange()
+        component.onLockManagementAutoSecurityTimeoutStateChange(600)
       }, 300)
 
       expect(writesTo(managementOf(service))).toEqual([

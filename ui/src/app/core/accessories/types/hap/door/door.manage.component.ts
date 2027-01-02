@@ -6,11 +6,13 @@ import { Subject } from 'rxjs'
 
 import { BaseManageComponent } from '@/app/core/accessories/types/base-manage.component'
 import { asNumber } from '@/app/core/accessories/types/hap/hap-values'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 
 @Component({
   selector: 'app-door-manage',
   imports: [
     NouisliderComponent,
+    SliderUserMoveDirective,
     FormsModule,
     TranslatePipe,
   ],
@@ -20,7 +22,7 @@ import { asNumber } from '@/app/core/accessories/types/hap/hap-values'
 })
 export class DoorManageComponent extends BaseManageComponent {
   public targetMode!: boolean
-  public targetPositionChanged: Subject<string> = new Subject<string>()
+  public targetPositionChanged: Subject<number> = new Subject<number>()
   public targetPosition!: {
     value: any
     min: number
@@ -29,14 +31,14 @@ export class DoorManageComponent extends BaseManageComponent {
   }
 
   protected setupComponent() {
-    this.createDebouncedSubscription(this.targetPositionChanged, () => {
+    this.createDebouncedSubscription(this.targetPositionChanged, (position) => {
       const currentPosition = asNumber(this.service.getCharacteristic?.('CurrentPosition')?.value)
-      if (currentPosition !== undefined && currentPosition < this.targetPosition.value) {
+      if (currentPosition !== undefined && currentPosition < position) {
         this.service.values.PositionState = 1
-      } else if (currentPosition !== undefined && currentPosition > this.targetPosition.value) {
+      } else if (currentPosition !== undefined && currentPosition > position) {
         this.service.values.PositionState = 0
       }
-      void this.service.getCharacteristic?.('TargetPosition')?.setValue?.(this.targetPosition.value)
+      void this.service.getCharacteristic?.('TargetPosition')?.setValue?.(position)
     })
 
     this.targetMode = !!this.service.values.On
@@ -50,8 +52,8 @@ export class DoorManageComponent extends BaseManageComponent {
     }
   }
 
-  public onTargetPositionChange() {
-    this.targetPositionChanged.next(this.targetPosition.value)
+  public onTargetPositionChange(position: number) {
+    this.targetPositionChanged.next(position)
   }
 
   private loadTargetPosition() {

@@ -6,6 +6,7 @@ import { Subject } from 'rxjs'
 
 import { BaseManageComponent } from '@/app/core/accessories/types/base-manage.component'
 import { asNumber } from '@/app/core/accessories/types/hap/hap-values'
+import { SliderUserMoveDirective } from '@/app/core/accessories/types/slider-user-move.directive'
 
 interface TiltControl {
   value: any
@@ -18,6 +19,7 @@ interface TiltControl {
   selector: 'app-window-covering-manage',
   imports: [
     NouisliderComponent,
+    SliderUserMoveDirective,
     FormsModule,
     TranslatePipe,
   ],
@@ -57,12 +59,12 @@ export class WindowCoveringManageComponent extends BaseManageComponent {
       void this.service.getCharacteristic?.('TargetPosition')?.setValue?.(position)
     })
 
-    this.createDebouncedSubscription(this.targetHorizontalTiltChanged, () => {
-      void this.service.getCharacteristic?.('TargetHorizontalTiltAngle')?.setValue?.(this.targetHorizontalTilt!.value)
+    this.createDebouncedSubscription(this.targetHorizontalTiltChanged, (angle) => {
+      void this.service.getCharacteristic?.('TargetHorizontalTiltAngle')?.setValue?.(angle)
     })
 
-    this.createDebouncedSubscription(this.targetVerticalTiltChanged, () => {
-      void this.service.getCharacteristic?.('TargetVerticalTiltAngle')?.setValue?.(this.targetVerticalTilt!.value)
+    this.createDebouncedSubscription(this.targetVerticalTiltChanged, (angle) => {
+      void this.service.getCharacteristic?.('TargetVerticalTiltAngle')?.setValue?.(angle)
     })
 
     this.targetMode = !!this.service.values.On
@@ -85,19 +87,17 @@ export class WindowCoveringManageComponent extends BaseManageComponent {
   }
 
   // Model updates can come from the accessory while a user request is pending.
-  // Only a slider change should enqueue a write, with its own immutable value.
-  public onTargetPositionChange(position: unknown) {
-    if (typeof position === 'number' && Number.isFinite(position) && position >= 0 && position <= 100) {
-      this.targetPositionChanged.next(position)
-    }
+  // Only a move of the slider by the user should enqueue a write, with its own immutable value.
+  public onTargetPositionChange(position: number) {
+    this.targetPositionChanged.next(position)
   }
 
-  public onTargetHorizontalTiltChange() {
-    this.targetHorizontalTiltChanged.next(this.targetHorizontalTilt!.value)
+  public onTargetHorizontalTiltChange(angle: number) {
+    this.targetHorizontalTiltChanged.next(angle)
   }
 
-  public onTargetVerticalTiltChange() {
-    this.targetVerticalTiltChanged.next(this.targetVerticalTilt!.value)
+  public onTargetVerticalTiltChange(angle: number) {
+    this.targetVerticalTiltChanged.next(angle)
   }
 
   private loadTargetPosition() {

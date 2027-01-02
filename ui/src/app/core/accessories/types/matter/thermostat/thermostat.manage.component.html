@@ -70,7 +70,7 @@
         [max]="maxCoolSetpoint"
         [step]="0.5"
         [(ngModel)]="autoTemp"
-        (ngModelChange)="onAutoTempChange()"
+        (userMove)="onAutoTempChange($event)"
       />
     }
 
@@ -86,7 +86,7 @@
         [max]="maxHeatSetpoint"
         [step]="0.5"
         [(ngModel)]="targetHeatingTemp"
-        (ngModelChange)="onHeatingTempChange()"
+        (userMove)="onHeatingTempChange($event.value)"
       />
     }
 
@@ -102,7 +102,7 @@
         [max]="maxCoolSetpoint"
         [step]="0.5"
         [(ngModel)]="targetCoolingTemp"
-        (ngModelChange)="onCoolingTempChange()"
+        (userMove)="onCoolingTempChange($event.value)"
       />
     }
   </div>
