@@ -28,9 +28,18 @@
     [class.hb-package-layout]="showPackage()"
   >
     @if (showPackage()) {
-      <!-- The Docker image or APT package: an outline around the versions that come with it -->
+      <!-- The Docker image or APT package: an outline around the versions that come with it, which expand -->
       <div class="hb-status-item hb-package">
-        <div class="hb-package-header">
+        <div
+          class="hb-package-header cursor-pointer"
+          role="button"
+          tabindex="0"
+          [attr.aria-expanded]="widget().dockerExpanded ? 'true' : 'false'"
+          [attr.aria-controls]="'packageExpandPanel'"
+          (click)="togglePackageExpand()"
+          (keydown.enter)="togglePackageExpand()"
+          (keydown.space)="$event.preventDefault(); togglePackageExpand()"
+        >
           <div class="hb-version-item d-flex py-1">
             <div class="mb-0 d-flex align-items-center">
               <i aria-hidden="true" [class]="`fas fa-lg ${getPackageIconClass()}`"></i>
@@ -43,13 +52,20 @@
                   <button
                     type="button"
                     class="btn btn-link p-0 text-decoration-none card-link card-link-title"
-                    (click)="packageUpdateModal()"
+                    (click)="$event.stopPropagation(); packageUpdateModal()"
+                    (keydown.enter)="$event.stopPropagation()"
+                    (keydown.space)="$event.stopPropagation()"
                   >
                     {{ packageName }}
                   </button>
                 } @else {
                   {{ packageName }}
                 }
+                <i
+                  class="fas fa-chevron-down ms-2"
+                  aria-hidden="true"
+                  [class.fa-rotate-180]="!widget().dockerExpanded"
+                ></i>
               </div>
               <div>
                 @if (!packageInfo()) {
@@ -67,7 +83,9 @@
                     <button
                       type="button"
                       class="btn btn-link p-0 text-decoration-none primary-text small"
-                      (click)="packageUpdateModal()"
+                      (click)="$event.stopPropagation(); packageUpdateModal()"
+                      (keydown.enter)="$event.stopPropagation()"
+                      (keydown.space)="$event.stopPropagation()"
                     >
                       {{ 'plugins.button_update' | translate }}
                     </button>
@@ -77,11 +95,13 @@
             </div>
           </div>
         </div>
-        <div class="hb-package-items">
-          <ng-container [ngTemplateOutlet]="homebridgeItem" />
-          <ng-container [ngTemplateOutlet]="homebridgeUiItem" />
-          <ng-container [ngTemplateOutlet]="nodejsItem" />
-        </div>
+        @if (widget().dockerExpanded) {
+          <div id="packageExpandPanel" class="hb-package-items">
+            <ng-container [ngTemplateOutlet]="homebridgeItem" />
+            <ng-container [ngTemplateOutlet]="homebridgeUiItem" />
+            <ng-container [ngTemplateOutlet]="nodejsItem" />
+          </div>
+        }
       </div>
     } @else {
       <div class="hb-status-item hb-status-item-quarter mb-1">

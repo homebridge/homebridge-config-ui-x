@@ -440,6 +440,7 @@ describe('the dashboard widget modals', () => {
       const cases: Array<[string, any]> = [
         ['showNpmVersion', true],
         ['showPackage', true],
+        ['dockerExpanded', true],
         ['timeFormat', 'H:mm'],
         ['dateFormat', 'EEEE'],
         ['refreshInterval', 30],
@@ -516,45 +517,33 @@ describe('the dashboard widget modals', () => {
       [
         'docker',
         { runningInDocker: true },
-        ['showPackage', 'showNpmVersion'],
-        ['showPackage'],
+        ['showNpmVersion', 'dockerExpanded'],
       ],
       [
         'apt',
         { runningInPackageMode: true, canUpdateAptPackage: true },
         ['showPackage', 'showNpmVersion'],
-        [],
       ],
       [
         'an apt package from before it could update itself',
         { runningInPackageMode: true },
         ['showNpmVersion'],
-        [],
       ],
       [
         'another kind of install',
         {},
         ['showNpmVersion'],
-        [],
       ],
-    ])('offers to show the package that homebridge comes in (%s)', async (_label, env, expected, checked) => {
+    ])('offers to show the package that homebridge comes in (%s)', async (_label, env, expected) => {
       const modal = await openControl({ component: 'UpdateInfoWidgetComponent' }, { env })
 
       const fields = [
         ...controlElement.querySelectorAll('input'),
       ]
       expect(fields.map(field => field.id)).toEqual(expected)
-      // Until the user chooses, the docker image is shown and the apt package is not
-      expect(fields.filter(field => field.checked).map(field => field.id)).toEqual(checked)
+      // All off until the user turns them on
+      expect(fields.some(field => field.checked)).toBe(false)
       expect(modal.hasChanges).toBe(false)
-    })
-
-    it('keeps the docker image hidden when the user turned it off', async () => {
-      await openControl({ component: 'UpdateInfoWidgetComponent', showPackage: false }, {
-        env: { runningInDocker: true },
-      })
-
-      expect(controlElement.querySelector<HTMLInputElement>('#showPackage')!.checked).toBe(false)
     })
   })
 

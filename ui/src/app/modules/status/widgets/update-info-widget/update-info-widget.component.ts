@@ -96,9 +96,12 @@ export class UpdateInfoWidgetComponent implements OnInit {
       : 0),
   )
 
-  /** Whether to show the Docker image or apt package around the versions that come with it. Unless the user chose, on for docker and off for apt. */
+  /**
+   * Whether Homebridge, the UI and Node.js are in the row of the package they come with.
+   * Always for docker. For apt, only when the user turned it on.
+   */
   public readonly showPackage = computed(() =>
-    Boolean((this.runningInDocker || this.runningInAptPackage) && (this.widget().showPackage ?? this.runningInDocker)),
+    this.runningInDocker || Boolean(this.runningInAptPackage && this.widget().showPackage),
   )
 
   // Other properties
@@ -411,6 +414,11 @@ export class UpdateInfoWidgetComponent implements OnInit {
         this.$translate.instant('toast.title_error'),
       )
     }
+  }
+
+  public togglePackageExpand(): void {
+    this.widget().dockerExpanded = !this.widget().dockerExpanded
+    this.widget().$saveWidgetsEvent.next() // Trigger the save event
   }
 
   public updateAllModal(): void {

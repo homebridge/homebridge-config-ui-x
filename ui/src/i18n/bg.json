@@ -1226,6 +1226,7 @@
   "status.widget.clock": "Часовник",
   "status.widget.clock_dateformat": "Формат на датата",
   "status.widget.clock_timeformat": "Формат на часа",
+  "status.widget.expand_docker": "Разгъни информацията за Docker контейнера",
   "status.widget.hide_npm": "Покажи версията на npm",
   "status.widget.homebridge_logs": "Логове на Homebridge",
   "status.widget.info": "Системна информация",

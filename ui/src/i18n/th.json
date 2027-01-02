@@ -1226,6 +1226,7 @@
   "status.widget.clock": "นาฬิกา",
   "status.widget.clock_dateformat": "รูปแบบวันที่",
   "status.widget.clock_timeformat": "รูปแบบเวลา",
+  "status.widget.expand_docker": "ขยายข้อมูลคอนเทนเนอร์ Docker",
   "status.widget.hide_npm": "แสดงเวอร์ชัน npm",
   "status.widget.homebridge_logs": "บันทึกของ Homebridge",
   "status.widget.info": "ข้อมูลระบบ",

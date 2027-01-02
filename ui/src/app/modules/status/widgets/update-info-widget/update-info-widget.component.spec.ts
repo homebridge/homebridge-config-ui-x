@@ -170,7 +170,7 @@ describe('UpdateInfoWidgetComponent', () => {
     let saveWidgets: Subject<void>
     let element: HTMLElement
     let detectChanges: () => void
-    let setShowPackage: (showPackage?: boolean) => void
+    let setShowPackage: (showPackage: boolean) => void
 
     /** The aggregated payload, with everything present by default. */
     function overview(overrides: Record<string, any> = {}) {
@@ -203,9 +203,10 @@ describe('UpdateInfoWidgetComponent', () => {
      * @param options.env - settings env overrides
      * @param options.admin - whether the signed-in user is an admin
      * @param options.fails - make the overview request fail
-     * @param options.showPackage - the setting of the widget for docker and apt, on unless said otherwise
+     * @param options.showPackage - the setting of the widget for apt, on unless said otherwise
+     * @param options.expanded - whether the row of the package is expanded, off unless said otherwise
      */
-    function create(options: { payload?: Record<string, any>, env?: Record<string, any>, admin?: boolean, fails?: boolean, showPackage?: boolean } = {}) {
+    function create(options: { payload?: Record<string, any>, env?: Record<string, any>, admin?: boolean, fails?: boolean, showPackage?: boolean, expanded?: boolean } = {}) {
       TestBed.resetTestingModule()
       toastr = toastrStub()
       modal = modalServiceSpy()
@@ -256,7 +257,11 @@ describe('UpdateInfoWidgetComponent', () => {
       })
 
       const fixture = TestBed.createComponent(UpdateInfoWidgetComponent)
-      setShowPackage = showPackage => fixture.componentRef.setInput('widget', { $saveWidgetsEvent: saveWidgets, showPackage })
+      setShowPackage = showPackage => fixture.componentRef.setInput('widget', {
+        $saveWidgetsEvent: saveWidgets,
+        showPackage,
+        dockerExpanded: options.expanded,
+      })
       setShowPackage(options.showPackage ?? true)
       fixture.detectChanges()
       element = fixture.nativeElement
@@ -625,9 +630,10 @@ describe('UpdateInfoWidgetComponent', () => {
       it.each([
         ['docker', DOCKER, 'Docker-Homebridge 2026-12-10'],
         ['apt', APT, 'status.widget.info.apt_package v2.0.30'],
-      ])('has homebridge, the ui and node inside its outline (%s)', async (_label, env, header) => {
+      ])('has homebridge, the ui and node in its row when expanded (%s)', async (_label, env, header) => {
         create({
           env,
+          expanded: true,
           payload: {
             serverInfo: { nodeVersion: '22.0.0', homebridgeRunningInDocker: true },
             homebridge: { name: 'homebridge', installedVersion: '1.8.0', updateAvailable: true },
@@ -645,7 +651,7 @@ describe('UpdateInfoWidgetComponent', () => {
 
         expect(text('.hb-package-header .hb-version-text')).toEqual([header])
         expect(text('.hb-package-items .hb-version-text > div:first-child')).toEqual(['Homebridge', 'Homebridge UI', 'Node.js'])
-        // Each version is there once: not again outside the outline
+        // Each version is there once: not again outside the row
         expect(text('.hb-version-text')).toHaveLength(5)
         // Plugins do not come with the package
         expect(element.querySelector('.hb-package')!.textContent).not.toContain('menu.label_plugins')
@@ -657,17 +663,53 @@ describe('UpdateInfoWidgetComponent', () => {
       it.each([
         ['docker', DOCKER],
         ['apt', APT],
-      ])('is the same as another kind of install until the package is shown (%s)', async (_label, env) => {
+      ])('is collapsed until the user expands it, which is saved (%s)', async (_label, env) => {
+        const widget = create({ env })
+        const saved = vi.fn()
+        saveWidgets.subscribe(saved)
+        await settle()
+        detectChanges()
+
+        const header = element.querySelector<HTMLElement>('.hb-package-header')!
+        expect(header.getAttribute('aria-expanded')).toBe('false')
+        expect(element.querySelector('.hb-package-items')).toBeNull()
+        // Only the package and the plugins
+        expect(text('.hb-version-text')).toHaveLength(2)
+
+        header.click()
+        detectChanges()
+
+        expect(header.getAttribute('aria-expanded')).toBe('true')
+        expect(element.querySelector('.hb-package-items')).not.toBeNull()
+        expect(widget.widget().dockerExpanded).toBe(true)
+        expect(saved).toHaveBeenCalledTimes(1)
+
+        header.click()
+        detectChanges()
+
+        expect(element.querySelector('.hb-package-items')).toBeNull()
+        expect(widget.widget().dockerExpanded).toBe(false)
+      })
+
+      it('always shows docker, also when the package was turned off in a beta', async () => {
+        create({ env: DOCKER, showPackage: false })
+        await settle()
+        detectChanges()
+
+        expect(element.querySelector('.hb-package')).not.toBeNull()
+      })
+
+      it('is the same as another kind of install until the apt package is shown', async () => {
         create()
         await settle()
         detectChanges()
         const other = text('.hb-status-item')
 
-        create({ env, showPackage: false })
+        create({ env: APT, showPackage: false })
         await settle()
         detectChanges()
 
-        expect(element.querySelector('.hb-package, .hb-package-layout')).toBeNull()
+        expect(element.querySelector('.hb-package')).toBeNull()
         expect(text('.hb-status-item')).toEqual(other)
 
         // The settings window of the widget turns it on
@@ -677,20 +719,8 @@ describe('UpdateInfoWidgetComponent', () => {
         expect(element.querySelector('.hb-package')).not.toBeNull()
       })
 
-      it.each([
-        ['docker', DOCKER, true],
-        ['apt', APT, false],
-      ])('uses the default of the install until the user chooses (%s)', async (_label, env, shown) => {
-        create({ env })
-        setShowPackage(undefined)
-        await settle()
-        detectChanges()
-
-        expect(element.querySelector('.hb-package') !== null).toBe(shown)
-      })
-
       it('keeps the outline clear of the settings button, which grows a little under the mouse', async () => {
-        create({ env: DOCKER, showPackage: false })
+        create({ env: APT, showPackage: false })
         await settle()
         detectChanges()
 
@@ -706,6 +736,20 @@ describe('UpdateInfoWidgetComponent', () => {
         expect(content.classList).not.toContain('mt-1')
       })
 
+      it('does not expand the row when the update is opened', async () => {
+        const widget = create({
+          env: APT,
+          payload: { aptPackage },
+        })
+        await settle()
+        detectChanges()
+
+        updateButton()!.click()
+        nameButton()!.click()
+
+        expect(widget.widget().dockerExpanded).toBeFalsy()
+      })
+
       it.each([
         [
           'another kind of install',
@@ -719,7 +763,7 @@ describe('UpdateInfoWidgetComponent', () => {
           'an apt package from before it could update itself',
           { runningInPackageMode: true, canUpdateAptPackage: false },
         ],
-      ])('has no outline on %s', async (_label, env) => {
+      ])('has no package row on %s', async (_label, env) => {
         create({ env })
         await settle()
         detectChanges()

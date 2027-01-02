@@ -6,10 +6,9 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 
 ### ⚠️ Update Info Widget Changes
 
-- For users of the Docker image, and of the newer APT packages:
-  - The _Update Info Widget_ can now show the image or package, with the versions of Homebridge, the Homebridge UI and Node.js inside it.
-  - The Docker image is shown by default. To hide it, turn off _Show Docker Package_ in the settings of the widget.
-  - To see the APT package, turn on _Show APT Package_ in the settings of the widget.
+- For users of the newer APT packages:
+  - The _Update Info Widget_ can now show the package, in a row that expands to the versions of Homebridge, the Homebridge UI and Node.js inside it, as it does for the Docker image.
+  - To see this, turn on _Show APT Package_ in the settings of the widget.
 
 ### UI Changes
 
@@ -58,6 +57,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(accessories): act once, not twice, when enter is pressed on an accessory tile
 - fix(auth): give no token without a login to a request under a host name from the internet
 - feat(users): ask for at least 8 characters in a new password
+- fix(status): always show the docker image again, and let docker and apt packages expand (#3257)
 
 ### Other Changes
 

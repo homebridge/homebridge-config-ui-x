@@ -1226,6 +1226,7 @@
   "status.widget.clock": "Horloge",
   "status.widget.clock_dateformat": "Format de date",
   "status.widget.clock_timeformat": "Format de l'heure",
+  "status.widget.expand_docker": "Développer les informations du container Docker",
   "status.widget.hide_npm": "Afficher la version npm",
   "status.widget.homebridge_logs": "Journaux d'Homebridge",
   "status.widget.info": "Informations système",

@@ -1226,6 +1226,7 @@
   "status.widget.clock": "时钟",
   "status.widget.clock_dateformat": "日期格式",
   "status.widget.clock_timeformat": "时间格式",
+  "status.widget.expand_docker": "展开 Docker 容器信息",
   "status.widget.hide_npm": "显示 npm 版本",
   "status.widget.homebridge_logs": "Homebridge 日志",
   "status.widget.info": "系统信息",

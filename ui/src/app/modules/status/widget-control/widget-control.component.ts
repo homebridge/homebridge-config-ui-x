@@ -94,6 +94,7 @@ export class WidgetControlComponent implements OnInit {
     const o = this.originalWidget
     return w.showNpmVersion !== o.showNpmVersion
       || w.showPackage !== o.showPackage
+      || w.dockerExpanded !== o.dockerExpanded
       || w.location?.id !== o.location?.id
       || w.timeFormat !== o.timeFormat
       || w.dateFormat !== o.dateFormat
