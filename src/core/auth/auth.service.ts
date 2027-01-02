@@ -1,3 +1,5 @@
+import type { StoredUser } from '../../modules/users/users.dto.js'
+
 import { Buffer } from 'node:buffer'
 import { pbkdf2, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 
@@ -146,12 +148,14 @@ export class AuthService {
 
       await this.checkPassword(user, password)
 
-      if (user.otpActive && !otp) {
-        throw new HttpException('2FA Code Required', 412)
-      }
+      if (user.otpActive) {
+        if (!otp) {
+          throw new HttpException('2FA Code Required', 412)
+        }
 
-      if (user.otpActive && !await this.verifyOtpToken(user, otp)) {
-        throw new HttpException('2FA Code Invalid', 412)
+        if (!await this.verifyOtpToken(user, otp)) {
+          throw new HttpException('2FA Code Invalid', 412)
+        }
       }
 
       // Credentials (and OTP, if enabled) are valid: upgrade a legacy weak
@@ -229,7 +233,7 @@ export class AuthService {
    * Verify as users username and password
    * This will throw an error if the credentials are incorrect.
    */
-  private async checkPassword(user: UserDto, password: string) {
+  private async checkPassword(user: StoredUser, password: string) {
     // Verify against the strength this record was hashed at. Legacy records
     // carry no count and were hashed at 1,000 iterations.
     const iterations = user.passwordIterations ?? LEGACY_PBKDF2_ITERATIONS
@@ -250,7 +254,7 @@ export class AuthService {
    * legacy 1,000-iteration hashes are upgraded transparently the next time the
    * owner signs in.
    */
-  private async upgradePasswordHashIfNeeded(user: UserDto, password: string) {
+  private async upgradePasswordHashIfNeeded(user: StoredUser, password: string) {
     const current = user.passwordIterations ?? LEGACY_PBKDF2_ITERATIONS
     if (current >= PBKDF2_ITERATIONS) {
       return
@@ -510,11 +514,11 @@ export class AuthService {
    * request, so the auth file is cached briefly rather than read each time;
    * revocation therefore takes effect within USER_CACHE_TTL_SECONDS.
    */
-  private async findCurrentUser(username?: string): Promise<UserDto | undefined> {
+  private async findCurrentUser(username?: string): Promise<StoredUser | undefined> {
     if (!username) {
       return undefined
     }
-    let users = this.userCache.get<UserDto[]>('users')
+    let users = this.userCache.get<StoredUser[]>('users')
     if (!users) {
       users = await this.getUsers()
       this.userCache.set('users', users)
@@ -712,8 +716,10 @@ export class AuthService {
    * Returns all the users
    * @param strip - if true, remove the users salt and hashed password from the response
    */
+  async getUsers(strip: true): Promise<UserDto[]>
+  async getUsers(strip?: false): Promise<StoredUser[]>
   async getUsers(strip?: boolean): Promise<UserDto[]> {
-    const users: UserDto[] = await readJson(this.configService.authPath)
+    const users: StoredUser[] = await readJson(this.configService.authPath)
 
     if (strip) {
       return users.map(this.desensitiseUserProfile)
@@ -726,7 +732,7 @@ export class AuthService {
    * Return a user by username
    * @param username
    */
-  async findByUsername(username: string): Promise<UserDto> {
+  async findByUsername(username: string): Promise<StoredUser | undefined> {
     const users = await this.getUsers()
     return users.find(x => x.username === username)
   }
@@ -744,10 +750,10 @@ export class AuthService {
    * duplicate IDs; the second write wiped the first add/delete).
    */
   private async withAuthFile<R>(
-    mutator: (users: UserDto[]) => R | Promise<R>,
+    mutator: (users: StoredUser[]) => R | Promise<R>,
   ): Promise<R> {
     let result: R | undefined
-    await this.jsonStore.mutate<UserDto[]>(
+    await this.jsonStore.mutate<StoredUser[]>(
       this.configService.authPath,
       async (current) => {
         const users = current ?? []
@@ -834,7 +840,7 @@ export class AuthService {
       if (authfile.some(x => x.username.toLowerCase() === user.username.toLowerCase())) {
         throw new ConflictException(`User with username '${user.username}' already exists.`)
       }
-      const newUser: UserDto = {
+      const newUser: StoredUser = {
         id: authfile.length
           ? Math.max(...authfile.map(x => x.id)) + 1
           : 1,
@@ -1085,7 +1091,10 @@ export class AuthService {
   /**
    * Verify an OTP token for a user and prevent it being used more than once
    */
-  async verifyOtpToken(user: UserDto, otp: string): Promise<boolean> {
+  async verifyOtpToken(user: StoredUser, otp: string): Promise<boolean> {
+    // 2FA is only on for a user who has a secret: activateOtp() refuses without one, and deactivateOtp() takes
+    // both away. So the secret is there whenever a caller gets this far.
+    const otpSecret = user.otpSecret!
     const otpCacheKey = user.username + otp
 
     if (this.otpUsageCache.get(otpCacheKey)) {
@@ -1104,7 +1113,7 @@ export class AuthService {
       // Try with v13 (for 32-character secrets)
       const { valid } = await verify({
         token: otp,
-        secret: user.otpSecret,
+        secret: otpSecret,
         epochTolerance: 30,
       })
 
@@ -1114,13 +1123,13 @@ export class AuthService {
       }
     } catch (error: unknown) {
       // If SecretTooShortError, this is a legacy 16-character secret from otplib v12
-      if (error instanceof Error && error.name === 'SecretTooShortError' && user.otpSecret.length === 16) {
+      if (error instanceof Error && error.name === 'SecretTooShortError' && otpSecret.length === 16) {
         this.logger.warn(`${user.username} is using a legacy 16-character OTP secret. They should re-setup 2FA for better security.`)
 
         // Use custom guardrails to allow legacy 10-byte (16-character) secrets
         const { valid } = await verify({
           token: otp,
-          secret: user.otpSecret,
+          secret: otpSecret,
           epochTolerance: 30,
           guardrails: this.legacyOtpGuardrails,
         })

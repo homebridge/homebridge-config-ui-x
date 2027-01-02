@@ -35,7 +35,11 @@ export class WsAdminGuard implements CanActivate {
   async canActivate(context: ExecutionContext) {
     const client = context.switchToWs().getClient()
     try {
-      const user = jwt.verify(extractWsToken(client.handshake), this.configService.secrets.secretKey, {
+      const token = extractWsToken(client.handshake)
+      if (!token) {
+        throw new Error('No token')
+      }
+      const user = jwt.verify(token, this.configService.secrets.secretKey, {
         algorithms: [JWT_ALGORITHM],
       }) as UserDto & { instanceId?: string }
       // Reject mismatched instanceId — the setup-wizard token signs a

@@ -192,7 +192,8 @@ async function bootstrap(): Promise<NestFastifyApplication> {
       flows: {
         password: {
           tokenUrl: `${startupConfig.webRoot}${API_PREFIX}/auth/login`,
-          scopes: null,
+          // The type wants a map. `null` is what this has always sent, so the document stays as it was.
+          scopes: null as unknown as Record<string, string>,
         },
       },
     })

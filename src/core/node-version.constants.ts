@@ -134,7 +134,7 @@ export function pickNodeUpdate<T extends NodeReleaseEntry>(
   const currentMajor = parse(currentVersion)?.major
   const installable = versionList.filter((x) => {
     const major = parse(x.version)?.major
-    return isNodeMajorSupported(major, arch, platform, osRelease) && (isNodeMajorKnown(major) || major === currentMajor)
+    return major !== undefined && isNodeMajorSupported(major, arch, platform, osRelease) && (isNodeMajorKnown(major) || major === currentMajor)
   })
 
   const latestLts = installable.find(x => x.lts)

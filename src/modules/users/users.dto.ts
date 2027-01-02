@@ -85,6 +85,14 @@ export class UserDto {
   otpLegacySecret?: boolean
 }
 
+/**
+ * A user as the users file (`auth.json`) holds it. `UserDto` is also the body
+ * of a request, where the server fills these three in, so there they are
+ * optional. `addUser()` is the only code that makes a record, and it sets all
+ * three.
+ */
+export type StoredUser = UserDto & Required<Pick<UserDto, 'hashedPassword' | 'id' | 'salt'>>
+
 export class UserUpdatePasswordDto {
   @IsDefined()
   @IsString()

@@ -112,7 +112,7 @@ export class ConfigService {
   public setupWizardComplete = true
 
   // Custom wallpaper
-  public customWallpaperHash: string
+  public customWallpaperHash?: string
 
   // Set true to force the ui to restart on next restart request
   public hbServiceUiRestartRequired = false

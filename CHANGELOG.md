@@ -92,6 +92,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - chore: check the server code for strict null errors, folder by folder
 - fix(auth): answer 401, not a server error, when login is off and there is no admin user
 - refactor: read the ui's own folder through one helper that checks it is set
+- refactor(core): make the core folder and main.ts pass with strict null checks
 
 ### Homebridge Dependencies
 

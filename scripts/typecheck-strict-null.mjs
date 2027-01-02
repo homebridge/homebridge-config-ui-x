@@ -25,8 +25,6 @@ import { fileURLToPath } from 'node:url'
 /** Paths from the repo root. A folder ends in `/`. */
 const NOT_YET_STRICT = [
   'src/bin/',
-  'src/core/',
-  'src/main.ts',
   'src/modules/accessories/',
   'src/modules/backup/',
   'src/modules/child-bridges/',

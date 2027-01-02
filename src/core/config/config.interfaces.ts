@@ -3,7 +3,8 @@ import type { Buffer } from 'node:buffer'
 import type { BridgeHapConfig, MatterConfig } from '../matter/matter.interfaces.js'
 
 export interface StartupConfig {
-  host?: '::' | '0.0.0.0' | string
+  // Always set: `::` where the host has IPv6, else `0.0.0.0`, or the `ui.host` setting.
+  host: '::' | '0.0.0.0' | string
   httpsOptions?: {
     key?: Buffer
     cert?: Buffer

@@ -28,7 +28,7 @@ export async function getStartupConfig() {
 
   // Check if IPv6 is available on this host
   const ipv6 = Object.entries(networkInterfaces()).filter(([, addresses]) => {
-    return addresses.find(x => x.family === 'IPv6')
+    return addresses?.find(x => x.family === 'IPv6')
   }).length
 
   config.host = ipv6 ? '::' : '0.0.0.0'

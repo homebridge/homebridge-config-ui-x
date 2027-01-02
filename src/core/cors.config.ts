@@ -14,7 +14,7 @@ import { RE_DEV_SERVER_ORIGIN } from './regex.constants.js'
  * XSS hole there) could then read a fresh access token from `POST /api/auth/session`.
  */
 export const devServerCorsConfig = {
-  origin: (origin: string, callback: (err: Error | null, allow?: boolean) => void) => {
+  origin: (origin: string | undefined, callback: (err: Error | null, allow: boolean) => void) => {
     if (!origin || (process.env.UIX_DEVELOPMENT === '1' && RE_DEV_SERVER_ORIGIN.test(origin))) {
       callback(null, true)
     } else {

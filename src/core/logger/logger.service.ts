@@ -18,7 +18,9 @@ export class Logger extends ConsoleLogger {
   // every transform: the decorators run at runtime, so this works under
   // tsx (which emits no design:paramtypes) as well as tsc and swc.
   constructor(@Optional() context?: string, @Optional() options?: ConsoleLoggerOptions) {
-    super(context, options)
+    // Nest makes this class with neither value, and the base class takes that: only its list of overloads does
+    // not say so.
+    super(context!, options!)
   }
 
   private get prefix() {

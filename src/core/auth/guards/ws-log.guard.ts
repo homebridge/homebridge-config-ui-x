@@ -38,7 +38,11 @@ export class WsLogGuard implements CanActivate {
   async canActivate(context: ExecutionContext) {
     const client = context.switchToWs().getClient()
     try {
-      const payload = jwt.verify(extractWsToken(client.handshake), this.configService.secrets.secretKey, {
+      const token = extractWsToken(client.handshake)
+      if (!token) {
+        throw new Error('No token')
+      }
+      const payload = jwt.verify(token, this.configService.secrets.secretKey, {
         algorithms: [JWT_ALGORITHM],
       }) as UserDto & { instanceId?: string }
 
