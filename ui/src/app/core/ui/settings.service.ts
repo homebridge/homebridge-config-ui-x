@@ -255,7 +255,9 @@ export class SettingsService implements OnDestroy {
   }
 
   public setLang(lang: string) {
-    if (lang) {
+    // "Auto" is no language of its own. It comes as the word `auto` from the list in the settings, and as no language
+    // at all from the server
+    if (lang && lang !== 'auto') {
       this.$translate.use(lang)
       try {
         window.localStorage.setItem('uix.lang', lang)

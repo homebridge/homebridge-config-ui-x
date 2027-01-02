@@ -636,6 +636,23 @@ describe('SettingsService', () => {
       expect(service.env.lang).toBe('auto')
     })
 
+    it.each([
+      ['the language in use until now', 'de'],
+      ['another language', 'fr'],
+    ])('follows the browser at once when auto is chosen in the list, and the browser has %s', (_case, browser) => {
+      const translate = TestBed.inject(TranslateService)
+      vi.spyOn(translate, 'getBrowserLang').mockReturnValue(browser)
+      service.setLang('de')
+
+      // The list in the settings sends the word "auto". Taken as a language, it has no texts, so the page turned
+      // English until it was loaded again
+      service.setLang('auto')
+
+      expect(translate.getCurrentLang()).toBe(browser)
+      expect(service.env.lang).toBe('auto')
+      expect(window.localStorage.getItem('uix.lang')).toBeNull()
+    })
+
     it('uses english for auto when the app does not ship the language of the browser', () => {
       const translate = TestBed.inject(TranslateService)
       vi.spyOn(translate, 'getBrowserLang').mockReturnValue('kl')
