@@ -516,6 +516,7 @@
   "form.button_restore": "復元",
   "form.button_save": "保存",
   "form.button_unpair": "ペアリング解除",
+  "form.error.cron": "5つの部分からなる、英字を含まないcron式を入力してください（例：{{example}}）",
   "form.error.number_min": "{{min}}以上の整数を入力してください",
   "form.error.port": "{{min}}〜{{max}}の範囲で、ほかで使われていないポートを入力してください",
   "form.error.port_range": "{{min}}〜{{max}}の範囲で、開始が終了より小さくなるようにポートを入力してください",

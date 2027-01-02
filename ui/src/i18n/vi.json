@@ -516,6 +516,7 @@
   "form.button_restore": "Khôi phục",
   "form.button_save": "Lưu",
   "form.button_unpair": "Hủy ghép nối",
+  "form.error.cron": "Nhập biểu thức cron gồm 5 phần và không có chữ cái, ví dụ {{example}}",
   "form.error.number_min": "Nhập số nguyên từ {{min}} trở lên",
   "form.error.port": "Nhập cổng từ {{min}} đến {{max}} chưa được dùng ở nơi khác",
   "form.error.port_range": "Nhập các cổng từ {{min}} đến {{max}}, với cổng đầu nhỏ hơn cổng cuối",

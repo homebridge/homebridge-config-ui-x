@@ -516,6 +516,7 @@
   "form.button_restore": "Restore",
   "form.button_save": "Save",
   "form.button_unpair": "Unpair",
+  "form.error.cron": "Enter a cron expression with 5 parts and no letters, such as {{example}}",
   "form.error.number_min": "Enter a whole number of {{min}} or more",
   "form.error.port": "Enter a port from {{min}} to {{max}} that nothing else uses",
   "form.error.port_range": "Enter ports from {{min}} to {{max}}, with the start lower than the end",

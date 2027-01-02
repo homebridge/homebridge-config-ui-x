@@ -3112,6 +3112,7 @@ describe('SettingsComponent', () => {
 
       expect(shown).toEqual([
         'setting-name-error: ',
+        'setting-scheduled-restart-error: ',
         'setting-port-hb-error: ',
         'setting-port-range-error: ',
         'setting-web-root-error: ',
@@ -3218,6 +3219,13 @@ describe('SettingsComponent', () => {
         'form.error.number_min',
       ],
       [
+        'the schedule of the restart',
+        'scheduledRestartCronFormControl',
+        '0 4 * * MON',
+        'setting-scheduled-restart-error',
+        'form.error.cron',
+      ],
+      [
         'the days of the session timeout',
         'uiSessionTimeoutDaysFormControl',
         400,
@@ -3259,6 +3267,15 @@ describe('SettingsComponent', () => {
       await change('uiPortFormControl', 8582)
 
       expect(errorText('setting-port-ui-error')).toBe('')
+    })
+
+    it('gives an example under the schedule of the restart that the check accepts', async () => {
+      await openAll(true)
+      await change('scheduledRestartCronFormControl', 'every day')
+      const example = /\d+ \d.*$/.exec(errorText('setting-scheduled-restart-error') ?? '')?.[0]
+
+      expect(example).toBe('0 4 * * *')
+      expect(await refuses('scheduledRestartCronFormControl', example, 'setting-scheduled-restart-error')).toBe(false)
     })
 
     describe('the numbers in a text are the limits of the check', () => {

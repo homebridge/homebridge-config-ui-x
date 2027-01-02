@@ -516,6 +516,7 @@
   "form.button_restore": "שחזר",
   "form.button_save": "שמור",
   "form.button_unpair": "בטל צימוד",
+  "form.error.cron": "הזן ביטוי cron עם 5 חלקים וללא אותיות, לדוגמה {{example}}",
   "form.error.number_min": "הזן מספר שלם של {{min}} ומעלה",
   "form.error.port": "הזן פורט בין {{min}} ל-{{max}} שאינו בשימוש במקום אחר",
   "form.error.port_range": "הזן פורטים בין {{min}} ל-{{max}}, כשההתחלה נמוכה מהסוף",

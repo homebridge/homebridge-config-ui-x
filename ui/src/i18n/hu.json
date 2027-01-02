@@ -516,6 +516,7 @@
   "form.button_restore": "Helyreállítás",
   "form.button_save": "Mentés",
   "form.button_unpair": "Párosítás megszüntetése",
+  "form.error.cron": "Adjon meg egy 5 részből álló, betűk nélküli cron kifejezést, például {{example}}",
   "form.error.number_min": "Adjon meg egy egész számot, amely legalább {{min}}",
   "form.error.port": "Adjon meg egy {{min}} és {{max}} közötti portot, amelyet semmi más nem használ",
   "form.error.port_range": "Adjon meg {{min}} és {{max}} közötti portokat úgy, hogy a kezdet kisebb legyen a végnél",

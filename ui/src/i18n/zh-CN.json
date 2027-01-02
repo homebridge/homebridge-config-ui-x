@@ -516,6 +516,7 @@
   "form.button_restore": "恢复备份",
   "form.button_save": "保存",
   "form.button_unpair": "取消配对",
+  "form.error.cron": "请输入由 5 个部分组成且不含字母的 cron 表达式，例如 {{example}}",
   "form.error.number_min": "请输入不小于 {{min}} 的整数",
   "form.error.port": "请输入 {{min}} 到 {{max}} 之间且未被其他设置占用的端口",
   "form.error.port_range": "请输入 {{min}} 到 {{max}} 之间的端口，且起始端口小于结束端口",

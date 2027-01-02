@@ -516,6 +516,7 @@
   "form.button_restore": "Restaurar",
   "form.button_save": "Salvar",
   "form.button_unpair": "Desparear",
+  "form.error.cron": "Digite uma expressão cron com 5 partes e sem letras, por exemplo {{example}}",
   "form.error.number_min": "Digite um número inteiro igual ou maior que {{min}}",
   "form.error.port": "Digite uma porta de {{min}} a {{max}} que não seja usada por mais nada",
   "form.error.port_range": "Digite portas de {{min}} a {{max}}, com o início menor que o fim",

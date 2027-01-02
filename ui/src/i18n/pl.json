@@ -516,6 +516,7 @@
   "form.button_restore": "Przywróć",
   "form.button_save": "Zapisz",
   "form.button_unpair": "Odłącz",
+  "form.error.cron": "Wpisz wyrażenie cron z 5 częściami i bez liter, na przykład {{example}}",
   "form.error.number_min": "Wpisz liczbę całkowitą równą {{min}} lub większą",
   "form.error.port": "Wpisz port od {{min}} do {{max}}, którego nic innego nie używa",
   "form.error.port_range": "Wpisz porty od {{min}} do {{max}}, z początkiem mniejszym niż koniec",

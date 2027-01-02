@@ -516,6 +516,7 @@
   "form.button_restore": "Yedekten Geri Yükle",
   "form.button_save": "Kaydet",
   "form.button_unpair": "Eşlemeyi Kaldır",
+  "form.error.cron": "5 bölümden oluşan ve harf içermeyen bir cron ifadesi girin, örneğin {{example}}",
   "form.error.number_min": "{{min}} veya daha büyük bir tam sayı girin",
   "form.error.port": "{{min}} ile {{max}} arasında, başka hiçbir şeyin kullanmadığı bir port girin",
   "form.error.port_range": "{{min}} ile {{max}} arasında, başlangıcı bitişten küçük olan portlar girin",

@@ -149,8 +149,11 @@
                   type="text"
                   placeholder="mm hh dd MM ww"
                   maxlength="30"
+                  aria-describedby="setting-scheduled-restart-error"
                   [formControl]="scheduledRestartCronFormControl"
                   [attr.aria-label]="'settings.startup.scheduled_restart' | translate"
+                  [class.is-invalid]="scheduledRestartCronIsInvalid()"
+                  [attr.aria-invalid]="!!scheduledRestartCronIsInvalid()"
                   [style.letter-spacing]="'0.15em'"
                   [style.text-align]="'center'"
                 />
@@ -161,6 +164,12 @@
                   ></i>
                 }
               </div>
+              <app-field-error
+                id="setting-scheduled-restart-error"
+                class="setting-error"
+                [text]="scheduledRestartCronIsInvalid() ? 'form.error.cron' : null"
+                [params]="cronExample"
+              />
             </div>
           </div>
         </li>

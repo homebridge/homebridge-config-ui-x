@@ -516,6 +516,7 @@
   "form.button_restore": "Відновити",
   "form.button_save": "Зберегти",
   "form.button_unpair": "Розірвати пару",
+  "form.error.cron": "Введіть вираз cron із 5 частин і без літер, наприклад {{example}}",
   "form.error.number_min": "Введіть ціле число не менше {{min}}",
   "form.error.port": "Введіть порт від {{min}} до {{max}}, який більше ніщо не використовує",
   "form.error.port_range": "Введіть порти від {{min}} до {{max}}, початок має бути меншим за кінець",

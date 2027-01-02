@@ -516,6 +516,7 @@
   "form.button_restore": "Terugplaatsen",
   "form.button_save": "Opslaan",
   "form.button_unpair": "Ontkoppelen",
+  "form.error.cron": "Voer een cron expressie met 5 delen en zonder letters in, bijvoorbeeld {{example}}",
   "form.error.number_min": "Voer een geheel getal van {{min}} of hoger in",
   "form.error.port": "Voer een poort van {{min}} tot {{max}} in die nergens anders wordt gebruikt",
   "form.error.port_range": "Voer poorten van {{min}} tot {{max}} in, met het begin lager dan het einde",

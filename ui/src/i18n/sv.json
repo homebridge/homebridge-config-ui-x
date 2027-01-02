@@ -516,6 +516,7 @@
   "form.button_restore": "Återställ",
   "form.button_save": "Spara",
   "form.button_unpair": "Ta bort parkoppling",
+  "form.error.cron": "Ange ett cron-uttryck med 5 delar och utan bokstäver, till exempel {{example}}",
   "form.error.number_min": "Ange ett heltal som är {{min}} eller högre",
   "form.error.port": "Ange en port från {{min}} till {{max}} som inget annat använder",
   "form.error.port_range": "Ange portar från {{min}} till {{max}}, med början lägre än slutet",

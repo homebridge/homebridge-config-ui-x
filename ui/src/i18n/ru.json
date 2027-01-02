@@ -516,6 +516,7 @@
   "form.button_restore": "Восстановить",
   "form.button_save": "Сохранить",
   "form.button_unpair": "Удалить привязку",
+  "form.error.cron": "Введите выражение cron из 5 частей и без букв, например {{example}}",
   "form.error.number_min": "Введите целое число не меньше {{min}}",
   "form.error.port": "Введите порт от {{min}} до {{max}}, который больше ничем не используется",
   "form.error.port_range": "Введите порты от {{min}} до {{max}}, начало должно быть меньше конца",

@@ -516,6 +516,7 @@
   "form.button_restore": "Ripristina",
   "form.button_save": "Salva",
   "form.button_unpair": "Rimuovi abbinamento",
+  "form.error.cron": "Inserisci un'espressione cron con 5 parti e senza lettere, ad esempio {{example}}",
   "form.error.number_min": "Inserisci un numero intero pari o superiore a {{min}}",
   "form.error.port": "Inserisci una porta da {{min}} a {{max}} non usata da altro",
   "form.error.port_range": "Inserisci porte da {{min}} a {{max}}, con l'inizio inferiore alla fine",

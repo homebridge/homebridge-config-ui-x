@@ -516,6 +516,7 @@
   "form.button_restore": "Wiederherstellen",
   "form.button_save": "Speichern",
   "form.button_unpair": "Entkoppeln",
+  "form.error.cron": "Gib einen Cron-Ausdruck mit 5 Teilen und ohne Buchstaben ein, zum Beispiel {{example}}",
   "form.error.number_min": "Gib eine ganze Zahl ab {{min}} ein",
   "form.error.port": "Gib einen Port von {{min}} bis {{max}} ein, der sonst nicht verwendet wird",
   "form.error.port_range": "Gib Ports von {{min}} bis {{max}} ein, wobei der Anfang kleiner als das Ende ist",

@@ -516,6 +516,7 @@
   "form.button_restore": "Възстанови",
   "form.button_save": "Запази",
   "form.button_unpair": "Прекрати сдвояването",
+  "form.error.cron": "Въведете cron израз с 5 части и без букви, например {{example}}",
   "form.error.number_min": "Въведете цяло число, равно на {{min}} или по-голямо",
   "form.error.port": "Въведете порт от {{min}} до {{max}}, който не се използва от нищо друго",
   "form.error.port_range": "Въведете портове от {{min}} до {{max}}, като началото е по-малко от края",

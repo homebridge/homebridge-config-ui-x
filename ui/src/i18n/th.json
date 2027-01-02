@@ -516,6 +516,7 @@
   "form.button_restore": "กู้คืน",
   "form.button_save": "บันทึก",
   "form.button_unpair": "ยกเลิกการจับคู่",
+  "form.error.cron": "ป้อน cron expression ที่มี 5 ส่วนและไม่มีตัวอักษร เช่น {{example}}",
   "form.error.number_min": "ป้อนจำนวนเต็มตั้งแต่ {{min}} ขึ้นไป",
   "form.error.port": "ป้อนพอร์ตตั้งแต่ {{min}} ถึง {{max}} ที่ไม่มีการใช้งานที่อื่น",
   "form.error.port_range": "ป้อนพอร์ตตั้งแต่ {{min}} ถึง {{max}} โดยค่าเริ่มต้นต้องน้อยกว่าค่าสิ้นสุด",

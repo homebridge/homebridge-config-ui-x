@@ -516,6 +516,7 @@
   "form.button_restore": "Pulihkan",
   "form.button_save": "Simpan",
   "form.button_unpair": "Cabut pasangan",
+  "form.error.cron": "Masukkan ekspresi cron dengan 5 bagian dan tanpa huruf, misalnya {{example}}",
   "form.error.number_min": "Masukkan bilangan bulat {{min}} atau lebih",
   "form.error.port": "Masukkan port dari {{min}} hingga {{max}} yang tidak dipakai oleh yang lain",
   "form.error.port_range": "Masukkan port dari {{min}} hingga {{max}}, dengan awal lebih kecil dari akhir",

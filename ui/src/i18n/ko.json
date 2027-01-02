@@ -516,6 +516,7 @@
   "form.button_restore": "복원",
   "form.button_save": "저장",
   "form.button_unpair": "페어링 해제",
+  "form.error.cron": "영문자 없이 5개 부분으로 된 cron 표현식을 입력하세요(예: {{example}})",
   "form.error.number_min": "{{min}} 이상의 정수를 입력하세요",
   "form.error.port": "{{min}}~{{max}} 범위에서 다른 곳에 사용되지 않는 포트를 입력하세요",
   "form.error.port_range": "{{min}}~{{max}} 범위에서 시작이 끝보다 작도록 포트를 입력하세요",

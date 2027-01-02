@@ -516,6 +516,7 @@
   "form.button_restore": "Obnovit",
   "form.button_save": "Uložit",
   "form.button_unpair": "Odpárovat",
+  "form.error.cron": "Zadejte výraz cron s 5 částmi a bez písmen, například {{example}}",
   "form.error.number_min": "Zadejte celé číslo {{min}} nebo vyšší",
   "form.error.port": "Zadejte port od {{min}} do {{max}}, který nic jiného nepoužívá",
   "form.error.port_range": "Zadejte porty od {{min}} do {{max}}, začátek musí být nižší než konec",

@@ -516,6 +516,7 @@
   "form.button_restore": "Поврати",
   "form.button_save": "Зачувај",
   "form.button_unpair": "Распари",
+  "form.error.cron": "Внесете cron израз со 5 дела и без букви, на пример {{example}}",
   "form.error.number_min": "Внесете цел број од {{min}} или поголем",
   "form.error.port": "Внесете порт од {{min}} до {{max}} што не го користи ништо друго",
   "form.error.port_range": "Внесете порти од {{min}} до {{max}}, со почеток помал од крајот",

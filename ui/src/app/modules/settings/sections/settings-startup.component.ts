@@ -8,6 +8,7 @@ import { ToastrService } from 'ngx-toastr'
 import { debounceTime } from 'rxjs/operators'
 
 import { ApiService } from '@/app/core/communication/api.service'
+import { FieldErrorComponent } from '@/app/core/components/field-error/field-error.component'
 import { ACCESSORY_CONTROL_LISTS_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { RE_CRON_FIELD, RE_WHITESPACE_SINGLE } from '@/app/core/regex.constants'
 import { SettingsService } from '@/app/core/ui/settings.service'
@@ -21,6 +22,7 @@ import { SettingsSectionComponent } from '@/app/modules/settings/sections/settin
     RouterLink,
     ReactiveFormsModule,
     TranslatePipe,
+    FieldErrorComponent,
   ],
   standalone: true,
   templateUrl: './settings-startup.component.html',
@@ -64,6 +66,9 @@ export class SettingsStartupComponent extends SettingsSectionComponent {
   public readonly scheduledRestartCronIsInvalid = signal(false)
   public readonly scheduledRestartCronIsSaving = signal(false)
   public scheduledRestartCronFormControl = new FormControl('')
+
+  /** A schedule that the check accepts (04:00 each day), for the text under the field when the value is wrong */
+  protected readonly cronExample = { example: '0 4 * * *' }
   public readonly linkDebug = '<a href="https://github.com/homebridge/homebridge-config-ui-x/wiki/Debug-Common-Values" target="_blank" rel="noopener noreferrer"><i class="fas fa-up-right-from-square primary-text"></i></a>'
   public readonly linkCron = '<a href="https://crontab.guru/" target="_blank" rel="noopener noreferrer"><i class="fas fa-up-right-from-square primary-text"></i></a>'
 

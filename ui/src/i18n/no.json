@@ -516,6 +516,7 @@
   "form.button_restore": "Gjenopprett",
   "form.button_save": "Lagre",
   "form.button_unpair": "Fjern paring",
+  "form.error.cron": "Skriv inn et cron-uttrykk med 5 deler og uten bokstaver, for eksempel {{example}}",
   "form.error.number_min": "Skriv inn et heltall som er {{min}} eller høyere",
   "form.error.port": "Skriv inn en port fra {{min}} til {{max}} som ingenting annet bruker",
   "form.error.port_range": "Skriv inn porter fra {{min}} til {{max}}, med starten lavere enn slutten",

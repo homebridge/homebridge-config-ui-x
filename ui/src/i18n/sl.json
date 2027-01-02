@@ -516,6 +516,7 @@
   "form.button_restore": "Obnovi",
   "form.button_save": "Shrani",
   "form.button_unpair": "Prekliči seznanitev",
+  "form.error.cron": "Vnesite izraz cron s 5 deli in brez črk, na primer {{example}}",
   "form.error.number_min": "Vnesite celo število {{min}} ali več",
   "form.error.port": "Vnesite vrata od {{min}} do {{max}}, ki jih ne uporablja nič drugega",
   "form.error.port_range": "Vnesite vrata od {{min}} do {{max}}, začetek mora biti manjši od konca",

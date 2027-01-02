@@ -516,6 +516,7 @@
   "form.button_restore": "Restaurar",
   "form.button_save": "Gravar",
   "form.button_unpair": "Desemparelhar",
+  "form.error.cron": "Introduza uma expressão cron com 5 partes e sem letras, por exemplo {{example}}",
   "form.error.number_min": "Introduza um número inteiro igual ou superior a {{min}}",
   "form.error.port": "Introduza uma porta de {{min}} a {{max}} que não seja usada por mais nada",
   "form.error.port_range": "Introduza portas de {{min}} a {{max}}, com o início inferior ao fim",

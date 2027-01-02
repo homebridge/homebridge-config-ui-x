@@ -516,6 +516,7 @@
   "form.button_restore": "Restaurar",
   "form.button_save": "Guardar",
   "form.button_unpair": "Desaparellar",
+  "form.error.cron": "Introdueix una expressió cron amb 5 parts i sense lletres, com ara {{example}}",
   "form.error.number_min": "Introdueix un nombre enter de {{min}} o més",
   "form.error.port": "Introdueix un port de {{min}} a {{max}} que no faci servir res més",
   "form.error.port_range": "Introdueix ports de {{min}} a {{max}}, amb l'inici més petit que el final",

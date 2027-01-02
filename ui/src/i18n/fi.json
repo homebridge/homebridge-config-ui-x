@@ -516,6 +516,7 @@
   "form.button_restore": "Palauta",
   "form.button_save": "Tallenna",
   "form.button_unpair": "Pura paritus",
+  "form.error.cron": "Anna viisiosainen cron-lauseke ilman kirjaimia, esimerkiksi {{example}}",
   "form.error.number_min": "Anna kokonaisluku, joka on vähintään {{min}}",
   "form.error.port": "Anna portti väliltä {{min}}–{{max}}, jota mikään muu ei käytä",
   "form.error.port_range": "Anna portit väliltä {{min}}–{{max}} niin, että alku on loppua pienempi",
