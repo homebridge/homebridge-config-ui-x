@@ -43,7 +43,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(status): on synology, do not ask users on node.js v22 to move to v24
 - feat(plugins): add plugins page to browse and install plugins, in place of search and statistics
 - feat(plugins): a plugin that states liveConfig in its settings schema is saved without a restart prompt.
-- fix(status): always show the docker image in the updates widget again, and expand and collapse the versions inside a docker or apt package
+- fix(status): always show the docker image again, and let docker and apt packages expand (#3257)
 
 ### Other Changes
 
