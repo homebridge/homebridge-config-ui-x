@@ -1,5 +1,5 @@
 import type { CameraIids, TierCameraIids, WebRTCCameraIids } from '@homebridge/camera-utils/webrtc'
-import type { HapInstance, ServiceType } from '@homebridge/hap-client'
+import type { HapInstance, ServiceType as HapServiceType } from '@homebridge/hap-client'
 import type { Socket } from 'socket.io'
 
 import type { MatterAccessoriesResponse, MatterAccessory, MatterAccessoryInfo, MatterAccessoryPart, MatterControlResponse, MatterEvent, MatterService, MatterStateUpdate } from '../../core/matter/matter.interfaces.js'
@@ -41,6 +41,12 @@ const SPEAKER_TYPE = 'Speaker'
 
 /** How long no further bridge must be discovered before the clients are told to reload */
 const RELOAD_DEBOUNCE_MS = 2000
+
+/**
+ * A service as hap-client hands it out. Its own type has the id and the helper functions as optional, because
+ * hap-client builds the object in steps. Every service in the list that `getAllServices()` returns has them.
+ */
+type ServiceType = HapServiceType & Required<Pick<HapServiceType, 'getCharacteristic' | 'refreshCharacteristics' | 'setCharacteristic' | 'uniqueId'>>
 
 /** One accessory on one bridge */
 function accessoryKey(service: ServiceType): string {
@@ -556,7 +562,8 @@ export class AccessoriesService {
 
   /** Every HAP service, with each iOS 27 camera relabelled as a camera stream */
   private async allServices(): Promise<ServiceType[]> {
-    const services = await this.hapClient.getAllServices()
+    // hap-client sets the id and the helper functions on every service before it returns the list
+    const services = await this.hapClient.getAllServices() as ServiceType[]
     return Array.isArray(services)
       ? this.markTierCameras(services)
       : services
@@ -904,7 +911,7 @@ export class AccessoriesService {
     const started = Date.now()
     const tag = `[camera] ${service.serviceName} (snapshot)`
     try {
-      const image = await withSnapshotTimeout(this.withSnapshotSlot(() => service.getResource?.({
+      const image = await withSnapshotTimeout(this.withSnapshotSlot(async () => service.getResource?.({
         'resource-type': 'image',
         'image-width': 640,
         'image-height': 360,
@@ -1076,7 +1083,8 @@ export class AccessoriesService {
     }
 
     try {
-      await characteristic.setValue(value)
+      // hap-client gives every characteristic of a service it returns its `setValue`
+      await characteristic.setValue!(value)
       await service.refreshCharacteristics()
       return service
     } catch (e) {
