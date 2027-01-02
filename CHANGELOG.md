@@ -59,6 +59,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - ci: give the workflow tokens read access only, except in the jobs that write a release
 - ci: build the package in a job that cannot publish, and publish only the packed file
 - ci: run pull requests from forks on github's macos-26 machine, not on our own runner
+- test: check that every api route is admin-only, unless it is named as open to other users
 
 ### Homebridge Dependencies
 
