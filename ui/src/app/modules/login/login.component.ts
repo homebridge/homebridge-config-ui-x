@@ -1,13 +1,15 @@
 import { NgOptimizedImage } from '@angular/common'
 import { afterNextRender, AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core'
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop'
-import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
+import { AbstractControl, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { Router } from '@angular/router'
 import { TranslatePipe } from '@ngx-translate/core'
 import { firstValueFrom } from 'rxjs'
 import { debounceTime, map, startWith } from 'rxjs/operators'
 
 import { AuthService } from '@/app/core/auth/auth.service'
+import { fieldErrorText } from '@/app/core/components/field-error/field-error'
+import { FieldErrorComponent } from '@/app/core/components/field-error/field-error.component'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { environment } from '@/environments/environment'
 
@@ -18,6 +20,7 @@ import { environment } from '@/environments/environment'
     ReactiveFormsModule,
     TranslatePipe,
     NgOptimizedImage,
+    FieldErrorComponent,
   ],
   standalone: true,
   templateUrl: './login.component.html',
@@ -72,6 +75,15 @@ export class LoginComponent implements OnInit, AfterViewInit {
     ),
     { initialValue: this.form.invalid },
   )
+
+  /**
+   * The text to show under a field. This form colours a field as soon as the user types in it, so the text
+   * comes up then too.
+   * @param control - the field
+   */
+  protected errorText(control: AbstractControl): string | null {
+    return fieldErrorText(control, {}, 'dirty')
+  }
 
   public ngOnInit() {
     this.form.valueChanges

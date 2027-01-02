@@ -1,8 +1,8 @@
 import type { FakeSettings } from '@/testing'
 
-import { NO_ERRORS_SCHEMA } from '@angular/core'
+import { ChangeDetectorRef, NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
-import { TranslatePipe } from '@ngx-translate/core'
+import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -259,6 +259,31 @@ describe('the terminal widgets', () => {
 
       widget.form.setValue({ query: 'hom' })
       expect(widget.searchInputInvalid).toBe(false)
+    })
+
+    it('says in the search bar how many characters a search needs', async () => {
+      const { fixture, widget } = await open(HomebridgeLogsWidgetComponent)
+      const render = () => {
+        fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+        fixture.detectChanges()
+      }
+      const element: HTMLElement = fixture.nativeElement
+      TestBed.inject(TranslateService).setTranslation('en', { 'users.password_min_length': 'At least {{count}} characters' })
+      widget.showSearch()
+      render()
+      const text = () => element.querySelector('#logs-widget-search-error')?.textContent.trim()
+
+      expect(text()).toBe('')
+      expect(element.querySelector('#logs-widget-search-error')?.getAttribute('aria-live')).toBe('polite')
+      expect(element.querySelector('input[aria-describedby="logs-widget-search-error"]')).not.toBeNull()
+
+      widget.form.setValue({ query: 'ho' })
+      render()
+      expect(text()).toBe('At least 3 characters')
+
+      widget.form.setValue({ query: 'hom' })
+      render()
+      expect(text()).toBe('')
     })
 
     it('searches by itself after the user stops typing', async () => {

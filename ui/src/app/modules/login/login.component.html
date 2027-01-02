@@ -15,7 +15,7 @@
     <form novalidate [formGroup]="form" (ngSubmit)="onSubmit()">
       <h4 class="mb-4 text-center">{{ 'setup.welcome_to_homebridge' | translate }}</h4>
       @if (!twoFactorCodeRequired()) {
-        <div class="input-group mb-4">
+        <div class="input-group has-validation mb-4">
           <span class="input-group-text custom-input"
             ><i class="fas fa-user primary-text fa-lg" aria-hidden="true"></i
           ></span>
@@ -30,12 +30,14 @@
             tabindex="0"
             class="form-control custom-input"
             required
+            aria-describedby="form-username-error"
             [placeholder]="'users.label_username' | translate"
             [class.is-invalid]="form.controls.username.dirty && form.controls.username.errors"
             [attr.aria-invalid]="!!(form.controls.username.dirty && form.controls.username.errors)"
           />
+          <app-field-error id="form-username-error" [text]="errorText(form.controls.username)" />
         </div>
-        <div class="input-group mb-4">
+        <div class="input-group has-validation mb-4">
           <span class="input-group-text custom-input"
             ><i class="fas fa-lock primary-text fa-lg" aria-hidden="true"></i
           ></span>
@@ -49,10 +51,12 @@
             tabindex="0"
             class="form-control custom-input"
             required
+            aria-describedby="form-pass-error"
             [placeholder]="'users.label_password' | translate"
             [class.is-invalid]="form.controls.password.dirty && form.controls.password.errors"
             [attr.aria-invalid]="!!(form.controls.password.dirty && form.controls.password.errors)"
           />
+          <app-field-error id="form-pass-error" [text]="errorText(form.controls.password)" />
         </div>
       } @else {
         <div class="input-group mb-4">
@@ -94,7 +98,7 @@
         </div>
       }
       @if (invalidCredentials()) {
-        <div class="input-group no-border mb-4">
+        <div class="input-group no-border mb-4" role="alert">
           <div class="input-group-text custom-input">
             <i class="fas fa-exclamation-triangle pink-text fa-lg" aria-hidden="true"></i>
           </div>
@@ -105,7 +109,7 @@
         </div>
       }
       @if (invalid2faCode()) {
-        <div class="input-group no-border mb-4">
+        <div class="input-group no-border mb-4" role="alert">
           <div class="input-group-text custom-input">
             <i class="fas fa-exclamation-triangle pink-text fa-lg" aria-hidden="true"></i>
           </div>

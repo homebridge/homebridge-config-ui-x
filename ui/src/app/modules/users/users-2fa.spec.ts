@@ -1,6 +1,7 @@
 import type { FakeApi, FakeAuth } from '@/testing'
 
 import { TestBed } from '@angular/core/testing'
+import { TranslateService } from '@ngx-translate/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { NotificationService } from '@/app/core/communication/notification.service'
@@ -318,6 +319,89 @@ describe('two factor authentication modals', () => {
 
       expect(modal.invalidCredentials()).toBe(false)
       expect(activeModal.close).toHaveBeenCalled()
+    })
+  })
+
+  describe('saying what is wrong under a field', () => {
+    /**
+     * One of the two modals on the page, to press its button as a user does.
+     * @param type - the modal component
+     * @param buttonClass - the class of the button that sends the form
+     */
+    async function openPage(type: new (...args: any[]) => unknown, buttonClass: string) {
+      await open(type)
+      const fixture = TestBed.createComponent(type as any)
+      fixture.detectChanges()
+      await fixture.whenStable()
+      fixture.detectChanges()
+      const page: HTMLElement = fixture.nativeElement
+      document.body.appendChild(page)
+      return {
+        page,
+        type(id: string, value: string) {
+          const input = page.querySelector<HTMLInputElement>(`#${id}`)!
+          input.value = value
+          input.dispatchEvent(new Event('input'))
+          input.dispatchEvent(new Event('blur'))
+          fixture.detectChanges()
+        },
+        error: (id: string) => page.querySelector(`#${id}-error`)?.textContent.trim(),
+        press() {
+          page.querySelector<HTMLButtonElement>(`button.${buttonClass}`)!.click()
+          fixture.detectChanges()
+        },
+        button: () => page.querySelector<HTMLButtonElement>(`button.${buttonClass}`)!,
+      }
+    }
+
+    it('says how many digits the code has when it is too short', async () => {
+      const modal = await openPage(Users2faEnableComponent, 'btn-primary')
+      expect(modal.error('enable-2fa-code')).toBe('')
+
+      modal.type('enable-2fa-code', '123')
+
+      expect(modal.error('enable-2fa-code')).toBe('users.setup_2fa_code_length')
+      expect(modal.page.querySelector('#enable-2fa-code')?.getAttribute('aria-describedby')).toBe('enable-2fa-code-error')
+      modal.page.remove()
+    })
+
+    it('shows the number of digits that the form checks', async () => {
+      const modal = await openPage(Users2faEnableComponent, 'btn-primary')
+      TestBed.inject(TranslateService).setTranslation('en', { 'users.setup_2fa_code_length': 'Enter the {{count}} digits' })
+
+      modal.type('enable-2fa-code', '12345')
+      expect(modal.error('enable-2fa-code')).toBe('Enter the 6 digits')
+
+      // One digit more is what the text asks for, and the form then takes it
+      modal.type('enable-2fa-code', '123456')
+      expect(modal.error('enable-2fa-code')).toBe('')
+      modal.page.remove()
+    })
+
+    it('keeps the button usable, and a press with no code says why nothing is sent', async () => {
+      const modal = await openPage(Users2faEnableComponent, 'btn-primary')
+      expect(modal.button().disabled).toBe(false)
+
+      modal.press()
+
+      expect(modal.error('enable-2fa-code')).toBe('users.setup_2fa_code_length')
+      expect(document.activeElement?.id).toBe('enable-2fa-code')
+      expect(api.callsTo('post', '/users/otp/activate')).toHaveLength(0)
+      modal.page.remove()
+    })
+
+    it('says to fill in the password to turn it off, and sends nothing without it', async () => {
+      const modal = await openPage(Users2faDisableComponent, 'btn-danger')
+      expect(modal.button().disabled).toBe(false)
+      expect(modal.error('disable-2fa-password')).toBe('')
+
+      modal.press()
+
+      expect(modal.error('disable-2fa-password')).toBe('form.error.required')
+      expect(modal.page.querySelector('#disable-2fa-password')?.getAttribute('aria-describedby')).toBe('disable-2fa-password-error')
+      expect(document.activeElement?.id).toBe('disable-2fa-password')
+      expect(api.callsTo('post', '/users/otp/deactivate')).toHaveLength(0)
+      modal.page.remove()
     })
   })
 })

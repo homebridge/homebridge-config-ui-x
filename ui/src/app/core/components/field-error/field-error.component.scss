@@ -1,0 +1,12 @@
+// With no text this takes no room, so a form with no error looks as it did before.
+// The full width puts the text on a line of its own under the field, also inside a Bootstrap input group.
+:host {
+  display: block;
+  width: 100%;
+}
+
+// The red of Bootstrap is too dark to read on the dark theme (3.1 to 1). This is the red that Bootstrap itself
+// uses for the same text in its own dark mode (5.5 to 1 on the dark cards).
+:host-context(.dark-mode) .invalid-feedback {
+  color: #ea868f;
+}

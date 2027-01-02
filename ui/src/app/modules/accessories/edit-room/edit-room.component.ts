@@ -1,21 +1,34 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core'
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, OnInit, signal } from '@angular/core'
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslatePipe } from '@ngx-translate/core'
 
+import {
+  FIELD_REQUIRED_TEXT,
+  fieldErrorText,
+  FieldErrorTexts,
+  showFieldErrors,
+} from '@/app/core/components/field-error/field-error'
+import { FieldErrorComponent } from '@/app/core/components/field-error/field-error.component'
 import { RequiredIndicatorComponent } from '@/app/core/components/required-indicator/required-indicator.component'
 import { RE_NOT_BLANK } from '@/app/core/regex.constants'
 import { EDIT_ROOM_MODAL_DATA } from '@/app/modules/accessories/modal-data-tokens'
 
 @Component({
   selector: 'app-edit-room',
-  imports: [ReactiveFormsModule, TranslatePipe, RequiredIndicatorComponent],
+  imports: [
+    ReactiveFormsModule,
+    TranslatePipe,
+    RequiredIndicatorComponent,
+    FieldErrorComponent,
+  ],
   standalone: true,
   templateUrl: './edit-room.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditRoomComponent implements OnInit {
   private $activeModal = inject(NgbActiveModal)
+  private $element = inject<ElementRef<HTMLElement>>(ElementRef)
   private data = inject(EDIT_ROOM_MODAL_DATA)
 
   public roomName: string = this.data.roomName
@@ -33,6 +46,13 @@ export class EditRoomComponent implements OnInit {
   public readonly floorChoice = signal<string>(this.data.currentFloor ?? this.NO_FLOOR)
   public readonly newFloorName = signal('')
   private readonly initialFloorChoice = this.floorChoice()
+  /** Whether the user has been in the field for the name of a new floor, or has pressed Save */
+  public readonly newFloorTouched = signal(false)
+
+  // The text under a field that is not valid: one text says all the rules of the room name
+  protected readonly errorText = fieldErrorText
+  protected readonly roomNameTexts: FieldErrorTexts = { '*': 'accessories.room_name_invalid' }
+  protected readonly requiredText = FIELD_REQUIRED_TEXT
 
   private initialFormValue: { roomName: string | null, isDefault: boolean | null } = { roomName: null, isDefault: null }
 
@@ -161,9 +181,20 @@ export class EditRoomComponent implements OnInit {
   }
 
   public closeModal() {
-    // In delete mode, we don't need form to be valid
-    if (!this.deleteMode() && (this.roomForm.invalid || this.newFloorMissing())) {
-      return
+    // In delete mode, we don't need form to be valid. Otherwise the Save button is on for any change, so that
+    // a press can show what is wrong
+    if (!this.deleteMode()) {
+      const fieldsValid = showFieldErrors(this.roomForm, this.$element.nativeElement)
+      if (this.newFloorMissing()) {
+        this.newFloorTouched.set(true)
+        if (fieldsValid) {
+          this.$element.nativeElement.querySelector<HTMLElement>('#form-new-floor')?.focus()
+        }
+        return
+      }
+      if (!fieldsValid) {
+        return
+      }
     }
 
     if (this.deleteMode()) {

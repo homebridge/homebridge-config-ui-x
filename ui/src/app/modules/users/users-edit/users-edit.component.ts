@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core'
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, OnInit, signal } from '@angular/core'
 import { AbstractControl, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
@@ -7,6 +7,8 @@ import { ToastrService } from 'ngx-toastr'
 import { AuthService } from '@/app/core/auth/auth.service'
 import { MIN_NEW_PASSWORD_LENGTH } from '@/app/core/auth/password-rules'
 import { ApiService } from '@/app/core/communication/api.service'
+import { fieldErrorText, FieldErrorTexts, showFieldErrors } from '@/app/core/components/field-error/field-error'
+import { FieldErrorComponent } from '@/app/core/components/field-error/field-error.component'
 import { RequiredIndicatorComponent } from '@/app/core/components/required-indicator/required-indicator.component'
 import { USER_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { HttpErrorService } from '@/app/core/utilities/http-error.service'
@@ -19,6 +21,7 @@ import { User } from '@/app/modules/users/users.interface'
     ReactiveFormsModule,
     TranslatePipe,
     RequiredIndicatorComponent,
+    FieldErrorComponent,
   ],
   standalone: true,
   templateUrl: './users-edit.component.html',
@@ -29,6 +32,7 @@ export class UsersEditComponent implements OnInit {
   private $activeModal = inject(NgbActiveModal)
   private $api = inject(ApiService)
   private $auth = inject(AuthService)
+  private $element = inject<ElementRef<HTMLElement>>(ElementRef)
   private $errors = inject(HttpErrorService)
   private $toastr = inject(ToastrService)
   private $translate = inject(TranslateService)
@@ -45,6 +49,12 @@ export class UsersEditComponent implements OnInit {
   // Other properties
   private initialFormValue: Record<string, any> = {}
   public readonly minPasswordLength = MIN_NEW_PASSWORD_LENGTH
+
+  // The text under a field that is not valid
+  protected readonly errorText = fieldErrorText
+  protected readonly usernameTexts: FieldErrorTexts = { duplicateUsername: 'users.username_in_use' }
+  protected readonly passwordTexts: FieldErrorTexts = { '*': 'users.password_min_length' }
+  protected readonly passwordConfirmTexts: FieldErrorTexts = { matchPassword: 'users.password_mismatch' }
   public form = new FormGroup({
     username: new FormControl('', {
       nonNullable: true,
@@ -114,7 +124,11 @@ export class UsersEditComponent implements OnInit {
       return
     }
 
-    // Handle update
+    // Handle update. The Save button is on for any change, so that a press can show what is wrong
+    if (!showFieldErrors(this.form, this.$element.nativeElement)) {
+      return
+    }
+
     try {
       await this.$api.patch(`/users/${this.user.id}`, value)
       this.$activeModal.close()

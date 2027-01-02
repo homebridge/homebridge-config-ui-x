@@ -40,7 +40,7 @@
         <div class="mb-4 small grey-text text-center">{{ 'setup_wizard_create_info' | translate }}</div>
         <div class="w-100">
           <form novalidate [formGroup]="createUserForm" (ngSubmit)="createFirstUser()">
-            <div class="input-group mb-4">
+            <div class="input-group has-validation mb-4">
               <span class="input-group-text custom-input"
                 ><i class="fas fa-user primary-text fa-lg" aria-hidden="true"></i
               ></span>
@@ -53,6 +53,7 @@
                 tabindex="0"
                 class="form-control custom-input"
                 required
+                aria-describedby="form-username-error"
                 [readonly]="loading()"
                 [class.is-valid]="createUserForm.controls.username.dirty && createUserForm.controls.username.valid"
                 [class.is-invalid]="createUserForm.controls.username.dirty && createUserForm.controls.username.invalid"
@@ -61,8 +62,9 @@
                 "
                 [placeholder]="'users.label_username' | translate"
               />
+              <app-field-error id="form-username-error" [text]="errorText(createUserForm.controls.username)" />
             </div>
-            <div class="input-group mb-1">
+            <div class="input-group">
               <span class="input-group-text custom-input"
                 ><i class="fas fa-lock primary-text fa-lg" aria-hidden="true"></i
               ></span>
@@ -74,7 +76,7 @@
                 tabindex="0"
                 class="form-control custom-input"
                 required
-                aria-describedby="form-pass-hint"
+                aria-describedby="form-pass-hint form-pass-error"
                 [readonly]="loading()"
                 [class.is-valid]="createUserForm.controls.password.dirty && createUserForm.controls.password.valid"
                 [class.is-invalid]="createUserForm.controls.password.dirty && createUserForm.controls.password.errors"
@@ -84,10 +86,20 @@
                 [placeholder]="'users.label_password' | translate"
               />
             </div>
-            <div id="form-pass-hint" class="small grey-text mb-4">
-              {{ 'users.password_min_length' | translate: { count: minPasswordLength } }}
+            <!-- The rule is the same text before and after a mistake: grey as a hint, then red as the error -->
+            <div class="mb-4">
+              @if (!errorText(createUserForm.controls.password, passwordTexts)) {
+                <div id="form-pass-hint" class="small grey-text mt-1">
+                  {{ 'users.password_min_length' | translate: { count: minPasswordLength } }}
+                </div>
+              }
+              <app-field-error
+                id="form-pass-error"
+                [text]="errorText(createUserForm.controls.password, passwordTexts)"
+                [params]="{ count: minPasswordLength }"
+              />
             </div>
-            <div class="input-group mb-4">
+            <div class="input-group has-validation mb-4">
               <span class="input-group-text custom-input"
                 ><i class="fas fa-lock primary-text fa-lg" aria-hidden="true"></i
               ></span>
@@ -99,6 +111,7 @@
                 tabindex="0"
                 class="form-control custom-input"
                 required
+                aria-describedby="form-pass-confirm-error"
                 [readonly]="loading()"
                 [class.is-valid]="
                   createUserForm.controls.passwordConfirm.dirty && createUserForm.controls.passwordConfirm.valid
@@ -111,6 +124,10 @@
                 "
                 [placeholder]="'users.label_confirm_password' | translate"
               />
+              <app-field-error
+                id="form-pass-confirm-error"
+                [text]="errorText(createUserForm.controls.passwordConfirm, passwordConfirmTexts)"
+              />
             </div>
             <div class="mt-3 w-100 d-flex justify-content-between">
               <button
@@ -121,7 +138,7 @@
               >
                 {{ 'form.button_back' | translate }}
               </button>
-              <button type="submit" class="btn btn-primary" [disabled]="createUserForm.invalid || loading()">
+              <button type="submit" class="btn btn-primary" [disabled]="loading()">
                 {{ 'form.button_continue' | translate }}
               </button>
             </div>

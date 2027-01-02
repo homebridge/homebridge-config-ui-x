@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core'
+import { ChangeDetectionStrategy, Component, ElementRef, inject, OnInit } from '@angular/core'
 import { AbstractControl, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
@@ -6,6 +6,8 @@ import { ToastrService } from 'ngx-toastr'
 
 import { MIN_NEW_PASSWORD_LENGTH } from '@/app/core/auth/password-rules'
 import { ApiService } from '@/app/core/communication/api.service'
+import { fieldErrorText, FieldErrorTexts, showFieldErrors } from '@/app/core/components/field-error/field-error'
+import { FieldErrorComponent } from '@/app/core/components/field-error/field-error.component'
 import { RequiredIndicatorComponent } from '@/app/core/components/required-indicator/required-indicator.component'
 import { ADD_USER_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { HttpErrorService } from '@/app/core/utilities/http-error.service'
@@ -18,6 +20,7 @@ import { User } from '@/app/modules/users/users.interface'
     ReactiveFormsModule,
     TranslatePipe,
     RequiredIndicatorComponent,
+    FieldErrorComponent,
   ],
   standalone: true,
   templateUrl: './users-add.component.html',
@@ -27,6 +30,7 @@ export class UsersAddComponent implements OnInit {
   // Injected dependencies
   private $activeModal = inject(NgbActiveModal)
   private $api = inject(ApiService)
+  private $element = inject<ElementRef<HTMLElement>>(ElementRef)
   private $errors = inject(HttpErrorService)
   private $toastr = inject(ToastrService)
   private $translate = inject(TranslateService)
@@ -37,6 +41,12 @@ export class UsersAddComponent implements OnInit {
 
   // Other properties
   public readonly minPasswordLength = MIN_NEW_PASSWORD_LENGTH
+
+  // The text under a field that is not valid
+  protected readonly errorText = fieldErrorText
+  protected readonly usernameTexts: FieldErrorTexts = { duplicateUsername: 'users.username_in_use' }
+  protected readonly passwordTexts: FieldErrorTexts = { '*': 'users.password_min_length' }
+  protected readonly passwordConfirmTexts: FieldErrorTexts = { matchPassword: 'users.password_mismatch' }
   public form = new FormGroup({
     username: new FormControl('', {
       nonNullable: true,
@@ -67,6 +77,11 @@ export class UsersAddComponent implements OnInit {
   }
 
   public async onSubmit({ value }: { value: Partial<User> }): Promise<void> {
+    // The Save button is always on, so that a press can show what is wrong
+    if (!showFieldErrors(this.form, this.$element.nativeElement)) {
+      return
+    }
+
     try {
       await this.$api.post('/users', value)
       this.$activeModal.close()

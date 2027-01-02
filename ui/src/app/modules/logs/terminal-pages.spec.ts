@@ -1,10 +1,11 @@
 import type { FakeSettings } from '@/testing'
 
-import { signal } from '@angular/core'
+import { ChangeDetectorRef, signal } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { By } from '@angular/platform-browser'
 import { provideRouter } from '@angular/router'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
+import { TranslateService } from '@ngx-translate/core'
 import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -218,6 +219,33 @@ describe('the terminal pages', () => {
 
       page.form.setValue({ query: 'abc' })
       expect(page.searchInputInvalid).toBe(false)
+    })
+
+    it('says in the search bar how many characters a search needs', async () => {
+      const { fixture, page } = await open(LogsComponent)
+      const render = () => {
+        fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+        fixture.detectChanges()
+      }
+      const element: HTMLElement = fixture.nativeElement
+      TestBed.inject(TranslateService).setTranslation('en', { 'users.password_min_length': 'At least {{count}} characters' })
+      page.showSearchBar.set(true)
+      render()
+      const text = () => element.querySelector('#logs-search-error')?.textContent.trim()
+
+      // The place for the text is there from the start, so a screen reader hears the text come up
+      expect(text()).toBe('')
+      expect(element.querySelector('#logs-search-error')?.getAttribute('aria-live')).toBe('polite')
+      expect(element.querySelector('#logs-search')?.getAttribute('aria-describedby')).toBe('logs-search-error')
+
+      page.form.setValue({ query: 'ab' })
+      render()
+      expect(text()).toBe('At least 3 characters')
+
+      // The number in the text is the number the check uses
+      page.form.setValue({ query: 'abc' })
+      render()
+      expect(text()).toBe('')
     })
 
     it('searches by itself once there is enough to go on', async () => {

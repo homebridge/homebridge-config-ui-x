@@ -3,9 +3,10 @@ import type { FakeApi, FakeSettings } from '@/testing'
 import { NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { provideRouter, Router } from '@angular/router'
-import { TranslatePipe } from '@ngx-translate/core'
+import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { FieldErrorComponent } from '@/app/core/components/field-error/field-error.component'
 import { RestartHomebridgeComponent } from '@/app/core/components/restart-homebridge/restart-homebridge.component'
 import { PLUGIN_BRIDGE_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { InterpolateMdPipe } from '@/app/core/pipes/interpolate-md.pipe'
@@ -111,10 +112,11 @@ describe('pluginBridgeComponent', () => {
     })
 
     // The template is enormous and full of bootstrap accordions and child
-    // components; none of it is what these rules live in
+    // components; none of it is what these rules live in. The text under a
+    // field is kept, so a test can read what the form says is wrong
     TestBed.overrideComponent(PluginBridgeComponent, {
       set: {
-        imports: [TranslatePipe, InterpolateMdPipe],
+        imports: [TranslatePipe, InterpolateMdPipe, FieldErrorComponent],
         schemas: [NO_ERRORS_SCHEMA],
       },
     })
@@ -3115,6 +3117,108 @@ describe('pluginBridgeComponent', () => {
       await modal.toggleMatterExternalsOnly(checkboxEvent(true), 0)
 
       expect(modal.matterExternalsOnlyBlocks()[0]).toBeFalsy()
+    })
+  })
+
+  describe('saying what is wrong under a field', () => {
+    /**
+     * The modal on the page with one child bridge, and the texts under its fields.
+     * @param bridge - the `_bridge` block
+     */
+    async function openPage(bridge: Record<string, any>) {
+      await open(
+        [
+          {
+            platform: 'TestPlatform',
+            _bridge: { username: '0E:11:11:11:11:11', ...bridge },
+          },
+        ],
+        {
+          featureFlags: { matterSupport: true },
+        },
+      )
+      const fixture = TestBed.createComponent(PluginBridgeComponent)
+      fixture.detectChanges()
+      await fixture.whenStable()
+      for (let tick = 0; tick < 15; tick += 1) {
+        await Promise.resolve()
+      }
+      fixture.componentInstance.showAdvanced.set(true)
+      fixture.detectChanges()
+      const page: HTMLElement = fixture.nativeElement
+      return {
+        modal: fixture.componentInstance,
+        error: (id: string) => page.querySelector(`#${id}`)?.textContent.trim(),
+        detectChanges: () => fixture.detectChanges(),
+      }
+    }
+
+    it('shows nothing under fields that are fine', async () => {
+      const page = await openPage({
+        name: 'My Bridge',
+        port: 51830,
+        matter: { port: 5540 },
+      })
+
+      expect(page.error('bridge-name-error')).toBe('')
+      expect(page.error('bridge-hap-port-error')).toBe('')
+      expect(page.error('bridge-matter-port-error')).toBe('')
+    })
+
+    it('says which names are allowed under a bridge name that is not', async () => {
+      const page = await openPage({ name: '-bad name-' })
+
+      expect(page.error('bridge-name-error')).toBe('child_bridge.config.name_invalid')
+    })
+
+    it('says which ports are allowed under a bridge port that is not', async () => {
+      const page = await openPage({ port: 80 })
+
+      expect(page.error('bridge-hap-port-error')).toBe('settings.matter.port_desc')
+    })
+
+    it('says which ports are allowed under a matter port that is not', async () => {
+      const page = await openPage({
+        matter: { port: 443 },
+      })
+
+      expect(page.error('bridge-matter-port-error')).toBe('form.error.port')
+    })
+
+    it('says that a matter port is kept for something else', async () => {
+      const page = await openPage({
+        matter: { port: 8080 },
+      })
+
+      expect(page.error('bridge-matter-port-error')).toBe('settings.matter.port_reserved')
+    })
+
+    it('asks for another port when the matter port is the port of the bridge', async () => {
+      const page = await openPage({
+        port: 5540,
+        matter: { port: 5540 },
+      })
+
+      expect(page.modal.getMatterPortErrorText('0')).toBe('form.error.port')
+    })
+
+    it('names the lowest and highest matter port that the check takes', async () => {
+      const page = await openPage({
+        matter: { port: 443 },
+      })
+      TestBed.inject(TranslateService).setTranslation('en', { 'form.error.port': '{{min}} to {{max}}' })
+      page.detectChanges()
+      const [min, max] = page.error('bridge-matter-port-error')!.split(' to ').map(Number)
+      const limits = { min, max }
+      const check = (port: number) => {
+        page.modal.configBlocks()[0]._bridge.matter.port = port
+        return !!page.modal.getMatterPortValidationError('0')
+      }
+
+      expect(check(limits.min)).toBe(false)
+      expect(check(limits.min - 1)).toBe(true)
+      expect(check(limits.max)).toBe(false)
+      expect(check(limits.max + 1)).toBe(true)
     })
   })
 })

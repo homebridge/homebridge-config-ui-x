@@ -71,6 +71,7 @@
                   type="text"
                   autocomplete="off"
                   class="form-control custom-input"
+                  aria-describedby="new-room-name-error"
                   [class.is-invalid]="newRoomError"
                   [attr.aria-invalid]="!!newRoomError"
                   [attr.aria-label]="'accessories.room_name' | translate"
@@ -87,7 +88,9 @@
                 </div>
               </div>
               @if (newRoomError) {
-                <div class="red-text small text-start mt-1" role="alert">{{ newRoomError | translate }}</div>
+                <div id="new-room-name-error" class="red-text small text-start mt-1" role="alert">
+                  {{ newRoomError | translate }}
+                </div>
               }
             }
           </div>

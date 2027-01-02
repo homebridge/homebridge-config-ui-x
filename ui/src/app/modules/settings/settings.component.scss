@@ -111,6 +111,15 @@ form {
   min-height: 0;
 }
 
+// The text under a field that is not valid. It is as wide as the field and no wider, so a long text wraps
+// under the field and does not push the field to the side: `width: 0` keeps the text out of the width of the
+// column, and `min-width` then fills the column.
+.setting-error {
+  width: 0;
+  min-width: 100%;
+  text-align: start;
+}
+
 // ── fadeInOut replacement: save indicator icons ──
 // Element enters DOM via @if, CSS keyframe handles the fade-in.
 // No leave animation — instant removal on save complete is fine UX.

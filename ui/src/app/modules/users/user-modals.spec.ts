@@ -144,7 +144,7 @@ describe('user modals', () => {
 
       // The test translations show the key, so the hint is found by its id and the field points at it
       expect(page.querySelector('#form-pass-hint')?.textContent).toContain('users.password_min_length')
-      expect(page.querySelector('#form-pass')?.getAttribute('aria-describedby')).toBe('form-pass-hint')
+      expect(page.querySelector('#form-pass')?.getAttribute('aria-describedby')).toContain('form-pass-hint')
     })
 
     it('refuses a confirmation that does not match', () => {
@@ -302,6 +302,154 @@ describe('user modals', () => {
       modal.form.controls.username.setValue('admin')
 
       expect(modal.form.controls.username.valid).toBe(false)
+    })
+  })
+
+  describe('saying what is wrong under a field', () => {
+    /** The add form on the page, with helpers that work on it as a user does. */
+    function addPage(existingUsers: User[] = [admin]) {
+      openAdd(existingUsers)
+      const fixture = TestBed.createComponent(UsersAddComponent)
+      document.body.appendChild(fixture.nativeElement)
+      fixture.detectChanges()
+      return formPage(fixture.nativeElement, () => fixture.detectChanges())
+    }
+
+    function editPage(user: User, existingUsers: User[]) {
+      openEdit(user, existingUsers)
+      const fixture = TestBed.createComponent(UsersEditComponent)
+      document.body.appendChild(fixture.nativeElement)
+      fixture.detectChanges()
+      return formPage(fixture.nativeElement, () => fixture.detectChanges())
+    }
+
+    function formPage(page: HTMLElement, detectChanges: () => void) {
+      return {
+        page,
+        /** Type a value and leave the field */
+        type(id: string, value: string) {
+          const input = page.querySelector<HTMLInputElement>(`#${id}`)!
+          input.value = value
+          input.dispatchEvent(new Event('input'))
+          input.dispatchEvent(new Event('blur'))
+          detectChanges()
+        },
+        /** The text under a field */
+        error: (id: string) => page.querySelector(`#${id}-error`)?.textContent.trim(),
+        save() {
+          page.querySelector<HTMLButtonElement>('button[type="submit"]')!.click()
+          detectChanges()
+        },
+        saveButton: () => page.querySelector<HTMLButtonElement>('button[type="submit"]')!,
+        describedBy: (id: string) => page.querySelector(`#${id}`)?.getAttribute('aria-describedby'),
+      }
+    }
+
+    it('shows nothing under the fields of a new form', () => {
+      const form = addPage()
+
+      expect(form.error('form-username')).toBe('')
+      expect(form.error('form-name')).toBe('')
+      expect(form.error('form-pass')).toBe('')
+      expect(form.error('form-pass-confirm')).toBe('')
+      form.page.remove()
+    })
+
+    it('says that a username is already in use', () => {
+      const form = addPage([admin])
+
+      form.type('form-username', 'Admin')
+
+      expect(form.error('form-username')).toBe('users.username_in_use')
+      form.page.remove()
+    })
+
+    it('says to fill in a field that was left empty', () => {
+      const form = addPage()
+
+      form.type('form-username', '')
+      form.type('form-name', '')
+
+      expect(form.error('form-username')).toBe('form.error.required')
+      expect(form.error('form-name')).toBe('form.error.required')
+      form.page.remove()
+    })
+
+    it('turns the hint under the password into the error, so the page does not move', () => {
+      const form = addPage()
+
+      form.type('form-pass', '1234567')
+
+      expect(form.error('form-pass')).toBe('users.password_min_length')
+      expect(form.page.querySelector('#form-pass-hint')).toBeNull()
+
+      form.type('form-pass', '12345678')
+
+      expect(form.error('form-pass')).toBe('')
+      expect(form.page.querySelector('#form-pass-hint')?.textContent).toContain('users.password_min_length')
+      form.page.remove()
+    })
+
+    it('says that the two passwords do not match', () => {
+      const form = addPage()
+
+      form.type('form-pass', 'secret-password')
+      form.type('form-pass-confirm', 'different')
+
+      expect(form.error('form-pass-confirm')).toBe('users.password_mismatch')
+      form.page.remove()
+    })
+
+    it('ties each text to its field for a screen reader', () => {
+      const form = addPage()
+
+      expect(form.describedBy('form-username')).toBe('form-username-error')
+      expect(form.describedBy('form-name')).toBe('form-name-error')
+      expect(form.describedBy('form-pass')).toBe('form-pass-hint form-pass-error')
+      expect(form.describedBy('form-pass-confirm')).toBe('form-pass-confirm-error')
+      form.page.remove()
+    })
+
+    it('keeps the save button usable, and a press shows what is missing and goes to the first field', () => {
+      const form = addPage()
+      expect(form.saveButton().disabled).toBe(false)
+
+      form.save()
+
+      expect(form.error('form-username')).toBe('form.error.required')
+      expect(form.error('form-name')).toBe('form.error.required')
+      expect(form.error('form-pass')).toBe('users.password_min_length')
+      expect(form.error('form-pass-confirm')).toBe('form.error.required')
+      expect(document.activeElement?.id).toBe('form-username')
+      expect(api.callsTo('post')).toHaveLength(0)
+      form.page.remove()
+    })
+
+    it('says the same things when a user is edited', () => {
+      const form = editPage(viewer, [admin, viewer])
+
+      form.type('form-username', 'admin')
+      form.type('form-name', '')
+      form.type('form-pass', 'short')
+      form.type('form-pass-confirm', 'other')
+
+      expect(form.error('form-username')).toBe('users.username_in_use')
+      expect(form.error('form-name')).toBe('form.error.required')
+      expect(form.error('form-pass')).toBe('users.password_min_length')
+      expect(form.error('form-pass-confirm')).toBe('users.password_mismatch')
+      form.page.remove()
+    })
+
+    it('does not save an edited user with a wrong field, and goes to that field', () => {
+      const form = editPage(viewer, [admin, viewer])
+      form.type('form-name', '')
+      expect(form.saveButton().disabled).toBe(false)
+
+      form.save()
+
+      expect(document.activeElement?.id).toBe('form-name')
+      expect(api.callsTo('patch')).toHaveLength(0)
+      form.page.remove()
     })
   })
 })

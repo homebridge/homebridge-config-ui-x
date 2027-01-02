@@ -524,4 +524,106 @@ describe('the room modals', () => {
       expect(modal.roomForm.controls.roomName.enabled).toBe(true)
     })
   })
+
+  describe('saying what is wrong under a field', () => {
+    const rooms = [
+      { name: 'Default Room', isDefault: true },
+      { name: 'Kitchen' },
+    ]
+
+    /**
+     * One of the two modals on the page, to type and press as a user does.
+     * @param type - the modal component
+     */
+    function onPage(type: typeof AddRoomComponent | typeof EditRoomComponent) {
+      const fixture = TestBed.createComponent<AddRoomComponent | EditRoomComponent>(type)
+      fixture.detectChanges()
+      const page: HTMLElement = fixture.nativeElement
+      document.body.appendChild(page)
+      return {
+        page,
+        fixture,
+        type(id: string, value: string) {
+          const input = page.querySelector<HTMLInputElement>(`#${id}`)!
+          input.value = value
+          input.dispatchEvent(new Event('input'))
+          input.dispatchEvent(new Event('blur'))
+          fixture.detectChanges()
+        },
+        error: (id: string) => page.querySelector(`#${id}-error`)?.textContent.trim(),
+        save() {
+          page.querySelector<HTMLButtonElement>('button[type="submit"]')!.click()
+          fixture.detectChanges()
+        },
+        saveButton: () => page.querySelector<HTMLButtonElement>('button[type="submit"]')!,
+      }
+    }
+
+    it('says that a new room needs a name that is not in use', async () => {
+      await openAdd(rooms)
+      const modal = onPage(AddRoomComponent)
+      expect(modal.error('form-name')).toBe('')
+
+      modal.type('form-name', 'kitchen')
+
+      expect(modal.error('form-name')).toBe('accessories.room_name_invalid')
+      expect(modal.page.querySelector('#form-name')?.getAttribute('aria-describedby')).toBe('form-name-error')
+      modal.page.remove()
+    })
+
+    it('keeps the button of a new room usable, and a press with no name says why and adds nothing', async () => {
+      await openAdd(rooms)
+      const modal = onPage(AddRoomComponent)
+      expect(modal.saveButton().disabled).toBe(false)
+
+      modal.save()
+
+      expect(modal.error('form-name')).toBe('accessories.room_name_invalid')
+      expect(document.activeElement?.id).toBe('form-name')
+      expect(activeModal.close).not.toHaveBeenCalled()
+      modal.page.remove()
+    })
+
+    it('says that a renamed room needs a name that is not in use, and does not save it', async () => {
+      await openEdit(rooms, 1)
+      const modal = onPage(EditRoomComponent)
+
+      modal.type('form-name', 'Default Room')
+      expect(modal.error('form-name')).toBe('accessories.room_name_invalid')
+      expect(modal.saveButton().disabled).toBe(false)
+
+      modal.save()
+
+      expect(document.activeElement?.id).toBe('form-name')
+      expect(activeModal.close).not.toHaveBeenCalled()
+      modal.page.remove()
+    })
+
+    it('says to fill in the name of a new floor, first when the field is left and also when save is pressed', async () => {
+      await openEdit(rooms, 1, {
+        floors: ['Ground'],
+      })
+      const modal = onPage(EditRoomComponent)
+      const select = modal.page.querySelector<HTMLSelectElement>('#form-floor')!
+      select.value = (modal.fixture.componentInstance as EditRoomComponent).NEW_FLOOR
+      select.dispatchEvent(new Event('change'))
+      modal.fixture.detectChanges()
+
+      // Nothing is red before the user has been in the field
+      expect(modal.error('form-new-floor')).toBe('')
+      expect(modal.page.querySelector('#form-new-floor')?.classList.contains('is-invalid')).toBe(false)
+      expect(modal.saveButton().disabled).toBe(false)
+
+      modal.save()
+
+      expect(modal.error('form-new-floor')).toBe('form.error.required')
+      expect(modal.page.querySelector('#form-new-floor')?.getAttribute('aria-describedby')).toBe('form-new-floor-error')
+      expect(document.activeElement?.id).toBe('form-new-floor')
+      expect(activeModal.close).not.toHaveBeenCalled()
+
+      modal.type('form-new-floor', 'Attic')
+      expect(modal.error('form-new-floor')).toBe('')
+      modal.page.remove()
+    })
+  })
 })
