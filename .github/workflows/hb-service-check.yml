@@ -91,3 +91,32 @@ jobs:
         run: |
           hb-service view
           exit 1
+
+      # One of the macOS machines is our own (`vars.MACOS26_RUNNER`), and it is not thrown away after a job. A service
+      # left running there still writes into ~/.homebridge while the machine clears that folder for its next job, and
+      # that job then fails in "Set up runner" with "rm: /Users/runner/.homebridge: Directory not empty".
+      # `always()` runs this step after a failed or cancelled test too. It cannot hide a failure: a step that failed
+      # before it still fails the job. Keep it the last step, as "View Errors" reads the log of the service.
+      - name: Stop and remove the service (macOS)
+        if: ${{ always() && runner.os == 'macOS' }}
+        run: |
+          if ! command -v hb-service > /dev/null; then
+            echo "hb-service is not installed, so there is no service to stop."
+            exit 0
+          fi
+
+          # Stops the service and removes it from launchd
+          sudo env "PATH=$PATH" hb-service uninstall
+
+          # launchd only asks the service to stop, and the service first stops Homebridge. Wait until launchd no
+          # longer knows the service and its process is gone, for up to 60 seconds.
+          for _ in $(seq 1 60); do
+            if ! sudo launchctl print system/com.homebridge.server > /dev/null 2>&1 && ! pgrep -f '^hb-service' > /dev/null; then
+              echo "The Homebridge service is stopped and removed."
+              exit 0
+            fi
+            sleep 1
+          done
+
+          echo "::error::The Homebridge service is still running 60 seconds after hb-service uninstall."
+          exit 1
