@@ -1242,6 +1242,7 @@
   "status.widget.clock": "Óra",
   "status.widget.clock_dateformat": "Dátumformátum",
   "status.widget.clock_timeformat": "Időformátum",
+  "status.widget.expand_docker": "Docker konténer adatainak kibontása",
   "status.widget.hide_npm": "npm verzió megjelenítése",
   "status.widget.homebridge_logs": "Homebridge logok",
   "status.widget.info": "Rendszerinformációk",

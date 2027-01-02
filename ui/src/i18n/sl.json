@@ -1242,6 +1242,7 @@
   "status.widget.clock": "Ura",
   "status.widget.clock_dateformat": "Format datuma",
   "status.widget.clock_timeformat": "Format časa",
+  "status.widget.expand_docker": "Razširi podatke o kontejnerju Docker",
   "status.widget.hide_npm": "Pokaži različico npm",
   "status.widget.homebridge_logs": "Dnevniki Homebridge",
   "status.widget.info": "Sistemske informacije",

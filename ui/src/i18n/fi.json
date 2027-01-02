@@ -1242,6 +1242,7 @@
   "status.widget.clock": "Kello",
   "status.widget.clock_dateformat": "Päiväyksen muoto",
   "status.widget.clock_timeformat": "Ajan muoto",
+  "status.widget.expand_docker": "Laajenna Docker-kontin tiedot",
   "status.widget.hide_npm": "Näytä npm-versio",
   "status.widget.homebridge_logs": "Homebridgen lokitiedot",
   "status.widget.info": "Tietoja järjestelmästä",

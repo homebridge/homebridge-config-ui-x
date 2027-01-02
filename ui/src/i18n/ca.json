@@ -1242,6 +1242,7 @@
   "status.widget.clock": "Rellotge",
   "status.widget.clock_dateformat": "Format de data",
   "status.widget.clock_timeformat": "Format d'hora",
+  "status.widget.expand_docker": "Ampliar la informació del contenidor Docker",
   "status.widget.hide_npm": "Mostrar la versió de npm",
   "status.widget.homebridge_logs": "Logs de Homebridge",
   "status.widget.info": "Informació del sistema",
