@@ -119,6 +119,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - refactor(platform-tools): make the platform tools folder pass with strict null checks
 - chore: turn strict null checks on for the whole server, in place of the folder by folder check
 - refactor(config-editor): move the config.json schema of the editor into its own helper file
+- refactor(server): move the network and ssl code of the server service into their own files
 
 ### Homebridge Dependencies
 

@@ -9,6 +9,8 @@ import { AccessoriesModule } from '../accessories/accessories.module.js'
 import { ChildBridgesModule } from '../child-bridges/child-bridges.module.js'
 import { ConfigEditorModule } from '../config-editor/config-editor.module.js'
 import { PluginsModule } from '../plugins/plugins.module.js'
+import { ServerNetworkService } from './server-network.service.js'
+import { ServerSslService } from './server-ssl.service.js'
 import { ServerController } from './server.controller.js'
 import { ServerService } from './server.service.js'
 
@@ -26,6 +28,8 @@ import { ServerService } from './server.service.js'
   ],
   providers: [
     ServerService,
+    ServerNetworkService,
+    ServerSslService,
   ],
   controllers: [
     ServerController,

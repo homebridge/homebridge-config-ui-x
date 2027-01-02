@@ -23,6 +23,8 @@ import { JwtAuthGuard } from '../../core/auth/guards/jwt-auth.guard.js'
 import { Logger } from '../../core/logger/logger.service.js'
 import { ChildBridgesService } from '../child-bridges/child-bridges.service.js'
 import { PortRangeDto } from '../config-editor/config-editor.dto.js'
+import { ServerNetworkService } from './server-network.service.js'
+import { ServerSslService } from './server-ssl.service.js'
 import { HomebridgeMdnsSettingDto, HomebridgeNetworkInterfacesDto } from './server.dto.js'
 import { ServerService } from './server.service.js'
 
@@ -33,6 +35,8 @@ import { ServerService } from './server.service.js'
 export class ServerController {
   constructor(
     @Inject(ServerService) private readonly serverService: ServerService,
+    @Inject(ServerNetworkService) private readonly serverNetworkService: ServerNetworkService,
+    @Inject(ServerSslService) private readonly serverSslService: ServerSslService,
     @Inject(ChildBridgesService) private readonly childBridgesService: ChildBridgesService,
     @Inject(Logger) private readonly logger: Logger,
   ) {}
@@ -239,35 +243,35 @@ export class ServerController {
   @ApiOperation({ summary: 'Get a unified network overview of all port assignments, Matter diagnostics, and conflict detection.' })
   @Get('/network/overview')
   getNetworkOverview() {
-    return this.serverService.getNetworkOverview()
+    return this.serverNetworkService.getNetworkOverview()
   }
 
   @UseGuards(AdminGuard)
   @ApiOperation({ summary: 'Return a random, unused port.' })
   @Get('/port/new')
   lookupUnusedPort() {
-    return this.serverService.lookupUnusedPort()
+    return this.serverNetworkService.lookupUnusedPort()
   }
 
   @UseGuards(AdminGuard)
   @ApiOperation({ summary: 'Return a random, unused port from the Matter port range (5530-5541).' })
   @Get('/port/new/matter')
   lookupUnusedMatterPort() {
-    return this.serverService.lookupUnusedMatterPort()
+    return this.serverNetworkService.lookupUnusedMatterPort()
   }
 
   @UseGuards(AdminGuard)
   @ApiOperation({ summary: 'Return a list of available network interfaces on the server.' })
   @Get('/network-interfaces/system')
   getSystemNetworkInterfaces() {
-    return this.serverService.getSystemNetworkInterfaces()
+    return this.serverNetworkService.getSystemNetworkInterfaces()
   }
 
   @UseGuards(AdminGuard)
   @ApiOperation({ summary: 'Return a list of the network interface names or IP addresses assigned to Homebridge.' })
   @Get('/network-interfaces/bridge')
   getHomebridgeNetworkInterfaces() {
-    return this.serverService.getHomebridgeNetworkInterfaces()
+    return this.serverNetworkService.getHomebridgeNetworkInterfaces()
   }
 
   @UseGuards(AdminGuard)
@@ -277,28 +281,28 @@ export class ServerController {
   })
   @Get('/network-interfaces/bridge/resolved')
   getHomebridgeNetworkInterfacesResolved() {
-    return this.serverService.getHomebridgeNetworkInterfacesResolved()
+    return this.serverNetworkService.getHomebridgeNetworkInterfacesResolved()
   }
 
   @UseGuards(AdminGuard)
   @ApiOperation({ summary: 'Set a list of the network interface names or IP addresses assigned to Homebridge.' })
   @Put('/network-interfaces/bridge')
   setHomebridgeNetworkInterfaces(@Body() body: HomebridgeNetworkInterfacesDto) {
-    return this.serverService.setHomebridgeNetworkInterfaces(body.adapters)
+    return this.serverNetworkService.setHomebridgeNetworkInterfaces(body.adapters)
   }
 
   @UseGuards(AdminGuard)
   @ApiOperation({ summary: 'Return the current mDNS advertiser settings.' })
   @Get('/mdns-advertiser')
   getHomebridgeMdnsSetting(): Promise<HomebridgeMdnsSettingDto> {
-    return this.serverService.getHomebridgeMdnsSetting()
+    return this.serverNetworkService.getHomebridgeMdnsSetting()
   }
 
   @UseGuards(AdminGuard)
   @ApiOperation({ summary: 'Set the mDNS advertiser settings.' })
   @Put('/mdns-advertiser')
   setHomebridgeMdnsSetting(@Body() body: HomebridgeMdnsSettingDto) {
-    return this.serverService.setHomebridgeMdnsSetting(body)
+    return this.serverNetworkService.setHomebridgeMdnsSetting(body)
   }
 
   @UseGuards(AdminGuard)
@@ -312,28 +316,28 @@ export class ServerController {
   @ApiOperation({ summary: 'Get the Homebridge port.' })
   @Get('/port')
   getHomebridgePort() {
-    return this.serverService.getHomebridgePort()
+    return this.serverNetworkService.getHomebridgePort()
   }
 
   @UseGuards(AdminGuard)
   @ApiOperation({ summary: 'Set the Homebridge port.' })
   @Put('/port')
   setHomebridgePort(@Body() body: { port: number }) {
-    return this.serverService.setHomebridgePort(body.port)
+    return this.serverNetworkService.setHomebridgePort(body.port)
   }
 
   @UseGuards(AdminGuard)
   @ApiOperation({ summary: 'Get the usable ports as set in the config file.' })
   @Get('/ports')
   getUsablePort() {
-    return this.serverService.getUsablePorts()
+    return this.serverNetworkService.getUsablePorts()
   }
 
   @UseGuards(AdminGuard)
   @Put('/ports')
   @ApiOperation({ summary: 'Update the usable ports for Homebridge.' })
   setUsablePorts(@Body() body: PortRangeDto) {
-    return this.serverService.setUsablePorts(body)
+    return this.serverNetworkService.setUsablePorts(body)
   }
 
   @UseGuards(AdminGuard)
@@ -383,7 +387,7 @@ export class ServerController {
   })
   async uploadSslKeyCert(@Req() req: FastifyRequest) {
     try {
-      return await this.serverService.uploadSslKeyCert(req)
+      return await this.serverSslService.uploadSslKeyCert(req)
     } catch (err) {
       if (err instanceof HttpException) {
         throw err
@@ -409,7 +413,7 @@ export class ServerController {
   })
   async uploadSslPfx(@Req() req: FastifyRequest) {
     try {
-      return await this.serverService.uploadSslPfx(req)
+      return await this.serverSslService.uploadSslPfx(req)
     } catch (err) {
       if (err instanceof HttpException) {
         throw err
@@ -424,7 +428,7 @@ export class ServerController {
   @ApiOperation({ summary: 'Validate the currently configured SSL settings (key+cert or pfx+passphrase).' })
   async validateSsl() {
     try {
-      return await this.serverService.validateCurrentSslConfig()
+      return await this.serverSslService.validateCurrentSslConfig()
     } catch (err) {
       if (err instanceof HttpException) {
         throw err
@@ -455,7 +459,7 @@ export class ServerController {
   })
   async generateSelfSigned(@Body() body: { hostnames?: string[], mode?: 'selfsigned' | 'keycert' }) {
     try {
-      return await this.serverService.generateSelfSignedCertificate(body)
+      return await this.serverSslService.generateSelfSignedCertificate(body)
     } catch (err) {
       if (err instanceof HttpException) {
         throw err
