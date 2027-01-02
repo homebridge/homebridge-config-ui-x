@@ -303,6 +303,18 @@ describe('StatusGateway (e2e)', () => {
     })
   })
 
+  describe('Server Network Info', () => {
+    it('uses the default interface when the request has no data', async () => {
+      const usage = { net: {}, point: 0 }
+      const spy = vi.spyOn(statusService, 'getCurrentNetworkUsage').mockResolvedValue(usage as any)
+
+      const result = await statusGateway.getServerNetworkInfo(client)
+
+      expect(spy).toHaveBeenCalledWith([])
+      expect(result).toBe(usage)
+    })
+  })
+
   describe('Out of Date Plugins', () => {
     it('should return out of date plugins list', async () => {
       const mockPlugins = [
