@@ -95,6 +95,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - refactor(core): make the core folder and main.ts pass with strict null checks
 - fix(backup): say that no file was sent when a restore request has none
 - refactor(backup): make the backup folder pass with strict null checks
+- refactor(child-bridges): make the child bridges folder pass with strict null checks
 
 ### Homebridge Dependencies
 

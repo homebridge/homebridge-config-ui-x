@@ -83,7 +83,7 @@ export class ChildBridgesService {
    */
   public stopStartRestartChildBridge(event: 'startChildBridge' | 'stopChildBridge' | 'restartChildBridge', deviceId: string) {
     if (deviceId.length === 12) {
-      deviceId = deviceId.match(RE_CHAR_PAIRS).join(':')
+      deviceId = deviceId.match(RE_CHAR_PAIRS)?.join(':') ?? deviceId
     }
 
     this.homebridgeIpcService.sendMessage(event, deviceId)
