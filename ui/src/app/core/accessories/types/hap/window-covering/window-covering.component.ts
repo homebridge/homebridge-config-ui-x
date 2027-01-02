@@ -14,11 +14,13 @@ import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { ACCESSORY_MANAGE_MODAL_DATA } from '@/app/core/accessories/types/base-manage.component'
 import { HapNumberPipe } from '@/app/core/accessories/types/hap/hap-number.pipe'
 import { WindowCoveringManageComponent } from '@/app/core/accessories/types/hap/window-covering/window-covering.manage.component'
+import { TileBoxComponent } from '@/app/core/accessories/types/tile-box.component'
 import { LongClickDirective } from '@/app/core/directives/long-click.directive'
 
 @Component({
   selector: 'app-window-covering',
   imports: [
+    TileBoxComponent,
     HapNumberPipe,
     LongClickDirective,
     TranslatePipe,

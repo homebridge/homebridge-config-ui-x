@@ -1,12 +1,15 @@
 <div
   class="accessory-box"
-  tabindex="0"
+  appTileBox
+  tileKind="switch"
+  [tileOn]="isOn()"
+  [tileType]="'accessories.core.outlet' | translate"
   [class.accessory-on]="isOn()"
   [class.cursor-pointer]="readyForControl()"
   (shortClick)="onClick()"
 >
-  <div class="d-flex flex-column h-100">
-    <div class="accessory-svg" [attr.aria-label]="'accessories.core.outlet' | translate">
+  <div class="d-flex flex-column h-100" aria-hidden="true">
+    <div class="accessory-svg">
       <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
         <!-- socket outline -->
         <rect

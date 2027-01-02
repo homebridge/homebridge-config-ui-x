@@ -1,4 +1,3 @@
-import { LowerCasePipe } from '@angular/common'
 import { ChangeDetectionStrategy, Component, computed, createEnvironmentInjector, EnvironmentInjector, inject, input } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslatePipe } from '@ngx-translate/core'
@@ -9,13 +8,14 @@ import { ACCESSORY_MANAGE_MODAL_DATA } from '@/app/core/accessories/types/base-m
 import { RvcOperationalState } from '@/app/core/accessories/types/matter/matter-device.constants'
 import { controlDevice, getDeviceActiveState, getDeviceStatusText, getRvcOperationalState, isOnOffDevice } from '@/app/core/accessories/types/matter/matter-device.utils'
 import { RoboticVacuumCleanerManageComponent } from '@/app/core/accessories/types/matter/robotic-vacuum-cleaner/robotic-vacuum-cleaner.manage.component'
+import { TileBoxComponent } from '@/app/core/accessories/types/tile-box.component'
 import { LongClickDirective } from '@/app/core/directives/long-click.directive'
 
 @Component({
   selector: 'app-robotic-vacuum-cleaner',
   imports: [
+    TileBoxComponent,
     LongClickDirective,
-    LowerCasePipe,
     TranslatePipe,
   ],
   standalone: true,

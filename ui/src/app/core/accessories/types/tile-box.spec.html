@@ -1,0 +1,16 @@
+<div
+  class="accessory-box"
+  appTileBox
+  [tileKind]="kind()"
+  [tileOn]="on()"
+  [tileType]="type()"
+  [tileState]="state()"
+  (shortClick)="taps.set(taps() + 1)"
+>
+  <div aria-hidden="true">
+    <div class="accessory-label">{{ name() }}</div>
+    @if (shown()) {
+      <div class="accessory-label">{{ shown() }}</div>
+    }
+  </div>
+</div>

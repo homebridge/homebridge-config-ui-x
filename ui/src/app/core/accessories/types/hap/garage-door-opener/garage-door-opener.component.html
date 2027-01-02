@@ -7,16 +7,12 @@
 
 @let stateText = obstructed ? `${baseStateText} (${('accessories.control.obstructed' | translate)})` : baseStateText;
 
-@let srBaseName = (service().customName || service().serviceName || '').trim();
-@let srType = 'accessories.core.garage_door_opener' | translate;
-@let includeType = !(srBaseName | lowercase).includes(srType | lowercase);
-
-@let srText = `${srBaseName + (includeType ? `, ${srType}` : '')}, ${stateText}`;
-
 <div
   class="accessory-box"
-  role="button"
-  tabindex="0"
+  appTileBox
+  tileKind="button"
+  [tileType]="'accessories.core.garage_door_opener' | translate"
+  [tileState]="stateText"
   [class.accessory-on]="
     values?.ObstructionDetected || (cds !== undefined && [0, 2, 3, 4].includes(cds)) || values?.On || values?.Active
   "
@@ -28,14 +24,9 @@
   [class.from-stopped]="fromStopped()"
   [class.obstructed]="obstructed"
   [class.cursor-pointer]="readyForControl()"
-  [attr.aria-label]="srText"
   (longClick)="onLongClick()"
   (shortClick)="onClick()"
-  (keydown.space)="$event.preventDefault(); onClick()"
 >
-  <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-    {{ srText }}
-  </span>
   <div class="d-flex flex-column h-100">
     <div class="accessory-svg" aria-hidden="true">
       <svg

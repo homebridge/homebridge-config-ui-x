@@ -1,4 +1,3 @@
-import { LowerCasePipe } from '@angular/common'
 import { ChangeDetectionStrategy, Component, createEnvironmentInjector, effect, EnvironmentInjector, inject, input, signal } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslatePipe } from '@ngx-translate/core'
@@ -9,6 +8,7 @@ import { ACCESSORY_MANAGE_MODAL_DATA } from '@/app/core/accessories/types/base-m
 import { GarageDoorOpenerManageComponent } from '@/app/core/accessories/types/hap/garage-door-opener/garage-door-opener.manage.component'
 import { HapNumberPipe } from '@/app/core/accessories/types/hap/hap-number.pipe'
 import { numberValue } from '@/app/core/accessories/types/hap/hap-values'
+import { TileBoxComponent } from '@/app/core/accessories/types/tile-box.component'
 import { LongClickDirective } from '@/app/core/directives/long-click.directive'
 
 // CurrentDoorState: 0 open, 1 closed, 2 opening, 3 closing, 4 stopped
@@ -23,9 +23,9 @@ const GARAGE_DOOR_STATE_KEYS: Record<number, string> = {
 @Component({
   selector: 'app-garage-door-opener',
   imports: [
+    TileBoxComponent,
     HapNumberPipe,
     LongClickDirective,
-    LowerCasePipe,
     TranslatePipe,
   ],
   standalone: true,

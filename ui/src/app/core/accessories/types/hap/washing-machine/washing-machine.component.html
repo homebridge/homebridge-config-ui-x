@@ -1,12 +1,15 @@
 <div
   class="accessory-box"
-  tabindex="0"
+  appTileBox
+  tileKind="switch"
+  [tileOn]="service().values.On || service().values.Active"
+  [tileType]="'accessories.core.washing_machine' | translate"
   [class.accessory-on]="service().values.On || service().values.Active"
   [class.cursor-pointer]="readyForControl()"
   (shortClick)="onClick()"
 >
-  <div class="d-flex flex-column h-100">
-    <div class="accessory-svg" [attr.aria-label]="'accessories.core.washing_machine' | translate">
+  <div class="d-flex flex-column h-100" aria-hidden="true">
+    <div class="accessory-svg">
       <svg width="32px" height="32px" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
         <!-- outer casing -->
         <rect x="3" y="1" width="25" height="30" rx="2" stroke="#7f7f7f" fill="none" stroke-width="1.2" />

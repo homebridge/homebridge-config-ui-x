@@ -1,15 +1,17 @@
 @let lifeLevel = service().values.FilterLifeLevel | hapNumber;
 <div
   class="accessory-box"
-  tabindex="0"
+  appTileBox
+  tileKind="dialog"
+  [tileType]="'accessories.core.filter_maintenance' | translate"
   [class.replace]="service().values.FilterChangeIndication === 1 || (lifeLevel !== undefined && lifeLevel < 10)"
   [class.dirty]="service().values.FilterChangeIndication !== 1 && lifeLevel !== undefined && lifeLevel < 50"
   [class.cursor-pointer]="readyForControl()"
   (longClick)="onClick()"
   (shortClick)="onClick()"
 >
-  <div class="d-flex flex-column h-100">
-    <div class="accessory-svg" [attr.aria-label]="'accessories.core.filter_maintenance' | translate">
+  <div class="d-flex flex-column h-100" aria-hidden="true">
+    <div class="accessory-svg">
       <svg width="32px" height="32px" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
         <!-- top outer ellipse -->
         <ellipse

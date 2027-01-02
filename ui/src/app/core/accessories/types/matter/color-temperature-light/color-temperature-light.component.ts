@@ -1,4 +1,3 @@
-import { LowerCasePipe } from '@angular/common'
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,14 +15,15 @@ import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { ACCESSORY_MANAGE_MODAL_DATA } from '@/app/core/accessories/types/base-manage.component'
 import { ColorTemperatureLightManageComponent } from '@/app/core/accessories/types/matter/color-temperature-light/color-temperature-light.manage.component'
 import { getBrightnessPercentage, getDeviceActiveState, toggleDimmableLight } from '@/app/core/accessories/types/matter/matter-device.utils'
+import { TileBoxComponent } from '@/app/core/accessories/types/tile-box.component'
 import { LongClickDirective } from '@/app/core/directives/long-click.directive'
 import { ColourService } from '@/app/core/utilities/colour.service'
 
 @Component({
   selector: 'app-color-temperature-light',
   imports: [
+    TileBoxComponent,
     LongClickDirective,
-    LowerCasePipe,
     TranslatePipe,
   ],
   standalone: true,

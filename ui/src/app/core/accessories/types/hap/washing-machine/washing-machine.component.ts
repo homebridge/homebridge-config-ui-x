@@ -3,11 +3,13 @@ import { TranslatePipe } from '@ngx-translate/core'
 
 import { ServiceTypeX } from '@/app/core/accessories/accessories.interfaces'
 import { numberValue } from '@/app/core/accessories/types/hap/hap-values'
+import { TileBoxComponent } from '@/app/core/accessories/types/tile-box.component'
 import { LongClickDirective } from '@/app/core/directives/long-click.directive'
 
 @Component({
   selector: 'app-washing-machine',
   imports: [
+    TileBoxComponent,
     LongClickDirective,
     TranslatePipe,
   ],

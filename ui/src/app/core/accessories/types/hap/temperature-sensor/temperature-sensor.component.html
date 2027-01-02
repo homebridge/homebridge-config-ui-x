@@ -4,16 +4,12 @@
     ? `${(service().values.CurrentTemperature | convertTemp | number: '1.0-1')}°${(temperatureUnits | uppercase)}`
     : ('accessories.control.no_data' | translate);
 
-@let srBaseName = (service().customName || service().serviceName || '').trim();
-@let srType = 'accessories.core.temperature_sensor' | translate;
-@let includeType = !(srBaseName | lowercase).includes(srType | lowercase);
-
-@let srText = `${srBaseName + (includeType ? `, ${srType}` : '')}, ${tempText}`;
-
-<div class="accessory-box">
-  <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-    {{ srText }}
-  </span>
+<div
+  class="accessory-box"
+  appTileBox
+  [tileType]="'accessories.core.temperature_sensor' | translate"
+  [tileState]="tempText"
+>
   <div class="d-flex flex-column h-100">
     <div class="accessory-svg" aria-hidden="true">
       <svg

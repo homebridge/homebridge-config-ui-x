@@ -4,16 +4,13 @@
 
 @let chargingText = chargingKey(isLow) | translate;
 
-@let srBaseName = (service().customName || service().serviceName || '').trim();
-@let srType = 'accessories.core.battery' | translate;
-@let includeType = !(srBaseName | lowercase).includes(srType | lowercase);
-
-@let srText = `${srBaseName + (includeType ? `, ${srType}` : '')}, ${batteryLevel}%, ${chargingText}`;
-
-<div class="accessory-box" [class.accessory-on]="isCharging">
-  <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-    {{ srText }}
-  </span>
+<div
+  class="accessory-box"
+  appTileBox
+  [tileType]="'accessories.core.battery' | translate"
+  [tileState]="`${batteryLevel}%, ${chargingText}`"
+  [class.accessory-on]="isCharging"
+>
   <div class="d-flex flex-column h-100">
     <div class="accessory-svg" aria-hidden="true">
       <svg

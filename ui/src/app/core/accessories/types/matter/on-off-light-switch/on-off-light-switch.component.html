@@ -1,27 +1,21 @@
 @let on = isOn();
 @let stateText = on ? ('accessories.control.on' | translate) : ('accessories.control.off' | translate);
 
-@let srBaseName = (service().customName || service().serviceName || service().displayName || '').trim();
-@let srType = 'accessories.core.switch' | translate;
-@let includeType = !(srBaseName | lowercase).includes(srType | lowercase);
-
-@let srText = `${srBaseName + (includeType ? `, ${srType}` : '')}, ${stateText}`;
-
+<!-- The shared tile box (appTileBox) makes this focusable, which the lint rule cannot see -->
+<!-- eslint-disable-next-line angular-template/interactive-supports-focus -->
 <div
   class="accessory-box"
-  role="switch"
-  tabindex="0"
+  appTileBox
+  tileKind="switch"
+  [tileOn]="on"
+  [tileType]="'accessories.core.switch' | translate"
+  [tileState]="stateText"
   [class.accessory-on]="on"
   [class.cursor-pointer]="readyForControl()"
-  [attr.aria-checked]="on"
-  [attr.aria-label]="srText"
   (click)="onClick()"
   (keydown.enter)="onClick()"
   (keydown.space)="onClick()"
 >
-  <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-    {{ srText }}
-  </span>
   <div class="d-flex flex-column h-100">
     <div class="accessory-svg" aria-hidden="true">
       <svg

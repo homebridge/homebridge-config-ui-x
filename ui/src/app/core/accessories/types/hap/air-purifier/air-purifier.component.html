@@ -16,27 +16,19 @@
       ? ('accessories.control.idle' | translate)
       : ('accessories.control.off' | translate);
 
-@let srBaseName = (service().customName || service().serviceName || '').trim();
-@let srType = 'accessories.core.air_purifier' | translate;
-@let includeType = !(srBaseName | lowercase).includes(srType | lowercase);
-
-@let srText = `${srBaseName + (includeType ? `, ${srType}` : '')}, ${stateText}`;
-
 <div
   class="accessory-box"
-  role="button"
-  tabindex="0"
+  appTileBox
+  tileKind="switch"
+  [tileOn]="on"
+  [tileType]="'accessories.core.air_purifier' | translate"
+  [tileState]="stateText"
   [class.accessory-on]="on"
   [class.purifying]="purifying"
   [class.cursor-pointer]="readyForControl()"
-  [attr.aria-label]="srText"
   (longClick)="onLongClick()"
   (shortClick)="onClick()"
-  (keydown.space)="$event.preventDefault(); onClick()"
 >
-  <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-    {{ srText }}
-  </span>
   <div class="d-flex flex-column h-100">
     <div class="accessory-svg" aria-hidden="true">
       <svg

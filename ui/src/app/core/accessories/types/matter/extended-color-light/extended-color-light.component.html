@@ -3,27 +3,18 @@
 @let stateText =
   on ? (pct > 0 ? `${pct}%` : ('accessories.control.on' | translate)) : ('accessories.control.off' | translate);
 
-@let srBaseName = (service().customName || service().serviceName || service().displayName || '').trim();
-@let srType = 'accessories.core.lightbulb' | translate;
-@let includeType = !(srBaseName | lowercase).includes(srType | lowercase);
-
-@let srText = `${srBaseName + (includeType ? `, ${srType}` : '')}, ${stateText}`;
-
 <div
   class="accessory-box"
-  role="switch"
-  tabindex="0"
+  appTileBox
+  tileKind="switch"
+  [tileOn]="on"
+  [tileType]="'accessories.core.lightbulb' | translate"
+  [tileState]="stateText"
   [class.accessory-on]="on"
   [class.cursor-pointer]="readyForControl()"
-  [attr.aria-checked]="on"
-  [attr.aria-label]="srText"
   (longClick)="onLongClick()"
   (shortClick)="onClick()"
-  (keydown.space)="onClick()"
 >
-  <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-    {{ srText }}
-  </span>
   <div class="d-flex flex-column h-100">
     <div class="accessory-svg" aria-hidden="true">
       <svg

@@ -1,4 +1,3 @@
-import { LowerCasePipe } from '@angular/common'
 import { ChangeDetectionStrategy, Component, computed, createEnvironmentInjector, EnvironmentInjector, inject, input } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslatePipe } from '@ngx-translate/core'
@@ -8,13 +7,14 @@ import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { ACCESSORY_MANAGE_MODAL_DATA } from '@/app/core/accessories/types/base-manage.component'
 import { getWindowCoveringOpenPercentage, toggleWindowCovering } from '@/app/core/accessories/types/matter/matter-device.utils'
 import { WindowCoveringManageComponent } from '@/app/core/accessories/types/matter/window-covering/window-covering.manage.component'
+import { TileBoxComponent } from '@/app/core/accessories/types/tile-box.component'
 import { LongClickDirective } from '@/app/core/directives/long-click.directive'
 
 @Component({
   selector: 'app-matter-window-covering',
   imports: [
+    TileBoxComponent,
     LongClickDirective,
-    LowerCasePipe,
     TranslatePipe,
   ],
   standalone: true,

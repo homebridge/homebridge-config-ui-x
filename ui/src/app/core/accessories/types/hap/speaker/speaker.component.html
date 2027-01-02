@@ -1,6 +1,9 @@
 <div
   class="accessory-box"
-  tabindex="0"
+  appTileBox
+  tileKind="switch"
+  [tileOn]="isOn()"
+  [tileType]="'accessories.core.speaker' | translate"
   [class.accessory-on]="isOn()"
   [class.paused]="'CurrentMediaState' in service().values && service().values.CurrentMediaState === 1"
   [class.muted]="'Mute' in service().values && service().values.Mute"
@@ -8,8 +11,8 @@
   (longClick)="onLongClick()"
   (shortClick)="onClick()"
 >
-  <div class="d-flex flex-column h-100">
-    <div class="accessory-svg" [attr.aria-label]="'accessories.core.speaker' | translate">
+  <div class="d-flex flex-column h-100" aria-hidden="true">
+    <div class="accessory-svg">
       <svg width="32px" height="32px" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
         <!-- outer casing -->
         <rect x="6" y="1" width="20" height="30" rx="3" stroke="#7f7f7f" fill="none" stroke-width="1" />

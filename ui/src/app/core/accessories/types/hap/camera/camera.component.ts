@@ -22,6 +22,7 @@ import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { ACCESSORY_MANAGE_MODAL_DATA } from '@/app/core/accessories/types/base-manage.component'
 import { cameraPart } from '@/app/core/accessories/types/hap/camera/camera-parts'
 import { CameraManageComponent } from '@/app/core/accessories/types/hap/camera/camera.manage.component'
+import { TileBoxComponent } from '@/app/core/accessories/types/tile-box.component'
 import { ApiService } from '@/app/core/communication/api.service'
 import { LongClickDirective } from '@/app/core/directives/long-click.directive'
 import { SettingsService } from '@/app/core/ui/settings.service'
@@ -52,6 +53,7 @@ const SNAPSHOT_MAX_NONE_MS = 300_000
 @Component({
   selector: 'app-camera',
   imports: [
+    TileBoxComponent,
     LongClickDirective,
     TranslatePipe,
   ],

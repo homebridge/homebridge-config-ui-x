@@ -1,4 +1,3 @@
-import { LowerCasePipe } from '@angular/common'
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,13 +15,14 @@ import { AccessoriesService } from '@/app/core/accessories/accessories.service'
 import { ACCESSORY_MANAGE_MODAL_DATA } from '@/app/core/accessories/types/base-manage.component'
 import { DoorLockManageComponent } from '@/app/core/accessories/types/matter/door-lock/door-lock.manage.component'
 import { getDoorLockState, toggleDoorLock } from '@/app/core/accessories/types/matter/matter-device.utils'
+import { TileBoxComponent } from '@/app/core/accessories/types/tile-box.component'
 import { LongClickDirective } from '@/app/core/directives/long-click.directive'
 
 @Component({
   selector: 'app-matter-door-lock',
   imports: [
+    TileBoxComponent,
     LongClickDirective,
-    LowerCasePipe,
     TranslatePipe,
   ],
   standalone: true,

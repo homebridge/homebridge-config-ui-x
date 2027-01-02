@@ -1,15 +1,17 @@
 <div
   class="accessory-box"
-  tabindex="0"
+  appTileBox
+  tileKind="switch"
+  [tileOn]="service().values.On || service().values.Active"
+  [tileType]="'accessories.core.fan' | translate"
   [class.accessory-on]="service().values.On || service().values.Active"
   [class.cursor-pointer]="readyForControl()"
   (longClick)="onLongClick()"
   (shortClick)="onClick()"
 >
-  <div class="d-flex flex-column h-100">
+  <div class="d-flex flex-column h-100" aria-hidden="true">
     <div
       class="accessory-svg"
-      [attr.aria-label]="'accessories.core.fan' | translate"
       [class.spin]="
         (service().values.On || service().values.Active) &&
         (!hasRotationDirection || (hasRotationDirection && service().values.RotationDirection === 0))
