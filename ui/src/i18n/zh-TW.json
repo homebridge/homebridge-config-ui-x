@@ -727,6 +727,7 @@
   "plugins.add.types": "您想新增什麼？",
   "plugins.add.unavailable": "無法載入頁面。您可以在此搜尋外掛程式。",
   "plugins.add.unknown_name": "此外掛程式不在清單中。如果是新的，可能已在 npm 上。",
+  "plugins.add.voice": "語音控制",
   "plugins.add.works_with": "支援",
   "plugins.bridge.action_error_restart": "無法重新啟動子橋接器。",
   "plugins.bridge.action_error_start": "無法啟動子橋接器。",

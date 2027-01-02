@@ -727,6 +727,7 @@
   "plugins.add.types": "מה ברצונך להוסיף?",
   "plugins.add.unavailable": "לא ניתן היה לטעון את הדף. אפשר לחפש תוספים כאן.",
   "plugins.add.unknown_name": "התוסף הזה אינו ברשימה. אם הוא חדש, ייתכן שהוא כבר ב-npm.",
+  "plugins.add.voice": "שליטה קולית",
   "plugins.add.works_with": "עובד עם",
   "plugins.bridge.action_error_restart": "ההפעלה מחדש של ה-Child Bridge נכשלה.",
   "plugins.bridge.action_error_start": "הפעלת ה-Child Bridge נכשלה.",

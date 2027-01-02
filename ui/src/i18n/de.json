@@ -727,6 +727,7 @@
   "plugins.add.types": "Was möchtest du hinzufügen?",
   "plugins.add.unavailable": "Die Seite konnte nicht geladen werden. Du kannst hier nach Plugins suchen.",
   "plugins.add.unknown_name": "Dieses Plugin ist nicht in der Liste. Wenn es neu ist, kann es schon auf npm sein.",
+  "plugins.add.voice": "Sprachsteuerung",
   "plugins.add.works_with": "Funktioniert mit",
   "plugins.bridge.action_error_restart": "Neustart der Child-Bridge(s) fehlgeschlagen.",
   "plugins.bridge.action_error_start": "Starten der Child-Bridge(s) fehlgeschlagen.",

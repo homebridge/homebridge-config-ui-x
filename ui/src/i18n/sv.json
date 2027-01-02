@@ -727,6 +727,7 @@
   "plugins.add.types": "Vad vill du lägga till?",
   "plugins.add.unavailable": "Sidan kunde inte läsas in. Du kan söka efter plugins här.",
   "plugins.add.unknown_name": "Denna plugin finns inte i listan. Om den är ny kan den redan finnas på npm.",
+  "plugins.add.voice": "Röststyrning",
   "plugins.add.works_with": "Fungerar med",
   "plugins.bridge.action_error_restart": "Det gick inte att starta om underbryggan/underbryggorna.",
   "plugins.bridge.action_error_start": "Det gick inte att starta underbryggan/underbryggorna.",

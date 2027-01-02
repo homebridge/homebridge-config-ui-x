@@ -727,6 +727,7 @@
   "plugins.add.types": "คุณต้องการเพิ่มอะไร",
   "plugins.add.unavailable": "ไม่สามารถโหลดหน้านี้ได้ คุณสามารถค้นหาปลั๊กอินได้ที่นี่",
   "plugins.add.unknown_name": "ปลั๊กอินนี้ไม่อยู่ในรายการ หากเป็นปลั๊กอินใหม่ อาจมีอยู่ใน npm แล้ว",
+  "plugins.add.voice": "สั่งงานด้วยเสียง",
   "plugins.add.works_with": "ใช้งานร่วมกับ",
   "plugins.bridge.action_error_restart": "รีสตาร์ทบริดจ์ย่อยไม่สำเร็จ",
   "plugins.bridge.action_error_start": "เริ่มการทำงานบริดจ์ย่อยไม่สำเร็จ",

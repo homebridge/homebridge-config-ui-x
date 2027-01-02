@@ -727,6 +727,7 @@
   "plugins.add.types": "Apa yang ingin Anda tambahkan?",
   "plugins.add.unavailable": "Halaman tidak dapat dimuat. Anda dapat mencari plugin di sini.",
   "plugins.add.unknown_name": "Plugin ini tidak ada dalam daftar. Jika masih baru, mungkin sudah ada di npm.",
+  "plugins.add.voice": "Kontrol Suara",
   "plugins.add.works_with": "Berfungsi Dengan",
   "plugins.bridge.action_error_restart": "Gagal memulai kembali Bridge anak.",
   "plugins.bridge.action_error_start": "Gagal memulai Bridge anak.",
