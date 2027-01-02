@@ -27,6 +27,7 @@ import { PluginBridgeComponent } from '@/app/core/plugins/plugin-bridge/plugin-b
 import { PluginCompatibilityComponent } from '@/app/core/plugins/plugin-compatibility/plugin-compatibility.component'
 import { PluginConfigComponent } from '@/app/core/plugins/plugin-config/plugin-config.component'
 import { PluginExternalsComponent } from '@/app/core/plugins/plugin-externals/plugin-externals.component'
+import { PluginInfoComponent } from '@/app/core/plugins/plugin-info/plugin-info.component'
 import { ResetAccessoriesComponent } from '@/app/core/plugins/reset-accessories/reset-accessories.component'
 import { SwitchToScopedComponent } from '@/app/core/plugins/switch-to-scoped/switch-to-scoped.component'
 import { UninstallPluginComponent } from '@/app/core/plugins/uninstall-plugin/uninstall-plugin.component'
@@ -230,6 +231,25 @@ export class ManagePluginsService {
     ], this.injector)
 
     this.$modal.open(ManagePluginComponent, {
+      size: 'lg',
+      backdrop: 'static',
+      injector,
+    })
+  }
+
+  /**
+   * Open the information about a plugin
+   * @param plugin
+   */
+  pluginInfo(plugin: Plugin) {
+    const injector = createEnvironmentInjector([
+      {
+        provide: PLUGIN_MODAL_DATA,
+        useValue: { plugin },
+      },
+    ], this.injector)
+
+    this.$modal.open(PluginInfoComponent, {
       size: 'lg',
       backdrop: 'static',
       injector,
