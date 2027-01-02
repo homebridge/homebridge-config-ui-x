@@ -148,6 +148,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - refactor(plugins): move the npm and release notes code of the plugins service into their own files
 - ci: stop and remove the homebridge service at the end of the hb-service check on macos
 - refactor(plugins): remove the old fixArrays repair of lists inside lists in plugin settings
+- test(backup): copy the sample plugins in the backup spec itself, so it also passes on its own
 
 ### Homebridge Dependencies
 

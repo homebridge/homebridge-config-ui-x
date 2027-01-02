@@ -88,6 +88,11 @@ describe('BackupController (e2e)', () => {
     await copy(resolve(__dirname, '../mocks', 'auth.json'), authFilePath)
     await copy(resolve(__dirname, '../mocks', '.uix-secrets'), secretsFilePath)
 
+    // The sample plugins, which a backup lists. Copied here too, as in the other specs that need them: without it
+    // this spec only passed when one of those had run before it
+    await remove(process.env.UIX_CUSTOM_PLUGIN_PATH)
+    await copy(resolve(__dirname, '../mocks', 'plugins'), process.env.UIX_CUSTOM_PLUGIN_PATH)
+
     emptyDirSync(resolve(process.env.UIX_STORAGE_PATH, 'largefile'))
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
