@@ -68,6 +68,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(i18n): lay the page out from right to left for hebrew
 - fix(accessories): send only the position the user picks for a hap window covering (#3217) (@filiplh)
 - feat(plugins): ask before closing a plugin's settings page with unsaved changes (#3230) (@n0rt0nthec4t)
+- fix(accessories): show the name of a matter part once when it repeats the accessory name (#3260)
 
 ### Other Changes
 

@@ -819,6 +819,40 @@ describe('AccessoriesService', () => {
       expect(idsIn('Hallway')).toEqual(['matter:light-1'])
     })
 
+    it('keeps the room, place and own name of a matter part that is now shown under a shorter name', async () => {
+      // The server used to name this part "Bathroom - Bathroom", and that is the name in the saved layout
+      const saved = [
+        layoutEntry({ uniqueId: 'hap-1' }),
+        layoutEntry({
+          uniqueId: 'matter:bath:main',
+          uuid: 'bath',
+          name: 'Bathroom - Bathroom',
+          bridge: BRIDGE_B,
+          customName: 'Own Name',
+        }),
+        layoutEntry({ uniqueId: 'hap-2', uuid: 'uuid-2' }),
+      ]
+      await start({
+        layout: [
+          { name: 'Kitchen', isDefault: true, services: [] },
+          { name: 'Hallway', services: saved },
+        ],
+      })
+
+      sendData(
+        rawMatter({ uniqueId: 'matter:bath:main', uuid: 'bath', serviceName: 'Bathroom' }),
+        rawHap({ uniqueId: 'hap-2', uuid: 'uuid-2' }),
+        rawHap({ uniqueId: 'hap-1' }),
+      )
+
+      expect(idsIn('Hallway')).toEqual(['hap-1', 'matter:bath:main', 'hap-2'])
+      expect(service.rooms()[1].services[1].customName).toBe('Own Name')
+
+      await service.saveLayout()
+      const entry = io.requests.find(request => request.resource === 'save-layout')!.payload.layout[1].services[1]
+      expect(entry).toMatchObject({ uniqueId: 'matter:bath:main', name: 'Bathroom', customName: 'Own Name' })
+    })
+
     it('will not match a matter accessory that moved bridge', async () => {
       await withLayout({
         uniqueId: 'matter:light-1',

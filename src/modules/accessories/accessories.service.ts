@@ -31,6 +31,33 @@ function isNotRespondingError(error: unknown): boolean {
   return (error as Error | undefined)?.name === 'HapCharacteristicError'
 }
 
+/** Text that goes on inside a word: "OC" after "TV" in "TVOC", but not " Fan" after "Bathroom" */
+const RE_STARTS_INSIDE_WORD = /^[\p{L}\p{M}\p{N}]/u
+
+/**
+ * The name shown for a part of a Matter accessory: "accessory - part", or the part's name alone when it already
+ * says the accessory's name (the same name, or one that starts with it as a whole word, in any case).
+ *
+ * A part with no name is shown by its id, like Homebridge does. A part keeps the long form when its short name
+ * is what another part of the accessory is shown as ("Bathroom - Fan" next to a part "Fan").
+ */
+function matterPartName(accessory: MatterAccessory, part: MatterAccessoryPart): string {
+  const accessoryName = accessory.displayName?.trim() || ''
+  const nameOf = (p: MatterAccessoryPart) => p.displayName?.trim() || p.id
+  const longName = (p: MatterAccessoryPart) => accessoryName
+    ? `${accessoryName} - ${nameOf(p)}`
+    : nameOf(p)
+
+  const partName = nameOf(part)
+  const repeats = partName.toLowerCase().startsWith(accessoryName.toLowerCase())
+    && !RE_STARTS_INSIDE_WORD.test(partName.slice(accessoryName.length))
+  const taken = accessory.parts?.some(other => other.id !== part.id && longName(other) === partName)
+
+  return repeats && !taken
+    ? partName
+    : longName(part)
+}
+
 /** The HAP service type a camera's tile is built on */
 const CAMERA_STREAM_TYPE = 'CameraRTPStreamManagement'
 /** An iOS 27 camera's stream service, in place of RTP Stream Management */
@@ -1558,7 +1585,7 @@ export class AccessoriesService {
   private transformMatterAccessory(accessory: MatterAccessory, part?: MatterAccessoryPart): MatterService {
     const targetClusters = part?.clusters || accessory.clusters
     const displayName = part
-      ? `${accessory.displayName} - ${part.displayName}`
+      ? matterPartName(accessory, part)
       : accessory.displayName
     const uniqueId = this.buildMatterUniqueId(accessory.uuid, part?.id)
 

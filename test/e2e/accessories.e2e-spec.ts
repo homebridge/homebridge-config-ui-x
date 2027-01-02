@@ -679,6 +679,62 @@ describe('AccessoriesController (e2e)', () => {
     }, 5000)
   })
 
+  describe('the name of a matter part', () => {
+    /** The names shown for the parts of one accessory, from what homebridge sends for it */
+    async function shownNames(accessoryName: string | undefined, ...partNames: (string | undefined)[]) {
+      const ipc = app.get(HomebridgeIpcService)
+      const spy = vi.spyOn(ipc, 'sendMessage').mockImplementation((type: string, data: any) => {
+        if (type === 'getMatterAccessoryInfo') {
+          setImmediate(() => ipc.emit('matterEvent', {
+            type: 'accessoryInfoData',
+            correlationId: data.correlationId,
+            data: {
+              uuid: data.uuid,
+              displayName: accessoryName,
+              deviceType: 'BridgedNode',
+              clusters: {},
+              bridge: { name: 'Main', username: '0E:00:00:00:00:01' },
+              parts: partNames.map((displayName, index) => ({
+                id: `part-${index}`,
+                displayName,
+                deviceType: 'OnOffLight',
+                clusters: {},
+              })),
+            },
+          }))
+        }
+      })
+      try {
+        const names: string[] = []
+        for (const index of partNames.keys()) {
+          names.push((await accessoriesService.getAccessory(`matter:abc:part-${index}`)).serviceName)
+        }
+        return names
+      } finally {
+        spy.mockRestore()
+      }
+    }
+
+    it.each([
+      // The part already says the name of the accessory (#3260)
+      ['Bathroom', 'Bathroom', 'Bathroom'],
+      ['Bathroom', 'Bathroom Fan', 'Bathroom Fan'],
+      ['bathroom', ' Bathroom: Fan ', 'Bathroom: Fan'],
+      // It does not, or only as the start of a longer word
+      ['Bathroom', 'Fan', 'Bathroom - Fan'],
+      ['TV', 'TVOC', 'TV - TVOC'],
+      // One of the two has no name
+      ['Bathroom', undefined, 'Bathroom - part-0'],
+      [undefined, 'Fan', 'Fan'],
+    ])('shows accessory %j with part %j as %j', async (accessoryName, partName, shown) => {
+      expect(await shownNames(accessoryName, partName)).toEqual([shown])
+    }, 5000)
+
+    it('keeps the long name when the short one is what another part is shown as', async () => {
+      expect(await shownNames('Bathroom', 'Bathroom - Fan', 'Fan')).toEqual(['Bathroom - Bathroom - Fan', 'Bathroom - Fan'])
+    }, 5000)
+  })
+
   describe('a matter control', () => {
     it('on one part of a composed device changes that part, not the main accessory', async () => {
       // Regression: the accessory was found by uuid, which the parts share, so the main tile was changed

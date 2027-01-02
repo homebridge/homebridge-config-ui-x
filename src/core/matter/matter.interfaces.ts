@@ -130,7 +130,8 @@ export interface MatterAccessory {
  */
 export interface MatterAccessoryPart {
   id: string
-  displayName: string
+  /** Homebridge lets a plugin leave this out */
+  displayName?: string
   deviceType: string
   clusters: Record<string, Record<string, unknown>>
 }
