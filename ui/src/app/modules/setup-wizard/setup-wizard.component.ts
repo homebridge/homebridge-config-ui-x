@@ -8,6 +8,7 @@ import { ToastrService } from 'ngx-toastr'
 import { firstValueFrom, interval } from 'rxjs'
 
 import { AuthService } from '@/app/core/auth/auth.service'
+import { MIN_NEW_PASSWORD_LENGTH } from '@/app/core/auth/password-rules'
 import { setStoredToken } from '@/app/core/auth/token-store'
 import { ApiService } from '@/app/core/communication/api.service'
 import { listenUntilDestroyed } from '@/app/core/communication/socket-listener'
@@ -59,11 +60,12 @@ export class SetupWizardComponent implements OnInit {
 
   // Other properties
   private io!: IoNamespace
+  public readonly minPasswordLength = MIN_NEW_PASSWORD_LENGTH
   public createUserForm = new FormGroup({
     username: new FormControl('', [Validators.required]),
     password: new FormControl('', [
       Validators.required,
-      Validators.minLength(4),
+      Validators.minLength(MIN_NEW_PASSWORD_LENGTH),
     ]),
     passwordConfirm: new FormControl('', [Validators.required]),
   }, this.matchPassword)

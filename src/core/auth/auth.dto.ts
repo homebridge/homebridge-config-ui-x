@@ -5,6 +5,12 @@ import { IsDefined, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'cl
  * The longest a name, a password and a one-time code can be. Nobody has values this long, so these change nothing
  * for a real user: they stop a request from making the server hash, compare or store a megabyte of text.
  */
+/**
+ * The shortest a new password can be: for a new user, a changed password and the first user of the setup wizard.
+ * A password set before this rule keeps working at the login, whatever its length.
+ */
+export const MIN_NEW_PASSWORD_LENGTH = 8
+
 export const USER_FIELD_LIMITS = {
   name: 255,
   password: 1024,

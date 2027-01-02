@@ -1375,6 +1375,7 @@
   "users.label_new_password": "新しいパスワード",
   "users.label_password": "パスワード",
   "users.label_username": "ユーザー名",
+  "users.password_min_length": "{{count}}文字以上",
   "users.setup_2fa": "二段階認証を設定",
   "users.setup_2fa_activate_error": "二段階認証の有効化中にエラーが発生しました",
   "users.setup_2fa_cannot_setup_2fa": "二段階認証を設定できません",

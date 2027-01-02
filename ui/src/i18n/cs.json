@@ -1375,6 +1375,7 @@
   "users.label_new_password": "Nové heslo",
   "users.label_password": "Heslo",
   "users.label_username": "Uživatelské jméno",
+  "users.password_min_length": "Alespoň {{count}} znaků",
   "users.setup_2fa": "Nastavit 2FA",
   "users.setup_2fa_activate_error": "Během aktivace 2FA nastala chyba.",
   "users.setup_2fa_cannot_setup_2fa": "Nelze nastavit 2FA",

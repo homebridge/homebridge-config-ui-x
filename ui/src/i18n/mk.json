@@ -1375,6 +1375,7 @@
   "users.label_new_password": "Нова лозинка",
   "users.label_password": "Лозинка",
   "users.label_username": "Корисничко име",
+  "users.password_min_length": "Најмалку {{count}} знаци",
   "users.setup_2fa": "Поставете 2FA",
   "users.setup_2fa_activate_error": "Настана грешка при активирање на 2FA",
   "users.setup_2fa_cannot_setup_2fa": "Неуспешно поставување на 2FA",

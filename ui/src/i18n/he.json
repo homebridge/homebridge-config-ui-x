@@ -1375,6 +1375,7 @@
   "users.label_new_password": "סיסמה חדשה",
   "users.label_password": "סיסמה",
   "users.label_username": "שם משתמש",
+  "users.password_min_length": "לפחות {{count}} תווים",
   "users.setup_2fa": "הגדר אבטחה דו שלבית",
   "users.setup_2fa_activate_error": "אירעה שגיאה בהפעלת אבטחה דו שלבית",
   "users.setup_2fa_cannot_setup_2fa": "לא ניתן להגדיר אבטחה דו שלבית",

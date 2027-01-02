@@ -1375,6 +1375,7 @@
   "users.label_new_password": "รหัสผ่านใหม่",
   "users.label_password": "รหัสผ่าน",
   "users.label_username": "ชื่อผู้ใช้",
+  "users.password_min_length": "อย่างน้อย {{count}} ตัวอักษร",
   "users.setup_2fa": "ตั้งค่า 2FA",
   "users.setup_2fa_activate_error": "เกิดข้อผิดพลาดในการเปิดใช้งาน 2FA",
   "users.setup_2fa_cannot_setup_2fa": "ไม่สามารถตั้งค่า 2FA ได้",

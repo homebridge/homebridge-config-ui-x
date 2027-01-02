@@ -21,6 +21,7 @@ import { UserDto } from '../../modules/users/users.dto.js'
 import { ConfigService } from '../config/config.service.js'
 import { JsonFileStoreService } from '../fs/json-file-store.service.js'
 import { Logger } from '../logger/logger.service.js'
+import { MIN_NEW_PASSWORD_LENGTH } from './auth.dto.js'
 
 // OWASP-recommended PBKDF2-HMAC-SHA512 work factor. New and changed passwords
 // are hashed at this strength.
@@ -581,6 +582,16 @@ export class AuthService {
   /**
    * Set up the first user
    */
+  /**
+   * Refuse a new password that is too short. Only for a password being set: the login never checks the length,
+   * so a shorter password from before this rule keeps working.
+   */
+  private assertNewPassword(password: string): void {
+    if (password.length < MIN_NEW_PASSWORD_LENGTH) {
+      throw new BadRequestException(`The password must have at least ${MIN_NEW_PASSWORD_LENGTH} characters.`)
+    }
+  }
+
   async setupFirstUser(user: UserDto) {
     if (this.configService.setupWizardComplete) {
       throw new ForbiddenException()
@@ -589,6 +600,7 @@ export class AuthService {
     if (!user.password) {
       throw new BadRequestException('Password missing.')
     }
+    this.assertNewPassword(user.password)
 
     // Reserve the setup synchronously, before the first `await` below.
     // `setupWizardComplete` is only flipped true after both async writes
@@ -805,6 +817,7 @@ export class AuthService {
     if (typeof user.password !== 'string' || !user.password) {
       throw new BadRequestException('A password is required.')
     }
+    this.assertNewPassword(user.password)
 
     // Salt + password hashing are computed *outside* the auth.json
     // lock so a slow PBKDF2 doesn't block other callers waiting on
@@ -883,6 +896,7 @@ export class AuthService {
     let newSalt: string | undefined
     let newHashedPassword: string | undefined
     if (update.password) {
+      this.assertNewPassword(update.password)
       newSalt = await this.genSalt()
       newHashedPassword = await this.hashPassword(update.password, newSalt)
     }
@@ -939,6 +953,7 @@ export class AuthService {
     // hash are computed inside too so the validate→update window
     // can't be interleaved by another /password call for the same
     // user.
+    this.assertNewPassword(newPassword)
     const newSalt = await this.genSalt()
     const newHashedPassword = await this.hashPassword(newPassword, newSalt)
 

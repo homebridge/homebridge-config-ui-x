@@ -91,8 +91,8 @@ describe('user modals', () => {
       modal.form.setValue({
         username: 'partner',
         name: 'Partner',
-        password: 'secret',
-        passwordConfirm: 'secret',
+        password: 'secret-password',
+        passwordConfirm: 'secret-password',
         admin: false,
       })
 
@@ -122,11 +122,29 @@ describe('user modals', () => {
       expect(modal.form.controls.username.valid).toBe(true)
     })
 
-    it('refuses a password shorter than four characters', () => {
+    it('refuses a password shorter than eight characters', () => {
       const modal = openAdd()
-      modal.form.controls.password.setValue('abc')
+      modal.form.controls.password.setValue('1234567')
 
-      expect(modal.form.controls.password.valid).toBe(false)
+      expect(modal.form.controls.password.hasError('minlength')).toBe(true)
+    })
+
+    it('takes a password of eight characters', () => {
+      const modal = openAdd()
+      modal.form.controls.password.setValue('12345678')
+
+      expect(modal.form.controls.password.valid).toBe(true)
+    })
+
+    it('says under the password field how long a password has to be', () => {
+      openAdd()
+      const fixture = TestBed.createComponent(UsersAddComponent)
+      fixture.detectChanges()
+      const page: HTMLElement = fixture.nativeElement
+
+      // The test translations show the key, so the hint is found by its id and the field points at it
+      expect(page.querySelector('#form-pass-hint')?.textContent).toContain('users.password_min_length')
+      expect(page.querySelector('#form-pass')?.getAttribute('aria-describedby')).toBe('form-pass-hint')
     })
 
     it('refuses a confirmation that does not match', () => {
@@ -134,7 +152,7 @@ describe('user modals', () => {
       modal.form.setValue({
         username: 'partner',
         name: 'Partner',
-        password: 'secret',
+        password: 'secret-password',
         passwordConfirm: 'different',
         admin: true,
       })
@@ -154,8 +172,8 @@ describe('user modals', () => {
       modal.form.setValue({
         username: 'partner',
         name: 'Partner',
-        password: 'secret',
-        passwordConfirm: 'secret',
+        password: 'secret-password',
+        passwordConfirm: 'secret-password',
         admin: true,
       })
 

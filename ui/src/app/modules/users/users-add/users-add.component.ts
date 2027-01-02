@@ -4,6 +4,7 @@ import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { ToastrService } from 'ngx-toastr'
 
+import { MIN_NEW_PASSWORD_LENGTH } from '@/app/core/auth/password-rules'
 import { ApiService } from '@/app/core/communication/api.service'
 import { RequiredIndicatorComponent } from '@/app/core/components/required-indicator/required-indicator.component'
 import { ADD_USER_MODAL_DATA } from '@/app/core/modal-data-tokens'
@@ -35,6 +36,7 @@ export class UsersAddComponent implements OnInit {
   public existingUsers: User[] = this.modalData.existingUsers
 
   // Other properties
+  public readonly minPasswordLength = MIN_NEW_PASSWORD_LENGTH
   public form = new FormGroup({
     username: new FormControl('', {
       nonNullable: true,
@@ -48,7 +50,7 @@ export class UsersAddComponent implements OnInit {
       nonNullable: true,
       validators: [
         Validators.required,
-        Validators.minLength(4),
+        Validators.minLength(MIN_NEW_PASSWORD_LENGTH),
       ],
     }),
     passwordConfirm: new FormControl('', {

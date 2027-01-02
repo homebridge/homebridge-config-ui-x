@@ -1375,6 +1375,7 @@
   "users.label_new_password": "새 비밀번호",
   "users.label_password": "비밀번호",
   "users.label_username": "사용자명",
+  "users.password_min_length": "{{count}}자 이상",
   "users.setup_2fa": "2차 인증 설정",
   "users.setup_2fa_activate_error": "2차 인증을 활성화하는 중 오류가 발생했습니다",
   "users.setup_2fa_cannot_setup_2fa": "2차 인증을 설정할 수 없음",

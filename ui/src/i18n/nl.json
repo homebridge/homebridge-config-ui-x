@@ -1375,6 +1375,7 @@
   "users.label_new_password": "Nieuw Wachtwoord",
   "users.label_password": "Wachtwoord",
   "users.label_username": "Gebruikersnaam",
+  "users.password_min_length": "Minimaal {{count}} tekens",
   "users.setup_2fa": "Stel 2FA in",
   "users.setup_2fa_activate_error": "Er is een fout opgetreden bij het activeren van 2FA",
   "users.setup_2fa_cannot_setup_2fa": "Kan 2FA niet instellen",

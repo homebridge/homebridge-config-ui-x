@@ -1375,6 +1375,7 @@
   "users.label_new_password": "Новий пароль",
   "users.label_password": "Пароль",
   "users.label_username": "Ім'я користувача",
+  "users.password_min_length": "Щонайменше {{count}} символів",
   "users.setup_2fa": "Налаштувати 2FA",
   "users.setup_2fa_activate_error": "Під час активації 2FA сталася помилка",
   "users.setup_2fa_cannot_setup_2fa": "Неможливо налаштувати 2FA",

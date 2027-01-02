@@ -186,10 +186,10 @@ describe('AuthController (e2e)', () => {
     const created: any = await authService.addUser({
       name: 'Temp',
       username: 'temp-deleted',
-      password: 'temp-pw',
+      password: 'temp-password',
       admin: false,
     } as any)
-    const payload = await authService.authenticate('temp-deleted', 'temp-pw')
+    const payload = await authService.authenticate('temp-deleted', 'temp-password')
     expect(await authService.validateUser(payload)).toBeTruthy()
 
     await authService.deleteUser(created.id)
@@ -203,10 +203,10 @@ describe('AuthController (e2e)', () => {
     const created: any = await authService.addUser({
       name: 'Demote',
       username: 'temp-demote',
-      password: 'temp-pw',
+      password: 'temp-password',
       admin: true,
     } as any)
-    const payload = await authService.authenticate('temp-demote', 'temp-pw')
+    const payload = await authService.authenticate('temp-demote', 'temp-password')
     expect(payload.admin).toBe(true)
     expect(await authService.validateUser(payload)).toBeTruthy()
 

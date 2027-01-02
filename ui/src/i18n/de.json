@@ -1375,6 +1375,7 @@
   "users.label_new_password": "Neues Passwort",
   "users.label_password": "Passwort",
   "users.label_username": "Benutzername",
+  "users.password_min_length": "Mindestens {{count}} Zeichen",
   "users.setup_2fa": "2FA einrichten",
   "users.setup_2fa_activate_error": "Beim Aktivieren der Zwei-Faktor-Authentifizierung ist ein Fehler aufgetreten",
   "users.setup_2fa_cannot_setup_2fa": "Kann 2FA nicht einrichten",

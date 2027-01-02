@@ -1375,6 +1375,7 @@
   "users.label_new_password": "Nytt passord",
   "users.label_password": "Passord",
   "users.label_username": "Brukernavn",
+  "users.password_min_length": "Minst {{count}} tegn",
   "users.setup_2fa": "Sett opp 2FA",
   "users.setup_2fa_activate_error": "Det oppsto en feil ved aktivering av 2FA",
   "users.setup_2fa_cannot_setup_2fa": "Kan ikke sette opp 2FA",

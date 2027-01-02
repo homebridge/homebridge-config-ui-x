@@ -5,6 +5,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core'
 import { ToastrService } from 'ngx-toastr'
 
 import { AuthService } from '@/app/core/auth/auth.service'
+import { MIN_NEW_PASSWORD_LENGTH } from '@/app/core/auth/password-rules'
 import { ApiService } from '@/app/core/communication/api.service'
 import { RequiredIndicatorComponent } from '@/app/core/components/required-indicator/required-indicator.component'
 import { USER_MODAL_DATA } from '@/app/core/modal-data-tokens'
@@ -43,6 +44,7 @@ export class UsersEditComponent implements OnInit {
 
   // Other properties
   private initialFormValue: Record<string, any> = {}
+  public readonly minPasswordLength = MIN_NEW_PASSWORD_LENGTH
   public form = new FormGroup({
     username: new FormControl('', {
       nonNullable: true,
@@ -55,7 +57,7 @@ export class UsersEditComponent implements OnInit {
     password: new FormControl('', {
       nonNullable: true,
       validators: [
-        Validators.minLength(4),
+        Validators.minLength(MIN_NEW_PASSWORD_LENGTH),
       ],
     }),
     passwordConfirm: new FormControl('', { nonNullable: true }),

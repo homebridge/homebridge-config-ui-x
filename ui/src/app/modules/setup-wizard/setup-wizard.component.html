@@ -62,7 +62,7 @@
                 [placeholder]="'users.label_username' | translate"
               />
             </div>
-            <div class="input-group mb-4">
+            <div class="input-group mb-1">
               <span class="input-group-text custom-input"
                 ><i class="fas fa-lock primary-text fa-lg" aria-hidden="true"></i
               ></span>
@@ -74,6 +74,7 @@
                 tabindex="0"
                 class="form-control custom-input"
                 required
+                aria-describedby="form-pass-hint"
                 [readonly]="loading()"
                 [class.is-valid]="createUserForm.controls.password.dirty && createUserForm.controls.password.valid"
                 [class.is-invalid]="createUserForm.controls.password.dirty && createUserForm.controls.password.errors"
@@ -82,6 +83,9 @@
                 "
                 [placeholder]="'users.label_password' | translate"
               />
+            </div>
+            <div id="form-pass-hint" class="small grey-text mb-4">
+              {{ 'users.password_min_length' | translate: { count: minPasswordLength } }}
             </div>
             <div class="input-group mb-4">
               <span class="input-group-text custom-input"

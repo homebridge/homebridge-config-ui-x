@@ -1375,6 +1375,7 @@
   "users.label_new_password": "Új jelszó",
   "users.label_password": "Jelszó",
   "users.label_username": "Felhasználónév",
+  "users.password_min_length": "Legalább {{count}} karakter",
   "users.setup_2fa": "2FA beállítása",
   "users.setup_2fa_activate_error": "Hiba történt a 2FA aktiválása közben",
   "users.setup_2fa_cannot_setup_2fa": "A 2FA nem állítható be",

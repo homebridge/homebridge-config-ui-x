@@ -1375,6 +1375,7 @@
   "users.label_new_password": "Contrasenya nova",
   "users.label_password": "Contrasenya",
   "users.label_username": "Usuari",
+  "users.password_min_length": "Com a mínim {{count}} caràcters",
   "users.setup_2fa": "Configurar 2FA",
   "users.setup_2fa_activate_error": "S'ha produït un error en activar 2FA",
   "users.setup_2fa_cannot_setup_2fa": "No es pot configurar 2FA",

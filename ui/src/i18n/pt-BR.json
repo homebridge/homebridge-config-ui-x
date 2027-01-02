@@ -1375,6 +1375,7 @@
   "users.label_new_password": "Nova Senha",
   "users.label_password": "Senha",
   "users.label_username": "Usuário",
+  "users.password_min_length": "Pelo menos {{count}} caracteres",
   "users.setup_2fa": "Configurar Autenticação de Dois Fatores",
   "users.setup_2fa_activate_error": "Ocorreu um erro ao ativar a 2FA",
   "users.setup_2fa_cannot_setup_2fa": "Não foi possível configurar a Autenticação de Dois Fatores",

@@ -296,12 +296,14 @@ describe('setupWizardComponent', () => {
       expect(wizard.createUserForm.controls.password.hasError('required')).toBe(true)
     })
 
-    it('wants a password of at least four characters', () => {
+    it('wants a password of at least eight characters', () => {
       const wizard = create()
 
-      wizard.createUserForm.controls.password.setValue('abc')
-
+      wizard.createUserForm.controls.password.setValue('1234567')
       expect(wizard.createUserForm.controls.password.hasError('minlength')).toBe(true)
+
+      wizard.createUserForm.controls.password.setValue('12345678')
+      expect(wizard.createUserForm.controls.password.valid).toBe(true)
     })
 
     it('refuses two passwords that do not match', () => {

@@ -1375,6 +1375,7 @@
   "users.label_new_password": "New Password",
   "users.label_password": "Password",
   "users.label_username": "Username",
+  "users.password_min_length": "At least {{count}} characters",
   "users.setup_2fa": "Set Up 2FA",
   "users.setup_2fa_activate_error": "An error occurred activating 2FA",
   "users.setup_2fa_cannot_setup_2fa": "Cannot Set Up 2FA",

@@ -1375,6 +1375,7 @@
   "users.label_new_password": "Mật khẩu mới",
   "users.label_password": "Mật khẩu",
   "users.label_username": "Tên đăng nhập",
+  "users.password_min_length": "Ít nhất {{count}} ký tự",
   "users.setup_2fa": "Thiết lập 2FA",
   "users.setup_2fa_activate_error": "Đã xảy ra lỗi khi kích hoạt 2FA",
   "users.setup_2fa_cannot_setup_2fa": "Không thể thiết lập 2FA",

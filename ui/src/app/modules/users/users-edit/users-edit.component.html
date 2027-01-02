@@ -69,10 +69,14 @@
               autocomplete="new-password"
               id="form-pass"
               class="form-control custom-input"
+              aria-describedby="form-pass-hint"
               [class.is-invalid]="form.controls.password.touched && form.controls.password.invalid"
               [attr.aria-invalid]="!!(form.controls.password.touched && form.controls.password.invalid)"
               [attr.aria-label]="'users.label_new_password' | translate"
             />
+            <div id="form-pass-hint" class="grey-text small mt-1">
+              {{ 'users.password_min_length' | translate: { count: minPasswordLength } }}
+            </div>
           </div>
         </li>
         @if (form.controls.password.value) {

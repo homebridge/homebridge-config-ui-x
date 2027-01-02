@@ -67,7 +67,7 @@ describe('SetupWizard (e2e)', () => {
     const payload: UserDto = {
       name: 'Tester',
       username: 'test',
-      password: 'test',
+      password: 'test-password',
       admin: true,
     }
 
@@ -96,7 +96,7 @@ describe('SetupWizard (e2e)', () => {
     const payload: UserDto = {
       name: 'Tester',
       username: 'test',
-      password: 'test',
+      password: 'test-password',
       admin: false,
     }
 
@@ -141,7 +141,7 @@ describe('SetupWizard (e2e)', () => {
     const payload: UserDto = {
       name: 'Tester',
       username: 'test',
-      password: 'test',
+      password: 'test-password',
       admin: true,
     }
 
@@ -155,13 +155,30 @@ describe('SetupWizard (e2e)', () => {
     expect(configService.setupWizardComplete).toBe(true)
   })
 
+  it('POST /create-first-user (rejects a password that is too short)', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      path: '/setup-wizard/create-first-user',
+      payload: {
+        name: 'Tester',
+        username: 'test',
+        password: '1234567',
+        admin: true,
+      },
+    })
+
+    expect(res.statusCode).toBe(400)
+    expect(res.json().message).toBe('The password must have at least 8 characters.')
+    expect(configService.setupWizardComplete).toBe(false)
+  })
+
   it('POST /create-first-user (rejects if setup wizard complete)', async () => {
     configService.setupWizardComplete = true
 
     const payload: UserDto = {
       name: 'Tester',
       username: 'test',
-      password: 'test',
+      password: 'test-password',
       admin: false,
     }
 
@@ -207,7 +224,7 @@ describe('SetupWizard (e2e)', () => {
       payload: {
         name: 'Tester',
         username: 'test',
-        password: 'test',
+        password: 'test-password',
         admin: true,
       },
     })
@@ -315,7 +332,7 @@ describe('SetupWizard (e2e)', () => {
       const res = await app.inject({
         method: 'POST',
         path: '/setup-wizard/create-first-user',
-        payload: { name: 'Tester', username: 'test', password: 'test' },
+        payload: { name: 'Tester', username: 'test', password: 'test-password' },
       })
 
       expect(res.statusCode).toBe(201)
@@ -328,7 +345,7 @@ describe('SetupWizard (e2e)', () => {
     const res = await app.inject({
       method: 'POST',
       path: '/setup-wizard/create-first-user',
-      payload: { name: 'Tester', username: 'test', password: 'test' },
+      payload: { name: 'Tester', username: 'test', password: 'test-password' },
     })
 
     expect(res.statusCode).toBe(201)

@@ -97,7 +97,7 @@ describe('UsersController (e2e)', () => {
       {
         name: 'a'.repeat(256),
         username: 'long',
-        password: 'test',
+        password: 'test-password',
         admin: false,
       },
     ],
@@ -106,7 +106,7 @@ describe('UsersController (e2e)', () => {
       {
         name: 'Long',
         username: 'a'.repeat(256),
-        password: 'test',
+        password: 'test-password',
         admin: false,
       },
     ],
@@ -133,11 +133,31 @@ describe('UsersController (e2e)', () => {
     expect(res.body).toContain(`${field} must be shorter than or equal to`)
   })
 
+  it('POST /users (a password that is too short)', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      path: '/users',
+      headers: {
+        authorization,
+      },
+      payload: {
+        name: 'Short',
+        username: 'short',
+        password: '1234567',
+        admin: false,
+      },
+    })
+
+    expect(res.statusCode).toBe(400)
+    expect(res.json().message).toBe('The password must have at least 8 characters.')
+    expect((await readJson(authFilePath)).some((user: UserDto) => user.username === 'short')).toBe(false)
+  })
+
   it('POST /users', async () => {
     const payload: UserDto = {
       name: 'Tester',
       username: 'test',
-      password: 'test',
+      password: 'test-password',
       admin: false,
     }
 
@@ -195,6 +215,49 @@ describe('UsersController (e2e)', () => {
     expect((await readJson(authFilePath))[0].name).toBe('New Name')
   })
 
+  it('PATCH /users/:userId (a new password that is too short)', async () => {
+    const before = (await readJson(authFilePath))[0].hashedPassword
+
+    const res = await app.inject({
+      method: 'PATCH',
+      path: '/users/1',
+      headers: {
+        authorization,
+      },
+      payload: {
+        name: 'Administrator',
+        username: 'admin',
+        admin: true,
+        password: '1234567',
+      },
+    })
+
+    expect(res.statusCode).toBe(400)
+    expect(res.json().message).toBe('The password must have at least 8 characters.')
+    expect((await readJson(authFilePath))[0].hashedPassword).toBe(before)
+  })
+
+  it('PATCH /users/:userId (an empty password leaves the password as it is, as the edit form sends it)', async () => {
+    const before = (await readJson(authFilePath))[0].hashedPassword
+
+    const res = await app.inject({
+      method: 'PATCH',
+      path: '/users/1',
+      headers: {
+        authorization,
+      },
+      payload: {
+        name: 'Administrator',
+        username: 'admin',
+        admin: true,
+        password: '',
+      },
+    })
+
+    expect(res.statusCode).toBe(200)
+    expect((await readJson(authFilePath))[0].hashedPassword).toBe(before)
+  })
+
   it('PATCH /users/:userId (change username)', async () => {
     const payload: UserDto = {
       name: 'New Name',
@@ -230,7 +293,7 @@ describe('UsersController (e2e)', () => {
     const payload: UserDto = {
       name: 'Tester',
       username: 'test',
-      password: 'test',
+      password: 'test-password',
       admin: false,
     }
 
@@ -264,7 +327,7 @@ describe('UsersController (e2e)', () => {
     const payload: UserDto = {
       name: 'Tester',
       username: 'test',
-      password: 'test',
+      password: 'test-password',
       admin: false,
     }
 
@@ -302,7 +365,7 @@ describe('UsersController (e2e)', () => {
     const payload: UserDto = {
       name: 'Tester',
       username: 'test',
-      password: 'test',
+      password: 'test-password',
       admin: false,
     }
 
@@ -397,6 +460,34 @@ describe('UsersController (e2e)', () => {
     })
 
     expect(testLoginWithOldPassword.statusCode).toBe(403)
+  })
+
+  it('POST /users/change-password (a new password that is too short)', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      path: '/users/change-password',
+      headers: {
+        authorization,
+      },
+      payload: {
+        currentPassword: 'admin',
+        newPassword: '1234567',
+      },
+    })
+
+    expect(res.statusCode).toBe(400)
+    expect(res.json().message).toBe('The password must have at least 8 characters.')
+
+    // The password from before the rule, which is shorter than 8, still works at the login
+    const login = await app.inject({
+      method: 'POST',
+      path: '/auth/login',
+      payload: {
+        username: 'admin',
+        password: 'admin',
+      },
+    })
+    expect(login.statusCode).toBe(201)
   })
 
   it('POST /users/otp/setup', async () => {

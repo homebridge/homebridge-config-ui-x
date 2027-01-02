@@ -1375,6 +1375,7 @@
   "users.label_new_password": "Kata Sandi Baru",
   "users.label_password": "Kata Sandi",
   "users.label_username": "Nama Pengguna",
+  "users.password_min_length": "Minimal {{count}} karakter",
   "users.setup_2fa": "Siapkan 2FA",
   "users.setup_2fa_activate_error": "Terjadi kesalahan dalam mengaktifkan 2FA",
   "users.setup_2fa_cannot_setup_2fa": "Tidak Dapat Menyiapkan 2FA",
