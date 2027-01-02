@@ -1,4 +1,10 @@
 .plugin-md {
+  // Text from a plugin and release notes can be in another language than the page, so each block of it has
+  // dir="auto": in a right-to-left page English notes still read from the left, with their bullets on the left.
+  // A left-to-right page keeps the fixed direction it always had: the comment below leaves that line out of the
+  // right-to-left styles
+  /* rtl:remove */
+  direction: ltr;
   text-align: left;
   font-size: 0.85rem;
   word-wrap: break-word;

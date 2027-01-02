@@ -17,6 +17,7 @@ import { CUSTOM_PLUGINS_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { CustomPluginsComponent } from '@/app/core/plugins/custom-plugins/custom-plugins.component'
 import { CustomPluginsService } from '@/app/core/plugins/custom-plugins/custom-plugins.service'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
+import { RTL_STYLES_MARK } from '@/app/core/ui/direction.service'
 import { ChildBridgesService } from '@/app/core/utilities/child-bridges.service'
 import { environment } from '@/environments/environment'
 import { activeModalStub, cachedAccessoriesStub, characteristic, fakeApi, fakeWs, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
@@ -360,6 +361,30 @@ describe('the custom plugin ui', () => {
         const hrefs = replies().filter(reply => reply?.action === 'link-element').map(reply => reply.href)
         expect(hrefs).toContain(`${document.baseURI}styles.css`)
         link.remove()
+      })
+
+      it('hands a right-to-left page\'s normal styles over, and not the mirrored copy', async () => {
+        // ⚠️ The plugin's page is written left to right and is not turned. With the mirrored copy its margins
+        // would be on the wrong side. The normal copy is switched off in the parent, and is still the one to send
+        const main = document.createElement('link')
+        main.setAttribute('rel', 'stylesheet')
+        main.setAttribute('href', 'styles-ABC123.css')
+        main.disabled = true
+        const mirrored = document.createElement('link')
+        mirrored.setAttribute('rel', 'stylesheet')
+        mirrored.setAttribute('href', `${document.baseURI}styles.rtl.css`)
+        mirrored.setAttribute(RTL_STYLES_MARK, '')
+        document.head.append(main, mirrored)
+        await open()
+        await ready()
+
+        await post({ action: 'loaded' })
+
+        const hrefs = replies().filter(reply => reply?.action === 'link-element').map(reply => reply.href)
+        expect(hrefs).toContain(`${document.baseURI}styles-ABC123.css`)
+        expect(hrefs.some((href: string) => href.includes('styles.rtl.css'))).toBe(false)
+        main.remove()
+        mirrored.remove()
       })
 
       it('ignores a link that is not a stylesheet', async () => {

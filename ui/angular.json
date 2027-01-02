@@ -116,7 +116,12 @@
               }
             ],
             "styles": [
-              "src/scss/styles.scss"
+              "src/scss/styles.scss",
+              {
+                "input": "src/scss/styles.rtl.scss",
+                "bundleName": "styles.rtl",
+                "inject": false
+              }
             ],
             "allowedCommonJsDependencies": [
               "ajv/dist/2019",

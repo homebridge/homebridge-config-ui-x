@@ -103,7 +103,9 @@
         </g>
       </svg>
     </div>
-    <div class="accessory-label mt-auto" aria-hidden="true">{{ service().customName || service().serviceName }}</div>
+    <div class="accessory-label mt-auto" dir="auto" aria-hidden="true">
+      {{ service().customName || service().serviceName }}
+    </div>
     <div class="accessory-label grey-text" aria-hidden="true" [innerText]="statusText() | translate"></div>
   </div>
 </div>

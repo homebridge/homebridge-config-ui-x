@@ -230,7 +230,8 @@
               @if (checkReasons().length) {
                 <span class="visually-hidden"><ng-container [ngTemplateOutlet]="reasonTexts" /></span>
               }
-              <span class="grey-text" aria-hidden="true">{{ plugin().name }}</span>
+              <!-- dir: the name of a package reads left to right in every language, or "@scope/name" in a Hebrew page has its @ at the end -->
+              <span class="grey-text" dir="ltr" aria-hidden="true">{{ plugin().name }}</span>
             </button>
           </p>
           <!-- // -->

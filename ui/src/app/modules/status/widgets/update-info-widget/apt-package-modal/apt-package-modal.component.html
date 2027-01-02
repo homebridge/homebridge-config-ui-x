@@ -91,7 +91,7 @@
     </ul>
     @if (aptPackage().updateAvailable && aptPackage().latestReleaseBody) {
       <div class="alert p-3 mt-3 mb-0">
-        <markdown class="plugin-md" [data]="aptPackage().latestReleaseBody" />
+        <markdown class="plugin-md" dir="auto" [data]="aptPackage().latestReleaseBody" />
       </div>
     }
   </div>

@@ -139,7 +139,9 @@
         <line class="line line14" x1="5.25" y1="31" x2="26.75" y2="31" stroke="#7f7f7f" stroke-width="1" />
       </svg>
     </div>
-    <div class="accessory-label mt-auto" aria-hidden="true">{{ service().customName || service().serviceName }}</div>
+    <div class="accessory-label mt-auto" dir="auto" aria-hidden="true">
+      {{ service().customName || service().serviceName }}
+    </div>
 
     @if (hasCDS) {
       @switch (cds) {

@@ -88,6 +88,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 
+  // The name of an accessory has dir="auto": in a right-to-left page a name that is too long is then cut at its
+  // end, whether it is written in Hebrew or in English. A left-to-right page keeps the fixed direction it always
+  // had, so nothing changes there: the comment below leaves that line out of the right-to-left styles
+  /* rtl:remove */
+  direction: ltr;
+
   @media (max-width: 575px) {
     margin-top: 0;
     font-size: 10px;

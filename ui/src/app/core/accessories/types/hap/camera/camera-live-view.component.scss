@@ -35,7 +35,7 @@
 .camera-live-play {
   position: absolute;
   top: 50%;
-  left: 50%;
+  left: 50%; // rtl-ok: centred, with the translate below
   transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
@@ -48,7 +48,7 @@
   font-size: 24px;
 
   .fa-play {
-    margin-left: 4px; // the triangle looks centred a little right of the middle
+    margin-left: 4px; // rtl-ok: the triangle looks centred a little right of the middle
   }
 }
 
@@ -101,5 +101,6 @@
 .camera-live-close {
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + 12px);
+  // rtl-ok: the close button stays in the top right corner of the video, clear of the notch
   right: calc(env(safe-area-inset-right, 0px) + 12px);
 }

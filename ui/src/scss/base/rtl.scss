@@ -1,0 +1,73 @@
+// Rules that only a right-to-left page (Hebrew) needs. This file is part of `styles.rtl.scss` only, so a
+// left-to-right page never gets it.
+//
+// The rest of `styles.rtl.css` is the normal styles with every left and right swapped by the build. Nothing in
+// this file may be swapped: here left means left. That is what the two `rtl:` comments around it are for.
+
+/* rtl:begin:ignore */
+
+// These always read from left to right, also inside Hebrew text: the log, the terminals, the JSON editor, code,
+// and anything in the fixed-width font (paths, commands, addresses)
+.xterm,
+.log-view-scroller,
+ngx-monaco-editor,
+ngx-monaco-diff-editor,
+pre,
+code,
+kbd,
+samp,
+.font-monospace,
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.xterm,
+.log-view-scroller,
+ngx-monaco-editor,
+ngx-monaco-diff-editor,
+pre {
+  text-align: left;
+}
+
+// Values that are not words: a size with its unit, a path, an address, a version. Each is put in order by its own
+// content, so "24 GB" keeps its order and "/opt/bin" keeps its first slash
+.widget-value,
+app-system-info-widget td {
+  unicode-bidi: plaintext;
+}
+
+app-system-info-widget td {
+  text-align: right;
+}
+
+// The name of an accessory reads in the direction of its own language (see accessories.scss), and stays on the
+// right, the side of the state under it
+.accessory-label {
+  text-align: right;
+}
+
+// Text from a plugin and release notes: on the side where their own language starts (see markdown.scss)
+.plugin-md,
+.plugin-md th,
+.plugin-md td {
+  text-align: start;
+}
+
+// The icon of a pop-up message is a background picture at a fixed distance from the left. The mirrored styles move
+// the room for it to the right, but cannot move the picture, so it is moved here
+.toast-container .ngx-toastr {
+  background-position: right 15px center;
+}
+
+// Arrows that mean "go on" or "go back" point along the reading direction, so they turn around. Icons that show
+// a real thing or a fixed direction (play, undo, a link that opens elsewhere) stay as they are
+.fa-arrow-left,
+.fa-arrow-right,
+.fa-chevron-left,
+.fa-chevron-right,
+.fa-right-from-bracket {
+  transform: scaleX(-1);
+}
+
+/* rtl:end:ignore */

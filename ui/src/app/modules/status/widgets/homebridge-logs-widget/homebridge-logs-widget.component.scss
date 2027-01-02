@@ -24,7 +24,8 @@
   box-sizing: inherit !important;
   height: 36px !important;
   width: 100%;
-  padding: 6px 36px 6px 10px;
+  padding: 6px 10px;
+  padding-inline-end: 36px;
 
   // Dark theme styles (default)
   background-color: #111111 !important;
@@ -90,10 +91,10 @@
   }
 }
 
-// What is wrong with the search text, at the right end of the bar and left of the clear button
+// What is wrong with the search text, at the end of the bar and before the clear button
 .search-bar-error {
   position: absolute;
-  right: 44px;
+  inset-inline-end: 44px;
   top: 4px;
   height: 36px;
   display: flex;
@@ -109,7 +110,7 @@
 
 .search-bar-clear {
   position: absolute;
-  right: 12px;
+  inset-inline-end: 12px;
   top: 4px;
   height: 36px;
   background: transparent;

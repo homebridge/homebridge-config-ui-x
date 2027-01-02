@@ -5,6 +5,7 @@ import { TranslateService } from '@ngx-translate/core'
 
 import { ServerUnreachableComponent } from '@/app/core/components/server-unreachable/server-unreachable.component'
 import { chooseStartupLanguage, supportedLocales } from '@/app/core/locales'
+import { DirectionService } from '@/app/core/ui/direction.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { ignoreTapsForButtonTooltips } from '@/app/core/utilities/touch-tooltips'
 
@@ -18,6 +19,7 @@ import { ignoreTapsForButtonTooltips } from '@/app/core/utilities/touch-tooltips
 export class AppComponent {
   private $translate = inject(TranslateService)
   protected $settings = inject(SettingsService)
+  private $direction = inject(DirectionService)
   private $router = inject(Router)
   private destroyRef = inject(DestroyRef)
 
@@ -65,6 +67,8 @@ export class AppComponent {
       .pipe(takeUntilDestroyed())
       .subscribe(({ lang }) => {
         this.$settings.rtl = rtlLanguages.includes(lang)
+        // Turn the page around for a right-to-left language, and back for any other, without a reload
+        this.$direction.set(this.$settings.rtl)
         // index.html says `lang="en"`. A screen reader picks its voice from this, so say which language the page
         // is now in, or French text is read out with English sounds
         document.documentElement.lang = lang

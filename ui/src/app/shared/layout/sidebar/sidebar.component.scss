@@ -1,14 +1,14 @@
 .m-header {
   position: fixed;
   top: 0;
-  left: 0;
+  inset-inline-start: 0;
   width: 100%;
   height: 65px;
   z-index: 510;
   display: flex;
   align-items: center;
-  padding-left: 3px;
-  padding-right: 3px;
+  padding-inline-start: 3px;
+  padding-inline-end: 3px;
 
   &:hover {
     cursor: pointer;
@@ -35,7 +35,7 @@
 
 .sidebar {
   position: fixed;
-  left: 0;
+  inset-inline-start: 0;
   top: 0;
   height: 100vh;
   transition: 0.3s;
@@ -46,7 +46,8 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: 15px 10px 15px 11px;
+    padding-block: 15px;
+    padding-inline: 11px 10px;
     font-size: 0.85rem;
 
     &:hover {
@@ -72,7 +73,7 @@
         border: 0;
         color: inherit;
         font: inherit;
-        text-align: left;
+        text-align: start;
         width: 100%;
 
         display: flex;
@@ -124,7 +125,7 @@
         .link-row {
           .title {
             max-width: 150px;
-            padding-left: 10px;
+            padding-inline-start: 10px;
           }
         }
       }
@@ -133,7 +134,8 @@
 }
 
 .hamburger-icon {
-  margin: -7px 0 0 25px;
+  margin: -7px 0 0;
+  margin-inline-start: 25px;
 }
 
 @media (min-width: 768px) {
@@ -142,18 +144,18 @@
     position: absolute;
     top: 17px;
     font-size: 22px;
-    padding-left: 3px;
+    padding-inline-start: 3px;
   }
 
   .sidebar.expanded .hb-logo-text {
     opacity: 1;
-    left: 55px;
+    inset-inline-start: 55px;
     transition: 0.3s;
   }
 
   .sidebar:not(.expanded) .hb-logo-text {
     opacity: 0;
-    left: 40px;
+    inset-inline-start: 40px;
     transition: 0.3s;
   }
 
@@ -176,14 +178,14 @@
     position: absolute;
     top: 17px;
     font-size: 22px;
-    padding-left: 3px;
+    padding-inline-start: 3px;
     opacity: 1;
-    left: 55px;
+    inset-inline-start: 55px;
   }
 
   .hamburger-icon {
     position: absolute;
-    right: 10px;
+    inset-inline-end: 10px;
     top: 28px;
     width: 30px;
     transform: rotate(0deg);
@@ -198,7 +200,7 @@
       background-color: white;
       border-radius: 9px;
       opacity: 1;
-      left: 0;
+      inset-inline-start: 0;
       transform: rotate(0deg);
       transition: 0.25s ease-in-out;
     }
@@ -220,7 +222,7 @@
   .hamburger-icon-cross span:nth-child(1) {
     top: 10px;
     width: 0;
-    left: 50%;
+    inset-inline-start: 50%;
   }
 
   .hamburger-icon-cross {
@@ -235,7 +237,7 @@
     span:nth-child(4) {
       top: 10px;
       width: 0;
-      left: 50%;
+      inset-inline-start: 50%;
     }
   }
 }

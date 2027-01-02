@@ -12,6 +12,7 @@ import { AuthService } from '@/app/core/auth/auth.service'
 import { NotificationService } from '@/app/core/communication/notification.service'
 import { InformationComponent } from '@/app/core/components/information/information.component'
 import { INFORMATION_MODAL_DATA } from '@/app/core/modal-data-tokens'
+import { DirectionService } from '@/app/core/ui/direction.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
 
 @Component({
@@ -32,6 +33,7 @@ export class SidebarComponent implements OnInit, OnDestroy {
   private destroyRef = inject(DestroyRef)
   private $auth = inject(AuthService)
   private $authHelper = inject(AuthHelperService)
+  private $direction = inject(DirectionService)
   private $settings = inject(SettingsService)
   private $modal = inject(NgbModal)
   private $notification = inject(NotificationService)
@@ -177,7 +179,11 @@ export class SidebarComponent implements OnInit, OnDestroy {
       mobileHeader.addEventListener('mouseleave', this.sidebarMouseLeaveListener, { passive: false })
 
       this.clickListener = (e: MouseEvent) => {
-        if (sidebar.contains(e.target as HTMLElement) && e.clientX > 60) {
+        // Past the column of icons, which is at the right edge of the window in a right-to-left page
+        const fromEdge = this.$direction.rtl()
+          ? window.innerWidth - e.clientX
+          : e.clientX
+        if (sidebar.contains(e.target as HTMLElement) && fromEdge > 60) {
           this.closeSidebar()
         }
       }

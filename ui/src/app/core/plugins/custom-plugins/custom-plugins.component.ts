@@ -20,6 +20,7 @@ import { SchemaFormComponent } from '@/app/core/components/schema-form/schema-fo
 import { CUSTOM_PLUGINS_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { ConfigSaveResponse } from '@/app/core/plugins/manage-plugins.interfaces'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
+import { RTL_STYLES_MARK } from '@/app/core/ui/direction.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { ChildBridgesService } from '@/app/core/utilities/child-bridges.service'
 import { environment } from '@/environments/environment'
@@ -658,7 +659,8 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
       ...document.querySelectorAll('link'),
     ]
     for (const css of externalCss) {
-      if (css.getAttribute('rel') === 'stylesheet') {
+      // Not the mirrored copy of a right-to-left page: the plugin's page is laid out left to right, as before
+      if (css.getAttribute('rel') === 'stylesheet' && !css.hasAttribute(RTL_STYLES_MARK)) {
         const srcHref = css.getAttribute('href')
         const href = document.baseURI + (srcHref!.startsWith('/')
           ? srcHref!.substring(1)

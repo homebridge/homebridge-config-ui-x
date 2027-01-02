@@ -11,6 +11,7 @@ import { AuthHelperService } from '@/app/core/auth/auth-helper.service'
 import { NotificationService } from '@/app/core/communication/notification.service'
 import { InformationComponent } from '@/app/core/components/information/information.component'
 import { INFORMATION_MODAL_DATA } from '@/app/core/modal-data-tokens'
+import { DirectionService } from '@/app/core/ui/direction.service'
 import { SidebarComponent } from '@/app/shared/layout/sidebar/sidebar.component'
 import { makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
@@ -761,6 +762,20 @@ describe('SidebarComponent', () => {
       clickAt(element.querySelector('.sidebar')!, 30)
 
       expect(sidebar().isExpanded()).toBe(true)
+    })
+
+    it('measures the strip from the right edge in a right-to-left page', () => {
+      // ⚠️ There the menu is on the right, so the icon column is the last 60 pixels of the window. Measured from
+      // the left, every click on an icon closed the menu, and a click in the panel did not
+      const element = render()
+      TestBed.inject(DirectionService).rtl.set(true)
+
+      sidebar().isExpanded.set(true)
+      clickAt(element.querySelector('.sidebar')!, 1024 - 30)
+      expect(sidebar().isExpanded()).toBe(true)
+
+      clickAt(element.querySelector('.sidebar')!, 1024 - 200)
+      expect(sidebar().isExpanded()).toBe(false)
     })
 
     it('ignores a click outside the menu entirely', () => {

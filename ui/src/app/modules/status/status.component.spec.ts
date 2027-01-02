@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { NotificationService } from '@/app/core/communication/notification.service'
 import { WIDGET_CONTROL_MODAL_DATA, WIDGET_REORDER_MODAL_DATA, WIDGET_VISIBILITY_MODAL_DATA } from '@/app/core/modal-data-tokens'
+import { DirectionService } from '@/app/core/ui/direction.service'
 import { TerminalNavigationGuardService } from '@/app/core/utilities/terminal-navigation-guard.service'
 import { CreditsComponent } from '@/app/modules/status/credits/credits.component'
 import { StatusComponent } from '@/app/modules/status/status.component'
@@ -268,6 +269,55 @@ describe('statusComponent', () => {
       io.socket.fire('homebridge-status', { packageVersion: settings.uiVersion })
 
       expect(locationReload).not.toHaveBeenCalled()
+    })
+  })
+
+  /**
+   * The grid in a right-to-left page.
+   *
+   * ⚠️ **The grid places every widget with a distance from one side, and has to be told which side.** Left alone
+   * in a Hebrew page it put the first column on the left and laid the widgets over each other.
+   */
+  describe('the side the grid starts from', () => {
+    it('starts from the left, as it always did', async () => {
+      const page = await open({
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+      })
+
+      expect(page.options.dirType).toBe('ltr')
+    })
+
+    it('starts from the right once the page is laid out from right to left', async () => {
+      // The page turns a moment after the dashboard opens: the mirrored styles have to arrive first
+      const page = await open({
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+      })
+
+      TestBed.inject(DirectionService).rtl.set(true)
+      lastFixture.detectChanges()
+
+      expect(page.options.dirType).toBe('rtl')
+      expect(page.dashboard()).toHaveLength(1)
+    })
+
+    it('goes back to the left when the language changes back', async () => {
+      const page = await open({
+        layout: [
+          widget('CpuWidgetComponent'),
+        ],
+      })
+      const direction = TestBed.inject(DirectionService)
+      direction.rtl.set(true)
+      lastFixture.detectChanges()
+
+      direction.rtl.set(false)
+      lastFixture.detectChanges()
+
+      expect(page.options.dirType).toBe('ltr')
     })
   })
 

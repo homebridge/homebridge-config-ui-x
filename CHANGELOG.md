@@ -65,6 +65,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(auth): show the refused host name error in the user's language, and keep it on the page
 - fix(ui): raise the contrast of text to 4.5 to 1 in every theme, light and dark
 - feat(status): show the system updates that are waiting, on apt package installs
+- feat(i18n): lay the page out from right to left for hebrew
 
 ### Other Changes
 

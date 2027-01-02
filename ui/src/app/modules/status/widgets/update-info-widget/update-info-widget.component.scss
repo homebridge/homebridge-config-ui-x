@@ -52,14 +52,14 @@
     display: flex;
     flex: 4 1 0;
     width: auto;
-    margin-right: 0;
+    margin-inline-end: 0;
   }
 
   .hb-system,
   .hb-plugins {
     flex: 1 1 0;
     width: auto;
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   // Its version is the longest one, such as v2.0.32-beta.20261226
@@ -99,13 +99,13 @@
   }
 
   .hb-version-item {
-    padding-left: calc(0.5rem - 1px) !important;
+    padding-inline-start: calc(0.5rem - 1px) !important;
   }
 
   .hb-version-text {
     flex: 1;
     min-width: 0;
-    padding-right: 0.5rem !important;
+    padding-inline-end: 0.5rem !important;
   }
 
   .btn {
@@ -114,7 +114,7 @@
 
   @container (max-width: 216px) {
     .hb-version-text {
-      padding-left: 0.5rem !important;
+      padding-inline-start: 0.5rem !important;
     }
   }
 
@@ -146,11 +146,11 @@
       .hb-system,
       .hb-plugins {
         width: calc((100% - 1rem) / 3);
-        margin-right: 0;
+        margin-inline-end: 0;
       }
 
       .hb-plugins {
-        margin-left: 0;
+        margin-inline-start: 0;
       }
     }
 

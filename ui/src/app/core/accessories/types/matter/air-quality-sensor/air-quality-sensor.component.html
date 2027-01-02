@@ -56,7 +56,9 @@
         <line stroke-linecap="round" x1="25" y1="26" x2="25" y2="29" stroke="#7f7f7f" stroke-width="0.5" />
       </svg>
     </div>
-    <div class="accessory-label mt-auto" aria-hidden="true">{{ service().customName || service().displayName }}</div>
+    <div class="accessory-label mt-auto" dir="auto" aria-hidden="true">
+      {{ service().customName || service().displayName }}
+    </div>
     <div class="accessory-label" aria-hidden="true" [class.grey-text]="aq < 5" [class.red-text]="aq === 5">
       {{ aqLabel }}
     </div>

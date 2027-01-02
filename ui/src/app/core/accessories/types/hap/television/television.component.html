@@ -38,7 +38,7 @@
         />
       </svg>
     </div>
-    <div class="accessory-label mt-auto">
+    <div class="accessory-label mt-auto" dir="auto">
       {{ service().customName || service().values.ConfiguredName || service().serviceName }}
     </div>
     @if (service().values.On || service().values.Active) {

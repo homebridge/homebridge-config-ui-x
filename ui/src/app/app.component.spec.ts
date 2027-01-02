@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppComponent } from '@/app/app.component'
 import { provideAppTranslation } from '@/app/core/providers/translation.providers'
+import { DirectionService } from '@/app/core/ui/direction.service'
 import { AVAILABLE_WIDGETS, WIDGETS_WITH_SETTINGS } from '@/app/modules/status/widgets/widgets.component'
 import { fireMatchMediaChange, locationReload, makeSettings, setMatchMedia } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
@@ -253,6 +254,26 @@ describe('appComponent', () => {
       ;(translate as any)._onLangChange.next({ lang: 'ar', translations: {} })
 
       expect(settings.rtl).toBe(false)
+    })
+
+    it('lays the page out from right to left for hebrew', () => {
+      // ⚠️ The flag above was worked out for years and used by nothing: Hebrew text sat in a left-to-right page
+      create()
+      const turn = vi.spyOn(TestBed.inject(DirectionService), 'set')
+
+      ;(translate as any)._onLangChange.next({ lang: 'he', translations: {} })
+
+      expect(turn).toHaveBeenLastCalledWith(true)
+    })
+
+    it('lays the page out from left to right again when the language changes, without a reload', () => {
+      create()
+      const turn = vi.spyOn(TestBed.inject(DirectionService), 'set')
+
+      ;(translate as any)._onLangChange.next({ lang: 'he', translations: {} })
+      ;(translate as any)._onLangChange.next({ lang: 'fr', translations: {} })
+
+      expect(turn).toHaveBeenLastCalledWith(false)
     })
   })
 

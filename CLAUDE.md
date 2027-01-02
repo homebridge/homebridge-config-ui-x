@@ -23,14 +23,15 @@ npm install && npm install --prefix ui
 npm run build               # build:server then build:ui
 npm run build:server        # tsc -p tsconfig.build.json → dist/
 npm run build:ui            # ng build production → public/ (prebuild regenerates the Font Awesome subset,
-                            # postbuild:ui checks the Monaco assets were copied, then writes a .gz copy
-                            # next to each text file)
+                            # postbuild:ui checks the Monaco assets were copied and the right-to-left styles
+                            # are mirrored, then writes a .gz copy next to each text file)
 
 # Dev (live reload, two processes via concurrently)
 npm run watch               # UI dev server on :4200, backend (hb-service + Homebridge) on :8581
 npm start                   # backend only, no Homebridge: src/main.ts through SWC (port 8080 if config has none)
 
-# Lint (eslint flat config, antfu base, max-warnings=0; covers both packages)
+# Lint (first a check for a fixed left/right in component styles, then eslint: flat config, antfu base,
+# max-warnings=0; covers both packages)
 npm run lint
 npm run lint:fix
 
@@ -155,5 +156,9 @@ Set by `hb-service`, the watch script, Docker/packages, or the user. Most are re
 - **Built UI is gitignored but shipped on publish**: `public/` is the compiled UI. It is in `.gitignore`, so `npm run build:ui` won't show up in `git status` — don't expect (or try to commit) a `public/` diff. It still reaches the npm package: the release workflow (`.github/workflows/publish.yml`) runs `npm run build` before it packs the package (and `prepublishOnly` does the same for a publish by hand), and `.npmignore` (which npm uses in preference to `.gitignore` because it exists) does not exclude `public/`.
 - **Compressed copies of the UI**: `postbuild:ui` (`scripts/compress-ui-assets.mjs`) writes `<name>.gz` next to each text file in `public/`, and the server sends the copy when the browser takes gzip (`staticAssetOptions()` in `src/core/static-assets.ts`). The server never compresses by itself. A file changed in `public/` by hand is not what a browser gets until the copy is made again (`node scripts/compress-ui-assets.mjs`). Plugin settings pages are sent as they are, never as a `.gz` file next to them.
 - **Translations**: `ui/src/i18n/en.json` is the source of truth; other locales are synced from it via `npm run lang-sync`. Don't hand-edit non-English files for new keys.
+- **Right-to-left (Hebrew)**: a Hebrew page is laid out from right to left; `DirectionService` (`ui/src/app/core/ui/direction.service.ts`) sets `<html dir="rtl">` when the language changes and swaps the style file. There are two kinds of styles, with two rules:
+  - **Global styles** (`ui/src/scss`, with Bootstrap) are written left to right as always. The build writes a second, mirrored copy (`styles.rtl.css`, via `ui/postcss.config.json` → `ui/rtl-styles.postcss.cjs` → RTLCSS), and only a right-to-left page fetches it. To keep a rule from being mirrored use the RTLCSS comments (`/* rtl:ignore */`, `/* rtl:begin:ignore */ … /* rtl:end:ignore */`, `/* rtl:remove */`). RTLCSS also turns `rotate()` around. Rules only for right to left go in `ui/src/scss/base/rtl.scss`. `postbuild:ui` (`scripts/verify-rtl-styles.mjs`) checks that the copy is there and mirrored.
+  - **Component styles** (`ui/src/app/**/*.scss`) exist once for all languages, so they must use the "start"/"end" form: `margin-inline-start`, `inset-inline-end`, `text-align: start`, not `margin-left`, `right`, `text-align: left`. `npm run lint` fails on a fixed left or right (`scripts/check-rtl-styles.mjs`); a line that really is the same in every language ends with `// rtl-ok: <reason>`.
+  - Logs, terminals, the JSON editor, `<code>` and `.font-monospace` stay left to right (`rtl.scss`). A plugin's own settings page (the iframe) always gets the normal styles, never the mirrored copy.
 - **Patched dependencies**: `scripts/apply-patches.mjs` runs from `prepare` in `ui/` (it skips quietly on production installs). Patches live in `ui/patches/` (`@ng-formworks/*`), named with the exact version. The root package has none. If you bump one of those packages, re-create the patch or it will fail to apply.
 - **Install-script allow-list**: both `package.json` files have an `allowScripts` block — npm's install-script approval, one `true`/`false` per package (`false` denies). A new package with an install script makes npm prompt; approve it with `npm install-scripts approve <pkg>`.

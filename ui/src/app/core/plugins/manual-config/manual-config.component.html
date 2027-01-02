@@ -23,7 +23,7 @@
       </div>
     }
     @if (schema?.headerDisplay) {
-      <markdown class="plugin-md" [data]="schema?.headerDisplay | interpolateMd" />
+      <markdown class="plugin-md" dir="auto" [data]="schema?.headerDisplay | interpolateMd" />
     }
 
     <!-- MULTIPLE CONFIG BLOCKS-->
@@ -108,7 +108,7 @@
       </div>
       @if (schema?.footerDisplay) {
         <div class="mt-3">
-          <markdown class="plugin-md" [data]="schema?.footerDisplay | interpolateMd" />
+          <markdown class="plugin-md" dir="auto" [data]="schema?.footerDisplay | interpolateMd" />
         </div>
       }
     }

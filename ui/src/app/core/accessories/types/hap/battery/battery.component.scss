@@ -16,7 +16,7 @@
     content: '';
     position: absolute;
     top: 7px;
-    right: -6px;
+    right: -6px; // rtl-ok: part of the drawing of the battery
     width: 6px;
     height: 13px;
     background-color: rgb(128, 128, 128);
@@ -26,7 +26,7 @@
   .battery-level-fill {
     position: absolute;
     top: 0;
-    left: 0;
+    left: 0; // rtl-ok: part of the drawing of the battery
     height: 100%;
     background-color: #808080;
     z-index: 1;

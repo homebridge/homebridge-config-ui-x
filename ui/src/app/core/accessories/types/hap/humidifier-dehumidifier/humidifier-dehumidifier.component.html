@@ -92,7 +92,7 @@
         }
       </svg>
     </div>
-    <div class="accessory-label mt-auto">{{ service().customName || service().serviceName }}</div>
+    <div class="accessory-label mt-auto" dir="auto">{{ service().customName || service().serviceName }}</div>
     <div class="accessory-label grey-text">
       @if (
         ('Active' in service().values && !service().values.Active) || ('On' in service().values && !service().values.On)

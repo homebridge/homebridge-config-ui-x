@@ -155,13 +155,13 @@
   flex: 0 0 5.5rem;
   font-size: 2rem;
   position: relative;
-  border-right: 1px solid rgba(127, 127, 127, 0.2);
+  border-inline-end: 1px solid rgba(127, 127, 127, 0.2);
 }
 
 .kiosk-tile-body {
   flex: 1 1 auto;
   align-items: flex-start;
-  text-align: left;
+  text-align: start;
   justify-content: space-between;
 }
 
@@ -185,7 +185,7 @@
 .kiosk-lock-badge {
   position: absolute;
   top: 0.35rem;
-  right: 0.35rem;
+  inset-inline-end: 0.35rem;
   font-size: 0.7rem;
   padding: 0.15rem 0.3rem;
   border-radius: 0.5rem;

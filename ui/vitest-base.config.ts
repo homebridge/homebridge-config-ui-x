@@ -35,6 +35,9 @@ export default defineConfig({
         /kiosk\.component\.scss/,
         /scss\/themes\/[\w-]+\.scss/,
         /toastr\.scss/,
+        /base\/rtl\.scss/,
+        /base\/checkbox\.scss/,
+        /components\/markdown\.scss/,
       ],
     },
     // GitHub's shared runners can be several times slower than a local machine

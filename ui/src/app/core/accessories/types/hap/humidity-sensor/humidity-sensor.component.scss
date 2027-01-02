@@ -4,7 +4,7 @@
   width: 50px;
   height: 50px;
   line-height: 42px;
-  border-radius: 5% 55% 70% 55%;
+  border-radius: 5% 55% 70% 55%; // rtl-ok: the shape of the drop, a drawing
   font-size: 14px;
   text-align: center;
   margin-bottom: 6px;
@@ -24,12 +24,12 @@
     margin-top: 5px;
 
     .humidity-drop-text {
-      margin-left: -2px;
+      margin-left: -2px; // rtl-ok: part of the drawing of the drop
     }
   }
 }
 
 .humidity-drop-text {
   transform: rotate(-45deg);
-  margin-left: -5px;
+  margin-left: -5px; // rtl-ok: part of the drawing of the drop
 }

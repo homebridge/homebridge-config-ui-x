@@ -80,7 +80,9 @@
         />
       </svg>
     </div>
-    <div class="accessory-label mt-auto" aria-hidden="true">{{ service().customName || service().serviceName }}</div>
+    <div class="accessory-label mt-auto" dir="auto" aria-hidden="true">
+      {{ service().customName || service().serviceName }}
+    </div>
     @if (detected) {
       <div class="accessory-label red-text" aria-hidden="true">{{ 'accessories.control.detected' | translate }}</div>
     } @else {

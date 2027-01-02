@@ -1,0 +1,6 @@
+// The styles of a right-to-left page (Hebrew). The build swaps every left and right in this file, so it is the
+// mirror image of `styles.scss`: see `ui/rtl-styles.postcss.cjs`. A right-to-left page loads it in place of the
+// normal styles (`DirectionService`).
+@import './styles.scss';
+
+@import './base/rtl.scss';

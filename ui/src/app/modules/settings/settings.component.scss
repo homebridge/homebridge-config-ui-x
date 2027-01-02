@@ -26,7 +26,8 @@ form {
   height: 50px !important;
   width: 100%;
   border-width: 0.5px;
-  padding: 10px 45px 10px 10px;
+  padding: 10px;
+  padding-inline-end: 45px;
   margin-bottom: 15px;
 
   @media (hover: hover) {
@@ -42,7 +43,7 @@ form {
 
 .search-bar-clear {
   position: absolute;
-  right: 8px;
+  inset-inline-end: 8px;
   top: 25px;
   height: 50px;
   background: transparent;
@@ -67,7 +68,7 @@ form {
 
 // Right-aligned text input
 .text-end-input {
-  text-align: right;
+  text-align: end;
 }
 
 // Minimum width for buttons and labels

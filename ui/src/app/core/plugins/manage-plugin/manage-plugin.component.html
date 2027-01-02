@@ -105,7 +105,7 @@ hb-service start</pre>
                   <h5 class="release-version">{{ versionNotesHeading() }}</h5>
                 }
                 @if (versionNotes()) {
-                  <markdown class="plugin-md" [data]="versionNotes()" />
+                  <markdown class="plugin-md" dir="auto" [data]="versionNotes()" />
                 } @else {
                   @if (versionNotesShow()) {
                     <div class="w-100 text-center grey-text mt-3 mb-4">
@@ -121,7 +121,7 @@ hb-service start</pre>
                 }
                 @for (release of skippedReleases(); track release.version) {
                   <h5 class="release-version">v{{ release.version }}</h5>
-                  <markdown class="plugin-md" [data]="release.notes" />
+                  <markdown class="plugin-md" dir="auto" [data]="release.notes" />
                 }
                 @if (moreSkippedReleases()) {
                   <div class="w-100 text-center grey-text mt-3 mb-4">
@@ -144,7 +144,7 @@ hb-service start</pre>
                 </div>
               } @else {
                 @if (fullChangelog()) {
-                  <markdown class="plugin-md" [data]="fullChangelog()" />
+                  <markdown class="plugin-md" dir="auto" [data]="fullChangelog()" />
                 } @else {
                   <div
                     class="w-100 text-center grey-text mt-3 mb-4"

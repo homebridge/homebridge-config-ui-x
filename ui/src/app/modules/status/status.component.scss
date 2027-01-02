@@ -39,9 +39,9 @@ gridster {
 
 .widget-control-button {
   position: absolute;
-  float: right;
+  float: inline-end;
   top: 0 !important;
-  right: 2px !important;
+  inset-inline-end: 2px !important;
   padding: 10px;
   cursor: pointer;
   opacity: 0;

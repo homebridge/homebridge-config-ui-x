@@ -54,5 +54,5 @@
 // side bearing of the label's first letter. me-2 leaves it visibly tight and
 // me-3 a pixel wide.
 .protocol-icon {
-  margin-right: calc(var(--bs-list-group-item-padding-x, 1rem) - 1px);
+  margin-inline-end: calc(var(--bs-list-group-item-padding-x, 1rem) - 1px);
 }

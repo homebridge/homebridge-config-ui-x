@@ -42,6 +42,9 @@
     display: block;
   }
 
+  // The tick is a drawing: two sides of a box, turned. A right-to-left page shows the same tick, so the two
+  // comments keep this rule as it is in the mirrored styles (which would swap its sides and turn it the other way)
+  /* rtl:begin:ignore */
   .hb-uix-slider:after {
     left: 8px;
     top: 3px;
@@ -52,6 +55,7 @@
     -ms-transform: rotate(45deg);
     transform: rotate(45deg);
   }
+  /* rtl:end:ignore */
   .hb-uix-round {
     border-radius: 4px;
   }

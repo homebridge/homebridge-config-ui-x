@@ -87,7 +87,9 @@
         <line x1="2" y1="31" x2="30" y2="31" stroke="#7f7f7f" stroke-width="1.5" stroke-linecap="round" />
       </svg>
     </div>
-    <div class="accessory-label mt-auto" aria-hidden="true">{{ service().customName || service().serviceName }}</div>
+    <div class="accessory-label mt-auto" dir="auto" aria-hidden="true">
+      {{ service().customName || service().serviceName }}
+    </div>
     <div class="accessory-label grey-text" aria-hidden="true">
       {{ stateText }}
       @if (on && hasCurrentConsumption()) {

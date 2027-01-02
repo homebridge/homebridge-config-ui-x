@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, createEnvironmentInjector, DestroyRef, EnvironmentInjector, inject, OnDestroy, OnInit, signal } from '@angular/core'
+import { ChangeDetectionStrategy, Component, createEnvironmentInjector, DestroyRef, effect, EnvironmentInjector, inject, OnDestroy, OnInit, signal, untracked } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap/tooltip'
@@ -14,6 +14,7 @@ import { IoNamespace, WsService } from '@/app/core/communication/ws.service'
 import { SpinnerComponent } from '@/app/core/components/spinner/spinner.component'
 import { WIDGET_CONTROL_MODAL_DATA, WIDGET_REORDER_MODAL_DATA, WIDGET_VISIBILITY_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { HomebridgeStatusResponse } from '@/app/core/server.interfaces'
+import { DirectionService } from '@/app/core/ui/direction.service'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { TerminalNavigationGuardService } from '@/app/core/utilities/terminal-navigation-guard.service'
 import { CreditsComponent } from '@/app/modules/status/credits/credits.component'
@@ -45,6 +46,7 @@ export class StatusComponent implements OnInit, OnDestroy {
   private destroyRef = inject(DestroyRef)
   private injector = inject(EnvironmentInjector)
   private $auth = inject(AuthService)
+  private $direction = inject(DirectionService)
   private $modal = inject(NgbModal)
   private $navigationGuard = inject(TerminalNavigationGuardService)
   private $notification = inject(NotificationService)
@@ -76,6 +78,23 @@ export class StatusComponent implements OnInit, OnDestroy {
 
   public widgetsWithSettings: readonly string[] = WIDGETS_WITH_SETTINGS
 
+  constructor() {
+    // The grid counts its columns from the side where reading starts: the left, or the right in a right-to-left
+    // page. The page can turn around while the dashboard is open (the styles for it arrive a moment after the
+    // language is known), so follow it
+    effect(() => {
+      const dirType = this.$direction.rtl()
+        ? 'rtl'
+        : 'ltr'
+      untracked(() => {
+        if (this.options && this.options.dirType !== dirType) {
+          this.options = { ...this.options, dirType }
+          this.setLayout(this.dashboard())
+        }
+      })
+    })
+  }
+
   public ngOnInit() {
     // Set page title (status page should only show instance name)
     this.$settings.setPageTitle()
@@ -94,6 +113,9 @@ export class StatusComponent implements OnInit, OnDestroy {
         enabled: this.isUnlocked(),
       },
       gridType: 'verticalFixed',
+      dirType: this.$direction.rtl()
+        ? 'rtl'
+        : 'ltr',
       margin: 8,
       minCols: 20,
       maxCols: 20,
