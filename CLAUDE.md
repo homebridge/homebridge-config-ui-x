@@ -34,7 +34,9 @@ npm start                   # backend only, no Homebridge: src/main.ts through S
 npm run lint
 npm run lint:fix
 
-# Typecheck (server code + server tests, then the UI tests; the builds only check shipped code)
+# Typecheck (server code + server tests, then the UI tests; the builds only check shipped code).
+# The server part then runs again with strictNullChecks on (scripts/typecheck-strict-null.mjs):
+# an error fails it, except in the folders that the script lists as not strict yet.
 npm run typecheck
 
 # Tests

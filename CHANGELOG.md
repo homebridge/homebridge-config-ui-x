@@ -89,6 +89,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - test: fail the coverage run when coverage drops well below where it is now
 - perf(ui): send the ui files gzip-compressed, from copies made when the ui is built
 - chore(accessories): remove an unused value from the matter door lock tile
+- chore: check the server code for strict null errors, folder by folder
 
 ### Homebridge Dependencies
 
