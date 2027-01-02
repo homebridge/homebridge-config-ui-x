@@ -1,7 +1,7 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify'
 import type { TestingModule } from '@nestjs/testing'
 
-import type { HomebridgePlugin, PluginChecks, PluginListItem } from '../../src/modules/plugins/plugins.interfaces.js'
+import type { HomebridgePlugin, InstalledPlugin, PluginChecks, PluginListItem } from '../../src/modules/plugins/plugins.interfaces.js'
 
 import * as childProcess from 'node:child_process'
 import { EventEmitter } from 'node:events'
@@ -1435,7 +1435,7 @@ describe('PluginController (e2e)', () => {
               homepage: 'https://github.com/owner/repo#readme',
             },
           },
-        ] as HomebridgePlugin[]
+        ] as InstalledPlugin[]
         ;(pluginsService as any).installedPlugins = plugins
         return plugins
       })
@@ -1532,7 +1532,7 @@ describe('PluginController (e2e)', () => {
               bugs: 'https://github.com/elsewhere/other/issues',
             },
           },
-        ] as HomebridgePlugin[]
+        ] as InstalledPlugin[]
         ;(pluginsService as any).installedPlugins = plugins
         return plugins
       })
@@ -1560,7 +1560,7 @@ describe('PluginController (e2e)', () => {
               bugs: 'https://github.com/owner/repo/issues',
             },
           },
-        ] as HomebridgePlugin[]
+        ] as InstalledPlugin[]
         ;(pluginsService as any).installedPlugins = plugins
         return plugins
       })

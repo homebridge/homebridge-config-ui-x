@@ -783,13 +783,14 @@ export class BackupService {
 
     for (const plugin of plugins) {
       // The names and versions come from the archive: check them as the install routes do before npm sees them
-      if (!isInstallablePlugin(plugin.name, plugin.installedVersion)) {
+      const version = plugin.installedVersion
+      if (typeof version !== 'string' || !isInstallablePlugin(plugin.name, version)) {
         client.emit('stdout', red(`\r\nSkipping ${JSON.stringify(plugin.name)}: not a valid plugin name and version.\r\n`))
         continue
       }
       try {
         client.emit('stdout', yellow(`\r\nInstalling ${plugin.name}...\r\n`))
-        await this.pluginsService.managePlugin('install', { name: plugin.name, version: plugin.installedVersion }, client)
+        await this.pluginsService.managePlugin('install', { name: plugin.name, version }, client)
       } catch (e) {
         client.emit('stdout', red(`Failed to install ${plugin.name}.\r\n`))
       }

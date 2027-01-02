@@ -16,17 +16,19 @@ export interface HomebridgePlugin {
   totalDownloads?: number
   supportsMatter?: boolean
   supportsHap?: boolean
-  icon?: string
+  icon?: string | null
   publicPackage?: boolean
-  installedVersion?: string
-  latestVersion?: string
+  /** `null` for a search result that is not installed */
+  installedVersion?: string | null
+  /** `null` when npm was not asked (a private package, or updates are turned off) or could not be reached */
+  latestVersion?: string | null
   lastUpdated?: string
   updateAvailable?: boolean
   updateEngines?: {
     homebridge?: string
     node?: string
-  }
-  updateTag?: string
+  } | null
+  updateTag?: string | null
   installPath?: string
   globalInstall?: boolean
   /**
@@ -39,11 +41,11 @@ export interface HomebridgePlugin {
   disabled?: boolean
   links?: {
     npm?: string
-    homepage?: string
-    bugs?: string
-    author?: string
+    homepage?: string | null
+    bugs?: string | null
+    author?: string | null
   }
-  author?: string
+  author?: string | null
   engines?: {
     homebridge?: string
     node?: string
@@ -243,6 +245,9 @@ export interface IPackageJson {
     schemas?: string
   }
 }
+
+/** A plugin (or Homebridge, the UI or npm) that was read from its folder on disk, so it has a folder and a version */
+export type InstalledPlugin = HomebridgePlugin & { installPath: string, installedVersion: string }
 
 export type NpmFunding = { type: string, url: string } | string | Array<{ type: string, url: string } | string>
 

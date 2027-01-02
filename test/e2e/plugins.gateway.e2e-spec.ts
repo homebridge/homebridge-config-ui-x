@@ -1,6 +1,8 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify'
 import type { TestingModule } from '@nestjs/testing'
 
+import type { InstalledPlugin } from '../../src/modules/plugins/plugins.interfaces.js'
+
 import { EventEmitter } from 'node:events'
 import { platform } from 'node:os'
 import { resolve } from 'node:path'
@@ -479,7 +481,7 @@ describe('PluginsGateway (e2e)', () => {
         private: false,
         publicPackage: true,
         installPath: pluginsPath,
-      }
+      } as InstalledPlugin
     }
 
     const mockSpawn = vi.spyOn(nodePtyService, 'spawn')
@@ -523,7 +525,7 @@ describe('PluginsGateway (e2e)', () => {
         private: false,
         publicPackage: true,
         installPath: pluginsPath,
-      }
+      } as InstalledPlugin
     }
 
     const mockSpawn = vi.spyOn(nodePtyService, 'spawn')

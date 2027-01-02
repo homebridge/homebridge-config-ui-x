@@ -111,6 +111,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - refactor(server): make the server folder pass with strict null checks
 - refactor(bin): make hb-service and its installers pass with strict null checks
 - fix(platform-tools): answer 400, not a server error, for a log download with no log setting
+- refactor(plugins): make the plugins folder pass with strict null checks
 
 ### Homebridge Dependencies
 

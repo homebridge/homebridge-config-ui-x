@@ -11,6 +11,7 @@ import type {
   HomebridgePluginVersions,
   INpmRegistryModule,
   INpmSearchResults,
+  InstalledPlugin,
   IPackageJson,
   PackageUpdateResult,
   PluginAlias,
@@ -136,7 +137,7 @@ export function findSkippedReleases(releases: GitHubRelease[], options: {
         return valid(tag.slice(ownPrefix.length))
       }
       const version = valid(tag)
-      return !isMonorepo || npmVersions.includes(version)
+      return !isMonorepo || (version !== null && npmVersions.includes(version))
         ? version
         : null
     })
@@ -147,10 +148,11 @@ export function findSkippedReleases(releases: GitHubRelease[], options: {
   ]
     .filter(isSkipped)
     .map(version => ({ version, notes: findRelease(version)?.body }))
-    .filter(({ notes }) => notes?.trim())
+    .filter((release): release is { version: string, notes: string } => !!release.notes?.trim())
     .sort((a, b) => rcompare(a.version, b.version))
   const stableVersions = new Set(withNotes.map(({ version }) => version).filter(version => !prerelease(version)))
-  const skipped = withNotes.filter(({ version }) => !prerelease(version) || !stableVersions.has(coerce(version).version))
+  // Every version here passed valid(), so coerce() can read it
+  const skipped = withNotes.filter(({ version }) => !prerelease(version) || !stableVersions.has(coerce(version)!.version))
 
   const skippedReleases: SkippedReleases['skippedReleases'] = []
   let length = 0
@@ -355,10 +357,10 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   }
 
   // Installed plugin cache
-  private installedPlugins: HomebridgePlugin[]
+  private installedPlugins: InstalledPlugin[]
 
   // NPM package cache
-  private npmPackage: HomebridgePlugin
+  private npmPackage: InstalledPlugin & { showUpdateWarning?: boolean }
 
   // Plugin list cache
   private pluginListUrl = 'https://raw.githubusercontent.com/homebridge/plugins/latest/'
@@ -448,7 +450,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * @param plugin
    * @private
    */
-  private fixDisplayName(plugin: HomebridgePlugin): HomebridgePlugin {
+  private fixDisplayName<T extends HomebridgePlugin>(plugin: T): T {
     plugin.displayName = plugin.displayName || (plugin.name.charAt(0) === '@'
       ? plugin.name.split('/')[1]
       : plugin.name)
@@ -463,22 +465,22 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * bootstrap/login critical path (e.g. `GET /auth/settings`) use this so a
    * cold cache never blocks the response on a full scan.
    */
-  public getCachedInstalledPlugins(): HomebridgePlugin[] | undefined {
-    return this.installedPluginsCache.get<HomebridgePlugin[]>('installed-plugins')
+  public getCachedInstalledPlugins(): InstalledPlugin[] | undefined {
+    return this.installedPluginsCache.get<InstalledPlugin[]>('installed-plugins')
   }
 
   /**
    * Return an array of plugins currently installed
    */
-  public async getInstalledPlugins(): Promise<HomebridgePlugin[]> {
+  public async getInstalledPlugins(): Promise<InstalledPlugin[]> {
     // Check cache first
-    const cached = this.installedPluginsCache.get<HomebridgePlugin[]>('installed-plugins')
+    const cached = this.installedPluginsCache.get<InstalledPlugin[]>('installed-plugins')
     if (cached) {
       this.installedPlugins = cached
       return cached
     }
 
-    const plugins: HomebridgePlugin[] = []
+    const plugins: InstalledPlugin[] = []
     const modules = await this.getInstalledModules()
     const disabledPlugins = await this.getDisabledPlugins()
 
@@ -538,7 +540,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   /**
    * Returns an array of out-of-date plugins
    */
-  public async getOutOfDatePlugins(): Promise<HomebridgePlugin[]> {
+  public async getOutOfDatePlugins(): Promise<InstalledPlugin[]> {
     const plugins = await this.getInstalledPlugins()
     return plugins.filter(x => x.updateAvailable)
   }
@@ -867,7 +869,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       checks?.open
         ? (checks.open.length ? 1 : 0)
         : 2,
-      new Date(lastUpdated) >= twoYearsAgo
+      lastUpdated && new Date(lastUpdated) >= twoYearsAgo
         ? 0
         : 1,
     ].join('')
@@ -923,6 +925,8 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   /**
    * npm does not see the downloads of the bundles, which most installs from the UI use
    */
+  private addBundleDownloads(name: string, npmDownloads: number): number
+  private addBundleDownloads(name: string, npmDownloads: number | undefined): number | undefined
   private addBundleDownloads(name: string, npmDownloads: number | undefined): number | undefined {
     return npmDownloads === undefined
       ? undefined
@@ -1174,7 +1178,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     // Set the default install path
     let installPath = this.configService.customPluginPath
       ? this.configService.customPluginPath
-      : this.installedPlugins.find(x => x.name === this.configService.name).installPath
+      : this.installedPlugins.find(x => x.name === this.configService.name)?.installPath ?? dirname(resolve(uiBasePath()))
 
     // Check if the plugin is currently installed
     const existingPlugin = this.installedPlugins.find(x => x.name === pluginAction.name)
@@ -1612,7 +1616,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * Gets the Homebridge UI package details
    * Special-cased like getHomebridgePackage() to avoid double beta checking
    */
-  public async getHomebridgeUiPackage(): Promise<HomebridgePlugin> {
+  public async getHomebridgeUiPackage(): Promise<InstalledPlugin> {
     const modules = await this.getInstalledModules()
     const uiModules = modules.filter(x => x.name === this.configService.name)
 
@@ -1638,7 +1642,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     const pkgJson: IPackageJson = await readJson(join(uiModule.installPath, 'package.json'))
 
     // Build the plugin object manually (like parsePackageJson but inline to control the flow)
-    const uiPackage: HomebridgePlugin = {
+    const uiPackage: InstalledPlugin = {
       name: pkgJson.name,
       displayName: pkgJson.displayName || this.pluginNames[pkgJson.name],
       private: pkgJson.private || false,
@@ -1712,7 +1716,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       }
 
       const pkgJson: IPackageJson = await readJson(join(npmPkg.installPath, 'package.json'))
-      const npm = await this.parsePackageJson(pkgJson, npmPkg.path) as HomebridgePlugin & { showUpdateWarning?: boolean }
+      const npm: InstalledPlugin & { showUpdateWarning?: boolean } = await this.parsePackageJson(pkgJson, npmPkg.path)
 
       // Show the update warning if the installed version is below the minimum recommended
       // I set this to 9.5.0 to match a minimum node version of 18.15.0 (bwp91)
@@ -1753,14 +1757,20 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * @param client
    */
   public async doPluginBundleUpdate(pluginAction: PluginActionDto, client: EventEmitter) {
+    // isPluginBundleAvailable() only finds a bundle for a version, and only with a custom plugin path
+    const { version } = pluginAction
+    const { customPluginPath } = this.configService
+    if (!version || !customPluginPath) {
+      throw new Error('A bundle needs a version and a custom plugin path.')
+    }
     const pluginUpgradeInstallScriptPath = join(uiBasePath(), 'scripts/upgrade-install-plugin.sh')
     const repoVersion = this.getPluginReleaseTag(pluginAction.name)
     await this.runNpmCommand(
       [
         pluginUpgradeInstallScriptPath,
         pluginAction.name,
-        pluginAction.version,
-        this.configService.customPluginPath,
+        version,
+        customPluginPath,
         repoVersion,
       ],
       this.configService.storagePath,
@@ -1792,6 +1802,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * Check if a UI Update bundle is available for the given version
    */
   public async isUiUpdateBundleAvailable(pluginAction: PluginActionDto): Promise<string> {
+    const { version } = pluginAction
     if (
       [
         '/usr/local/lib/node_modules',
@@ -1800,16 +1811,18 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
         '/var/packages/homebridge/target/app/lib/node_modules',
       ].includes(dirname(uiBasePath()))
       && pluginAction.name === this.configService.name
-      && !['latest', 'alpha', 'beta'].includes(pluginAction.version)
+      // There is no bundle to look for without a version
+      && version
+      && !['latest', 'alpha', 'beta'].includes(version)
     ) {
       try {
         try {
-          const withV = `v${pluginAction.version}`
-          await firstValueFrom(this.httpService.head(`https://github.com/homebridge/homebridge-config-ui-x/releases/download/${withV}/homebridge-config-ui-x-${pluginAction.version}.tar.gz`))
+          const withV = `v${version}`
+          await firstValueFrom(this.httpService.head(`https://github.com/homebridge/homebridge-config-ui-x/releases/download/${withV}/homebridge-config-ui-x-${version}.tar.gz`))
           return withV
         } catch (e2) {
-          const withoutV = pluginAction.version
-          await firstValueFrom(this.httpService.head(`https://github.com/homebridge/homebridge-config-ui-x/releases/download/${withoutV}/homebridge-config-ui-x-${pluginAction.version}.tar.gz`))
+          const withoutV = version
+          await firstValueFrom(this.httpService.head(`https://github.com/homebridge/homebridge-config-ui-x/releases/download/${withoutV}/homebridge-config-ui-x-${version}.tar.gz`))
           return withoutV
         }
       } catch (e) {
@@ -1828,6 +1841,11 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * @param githubReleaseName
    */
   public async doUiBundleUpdate(pluginAction: PluginActionDto, client: EventEmitter, githubReleaseName: string) {
+    // isUiUpdateBundleAvailable() only finds a bundle for a version
+    const { version } = pluginAction
+    if (!version) {
+      throw new Error('A bundle needs a version.')
+    }
     const prefix = dirname(dirname(dirname(uiBasePath())))
     const upgradeInstallScriptPath = join(uiBasePath(), 'scripts/upgrade-install.sh')
     await this.runNpmCommand(
@@ -1837,13 +1855,13 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
             'run',
             'upgrade-install',
             '--',
-            pluginAction.version,
+            version,
             prefix,
             githubReleaseName,
           ]
         : [
             upgradeInstallScriptPath,
-            pluginAction.version,
+            version,
             prefix,
             githubReleaseName,
           ],
@@ -2009,6 +2027,9 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
         await this.getInstalledPlugins()
       }
       const plugin = this.installedPlugins.find(x => x.name === pluginName)
+      if (!plugin) {
+        return false
+      }
       const schema = await readJson(resolve(plugin.installPath, pluginName, 'config.schema.json'))
       return schema.liveConfig === true
     } catch (e) {
@@ -2102,7 +2123,9 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       npmVersions = Object.keys(pkg.versions ?? {})
 
       // monorepo plugins declare their package folder in repository.directory
-      const repository = pkg.versions?.[resolvedVersion]?.repository
+      const repository = resolvedVersion
+        ? pkg.versions?.[resolvedVersion]?.repository
+        : undefined
       if (typeof repository === 'object' && repository?.directory) {
         repositoryDirectory = `${repository.directory.replace(/\/+$/, '')}/`
       }
@@ -2132,7 +2155,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     // GitHub allows 60 requests an hour, so an update reads all of them from one list, and only asks for a tag when
     // there is no list or the release may be on a later page of it.
     const fetchReleases = async (owner: string, repo: string): Promise<{ release: GitHubRelease | null, skipped?: SkippedReleases & { resolvedVersion: string } }> => {
-      if (!valid(installedVersion) || !valid(resolvedVersion) || !gt(resolvedVersion, installedVersion)) {
+      if (!installedVersion || !resolvedVersion || !valid(installedVersion) || !valid(resolvedVersion) || !gt(resolvedVersion, installedVersion)) {
         return {
           release: resolvedVersion
             ? await fetchReleaseByVersion(owner, repo, resolvedVersion)
@@ -2251,7 +2274,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
 
         // The release and changelog are read from the plugin's GitHub repository, worked out from its homepage,
         // or from its bugs link for a plugin with a custom homepage.
-        const github = this.findGitHubRepo([plugin.links.homepage, plugin.links.bugs])
+        const github = this.findGitHubRepo([plugin.links?.homepage, plugin.links?.bugs])
         if (!github) {
           throw new NotFoundException()
         }
@@ -2348,7 +2371,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     }
 
     const fromCache: PluginAlias | undefined = this.pluginAliasCache.get(pluginName)
-    if (fromCache as any) {
+    if (fromCache) {
       return fromCache
     }
 
@@ -2450,8 +2473,10 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * that names the plugin ahead of it, `name.alias`.
    */
   public isPluginBlock(block: Record<string, any>, pluginName: string, alias: PluginAlias): boolean {
-    return block[alias.pluginType] === alias.pluginAlias
-      || block[alias.pluginType] === `${pluginName}.${alias.pluginAlias}`
+    // A schema with an alias but no type has a null type here. It is kept as the key "null", as an index always was
+    const type = String(alias.pluginType)
+    return block[type] === alias.pluginAlias
+      || block[type] === `${pluginName}.${alias.pluginAlias}`
   }
 
   /**
@@ -2539,6 +2564,9 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
       await this.getInstalledPlugins()
     }
     const plugin = this.installedPlugins.find(x => x.name === pluginName)
+    if (!plugin) {
+      throw new Error('Plugin is not installed')
+    }
     const fullPath = resolve(plugin.installPath, plugin.name)
 
     const schema = await readJson(resolve(fullPath, 'config.schema.json'))
@@ -2630,7 +2658,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * Returns a list of modules installed
    */
   private async getInstalledModules(): Promise<Array<{ name: string, path: string, installPath: string }>> {
-    const allModules = []
+    const allModules: Array<{ name: string, path: string, installPath: string }> = []
     // Loop over each possible path to find installed plugins
     for (const requiredPath of this.paths) {
       const modules: string[] = await readdir(requiredPath)
@@ -2674,7 +2702,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     // 'which install is running?' check downstream had nothing to match (#2897).
     const runningHomebridgePath = this.configService.runningHomebridgeModulePath
     if (runningHomebridgePath) {
-      let resolvedRunningPath: string
+      let resolvedRunningPath: string | undefined
       try {
         resolvedRunningPath = await realpath(runningHomebridgePath)
       } catch (e) {
@@ -2729,9 +2757,10 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
   private getNpmPath() {
     if (platform() === 'win32') {
       // If running on windows find the full path to npm
+      // Windows sets APPDATA and ProgramFiles for every process
       const windowsNpmPath = [
-        join(process.env.APPDATA, 'npm/npm.cmd'),
-        join(process.env.ProgramFiles, 'nodejs/npm.cmd'),
+        join(process.env.APPDATA!, 'npm/npm.cmd'),
+        join(process.env.ProgramFiles!, 'nodejs/npm.cmd'),
         join(process.env.NVM_SYMLINK || `${process.env.ProgramFiles}/nodejs`, 'npm.cmd'),
       ].filter(existsSync)
 
@@ -2752,7 +2781,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * https://github.com/nfarina/homebridge/blob/c73a2885d62531925ea439b9ad6d149a285f6daa/lib/plugin.js#L105-L134
    */
   private getBasePaths(): string[] {
-    let paths = []
+    let paths: string[] = []
 
     if (this.configService.customPluginPath) {
       paths.unshift(this.configService.customPluginPath)
@@ -2798,9 +2827,10 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * Get path from the npm prefix, e.g. /usr/local/lib/node_modules
    */
   private getNpmPrefixToSearchPaths(): string[] {
-    const paths = []
+    const paths: string[] = []
     if ((platform() === 'win32')) {
-      paths.push(join(process.env.APPDATA, 'npm/node_modules'))
+      // Windows sets APPDATA for every process
+      paths.push(join(process.env.APPDATA!, 'npm/node_modules'))
     } else {
       paths.push(execSync('/bin/echo -n "$(npm -g prefix)/lib/node_modules"', {
         env: {
@@ -2821,12 +2851,13 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * @param preferBetas - Whether to prefer beta versions for this package
    */
   private async checkForBetaUpdates(
-    plugin: HomebridgePlugin,
+    plugin: InstalledPlugin,
     packageName: string,
     preferBetas: boolean,
   ): Promise<void> {
-    const pluginVersion = parse(plugin.installedVersion)
-    const installedTag = pluginVersion.prerelease[0]?.toString()
+    // All three callers come here with the latest version from npm already set
+    const latestStable = plugin.latestVersion!
+    const installedTag = parse(plugin.installedVersion)?.prerelease[0]?.toString()
 
     // Check for beta updates if:
     // - Currently on a beta/alpha/test version AND current > latest stable
@@ -2834,7 +2865,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     const shouldCheckBetas = (
       installedTag
       && ['alpha', 'beta', 'test'].includes(installedTag)
-      && gt(plugin.installedVersion, plugin.latestVersion)
+      && gt(plugin.installedVersion, latestStable)
     ) || preferBetas
 
     if (!shouldCheckBetas) {
@@ -2842,9 +2873,8 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     }
 
     const versions = await this.getAvailablePluginVersions(packageName)
-    const targetTag = preferBetas && !installedTag
-      ? 'beta'
-      : installedTag
+    // With no tag on the installed version, this point is only reached when betas are preferred
+    const targetTag = installedTag || 'beta'
     const candidate = versions.tags[targetTag]
 
     // Most packages publish no prerelease tag, so there is nothing to compare
@@ -2862,12 +2892,12 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     // is how a beta user ended up being offered, and shown release notes for,
     // the stable version.
     const beatsInstalled = gt(candidate, plugin.installedVersion)
-    const beatsStable = !plugin.updateAvailable || gt(candidate, plugin.latestVersion)
+    const beatsStable = !plugin.updateAvailable || gt(candidate, latestStable)
 
     if (beatsInstalled && beatsStable) {
       plugin.latestVersion = candidate
       plugin.updateAvailable = true
-      plugin.updateEngines = versions.versions?.[plugin.latestVersion]?.engines || null
+      plugin.updateEngines = versions.versions?.[candidate]?.engines || null
       plugin.updateTag = targetTag
     }
   }
@@ -2877,8 +2907,8 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * @param pkgJson
    * @param installPath
    */
-  private async parsePackageJson(pkgJson: IPackageJson, installPath: string): Promise<HomebridgePlugin> {
-    const plugin: HomebridgePlugin = {
+  private async parsePackageJson(pkgJson: IPackageJson, installPath: string): Promise<InstalledPlugin> {
+    const plugin: InstalledPlugin = {
       name: pkgJson.name,
       displayName: pkgJson.displayName || this.pluginNames[pkgJson.name],
       private: pkgJson.private || false,
@@ -2894,9 +2924,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
         : this.getListDetails(pkgJson.name)),
       supportsMatter: this.supportsMatter(pkgJson.keywords),
       supportsHap: this.supportsHap(pkgJson.keywords),
-      installedVersion: installPath
-        ? (pkgJson.version || '0.0.1')
-        : null,
+      installedVersion: pkgJson.version || '0.0.1',
       globalInstall: (installPath !== this.configService.customPluginPath),
       settingsSchema: await pathExists(resolve(installPath, pkgJson.name, 'config.schema.json')),
       engines: pkgJson.engines,
@@ -2941,7 +2969,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * @param plugin
    * @param skipBetaCheck - Skip beta checking (used when beta check is done separately)
    */
-  private async getPluginFromNpm(plugin: HomebridgePlugin, skipBetaCheck = false): Promise<HomebridgePlugin> {
+  private async getPluginFromNpm<T extends InstalledPlugin>(plugin: T, skipBetaCheck = false): Promise<T> {
     try {
       // Attempt to load from cache
       const fromCache = this.npmPluginCache.get(plugin.name)
@@ -2953,6 +2981,9 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
         await firstValueFrom(this.httpService.get(`https://registry.npmjs.org/${encodeURIComponent(plugin.name).replace(RE_ENCODED_AT, '@')}/latest`))
       ).data
 
+      if (!pkg.version) {
+        throw new Error('npm gave no version')
+      }
       plugin.latestVersion = pkg.version
       plugin.updateAvailable = gt(pkg.version, plugin.installedVersion)
       plugin.updateEngines = plugin.updateAvailable ? pkg.engines : null
@@ -3014,10 +3045,10 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * so it never becomes a GitHub link.
    */
   private getAuthorLink({ bugs, homepage, name, npmUsername, repository }: {
-    bugs?: string
-    homepage?: string
+    bugs?: string | null
+    homepage?: string | null
     name: string
-    npmUsername?: string
+    npmUsername?: string | null
     repository?: string | { url?: string }
   }): string | undefined {
     const repositoryUrl = typeof repository === 'object'
@@ -3036,7 +3067,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * The GitHub repository of the first GitHub URL among the candidates, read in
    * the order given, or null when none of them points to GitHub.
    */
-  private findGitHubRepo(urls: Array<string | undefined>): { owner: string, repo: string } | null {
+  private findGitHubRepo(urls: Array<string | null | undefined>): { owner: string, repo: string } | null {
     for (const url of urls) {
       const match = url?.match(RE_GITHUB_REPO)
       if (match) {
@@ -3050,7 +3081,7 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * Returns the "latest" version for the provided module
    * @param npmModuleName
    */
-  public async getNpmModuleLatestVersion(npmModuleName: string): Promise<string> {
+  public async getNpmModuleLatestVersion(npmModuleName: string): Promise<string | undefined> {
     try {
       const response = await firstValueFrom(this.httpService.get<IPackageJson>(`https://registry.npmjs.org/${npmModuleName}/latest`))
       return response.data.version
@@ -3220,7 +3251,8 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * alongside the plugins already settles every script either way.
    */
   private async applyAllowScripts(installOptions: string[], client: EventEmitter, pluginAction: PluginActionDto): Promise<void> {
-    const { allowed, withScripts } = await this.getAllowedInstallScripts(pluginAction.name, pluginAction.version)
+    // As in the label for npm: an install with no version asks for `name@undefined`
+    const { allowed, withScripts } = await this.getAllowedInstallScripts(pluginAction.name, String(pluginAction.version))
     if (!allowed.length) {
       return
     }
@@ -3325,7 +3357,8 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
     this.pluginManagementInProgress += 1
     try {
       await new Promise((res, rej) => {
-        const term = this.nodePtyService.spawn(command.shift(), command, {
+        // Every caller passes a command that starts with the program to run
+        const term = this.nodePtyService.spawn(command.shift()!, command, {
           name: 'xterm-color',
           cols: cols || 80,
           rows: rows || 30,
