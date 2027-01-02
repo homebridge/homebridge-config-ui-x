@@ -381,7 +381,7 @@ export class PluginsSettingsUiService {
       }
       if (child) {
         setTimeout(() => {
-          if (child.killed || !childPid) {
+          if (child?.killed || !childPid) {
             return
           }
           try {
@@ -456,11 +456,11 @@ export class PluginsSettingsUiService {
       env: childEnv,
     })
 
-    child.stdout.on('data', (data) => {
+    child.stdout?.on('data', (data) => {
       this.loggerService.log(`[${pluginName}] ${data.toString().trim()}`)
     })
 
-    child.stderr.on('data', (data) => {
+    child.stderr?.on('data', (data) => {
       this.loggerService.error(`[${pluginName}] ${data.toString().trim()}`)
     })
 

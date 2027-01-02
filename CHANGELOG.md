@@ -97,6 +97,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - refactor(backup): make the backup folder pass with strict null checks
 - refactor(child-bridges): make the child bridges folder pass with strict null checks
 - refactor(kiosk): make the kiosk folder pass with strict null checks
+- refactor(custom-plugins): make the custom plugins folder pass with strict null checks
 
 ### Homebridge Dependencies
 
