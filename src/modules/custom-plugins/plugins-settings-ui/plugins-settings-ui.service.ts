@@ -232,6 +232,15 @@ export class PluginsSettingsUiService {
                 window.parent.postMessage({action: 'configSaving', requestId: event.data.requestId}, event.origin);
               }
             }, false)
+
+            // The Homebridge UI asks before it closes the settings with changes nobody saved, and it counts a change only from the user's first
+            // click, key press or typed character on. A page can hand over a config of its own as it opens, and that is no change the user made.
+            // These listeners hear the event on its way down to the page, so the UI hears of it ahead of anything the page posts on it.
+            for (const type of ['pointerdown', 'keydown', 'click', 'input']) {
+              window.addEventListener(type, () => {
+                window.parent.postMessage({action: 'userInput'}, '*');
+              }, {capture: true, once: true})
+            }
           </script>
         </head>
         <body style="display:none;">
