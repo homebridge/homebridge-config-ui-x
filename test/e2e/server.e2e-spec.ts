@@ -984,6 +984,25 @@ describe('ServerController (e2e)', () => {
     expect(config.platforms[0].wallpaper).toBe('ui-wallpaper.png')
   })
 
+  it('POST /server/wallpaper says so when the request has no file', async () => {
+    // A form with a text field only
+    const payload = new FormData()
+    payload.append('note', 'no file here')
+
+    const headers = payload.getHeaders()
+    headers.authorization = authorization
+
+    const res = await app.inject({
+      method: 'POST',
+      path: '/server/wallpaper',
+      headers,
+      payload,
+    })
+
+    expect(res.statusCode).toBeGreaterThanOrEqual(400)
+    expect(res.json().message).toBe('No file was sent.')
+  })
+
   it('keeps the old wallpaper when an upload fails part-way', async () => {
     // Regression: the old file was deleted before the new one was written, so a failed upload left a part-file
     // and a config naming a wallpaper that was gone

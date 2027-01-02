@@ -107,6 +107,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - refactor(config-editor): make the config editor folder pass with strict null checks
 - fix(server): reset a bridge in full, and say so for ssl, when config.json has no ui block
 - fix(server): answer 400, not a server error, when a bulk delete request has no list
+- fix(server): say that no file was sent when a wallpaper upload has none
 
 ### Homebridge Dependencies
 

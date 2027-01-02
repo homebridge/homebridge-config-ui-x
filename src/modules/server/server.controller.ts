@@ -354,6 +354,9 @@ export class ServerController {
   async uploadWallpaper(@Req() req: FastifyRequest) {
     try {
       const data = await req.file()
+      if (!data) {
+        throw new Error('No file was sent.')
+      }
       if (data.file.truncated) {
         throw new InternalServerErrorException(`Wallpaper exceeds maximum size ${globalThis.backup.maxBackupSizeText}.`)
       }
