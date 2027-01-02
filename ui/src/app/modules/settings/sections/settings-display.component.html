@@ -1,0 +1,286 @@
+@if (!loading() && isSectionVisible('display')) {
+  <div class="my-4">
+    <h5 class="primary-text mt-3">
+      <button
+        type="button"
+        class="disclosure-toggle"
+        [attr.aria-expanded]="showFields().display ? 'true' : 'false'"
+        [attr.aria-controls]="'fieldsDisplay'"
+        (click)="toggleSection('display')"
+      >
+        <i
+          aria-hidden="true"
+          class="fa"
+          [class.fa-chevron-down]="showFields().display"
+          [class.fa-chevron-right]="!showFields().display"
+        ></i>
+        {{ 'settings.general.title_display' | translate }}
+      </button>
+    </h5>
+    @if (showFields().display) {
+      <ul class="list-group list-group-box mt-2 mx-0" id="fieldsDisplay">
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-lang')"
+          [attr.inert]="isItemHidden('setting-lang') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            {{ 'settings.display.lang' | translate }}
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
+              <select class="custom-select resp-select order-1 order-md-2" [formControl]="uiLangFormControl">
+                <option value="auto">{{ 'form.select.auto' | translate }}</option>
+                <option value="en">English (en)</option>
+                <option value="bg">Bulgarian (bg)</option>
+                <option value="ca">Catalan (ca)</option>
+                <option value="zh-CN">Chinese - Simplified (zh-CN)</option>
+                <option value="zh-TW">Chinese - Traditional (zh-TW)</option>
+                <option value="cs">Czech (cs)</option>
+                <option value="fi">Finnish (fi)</option>
+                <option value="fr">French (fr)</option>
+                <option value="de">German (de)</option>
+                <option value="hu">Hungarian (hu)</option>
+                <option value="id">Indonesian (id)</option>
+                <option value="he">Hebrew (he)</option>
+                <option value="it">Italian (it)</option>
+                <option value="ja">Japanese (ja)</option>
+                <option value="ko">Korean (ko)</option>
+                <option value="mk">Macedonian (mk)</option>
+                <option value="nl">Dutch (nl)</option>
+                <option value="no">Norwegian (no)</option>
+                <option value="pl">Polish (pl)</option>
+                <option value="pt">Portuguese (Portugal)</option>
+                <option value="pt-BR">Portuguese (Brazil)</option>
+                <option value="ru">Russian (ru)</option>
+                <option value="sl">Slovenian (sl)</option>
+                <option value="es">Spanish (es)</option>
+                <option value="sv">Swedish (sv)</option>
+                <option value="th">Thai (th)</option>
+                <option value="tr">Turkish (tr)</option>
+                <option value="uk">Ukrainian (uk)</option>
+                <option value="vi">Vietnamese (vi)</option>
+              </select>
+              @if (uiLangIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-theme')"
+          [attr.inert]="isItemHidden('setting-theme') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            {{ 'settings.display.theme' | translate }}
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
+              <select class="custom-select resp-select order-1 order-md-2" [formControl]="uiThemeFormControl">
+                <option value="orange">{{ 'settings.display.orange' | translate }}</option>
+                <option value="red">{{ 'settings.display.red' | translate }}</option>
+                <option value="pink">{{ 'settings.display.pink' | translate }}</option>
+                <option value="purple">{{ 'settings.display.purple' | translate }}</option>
+                <option value="deep-purple">{{ 'settings.display.deep_purple' | translate }}</option>
+                <option value="indigo">{{ 'settings.display.indigo' | translate }}</option>
+                <option value="blue">{{ 'settings.display.blue' | translate }}</option>
+                <option value="blue-grey">{{ 'settings.display.bluegrey' | translate }}</option>
+                <option value="cyan">{{ 'settings.display.cyan' | translate }}</option>
+                <option value="green">{{ 'settings.display.green' | translate }}</option>
+                <option value="teal">{{ 'settings.display.teal' | translate }}</option>
+                <option value="grey">{{ 'settings.display.grey' | translate }}</option>
+                <option value="brown">{{ 'settings.display.brown' | translate }}</option>
+              </select>
+              @if (uiThemeIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-lighting')"
+          [attr.inert]="isItemHidden('setting-lighting') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            {{ 'settings.display.lighting_mode' | translate }}
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
+              <select class="custom-select resp-select order-1 order-md-2" [formControl]="uiLightFormControl">
+                <option value="auto">{{ 'form.select.auto' | translate }}</option>
+                <option value="light">{{ 'settings.display.light' | translate }}</option>
+                <option value="dark">{{ 'settings.display.dark' | translate }}</option>
+              </select>
+              @if (uiLightIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-menu')"
+          [attr.inert]="isItemHidden('setting-menu') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            {{ 'settings.display.menu_mode' | translate }}
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
+              <select class="custom-select resp-select order-1 order-md-2" [formControl]="uiMenuFormControl">
+                <option value="default">{{ 'settings.display.menu_default' | translate }}</option>
+                <option value="freeze">{{ 'settings.display.menu_freeze' | translate }}</option>
+              </select>
+              @if (uiMenuIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-temp')"
+          [attr.inert]="isItemHidden('setting-temp') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            {{ 'settings.display.temp_units' | translate }}
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
+              <select class="custom-select resp-select order-1 order-md-2" [formControl]="uiTempFormControl">
+                <option value="c">{{ 'settings.display.temp_units.c' | translate }}</option>
+                <option value="f">{{ 'settings.display.temp_units.f' | translate }}</option>
+              </select>
+              @if (uiTempIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-cameras')"
+          [attr.inert]="isItemHidden('setting-cameras') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.display.cameras' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.display.cameras_desc' | translate }}</small>
+            </span>
+            <div class="d-flex align-items-center">
+              <div class="order-1 order-md-2">
+                <input
+                  type="checkbox"
+                  class="rendux-input"
+                  id="accessoryCameras"
+                  [formControl]="uiCamerasFormControl"
+                  [attr.aria-label]="'settings.display.cameras' | translate"
+                />
+                <label for="accessoryCameras" class="rendux-label ms-3 min-w-50"></label>
+              </div>
+              @if (uiCamerasIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="
+            !(
+              !isItemHidden('setting-terminal-font-size') ||
+              !isItemHidden('setting-terminal-font-weight') ||
+              !isItemHidden('setting-terminal-lighting-mode')
+            )
+          "
+          [attr.inert]="
+            !(
+              !isItemHidden('setting-terminal-font-size') ||
+              !isItemHidden('setting-terminal-font-weight') ||
+              !isItemHidden('setting-terminal-lighting-mode')
+            ) || null
+          "
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.terminal.theme' | translate }}
+              <br />
+              <small class="grey-text pe-2">{{ 'settings.terminal.theme_desc' | translate }}</small>
+            </span>
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
+              @if (uiTerminalFontSizeIsSaving() || uiTerminalFontWeightIsSaving() || uiTerminalLightingModeIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+              <div class="d-flex gap-2 order-1 order-md-2 resp-select-width">
+                <div class="d-flex flex-column flex-fill">
+                  <select
+                    class="custom-select w-100"
+                    [formControl]="uiTerminalFontSizeFormControl"
+                    [attr.aria-label]="'settings.terminal.font_size' | translate"
+                  >
+                    @for (size of fontSizes; track size) {
+                      <option [value]="size">{{ size }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="d-flex flex-column flex-fill">
+                  <select
+                    class="custom-select w-100"
+                    [formControl]="uiTerminalFontWeightFormControl"
+                    [attr.aria-label]="'settings.terminal.font_weight' | translate"
+                  >
+                    @for (weight of fontWeights; track weight) {
+                      <option [value]="weight">{{ weight }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="d-flex flex-column flex-fill">
+                  <select
+                    class="custom-select terminal-theme-select w-100"
+                    [formControl]="uiTerminalLightingModeFormControl"
+                    [attr.aria-label]="'settings.display.lighting_mode' | translate"
+                    [class.disabled-no-interaction]="isTerminalLightingModeDisabled"
+                  >
+                    @for (theme of terminalThemes; track theme) {
+                      <option [value]="theme">{{ theme === 'light' ? 'Light' : 'Dark' }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-wallpaper')"
+          [attr.inert]="isItemHidden('setting-wallpaper') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span class="pe-2">{{ 'settings.display.wallpaper' | translate }}</span>
+            <button
+              type="button"
+              class="btn btn-primary waves-effect m-0 ms-3 py-1 min-w-50"
+              [attr.aria-label]="'settings.display.wallpaper' | translate"
+              (click)="openWallpaperModal()"
+            >
+              <i aria-hidden="true" class="fas fa-arrow-right"></i>
+            </button>
+          </div>
+        </li>
+      </ul>
+    }
+  </div>
+}

@@ -1,0 +1,116 @@
+@if (!loading() && isSectionVisible('cache')) {
+  <div class="my-4">
+    <h5 class="primary-text mt-3">
+      <button
+        type="button"
+        class="disclosure-toggle"
+        [attr.aria-expanded]="showFields().cache ? 'true' : 'false'"
+        [attr.aria-controls]="'fieldsCache'"
+        (click)="toggleSection('cache')"
+      >
+        <i
+          aria-hidden="true"
+          class="fa"
+          [class.fa-chevron-down]="showFields().cache"
+          [class.fa-chevron-right]="!showFields().cache"
+        ></i>
+        {{ 'menu.label_accessories' | translate }}
+      </button>
+    </h5>
+    @if (showFields().cache) {
+      <p class="small grey-text mb-2 mx-0">{{ 'settings.cache.desc' | translate }}</p>
+      <ul class="list-group list-group-box mb-4 mx-0" id="fieldsCache">
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-accessory-debug')"
+          [attr.inert]="isItemHidden('setting-accessory-debug') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.accessory.debug' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.accessory.debug_desc' | translate }}</small>
+            </span>
+            <div class="d-flex align-items-center">
+              <div class="order-1 order-md-2">
+                <input
+                  type="checkbox"
+                  class="rendux-input"
+                  id="accessoryDebug"
+                  [formControl]="uiAccDebugFormControl"
+                  [attr.aria-label]="'settings.accessory.debug' | translate"
+                />
+                <label for="accessoryDebug" class="rendux-label ms-3 min-w-50"></label>
+              </div>
+              @if (uiAccDebugIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-reset-accessory-ind')"
+          [attr.inert]="isItemHidden('setting-reset-accessory-ind') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span class="pe-2">
+              {{ 'reset.accessory_ind.title' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'reset.accessory_ind.desc' | translate }}</small>
+            </span>
+            <button
+              type="button"
+              class="btn btn-primary waves-effect m-0 ms-3 py-1 min-w-50"
+              [attr.aria-label]="'reset.accessory_ind.title' | translate"
+              (click)="removeSingleCachedAccessories()"
+            >
+              <i aria-hidden="true" class="fas fa-arrow-right"></i>
+            </button>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-reset-bridge-accessories')"
+          [attr.inert]="isItemHidden('setting-reset-bridge-accessories') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span class="pe-2">
+              {{ 'reset.bridge_accessories.title' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'reset.bridge_accessories.desc' | translate }}</small>
+            </span>
+            <button
+              type="button"
+              class="btn btn-primary waves-effect m-0 ms-3 py-1 min-w-50"
+              [attr.aria-label]="'reset.accessory_all.title' | translate"
+              (click)="removeBridgeAccessories()"
+            >
+              <i aria-hidden="true" class="fas fa-arrow-right"></i>
+            </button>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-reset-accessory-all')"
+          [attr.inert]="isItemHidden('setting-reset-accessory-all') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span class="pe-2">
+              {{ 'reset.accessory_all.title' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'reset.accessory_all.desc' | translate }}</small>
+            </span>
+            <button
+              type="button"
+              class="btn btn-primary waves-effect m-0 ms-3 py-1 min-w-50"
+              [attr.aria-label]="'reset.accessory_all.title' | translate"
+              (click)="removeAllCachedAccessories()"
+            >
+              <i aria-hidden="true" class="fas fa-arrow-right"></i>
+            </button>
+          </div>
+        </li>
+      </ul>
+    }
+  </div>
+}

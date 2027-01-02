@@ -1,0 +1,235 @@
+@if (!loading() && isMatterSupported && isSectionVisible('matter')) {
+  <div class="my-4">
+    <h5 class="primary-text mt-3">
+      <button
+        type="button"
+        class="disclosure-toggle"
+        [attr.aria-expanded]="showFields().matter ? 'true' : 'false'"
+        [attr.aria-controls]="'fieldsMatter'"
+        (click)="toggleSection('matter')"
+      >
+        <i
+          aria-hidden="true"
+          class="fa"
+          [class.fa-chevron-down]="showFields().matter"
+          [class.fa-chevron-right]="!showFields().matter"
+        ></i>
+        {{ 'settings.matter.title' | translate }}
+      </button>
+    </h5>
+    @if (showFields().matter) {
+      <p class="small grey-text mb-2 mx-0">{{ 'settings.matter.desc' | translate }}</p>
+      <ul class="list-group list-group-box mt-2 mx-0" id="fieldsMatter">
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-matter-enabled')"
+          [attr.inert]="isItemHidden('setting-matter-enabled') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span>
+              {{ 'common.labels.enabled' | translate }}
+              <span class="badge badge-primary ms-1">{{ 'common.labels.beta' | translate }}</span><br />
+              <small class="grey-text pe-2">{{
+                (allowMatterDisableInPlace ? 'settings.matter.enabled_desc_in_place' : 'settings.matter.enabled_desc')
+                  | translate
+              }}</small>
+            </span>
+            <div
+              class="d-flex align-items-center"
+              [title]="
+                !allowDisableAllProtocols && !hapEnabledFormControl.value && matterEnabledFormControl.value
+                  ? ('settings.matter.requires_hap' | translate)
+                  : ''
+              "
+            >
+              <div class="order-1 order-md-2">
+                <input
+                  type="checkbox"
+                  class="rendux-input"
+                  id="matterEnabled"
+                  [formControl]="matterEnabledFormControl"
+                  [attr.aria-label]="'common.labels.enabled' | translate"
+                />
+                <label for="matterEnabled" class="rendux-label ms-3 min-w-50"></label>
+              </div>
+              @if (matterEnabledIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <!--
+          Matter externalsOnly toggle — only shown when:
+          - The running Homebridge supports the nested config (>= 2.0.3-beta.26).
+          - Matter is currently disabled in place (validation requires matter.enabled: false).
+        -->
+        @if (isProtocolExternalsOnlyEnabled && matterEnabledFormControl.value === false) {
+          <li class="setting-row list-group-item">
+            <div class="setting-row-inner d-flex justify-content-between align-items-center">
+              <span>
+                {{ 'settings.matter.externals_only' | translate }}
+                <span class="badge badge-primary ms-1">{{ 'common.labels.beta' | translate }}</span><br />
+                <small class="grey-text pe-2">{{ 'settings.matter.externals_only_desc' | translate }}</small>
+              </span>
+              <div class="d-flex align-items-center">
+                <div class="order-1 order-md-2">
+                  <input
+                    type="checkbox"
+                    class="rendux-input"
+                    id="matterExternalsOnly"
+                    [formControl]="matterExternalsOnlyFormControl"
+                    [attr.aria-label]="'settings.matter.externals_only' | translate"
+                  />
+                  <label for="matterExternalsOnly" class="rendux-label ms-3 min-w-50"></label>
+                </div>
+                @if (matterExternalsOnlyIsSaving()) {
+                  <i
+                    aria-hidden="true"
+                    class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                  ></i>
+                }
+              </div>
+            </div>
+          </li>
+        }
+        @if (matterEnabledFormControl.value) {
+          <li
+            class="setting-row list-group-item"
+            [class.setting-hidden]="isItemHidden('setting-matter-port')"
+            [attr.inert]="isItemHidden('setting-matter-port') || null"
+          >
+            <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+              <span>
+                {{ 'settings.matter.port' | translate }}<br />
+                <small class="grey-text pe-2">{{ 'settings.matter.port_desc' | translate }}</small>
+              </span>
+              <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                <div class="d-flex align-items-center">
+                  <input
+                    class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                    type="number"
+                    min="1024"
+                    max="65535"
+                    placeholder="5540"
+                    aria-describedby="setting-matter-port-error"
+                    [formControl]="matterPortFormControl"
+                    [attr.aria-label]="'settings.matter.port' | translate"
+                    [class.is-invalid]="matterPortIsInvalid()"
+                    [attr.aria-invalid]="!!matterPortIsInvalid()"
+                  />
+                  @if (matterPortIsSaving()) {
+                    <i
+                      aria-hidden="true"
+                      class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                    ></i>
+                  }
+                </div>
+                <app-field-error
+                  id="setting-matter-port-error"
+                  class="setting-error"
+                  [text]="matterPortErrorText()"
+                  [params]="matterPortLimits"
+                />
+              </div>
+            </div>
+          </li>
+        }
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-matter-port-range')"
+          [attr.inert]="isItemHidden('setting-matter-port-range') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.network.port_range' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.matter.port_range_desc' | translate }}</small>
+            </span>
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+              <div class="d-flex align-items-center">
+                @if (matterStartPortIsSaving() || matterEndPortIsSaving()) {
+                  <i
+                    aria-hidden="true"
+                    class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                  ></i>
+                }
+                <div class="d-flex gap-2 order-1 order-md-2 resp-select-width">
+                  <input
+                    class="form-control custom-input font-monospace flex-fill"
+                    type="number"
+                    min="1025"
+                    max="65533"
+                    placeholder="5530"
+                    aria-describedby="setting-matter-port-range-error"
+                    [formControl]="matterStartPortFormControl"
+                    [attr.aria-label]="'settings.network.port_range' | translate"
+                    [class.is-invalid]="matterStartPortIsInvalid()"
+                    [attr.aria-invalid]="!!matterStartPortIsInvalid()"
+                  />
+                  <input
+                    class="form-control custom-input font-monospace flex-fill"
+                    type="number"
+                    min="1025"
+                    max="65533"
+                    placeholder="5541"
+                    aria-describedby="setting-matter-port-range-error"
+                    [formControl]="matterEndPortFormControl"
+                    [attr.aria-label]="'settings.network.port_range' | translate"
+                    [class.is-invalid]="matterEndPortIsInvalid()"
+                    [attr.aria-invalid]="!!matterEndPortIsInvalid()"
+                  />
+                </div>
+              </div>
+              <app-field-error
+                id="setting-matter-port-range-error"
+                class="setting-error"
+                [text]="matterStartPortIsInvalid() || matterEndPortIsInvalid() ? 'form.error.port_range' : null"
+                [params]="portLimits"
+              />
+            </div>
+          </div>
+        </li>
+        <!--
+          Matter disableIpv4 toggle — only shown when the running Homebridge
+          supports the option (>= 2.2.0) and Matter is enabled. When on, the
+          Matter mDNS responder runs IPv6-only.
+        -->
+        @if (isMatterDisableIpv4Enabled && matterEnabledFormControl.value) {
+          <li
+            class="setting-row list-group-item"
+            [class.setting-hidden]="isItemHidden('setting-matter-disable-ipv4')"
+            [attr.inert]="isItemHidden('setting-matter-disable-ipv4') || null"
+          >
+            <div class="setting-row-inner d-flex justify-content-between align-items-center">
+              <span>
+                {{ 'settings.matter.disable_ipv4' | translate }}
+                <span class="badge badge-primary ms-1">{{ 'common.labels.beta' | translate }}</span><br />
+                <small class="grey-text pe-2">{{ 'settings.matter.disable_ipv4_desc' | translate }}</small>
+              </span>
+              <div class="d-flex align-items-center">
+                <div class="order-1 order-md-2">
+                  <input
+                    type="checkbox"
+                    class="rendux-input"
+                    id="matterDisableIpv4"
+                    [formControl]="matterDisableIpv4FormControl"
+                    [attr.aria-label]="'settings.matter.disable_ipv4' | translate"
+                  />
+                  <label for="matterDisableIpv4" class="rendux-label ms-3 min-w-50"></label>
+                </div>
+                @if (matterDisableIpv4IsSaving()) {
+                  <i
+                    aria-hidden="true"
+                    class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                  ></i>
+                }
+              </div>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+}

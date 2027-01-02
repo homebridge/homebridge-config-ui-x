@@ -1,0 +1,388 @@
+@if (!loading() && isSectionVisible('startup')) {
+  <div class="my-4">
+    <h5 class="primary-text mt-3">
+      <button
+        type="button"
+        class="disclosure-toggle"
+        [attr.aria-expanded]="showFields().startup ? 'true' : 'false'"
+        [attr.aria-controls]="'fieldsStartup'"
+        (click)="toggleSection('startup')"
+      >
+        <i
+          aria-hidden="true"
+          class="fa"
+          [class.fa-chevron-down]="showFields().startup"
+          [class.fa-chevron-right]="!showFields().startup"
+        ></i>
+        {{ 'settings.title_startup_options' | translate }}
+      </button>
+    </h5>
+    @if (showFields().startup) {
+      <ul class="list-group list-group-box mb-4 mx-0" id="fieldsStartup">
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-debug')"
+          [attr.inert]="isItemHidden('setting-debug') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.startup.debug' | translate }} <code>-D</code><br />
+              <small class="grey-text pe-2">{{ debugFieldDesc | translate }}</small>
+            </span>
+            <div class="d-flex align-items-center">
+              <div class="order-1 order-md-2">
+                <input
+                  type="checkbox"
+                  class="rendux-input"
+                  id="homebridgeDebugMode"
+                  [formControl]="hbDebugFormControl"
+                  [attr.aria-label]="'settings.startup.debug' | translate"
+                />
+                <label for="homebridgeDebugMode" class="rendux-label ms-3 min-w-50"></label>
+              </div>
+              @if (hbDebugIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-keep')"
+          [attr.inert]="isItemHidden('setting-keep') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.startup.keep_accessories' | translate }} <code>-K</code><br />
+              <small class="grey-text pe-2">{{ 'settings.startup.keep_accessories_desc' | translate }}</small>
+            </span>
+            <div class="d-flex align-items-center">
+              <div class="order-1 order-md-2">
+                <input
+                  type="checkbox"
+                  class="rendux-input"
+                  id="homebridgeKeepOrphans"
+                  [formControl]="hbKeepFormControl"
+                  [attr.aria-label]="'settings.startup.keep_accessories' | translate"
+                />
+                <label for="homebridgeKeepOrphans" class="rendux-label ms-3 min-w-50"></label>
+              </div>
+              @if (hbKeepIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-insecure')"
+          [attr.inert]="isItemHidden('setting-insecure') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.startup.insecure' | translate }} <code>-I</code><br />
+              <small class="grey-text pe-2">{{ 'settings.startup.insecure_desc' | translate }}</small>
+            </span>
+            <div class="d-flex align-items-center">
+              <div class="order-1 order-md-2">
+                <input
+                  type="checkbox"
+                  class="rendux-input"
+                  id="homebridgeInsecureMode"
+                  [formControl]="hbInsecureFormControl"
+                  [attr.aria-label]="'settings.startup.insecure' | translate"
+                />
+                <label for="homebridgeInsecureMode" class="rendux-label ms-3 min-w-50"></label>
+              </div>
+              @if (hbInsecureIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="!(!isItemHidden('setting-security-control') && hbInsecureFormControl.value)"
+          [attr.inert]="!(!isItemHidden('setting-security-control') && hbInsecureFormControl.value) || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span class="pe-2">
+              {{ 'settings.security.ui_control' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.security.ui_control_desc' | translate }}</small>
+            </span>
+            <button
+              type="button"
+              class="btn btn-primary waves-effect m-0 ms-3 py-1 min-w-50"
+              [attr.aria-label]="'settings.security.ui_control' | translate"
+              (click)="accessoryUiControl()"
+            >
+              <i aria-hidden="true" class="fas fa-arrow-right"></i>
+            </button>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-scheduled-restart')"
+          [attr.inert]="isItemHidden('setting-scheduled-restart') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.startup.scheduled_restart' | translate }}<br />
+              <small class="grey-text pe-2">
+                <span [innerHtml]="'settings.startup.scheduled_restart_desc' | translate: { link: linkCron }"></span>
+                {{ 'settings.startup.scheduled_restart_desc_2' | translate }}
+              </small>
+            </span>
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex flex-column align-items-end">
+              <div class="d-flex align-items-center w-100">
+                <input
+                  class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                  type="text"
+                  placeholder="mm hh dd MM ww"
+                  maxlength="30"
+                  [formControl]="scheduledRestartCronFormControl"
+                  [attr.aria-label]="'settings.startup.scheduled_restart' | translate"
+                  [style.letter-spacing]="'0.15em'"
+                  [style.text-align]="'center'"
+                />
+                @if (scheduledRestartCronIsSaving()) {
+                  <i
+                    aria-hidden="true"
+                    class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                  ></i>
+                }
+              </div>
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-metrics-startup')"
+          [attr.inert]="isItemHidden('setting-metrics-startup') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.startup.metrics' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.startup.metrics_desc' | translate }}</small>
+            </span>
+            <div class="d-flex align-items-center">
+              <div class="order-1 order-md-2">
+                <input
+                  type="checkbox"
+                  class="rendux-input"
+                  id="homebridgeMetrics"
+                  [formControl]="uiMetricsFormControl"
+                  [attr.aria-label]="'settings.startup.metrics' | translate"
+                />
+                <label for="homebridgeMetrics" class="rendux-label ms-3 min-w-50"></label>
+              </div>
+              @if (uiMetricsIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-package-path')"
+          [attr.inert]="isItemHidden('setting-package-path') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.network.hb_package' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.network.hb_package_desc' | translate }}</small>
+            </span>
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
+              <input
+                class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                type="text"
+                placeholder="/usr/local/lib/node_modules/homebridge"
+                [formControl]="hbPackageFormControl"
+                [attr.aria-label]="'settings.network.hb_package' | translate"
+              />
+              @if (hbPackageIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        @if (platform === 'linux') {
+          <li
+            class="setting-row list-group-item"
+            [class.setting-hidden]="isItemHidden('setting-linux-shutdown')"
+            [attr.inert]="isItemHidden('setting-linux-shutdown') || null"
+          >
+            <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+              <span>
+                {{ 'settings.linux.shutdown' | translate }}<br />
+                <small class="grey-text pe-2">{{ 'settings.linux.shutdown_desc' | translate }}</small>
+              </span>
+              <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
+                <input
+                  class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                  type="text"
+                  placeholder="shutdown"
+                  [formControl]="hbLinuxShutdownFormControl"
+                  [attr.aria-label]="'settings.linux.shutdown' | translate"
+                />
+                @if (hbLinuxShutdownIsSaving()) {
+                  <i
+                    aria-hidden="true"
+                    class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                  ></i>
+                }
+              </div>
+            </div>
+          </li>
+          <li
+            class="setting-row list-group-item"
+            [class.setting-hidden]="isItemHidden('setting-linux-restart')"
+            [attr.inert]="isItemHidden('setting-linux-restart') || null"
+          >
+            <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+              <span>
+                {{ 'settings.linux.restart' | translate }}<br />
+                <small class="grey-text pe-2">{{ 'settings.linux.restart_desc' | translate }}</small>
+              </span>
+              <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center font-monospace">
+                <input
+                  class="form-control custom-input resp-input order-1 order-md-2"
+                  type="text"
+                  placeholder="reboot"
+                  [formControl]="hbLinuxRestartFormControl"
+                  [attr.aria-label]="'settings.linux.restart' | translate"
+                />
+                @if (hbLinuxRestartIsSaving()) {
+                  <i
+                    aria-hidden="true"
+                    class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                  ></i>
+                }
+              </div>
+            </div>
+          </li>
+          @if (runningOnRaspberryPi) {
+            <li
+              class="setting-row list-group-item"
+              [class.setting-hidden]="isItemHidden('setting-linux-temp')"
+              [attr.inert]="isItemHidden('setting-linux-temp') || null"
+            >
+              <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+                <span>
+                  {{ 'settings.linux.temp' | translate }}<br />
+                  <small class="grey-text pe-2">{{ 'settings.linux.temp_desc' | translate }}</small>
+                </span>
+                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
+                  <input
+                    class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                    type="text"
+                    placeholder="/sys/class/thermal/thermal_zone0/temp"
+                    [formControl]="uiTempFileFormControl"
+                    [attr.aria-label]="'settings.linux.temp' | translate"
+                  />
+                  @if (uiTempFileIsSaving()) {
+                    <i
+                      aria-hidden="true"
+                      class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                    ></i>
+                  }
+                </div>
+              </div>
+            </li>
+          }
+        }
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-env-debug-manual')"
+          [attr.inert]="isItemHidden('setting-env-debug-manual') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            <span>
+              <span class="font-monospace">DEBUG</span><br />
+              <small
+                class="grey-text pe-2"
+                [innerHTML]="'settings.service.debug_tooltip' | translate: { link: linkDebug }"
+              ></small>
+            </span>
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
+              <input
+                class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                type="text"
+                placeholder="HAP-NodeJS:Advertiser,HAP-NodeJS:Service"
+                [formControl]="hbEnvDebugFormControl"
+              />
+              @if (hbEnvDebugIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-env-node')"
+          [attr.inert]="isItemHidden('setting-env-node') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            <span>
+              <span class="font-monospace">NODE_OPTIONS</span><br />
+              <small class="grey-text pe-2">{{ 'settings.service.node_tooltip' | translate }}</small>
+            </span>
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
+              <input
+                class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                type="text"
+                placeholder="--max-old-space-size=512 --max-http-header-size=8192"
+                [formControl]="hbEnvNodeFormControl"
+              />
+              @if (hbEnvNodeIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        @if (runningInDocker) {
+          <li
+            class="setting-row list-group-item"
+            [class.setting-hidden]="isItemHidden('setting-docker-startup')"
+            [attr.inert]="isItemHidden('setting-docker-startup') || null"
+          >
+            <div class="setting-row-inner d-flex justify-content-between align-items-center">
+              <span>
+                {{ 'menu.docker.startup_script' | translate }}<br />
+                <small class="grey-text pe-2">{{ 'platform.docker.script_help' | translate }}</small>
+              </span>
+              <a
+                class="btn btn-primary waves-effect m-0 ms-3 py-1 min-w-50"
+                routerLink="/platform-tools/docker/startup-script"
+                [attr.aria-label]="'menu.docker.startup_script' | translate"
+              >
+                <i aria-hidden="true" class="fas fa-arrow-right"></i>
+              </a>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+}

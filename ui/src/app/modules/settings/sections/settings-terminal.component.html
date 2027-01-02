@@ -1,0 +1,210 @@
+@if (!loading() && isSectionVisible('terminal')) {
+  <div class="my-4">
+    <h5 class="primary-text mt-3">
+      <button
+        type="button"
+        class="disclosure-toggle"
+        [attr.aria-expanded]="showFields().terminal ? 'true' : 'false'"
+        [attr.aria-controls]="'fieldsTerminal'"
+        (click)="toggleSection('terminal')"
+      >
+        <i
+          aria-hidden="true"
+          class="fa"
+          [class.fa-chevron-down]="showFields().terminal"
+          [class.fa-chevron-right]="!showFields().terminal"
+        ></i>
+        {{ 'settings.network.title_terminal' | translate }}
+      </button>
+    </h5>
+    @if (showFields().terminal) {
+      <ul class="list-group list-group-box mt-2 mx-0" id="fieldsTerminal">
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-terminal-log-max')"
+          [attr.inert]="isItemHidden('setting-terminal-log-max') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.terminal.log_max' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.terminal.log_max_desc' | translate }}</small>
+            </span>
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+              <div class="d-flex align-items-center">
+                <input
+                  class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                  type="number"
+                  min="-1"
+                  placeholder="1000000"
+                  aria-describedby="setting-log-max-error"
+                  [formControl]="hbLogSizeFormControl"
+                  [attr.aria-label]="'settings.terminal.log_max' | translate"
+                  [class.is-invalid]="hbLogSizeIsInvalid()"
+                  [attr.aria-invalid]="!!hbLogSizeIsInvalid()"
+                />
+                @if (hbLogSizeIsSaving()) {
+                  <i
+                    aria-hidden="true"
+                    class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                  ></i>
+                }
+              </div>
+              <app-field-error
+                id="setting-log-max-error"
+                class="setting-error"
+                [text]="hbLogSizeIsInvalid() ? 'form.error.number_min' : null"
+                [params]="logSizeLimits"
+              />
+            </div>
+          </div>
+        </li>
+        @if (hbLogSizeFormControl.value! > 0) {
+          <li
+            class="setting-row list-group-item"
+            [class.setting-hidden]="isItemHidden('setting-terminal-log-truncate')"
+            [attr.inert]="isItemHidden('setting-terminal-log-truncate') || null"
+          >
+            <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+              <span>
+                {{ 'settings.terminal.log_truncate' | translate }}<br />
+                <small class="grey-text pe-2">{{ 'settings.terminal.log_truncate_desc' | translate }}</small>
+              </span>
+              <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                <div class="d-flex align-items-center">
+                  <input
+                    class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                    type="number"
+                    min="0"
+                    placeholder="200000"
+                    aria-describedby="setting-log-truncate-error"
+                    [formControl]="hbLogTruncateFormControl"
+                    [attr.aria-label]="'settings.terminal.log_truncate' | translate"
+                    [class.is-invalid]="hbLogTruncateIsInvalid()"
+                    [attr.aria-invalid]="!!hbLogTruncateIsInvalid()"
+                  />
+                  @if (hbLogTruncateIsSaving()) {
+                    <i
+                      aria-hidden="true"
+                      class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                    ></i>
+                  }
+                </div>
+                <app-field-error
+                  id="setting-log-truncate-error"
+                  class="setting-error"
+                  [text]="hbLogTruncateIsInvalid() ? 'form.error.number_min' : null"
+                  [params]="fromZero"
+                />
+              </div>
+            </div>
+          </li>
+        }
+        @if (enableTerminalAccess) {
+          <li
+            class="setting-row list-group-item"
+            [class.setting-hidden]="isItemHidden('setting-terminal-persistence')"
+            [attr.inert]="isItemHidden('setting-terminal-persistence') || null"
+          >
+            <div class="setting-row-inner d-flex justify-content-between align-items-center">
+              <span>
+                {{ 'settings.terminal.persistence' | translate }}<br />
+                <small class="grey-text pe-2">{{ 'settings.terminal.persistence_help' | translate }}</small>
+              </span>
+              <div class="d-flex align-items-center">
+                <div class="order-1 order-md-2">
+                  <input
+                    type="checkbox"
+                    class="rendux-input"
+                    id="terminalPersistence"
+                    [formControl]="uiTerminalPersistenceFormControl"
+                    [attr.aria-label]="'settings.terminal.persistence' | translate"
+                  />
+                  <label class="rendux-label ms-3 min-w-50" for="terminalPersistence"></label>
+                </div>
+                @if (uiTerminalPersistenceIsSaving()) {
+                  <i
+                    aria-hidden="true"
+                    class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                  ></i>
+                }
+              </div>
+            </div>
+          </li>
+          @if (!uiTerminalPersistenceFormControl.value) {
+            <li
+              class="setting-row list-group-item"
+              [class.setting-hidden]="isItemHidden('setting-terminal-warning')"
+              [attr.inert]="isItemHidden('setting-terminal-warning') || null"
+            >
+              <div class="setting-row-inner d-flex justify-content-between align-items-center">
+                <span>
+                  {{ 'settings.terminal.warning' | translate }}<br />
+                  <small class="grey-text pe-2">{{ 'settings.terminal.warning_help' | translate }}</small>
+                </span>
+                <div class="d-flex align-items-center">
+                  <div class="order-1 order-md-2">
+                    <input
+                      type="checkbox"
+                      class="rendux-input"
+                      id="terminalHideWarning"
+                      [formControl]="uiTerminalHideWarningFormControl"
+                      [attr.aria-label]="'settings.terminal.warning' | translate"
+                    />
+                    <label class="rendux-label ms-3 min-w-50" for="terminalHideWarning"></label>
+                  </div>
+                  @if (uiTerminalHideWarningIsSaving()) {
+                    <i
+                      aria-hidden="true"
+                      class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                    ></i>
+                  }
+                </div>
+              </div>
+            </li>
+          } @else {
+            <li
+              class="setting-row list-group-item"
+              [class.setting-hidden]="isItemHidden('setting-terminal-buffer')"
+              [attr.inert]="isItemHidden('setting-terminal-buffer') || null"
+            >
+              <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+                <div class="d-flex flex-column">
+                  <span>{{ 'settings.terminal.buffer_size' | translate }}</span>
+                  <div class="small grey-text">{{ 'settings.terminal.buffer_size_help' | translate }}</div>
+                </div>
+                <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                  <div class="d-flex align-items-center">
+                    <input
+                      class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                      type="number"
+                      min="10000"
+                      max="100000"
+                      step="10000"
+                      aria-describedby="setting-terminal-buffer-error"
+                      [formControl]="uiTerminalBufferSizeFormControl"
+                      [attr.aria-label]="'settings.terminal.buffer_size' | translate"
+                      [class.is-invalid]="uiTerminalBufferSizeIsInvalid()"
+                      [attr.aria-invalid]="!!uiTerminalBufferSizeIsInvalid()"
+                    />
+                    @if (uiTerminalBufferSizeIsSaving()) {
+                      <i
+                        aria-hidden="true"
+                        class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                      ></i>
+                    }
+                  </div>
+                  <app-field-error
+                    id="setting-terminal-buffer-error"
+                    class="setting-error"
+                    [text]="uiTerminalBufferSizeIsInvalid() ? 'form.error.number_min' : null"
+                    [params]="fromZero"
+                  />
+                </div>
+              </div>
+            </li>
+          }
+        }
+      </ul>
+    }
+  </div>
+}

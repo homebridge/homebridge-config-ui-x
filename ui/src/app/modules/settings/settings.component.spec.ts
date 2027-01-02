@@ -2,7 +2,7 @@
 import type { FakeApi, FakeAuth, FakeModalService, FakeSettings, FakeToastr } from '@/testing'
 import type { ComponentFixture } from '@angular/core/testing'
 
-import { ChangeDetectorRef, LOCALE_ID } from '@angular/core'
+import { ChangeDetectorRef, isSignal, LOCALE_ID } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { By } from '@angular/platform-browser'
 import { provideRouter, Router } from '@angular/router'
@@ -21,10 +21,77 @@ import { RemoveBridgeAccessoriesComponent } from '@/app/modules/settings/remove-
 import { RemoveIndividualAccessoriesComponent } from '@/app/modules/settings/remove-individual-accessories/remove-individual-accessories.component'
 import { ResetAllBridgesComponent } from '@/app/modules/settings/reset-all-bridges/reset-all-bridges.component'
 import { ResetIndividualBridgesComponent } from '@/app/modules/settings/reset-individual-bridges/reset-individual-bridges.component'
+import { SettingsCacheComponent, SettingsDisplayComponent, SettingsGeneralComponent, SettingsHapComponent, SettingsMatterComponent, SettingsNetworkComponent, SettingsResetComponent, SettingsSecurityComponent, SettingsStartupComponent, SettingsTerminalComponent } from '@/app/modules/settings/sections'
+import { SettingsPageService } from '@/app/modules/settings/settings-page.service'
 import { SettingsComponent } from '@/app/modules/settings/settings.component'
 import { WallpaperComponent } from '@/app/modules/settings/wallpaper/wallpaper.component'
 import { expectOneLineHeader, fakeApi, locationReload, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
+
+const SECTIONS = [
+  SettingsGeneralComponent,
+  SettingsDisplayComponent,
+  SettingsStartupComponent,
+  SettingsNetworkComponent,
+  SettingsHapComponent,
+  SettingsMatterComponent,
+  SettingsTerminalComponent,
+  SettingsSecurityComponent,
+  SettingsCacheComponent,
+  SettingsResetComponent,
+] as const
+
+/** The public members of a class, so that classes with the same private names can be put together. */
+type PublicOf<T> = { [K in keyof T]: T[K] }
+
+/**
+ * The page and its sections as one object.
+ *
+ * The page is built from one component per section, plus a service for what they share. These specs were written
+ * when it was a single component, and what they pin down is what the page does, not which part of it does it. So
+ * `component.x` finds `x` on the page, on the shared service, or on the section that has it.
+ */
+type SettingsPage = SettingsComponent & PublicOf<SettingsPageService> & PublicOf<SettingsGeneralComponent> & PublicOf<SettingsDisplayComponent> & PublicOf<SettingsStartupComponent> & PublicOf<SettingsNetworkComponent> & PublicOf<SettingsHapComponent> & PublicOf<SettingsMatterComponent> & PublicOf<SettingsTerminalComponent> & PublicOf<SettingsSecurityComponent> & PublicOf<SettingsCacheComponent> & PublicOf<SettingsResetComponent>
+
+function onePage(fixture: ComponentFixture<SettingsComponent>): SettingsPage {
+  const parts = (): object[] => [
+    fixture.componentInstance,
+    fixture.debugElement.injector.get(SettingsPageService),
+    ...SECTIONS.flatMap(type => fixture.debugElement.queryAll(By.directive(type)).map(element => element.componentInstance)),
+  ]
+  return new Proxy(fixture.componentInstance, {
+    get(page, key) {
+      const owner: any = parts().find(part => key in part) ?? page
+      const value = owner[key]
+      // A signal is a function too, but it needs no `this`, and binding it would lose its `set()`
+      return typeof value === 'function' && !isSignal(value)
+        ? value.bind(owner)
+        : value
+    },
+    set(page, key, value) {
+      // Some flags are kept by each section that reads them, so set them all
+      const owners: any[] = parts().filter(part => key in part)
+      for (const owner of owners.length
+        ? owners
+        : [page]) {
+        owner[key] = value
+      }
+      return true
+    },
+  }) as SettingsPage
+}
+
+/**
+ * Ask the page and each section to draw again. Each of them is a component that only draws when something asks it to.
+ */
+function markAllForCheck(fixture: ComponentFixture<SettingsComponent>): void {
+  fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+  for (const type of SECTIONS) {
+    for (const section of fixture.debugElement.queryAll(By.directive(type))) {
+      section.injector.get(ChangeDetectorRef).markForCheck()
+    }
+  }
+}
 
 /**
  * The settings page has no save button: every control writes as soon as it
@@ -42,7 +109,7 @@ describe('SettingsComponent', () => {
   let modal: FakeModalService
   let toastr: FakeToastr
   let fixture: ComponentFixture<SettingsComponent>
-  let component: SettingsComponent
+  let component: SettingsPage
   // Stubbed rather than faked at the socket level: the page only asks whether a
   // terminal session is open, and the real one would pull the whole websocket and
   // auth chain into every case here. Rebuilt by each `create()` so a case can say
@@ -60,7 +127,7 @@ describe('SettingsComponent', () => {
    * rather than after the call: the reads go out from the constructor, so anything
    * arranged afterwards is too late and the page has already seen a good answer.
    */
-  function create(env: Record<string, any> = {}, locale?: string, breakApi?: (api: FakeApi) => void): SettingsComponent {
+  function create(env: Record<string, any> = {}, locale?: string, breakApi?: (api: FakeApi) => void): SettingsPage {
     // ⚠️ Reset first: a second `create()` inside a test otherwise dies on "cannot
     // configure the test module when it has already been instantiated"
     TestBed.resetTestingModule()
@@ -124,7 +191,7 @@ describe('SettingsComponent', () => {
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true)
 
     fixture = TestBed.createComponent(SettingsComponent)
-    component = fixture.componentInstance
+    component = onePage(fixture)
     fixture.detectChanges()
     return component
   }
@@ -1637,13 +1704,67 @@ describe('SettingsComponent', () => {
     expectOneLineHeader(fixture.nativeElement)
   })
 
+  /**
+   * Each section is a component of its own, and only draws again when a signal that it read has changed. Three
+   * fields are shown by a section that does not own them, so a change has to reach that other section too.
+   *
+   * These cases change the field silently, as a save that failed puts the old value back, and ask no section to draw.
+   */
+  describe('a field that two sections show', () => {
+    async function opened(env: Record<string, any> = {}): Promise<void> {
+      create(env)
+      await vi.waitFor(() => expect(component.loading()).toBe(false))
+      fixture.detectChanges()
+    }
+
+    /** The hint on the box around a switch, by the id of the switch */
+    function hint(id: string): string | null {
+      return (fixture.nativeElement.querySelector(`#${id}`) as HTMLElement).closest('[title]')!.getAttribute('title')
+    }
+
+    it('takes "log out all devices" out of the general section when the login is turned off', async () => {
+      await opened()
+      const button = () => fixture.nativeElement.querySelector('button[aria-label="menu.tooltip_logout_all"]')
+      expect(button()).not.toBeNull()
+
+      component.uiAuthFormControl.patchValue(false, { emitEvent: false })
+      fixture.detectChanges()
+
+      expect(button()).toBeNull()
+    })
+
+    it('says in the HAP section that HAP needs Matter, as soon as Matter is off', async () => {
+      await opened({
+        featureFlags: { matterSupport: true },
+      })
+      expect(hint('hapEnabled')).toBe('')
+
+      component.matterEnabledFormControl.patchValue(false, { emitEvent: false })
+      fixture.detectChanges()
+
+      expect(hint('hapEnabled')).toBe('settings.hap.requires_matter')
+    })
+
+    it('says in the Matter section that Matter needs HAP, as soon as HAP is off', async () => {
+      await opened({
+        featureFlags: { matterSupport: true },
+      })
+      expect(hint('matterEnabled')).toBe('')
+
+      component.hapEnabledFormControl.patchValue(false, { emitEvent: false })
+      fixture.detectChanges()
+
+      expect(hint('matterEnabled')).toBe('settings.matter.requires_hap')
+    })
+  })
+
   describe('log out all devices', () => {
     const button = () => fixture.nativeElement.querySelector('button[aria-label="menu.tooltip_logout_all"]') as HTMLButtonElement | null
 
     /** The rows only render once the page's startup reads have finished. */
     async function loaded(): Promise<void> {
       await vi.waitFor(() => expect(component.loading()).toBe(false))
-      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      markAllForCheck(fixture)
       fixture.detectChanges()
     }
 
@@ -2962,7 +3083,7 @@ describe('SettingsComponent', () => {
     }
 
     function render() {
-      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
+      markAllForCheck(fixture)
       fixture.detectChanges()
     }
 

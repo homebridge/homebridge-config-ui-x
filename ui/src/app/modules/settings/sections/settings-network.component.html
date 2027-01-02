@@ -1,0 +1,396 @@
+@if (!loading() && isSectionVisible('network')) {
+  <div class="my-4">
+    <h5 class="primary-text mt-3">
+      <button
+        type="button"
+        class="disclosure-toggle"
+        [attr.aria-expanded]="showFields().network ? 'true' : 'false'"
+        [attr.aria-controls]="'fieldsNetwork'"
+        (click)="toggleSection('network')"
+      >
+        <i
+          aria-hidden="true"
+          class="fa"
+          [class.fa-chevron-down]="showFields().network"
+          [class.fa-chevron-right]="!showFields().network"
+        ></i>
+        {{ 'settings.network.title_network' | translate }}
+      </button>
+    </h5>
+    @if (showFields().network) {
+      <ul class="list-group list-group-box mt-2 mx-0" id="fieldsNetwork">
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-interfaces')"
+          [attr.inert]="isItemHidden('setting-interfaces') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span class="pe-2">
+              {{ 'settings.network.title_network_interfaces' | translate }}<br />
+              <div class="small grey-text pe-2">{{ 'settings.network.message_network_interface' | translate }}</div>
+              @for (adapter of adaptersSelected(); track adapter) {
+                <span
+                  class="badge badge-primary me-1"
+                  [class.badge-danger]="adapter.missing"
+                  [class.badge-info]="!adapter.missing"
+                >
+                  @if (adapter.missing) {
+                    <i aria-hidden="true" class="fas fa-exclamation-triangle"></i>
+                  }
+                  {{ adapter.entry }}:
+                  <span class="fw-normal">{{
+                    adapter.missing
+                      ? ('settings.mdns_advertiser_not_connected' | translate)
+                      : adapter.byAddress
+                        ? adapter.iface
+                        : adapter.ip4 || adapter.ip6
+                  }}</span>
+                </span>
+              }
+            </span>
+            <button
+              type="button"
+              class="btn btn-primary waves-effect m-0 ms-3 py-1 min-w-50"
+              [disabled]="!adaptersAvailable().length"
+              [attr.aria-label]="'settings.network.title_network_interfaces' | translate"
+              (click)="selectNetworkInterfaces()"
+            >
+              <i aria-hidden="true" class="fas fa-arrow-right"></i>
+            </button>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-mdns')"
+          [attr.inert]="isItemHidden('setting-mdns') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.mdns_advertiser' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.mdns_advertiser_help' | translate }}</small>
+            </span>
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
+              <select
+                class="custom-select resp-select order-1 order-md-2"
+                [formControl]="hbMDnsFormControl"
+                [attr.aria-label]="'settings.mdns_advertiser' | translate"
+              >
+                @if (showAvahiMdnsOption()) {
+                  <option value="avahi">Avahi ({{ 'settings.mdns_advertiser_rec' | translate }})</option>
+                }
+                <!-- ciao is recommended if avahi is not available -->
+                <option value="ciao">
+                  Ciao {{ showAvahiMdnsOption() ? '' : `(${('settings.mdns_advertiser_rec' | translate)})` }}
+                </option>
+                <option value="bonjour-hap">Bonjour HAP</option>
+                @if (showResolvedMdnsOption()) {
+                  <option value="resolved">systemd-resolved ({{ 'settings.mdns_advertiser_exp' | translate }})</option>
+                }
+              </select>
+              @if (hbMDnsIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-mdns-advertise')"
+          [attr.inert]="isItemHidden('setting-mdns-advertise') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.network.mdns_advertise' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.network.mdns_advertise_help' | translate }}</small>
+            </span>
+            <div class="d-flex align-items-center">
+              <div class="order-1 order-md-2">
+                <input
+                  type="checkbox"
+                  class="rendux-input"
+                  id="enableMdnsAdvertise"
+                  [formControl]="enableMdnsAdvertiseFormControl"
+                  [attr.aria-label]="'settings.network.mdns_advertise' | translate"
+                />
+                <label class="rendux-label ms-3 min-w-50" for="enableMdnsAdvertise"></label>
+              </div>
+              @if (enableMdnsAdvertiseIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-port-hb')"
+          [attr.inert]="isItemHidden('setting-port-hb') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.network.port_hb' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.network.port_hb_desc' | translate }}</small>
+            </span>
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+              <div class="d-flex align-items-center">
+                <input
+                  class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                  type="number"
+                  min="1025"
+                  max="65533"
+                  aria-describedby="setting-port-hb-error"
+                  [formControl]="hbPortFormControl"
+                  [attr.aria-label]="'settings.network.port_hb' | translate"
+                  [class.is-invalid]="hbPortIsInvalid()"
+                  [attr.aria-invalid]="!!hbPortIsInvalid()"
+                />
+                @if (hbPortIsSaving()) {
+                  <i
+                    aria-hidden="true"
+                    class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                  ></i>
+                }
+              </div>
+              <app-field-error
+                id="setting-port-hb-error"
+                class="setting-error"
+                [text]="hbPortIsInvalid() ? 'form.error.port' : null"
+                [params]="portLimits"
+              />
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-port-range')"
+          [attr.inert]="isItemHidden('setting-port-range') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.network.port_range' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.network.port_range_desc' | translate }}</small>
+            </span>
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+              <div class="d-flex align-items-center">
+                @if (hbStartPortIsSaving() || hbEndPortIsSaving()) {
+                  <i
+                    aria-hidden="true"
+                    class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                  ></i>
+                }
+                <div class="d-flex gap-2 order-1 order-md-2 resp-select-width">
+                  <input
+                    class="form-control custom-input font-monospace flex-fill"
+                    type="number"
+                    min="1025"
+                    max="65533"
+                    placeholder="1025"
+                    aria-describedby="setting-port-range-error"
+                    [formControl]="hbStartPortFormControl"
+                    [attr.aria-label]="'settings.network.port_range' | translate"
+                    [class.is-invalid]="hbStartPortIsInvalid()"
+                    [attr.aria-invalid]="!!hbStartPortIsInvalid()"
+                  />
+                  <input
+                    class="form-control custom-input font-monospace flex-fill"
+                    type="number"
+                    min="1025"
+                    max="65533"
+                    placeholder="65533"
+                    aria-describedby="setting-port-range-error"
+                    [formControl]="hbEndPortFormControl"
+                    [attr.aria-label]="'settings.network.port_end' | translate"
+                    [class.is-invalid]="hbEndPortIsInvalid()"
+                    [attr.aria-invalid]="!!hbEndPortIsInvalid()"
+                  />
+                </div>
+              </div>
+              <app-field-error
+                id="setting-port-range-error"
+                class="setting-error"
+                [text]="hbStartPortIsInvalid() || hbEndPortIsInvalid() ? 'form.error.port_range' : null"
+                [params]="portLimits"
+              />
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-network-host')"
+          [attr.inert]="isItemHidden('setting-network-host') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.network.host' | translate }}<br />
+              <small class="grey-text pe-2" [innerHtml]="'settings.network.host_desc' | translate"></small>
+              @if (isPwa) {
+                <br /><small class="grey-text pe-2">
+                  <i aria-hidden="true" class="fas fa-exclamation-triangle red-text"></i>
+                  {{ 'settings.warning_pwa' | translate }}
+                </small>
+              }
+            </span>
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
+              <input
+                class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                type="text"
+                pattern="^[^{}/:\\s]+(?::\d+)?$"
+                placeholder="0.0.0.0"
+                [formControl]="uiHostFormControl"
+                [attr.aria-label]="'settings.network.host' | translate"
+              />
+              @if (uiHostIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-network-proxy')"
+          [attr.inert]="isItemHidden('setting-network-proxy') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.network.proxy' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.network.proxy_desc' | translate }}</small>
+              @if (isPwa) {
+                <br /><small class="grey-text pe-2">
+                  <i aria-hidden="true" class="fas fa-exclamation-triangle red-text"></i>
+                  {{ 'settings.warning_pwa' | translate }}
+                </small>
+              }
+            </span>
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto d-flex align-items-center">
+              <input
+                class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                type="text"
+                pattern="^[^{}/:\\s]+(?::\d+)?$"
+                placeholder="example.com:8443"
+                [formControl]="uiProxyHostFormControl"
+                [attr.aria-label]="'settings.network.proxy' | translate"
+              />
+              @if (uiProxyHostIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-network-web-root')"
+          [attr.inert]="isItemHidden('setting-network-web-root') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.network.web_root' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.network.web_root_desc' | translate }}</small>
+              @if (isPwa) {
+                <br /><small class="grey-text pe-2">
+                  <i aria-hidden="true" class="fas fa-exclamation-triangle red-text"></i>
+                  {{ 'settings.warning_pwa' | translate }}
+                </small>
+              }
+            </span>
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+              <div class="d-flex align-items-center">
+                <input
+                  class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                  type="text"
+                  placeholder="/homebridge"
+                  aria-describedby="setting-web-root-error"
+                  [formControl]="uiWebRootFormControl"
+                  [attr.aria-label]="'settings.network.web_root' | translate"
+                  [class.is-invalid]="uiWebRootIsInvalid()"
+                  [attr.aria-invalid]="!!uiWebRootIsInvalid()"
+                />
+                @if (uiWebRootIsSaving()) {
+                  <i
+                    aria-hidden="true"
+                    class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                  ></i>
+                }
+              </div>
+              <app-field-error
+                id="setting-web-root-error"
+                class="setting-error"
+                [text]="uiWebRootIsInvalid() ? 'settings.network.web_root_invalid' : null"
+              />
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-ui-port-network')"
+          [attr.inert]="isItemHidden('setting-ui-port-network') || null"
+        >
+          <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.network.port_ui' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.network.port_ui_desc' | translate }}</small>
+              @if (isPwa) {
+                <br /><small class="grey-text pe-2">
+                  <i aria-hidden="true" class="fas fa-exclamation-triangle red-text"></i>
+                  {{ 'settings.warning_pwa' | translate }}
+                </small>
+              }
+            </span>
+            <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+              <div class="d-flex align-items-center">
+                <input
+                  class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
+                  type="number"
+                  min="1025"
+                  max="65533"
+                  placeholder="8581"
+                  aria-describedby="setting-port-ui-error"
+                  [formControl]="uiPortFormControl"
+                  [attr.aria-label]="'settings.network.port_ui' | translate"
+                  [class.is-invalid]="uiPortIsInvalid()"
+                  [attr.aria-invalid]="!!uiPortIsInvalid()"
+                />
+                @if (uiPortIsSaving()) {
+                  <i
+                    aria-hidden="true"
+                    class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                  ></i>
+                }
+              </div>
+              <app-field-error
+                id="setting-port-ui-error"
+                class="setting-error"
+                [text]="uiPortIsInvalid() ? 'form.error.port' : null"
+                [params]="portLimits"
+              />
+            </div>
+          </div>
+        </li>
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="!(isMatterSupported && !isItemHidden('setting-port-overview'))"
+          [attr.inert]="!(isMatterSupported && !isItemHidden('setting-port-overview')) || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.ports.title' | translate }}
+            </span>
+            <button type="button" class="btn btn-primary waves-effect" (click)="openPortOverview()">
+              <i aria-hidden="true" class="fas fa-arrow-right"></i>
+            </button>
+          </div>
+        </li>
+      </ul>
+    }
+  </div>
+}

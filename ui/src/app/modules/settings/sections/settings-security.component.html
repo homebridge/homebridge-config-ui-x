@@ -1,0 +1,216 @@
+@if (!loading() && isSectionVisible('security')) {
+  <div class="my-4">
+    <h5 class="primary-text mt-3">
+      <button
+        type="button"
+        class="disclosure-toggle"
+        [attr.aria-expanded]="showFields().security ? 'true' : 'false'"
+        [attr.aria-controls]="'fieldsSecurity'"
+        (click)="toggleSection('security')"
+      >
+        <i
+          aria-hidden="true"
+          class="fa"
+          [class.fa-chevron-down]="showFields().security"
+          [class.fa-chevron-right]="!showFields().security"
+        ></i>
+        {{ 'settings.network.title_security' | translate }}
+      </button>
+    </h5>
+    @if (showFields().security) {
+      <ul class="list-group list-group-box mt-2 mx-0" id="fieldsSecurity">
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-security-auth')"
+          [attr.inert]="isItemHidden('setting-security-auth') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span>
+              {{ 'settings.security.auth' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.security.auth_desc' | translate }}</small>
+            </span>
+            <div class="d-flex align-items-center">
+              <div class="order-1 order-md-2">
+                <input
+                  type="checkbox"
+                  class="rendux-input"
+                  id="uiAuthForm"
+                  [formControl]="uiAuthFormControl"
+                  [attr.aria-label]="'settings.security.auth' | translate"
+                />
+                <label for="uiAuthForm" class="rendux-label ms-3 min-w-50"></label>
+              </div>
+              @if (uiAuthIsSaving()) {
+                <i
+                  aria-hidden="true"
+                  class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-2 order-md-1 save-indicator"
+                ></i>
+              }
+            </div>
+          </div>
+        </li>
+        @if (uiAuthFormControl.value) {
+          <li
+            class="setting-row list-group-item"
+            [class.setting-hidden]="isItemHidden('setting-session-inactivity')"
+            [attr.inert]="isItemHidden('setting-session-inactivity') || null"
+          >
+            <div class="setting-row-inner d-flex justify-content-between align-items-center">
+              <span>
+                {{ 'settings.startup.session_inactivity_based' | translate }}<br />
+                <small class="grey-text pe-2">{{ 'settings.startup.session_inactivity_based_desc' | translate }}</small>
+              </span>
+              <div class="d-flex align-items-center">
+                <div class="order-1 order-md-2">
+                  <input
+                    type="checkbox"
+                    class="rendux-input"
+                    id="session-inactivity-based"
+                    [formControl]="uiSessionTimeoutInactivityBasedFormControl"
+                    [attr.aria-label]="'settings.startup.session_inactivity_based' | translate"
+                  />
+                  <label class="rendux-label ms-3 min-w-50" for="session-inactivity-based"></label>
+                </div>
+                @if (uiSessionTimeoutInactivityBasedIsSaving()) {
+                  <i
+                    aria-hidden="true"
+                    class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 save-indicator"
+                  ></i>
+                }
+              </div>
+            </div>
+          </li>
+          <li
+            class="setting-row list-group-item"
+            [class.setting-hidden]="isItemHidden('setting-security-session')"
+            [attr.inert]="isItemHidden('setting-security-session') || null"
+          >
+            <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
+              <span>
+                {{ 'settings.startup.session' | translate }}<br />
+                <small class="grey-text pe-2">{{ 'settings.startup.session_desc' | translate }}</small>
+              </span>
+              <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
+                <div class="d-flex align-items-center">
+                  <div class="d-flex align-items-center gap-2 order-md-2">
+                    <div class="d-flex align-items-center">
+                      <input
+                        class="form-control custom-input font-monospace text-end-input"
+                        type="number"
+                        min="0"
+                        max="365"
+                        placeholder="0"
+                        id="session-timeout-days"
+                        aria-describedby="setting-session-error"
+                        [formControl]="uiSessionTimeoutDaysFormControl"
+                        [attr.aria-label]="'settings.startup.session_days' | translate"
+                        [class.is-invalid]="uiSessionTimeoutDaysIsInvalid()"
+                        [attr.aria-invalid]="!!uiSessionTimeoutDaysIsInvalid()"
+                      />
+                      <label for="session-timeout-days" class="ms-1 me-2 mb-0 text-nowrap grey-text small">{{
+                        'settings.startup.session_days' | translate
+                      }}</label>
+                    </div>
+                    <div class="d-flex align-items-center">
+                      <input
+                        class="form-control custom-input font-monospace text-end-input"
+                        type="number"
+                        min="0"
+                        max="23"
+                        placeholder="8"
+                        id="session-timeout-hours"
+                        aria-describedby="setting-session-error"
+                        [formControl]="uiSessionTimeoutHoursFormControl"
+                        [attr.aria-label]="'settings.startup.session_hours' | translate"
+                        [class.is-invalid]="uiSessionTimeoutHoursIsInvalid()"
+                        [attr.aria-invalid]="!!uiSessionTimeoutHoursIsInvalid()"
+                      />
+                      <label for="session-timeout-hours" class="ms-1 me-2 mb-0 text-nowrap grey-text small">{{
+                        'settings.startup.session_hours' | translate
+                      }}</label>
+                    </div>
+                    <div class="d-flex align-items-center">
+                      <input
+                        class="form-control custom-input font-monospace text-end-input"
+                        type="number"
+                        min="0"
+                        max="59"
+                        placeholder="0"
+                        id="session-timeout-minutes"
+                        aria-describedby="setting-session-error"
+                        [formControl]="uiSessionTimeoutMinutesFormControl"
+                        [attr.aria-label]="'settings.startup.session_minutes' | translate"
+                        [class.is-invalid]="uiSessionTimeoutMinutesIsInvalid()"
+                        [attr.aria-invalid]="!!uiSessionTimeoutMinutesIsInvalid()"
+                      />
+                      <label for="session-timeout-minutes" class="ms-1 me-2 mb-0 text-nowrap grey-text small">{{
+                        'settings.startup.session_minutes' | translate
+                      }}</label>
+                    </div>
+                  </div>
+                  @if (uiSessionTimeoutIsSaving()) {
+                    <i
+                      aria-hidden="true"
+                      class="fas fa-floppy-disk primary-text fa-xl me-0 me-md-2 ms-2 ms-md-0 order-md-1 save-indicator"
+                    ></i>
+                  }
+                </div>
+                <app-field-error
+                  id="setting-session-error"
+                  class="setting-error"
+                  [text]="
+                    uiSessionTimeoutDaysIsInvalid() ||
+                    uiSessionTimeoutHoursIsInvalid() ||
+                    uiSessionTimeoutMinutesIsInvalid()
+                      ? 'settings.startup.session_invalid'
+                      : null
+                  "
+                  [params]="sessionLimits"
+                />
+              </div>
+            </div>
+          </li>
+        }
+        <li
+          class="setting-row list-group-item"
+          [class.setting-hidden]="isItemHidden('setting-security-https')"
+          [attr.inert]="isItemHidden('setting-security-https') || null"
+        >
+          <div class="setting-row-inner d-flex justify-content-between align-items-center">
+            <span class="pe-2">
+              {{ 'settings.security.https_enable' | translate }}<br />
+              <small class="grey-text pe-2">{{ 'settings.security.https_enable_desc' | translate }}</small>
+              @if (runningOnRaspbianImage) {
+                <small class="grey-text pe-2">
+                  <span [innerHtml]="'settings.security.https_raspbian' | translate: { link: linkRaspbianSsl }"></span>
+                </small>
+              } @else {
+                <small class="grey-text pe-2">{{ 'settings.security.https_desc' | translate }}</small>
+                @if (isPwa) {
+                  <br /><small class="grey-text pe-2">
+                    <i aria-hidden="true" class="fas fa-exclamation-triangle red-text"></i>
+                    {{ 'settings.warning_pwa' | translate }}
+                  </small>
+                }
+              }
+            </span>
+            <div class="d-flex align-items-center">
+              <div class="order-1 order-md-2">
+                <input
+                  type="checkbox"
+                  class="rendux-input"
+                  id="httpsEnabled"
+                  [checked]="runningOnRaspbianImage || uiSslTypeFormControl.value !== 'off'"
+                  [disabled]="isPwa || runningOnRaspbianImage"
+                  [attr.aria-label]="'settings.security.https_enable' | translate"
+                  (click)="!isPwa && !runningOnRaspbianImage && openSslModal(); $event.preventDefault()"
+                />
+                <label for="httpsEnabled" class="rendux-label ms-3 min-w-50"></label>
+              </div>
+            </div>
+          </div>
+        </li>
+      </ul>
+    }
+  </div>
+}

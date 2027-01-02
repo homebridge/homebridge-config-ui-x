@@ -46,7 +46,7 @@ describe('the supported locales', () => {
 
   /** The source of the two files carrying a hand-written language list. */
   const sources = import.meta.glob<string>(
-    ['/src/app/modules/settings/settings.component.html', '/src/app/core/helpers/homebridge-config-schema.helper.ts'],
+    ['/src/app/modules/settings/sections/settings-display.component.html', '/src/app/core/helpers/homebridge-config-schema.helper.ts'],
     { query: '?raw', import: 'default', eager: true },
   )
 
@@ -252,7 +252,7 @@ describe('the supported locales', () => {
 
   describe('the lists the user picks from', () => {
     it('offers every shipped language in the settings picker', () => {
-      const html = source('settings.component.html')
+      const html = source('settings-display.component.html')
       const block = html.match(/<option value="auto">[\s\S]*?<\/select>/)
       expect(block, 'the language select could not be found').not.toBeNull()
 
@@ -292,7 +292,7 @@ describe('the supported locales', () => {
 
     it('names each language once in each list', () => {
       for (const [name, pattern] of [
-        ['settings.component.html', /<option value="([\w-]+)"/g],
+        ['settings-display.component.html', /<option value="([\w-]+)"/g],
         ['homebridge-config-schema.helper.ts', /enum: \['([\w-]+)'\]/g],
       ] as const) {
         const values = [
