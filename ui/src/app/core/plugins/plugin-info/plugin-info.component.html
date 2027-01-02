@@ -112,30 +112,39 @@
     <p class="mb-0 grey-text" [innerHTML]="'plugins.manage.more_info' | translate: { link: linkChecks }"></p>
   </div>
   <div class="modal-footer justify-content-between">
+    @let homepage = plugin.links.homepage || plugin.links.npm;
     <div class="text-start">
-      @if (plugin.links.homepage || plugin.links.npm) {
+      @if (homepage || canInstall) {
         <button type="button" class="btn btn-elegant" data-bs-dismiss="modal" (click)="dismissModal()">
           {{ 'form.button_close' | translate }}
         </button>
       }
     </div>
     <div class="text-center">
-      @if (!plugin.links.homepage && !plugin.links.npm) {
+      @if (!homepage && !canInstall) {
         <button type="button" class="btn btn-elegant" data-bs-dismiss="modal" (click)="dismissModal()">
           {{ 'form.button_close' | translate }}
         </button>
       }
     </div>
-    <div class="text-end">
-      @if (plugin.links.homepage || plugin.links.npm) {
+    <div class="text-end footer-actions">
+      <!-- with an Install button next to it, the homepage is not the main button any more -->
+      @if (homepage) {
         <a
-          class="btn btn-primary text-decoration-none"
+          class="btn text-decoration-none"
           target="_blank"
           rel="noopener noreferrer"
-          [href]="plugin.links.homepage || plugin.links.npm"
+          [class.btn-primary]="!canInstall"
+          [class.btn-elegant]="canInstall"
+          [href]="homepage"
         >
           {{ 'plugins.button_homepage' | translate }} <i class="fas fa-external-link-alt" aria-hidden="true"></i>
         </a>
+      }
+      @if (canInstall) {
+        <button type="button" class="btn btn-primary" (click)="install()">
+          {{ 'plugins.manage.install' | translate }}
+        </button>
       }
     </div>
   </div>

@@ -46,6 +46,9 @@ export class PluginInfoComponent implements OnInit {
   public readonly passedCount = this.lines.filter(x => !x.open).length
   public readonly showPassed = signal(false)
 
+  /** As on a card: only an admin can install, and only a plugin from npm that is not installed yet */
+  public readonly canInstall = !!this.$auth.user.admin && !!this.plugin.publicPackage && !this.plugin.installedVersion
+
   // Signals
   private readonly iconError = signal(false)
   private readonly weeklyDownloads = signal(this.plugin.weeklyDownloads ?? null)
@@ -112,6 +115,11 @@ export class PluginInfoComponent implements OnInit {
 
   public dismissModal(): void {
     this.$activeModal.dismiss('Dismiss')
+  }
+
+  /** The service that opened this window goes on with the install, so that there is one way to install */
+  public install(): void {
+    this.$activeModal.close('install')
   }
 
   // Private methods
