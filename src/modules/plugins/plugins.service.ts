@@ -2643,7 +2643,9 @@ export class PluginsService implements BeforeApplicationShutdown, OnModuleDestro
    * Return a boolean if the plugin is a @scoped/homebridge plugin
    */
   private isScopedPlugin(name: string): boolean {
-    return (name.charAt(0) === '@' && name.split('/').length > 0 && name.split('/')[1].indexOf('homebridge-') === 0)
+    // A name with no package part (a search for `@homebridge-plugins` alone) is not a plugin name
+    const [scope, packageName] = name.split('/')
+    return scope.startsWith('@') && !!packageName?.startsWith('homebridge-')
   }
 
   /**

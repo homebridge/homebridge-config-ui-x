@@ -47,6 +47,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - feat(accessories): open the extra controls of an accessory with shift + enter on a keyboard
 - fix(ui): show where the keyboard focus is on close buttons, menus and the settings button of a tile
 - fix(settings): restart homebridge once, not twice, when hap or matter is turned off
+- fix(plugins): answer a search for a scope name like @homebridge-plugins, not fail with an error
 
 ### Other Changes
 

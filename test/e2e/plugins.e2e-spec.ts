@@ -405,6 +405,18 @@ describe('PluginController (e2e)', () => {
       ;(pluginsService as any).pluginChecks = pluginChecks
     })
 
+    it('answers a search for a scope on its own, a name with no package part', async () => {
+      // `@homebridge-plugins` looked like a scoped plugin name, and reading its missing package part threw (a 500).
+      // It is now a search like any other: `search` checks for the 200, and a scope is not a word of any name
+      mockNpm([
+        searchHit('@homebridge-plugins/homebridge-tado', 'Tado thermostats'),
+        searchHit('homebridge-ring', 'Ring doorbells and cameras'),
+      ])
+
+      expect(await search('@homebridge-plugins')).toEqual([])
+      expect(await search('@homebridge-plugins tado')).toEqual(['@homebridge-plugins/homebridge-tado'])
+    })
+
     it('does not match inside a word', async () => {
       mockNpm([
         searchHit('homebridge-appliance-monitor', 'Appliance monitoring and spring cleaning'),
