@@ -162,7 +162,8 @@ export class KioskService {
   }
 
   private async mutate<T>(fn: (devices: KioskDevice[]) => T): Promise<T> {
-    let result: T
+    // Set before it is read: the store always calls the function before `mutate()` is done
+    let result!: T
     await this.jsonStore.mutate<KioskDevice[]>(this.path, (current) => {
       const devices = Array.isArray(current)
         ? current.map(migrateDevice)
@@ -315,7 +316,7 @@ export class KioskService {
       if (!match) {
         return null
       }
-      const valid = match.pairing.expiresAt > now
+      const valid = !!match.pairing && match.pairing.expiresAt > now
       delete match.pairing
       if (!valid) {
         return null
