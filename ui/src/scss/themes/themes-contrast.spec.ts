@@ -11,11 +11,14 @@ import { describe, expect, it } from 'vitest'
  * against what it is drawn on. A new theme is checked too, as the list of themes comes from the style files.
  */
 const sources = import.meta.glob<string>(
-  ['/src/scss/themes/*.scss', '/src/scss/components/toastr.scss'],
+  ['/src/scss/themes/*.scss', '/src/scss/components/toastr.scss', '/src/scss/components/json-schema-form.scss'],
   { query: '?raw', import: 'default', eager: true },
 )
 
 const NEEDED = 4.5
+
+// A shape that is not text (the ring of a radio button, an icon) needs 3 to 1 (WCAG 1.4.11)
+const NEEDED_FOR_A_SHAPE = 3
 
 type Rgb = readonly [number, number, number]
 type Rules = Map<string, Map<string, string>>
@@ -95,6 +98,7 @@ function ratio(one: string, other: string): number {
 const light = parse(compile('/src/scss/themes/themes-light.scss'))
 const dark = parse(compile('/src/scss/themes/themes-dark.scss'))
 const toasts = parse(compile('/src/scss/components/toastr.scss'))
+const pluginForm = parse(compile('/src/scss/components/json-schema-form.scss'))
 
 /** The names of the themes of a style file: orange, red and so on */
 function themesOf(rules: Rules, prefix: string): string[] {
@@ -376,5 +380,29 @@ describe('the contrast of the themes', () => {
 
     expect(ratio(`rgb(${shade.join(', ')})`, '#2b2b2b')).toBeGreaterThanOrEqual(NEEDED)
     expect(ratio(closer, '#2b2b2b')).toBeLessThan(NEEDED)
+  })
+
+  describe('a radio button in the settings of a plugin', () => {
+    // In a dark theme the dialog is #242424 and the card of the form is #2b2b2b
+    it.each(DARK_THEMES)('shows its ring, and its dot when it is chosen, in the dark %s theme', (theme) => {
+      const radio = `.config-ui-x-dark-mode-${theme} .modal-body input[type=radio]`
+      const ring = dark.get(radio)?.get('border-color')
+      const fill = dark.get(`${radio}:checked`)?.get('background-color')
+      const dot = /fill='%23([0-9a-f]{3})'/.exec(dark.get(`${radio}:checked`)?.get('--bs-form-check-bg-image') ?? '')?.[1]
+
+      expect(ring).toBeDefined()
+      expect(fill).toBeDefined()
+      expect(dot).toBeDefined()
+      for (const behind of ['#242424', '#2b2b2b']) {
+        expect(ratio(ring!, behind)).toBeGreaterThanOrEqual(NEEDED_FOR_A_SHAPE)
+      }
+      expect(ratio(`#${dot!.replaceAll(/(.)/g, '$1$1')}`, fill!)).toBeGreaterThanOrEqual(NEEDED_FOR_A_SHAPE)
+    })
+
+    it('has space between the button and its text', () => {
+      const space = pluginForm.get('json-schema-form input[type=radio].form-check-input')?.get('margin-right')
+
+      expect(Number.parseFloat(space ?? '0')).toBeGreaterThan(0)
+    })
   })
 })

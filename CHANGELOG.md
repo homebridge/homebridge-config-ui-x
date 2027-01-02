@@ -69,6 +69,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(accessories): send only the position the user picks for a hap window covering (#3217) (@filiplh)
 - feat(plugins): ask before closing a plugin's settings page with unsaved changes (#3230) (@n0rt0nthec4t)
 - fix(accessories): show the name of a matter part once when it repeats the accessory name (#3260)
+- fix(plugins): show radio buttons in plugin settings in dark mode, with space before the text
 
 ### Other Changes
 

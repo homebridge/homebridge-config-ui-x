@@ -444,6 +444,23 @@
         cursor: not-allowed;
       }
 
+      // A radio button (in the settings of a plugin) is an input too, so the rule above makes its circle as dark
+      // as what is behind it. It is drawn like the tick box: a white ring, filled with the theme colour when it is chosen
+      input[type='radio'] {
+        border-color: #ffffff !important;
+
+        &:checked {
+          $dot: 'fff';
+
+          @if $button-ink != #ffffff {
+            $dot: '000';
+          }
+
+          background-color: $button !important;
+          --bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='2' fill='%23#{$dot}'/%3e%3c/svg%3e");
+        }
+      }
+
       .list-group-item {
         background-color: $secondaryBackground;
       }

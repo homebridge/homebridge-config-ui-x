@@ -9,4 +9,9 @@ json-schema-form {
   .schema-form-fieldset.form-group {
     margin-bottom: 0;
   }
+
+  // A radio button stands directly before its text here, not in Bootstrap's own wrapper that makes the space
+  input[type='radio'].form-check-input {
+    margin-right: 0.5em;
+  }
 }

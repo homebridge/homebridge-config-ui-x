@@ -38,6 +38,7 @@ export default defineConfig({
         /base\/rtl\.scss/,
         /base\/checkbox\.scss/,
         /components\/markdown\.scss/,
+        /components\/json-schema-form\.scss/,
       ],
     },
     // GitHub's shared runners can be several times slower than a local machine
