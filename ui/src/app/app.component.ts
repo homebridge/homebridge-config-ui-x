@@ -65,6 +65,9 @@ export class AppComponent {
       .pipe(takeUntilDestroyed())
       .subscribe(({ lang }) => {
         this.$settings.rtl = rtlLanguages.includes(lang)
+        // index.html says `lang="en"`. A screen reader picks its voice from this, so say which language the page
+        // is now in, or French text is read out with English sounds
+        document.documentElement.lang = lang
       })
 
     // Prefer the last user-selected language (persisted in localStorage) so

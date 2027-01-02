@@ -222,6 +222,20 @@ describe('appComponent', () => {
     expect(onMouseEnter).not.toHaveBeenCalled()
   })
 
+  describe('the language of the page', () => {
+    afterEach(() => {
+      document.documentElement.lang = 'en'
+    })
+
+    it('tells the browser which language the page is in, for the voice of a screen reader', () => {
+      create()
+
+      ;(translate as any)._onLangChange.next({ lang: 'pt-BR', translations: {} })
+
+      expect(document.documentElement.lang).toBe('pt-BR')
+    })
+  })
+
   describe('right to left languages', () => {
     it('turns the layout around for hebrew', () => {
       create()
