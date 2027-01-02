@@ -1,12 +1,13 @@
 import type { HomebridgeServiceHelper } from '../../src/bin/hb-service.js'
 
 import { Buffer } from 'node:buffer'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LinuxInstaller } from '../../src/bin/platforms/linux.js'
+import { firewallPorts, LinuxInstaller } from '../../src/bin/platforms/linux.js'
 import { getSignedByKeyring, parseDpkgOwner, setNodesourceMajorVersion } from '../../src/bin/platforms/nodesource.js'
 
 // In-memory apt config, so these tests never touch the real system
@@ -441,5 +442,117 @@ describe('LinuxInstaller update-node', () => {
     ])('reads the owning package from %j', (input, expected) => {
       expect(parseDpkgOwner(input)).toBe(expected)
     })
+  })
+})
+
+describe('LinuxInstaller firewall rules', () => {
+  let configPath: string
+  let logger: Record<'error' | 'log' | 'success' | 'warn', ReturnType<typeof vi.fn>>
+
+  /** Run the firewall step with a ui port from the command line and a bridge port from config.json */
+  async function createRules(uiPort: unknown, bridgePort: unknown, run: 'createUfwRules' | 'createFirewallCmdRules') {
+    const { writeFile } = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
+    await writeFile(configPath, JSON.stringify({
+      bridge: { port: bridgePort },
+    }))
+    const installer = new LinuxInstaller({ logger, serviceName: 'homebridge', uiPort } as unknown as HomebridgeServiceHelper)
+    await (installer as any)[run]()
+  }
+
+  beforeEach(() => {
+    configPath = join(tmpdir(), `hb-firewall-${process.pid}.json`)
+    vi.stubEnv('UIX_CONFIG_PATH', configPath)
+    logger = {
+      error: vi.fn(),
+      log: vi.fn(),
+      success: vi.fn(),
+      warn: vi.fn(),
+    }
+    execFileSync.mockReset()
+    execSync.mockReset()
+  })
+
+  afterEach(async () => {
+    const { rm } = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
+    await rm(configPath, { force: true })
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+  })
+
+  it('opens the ui port and the bridge port in ufw, each as one argument', async () => {
+    execSync.mockReturnValue(Buffer.from('Status: active'))
+
+    await createRules(8581, 51826, 'createUfwRules')
+
+    expect(execFileSync.mock.calls.map(([command, args]) => [command, args])).toEqual([
+      [
+        'ufw',
+        ['allow', '8581/tcp'],
+      ],
+      [
+        'ufw',
+        ['allow', '51826/tcp'],
+      ],
+    ])
+  })
+
+  it('never passes a bridge port that is not a number on to the command', async () => {
+    // config.json can hold any text, and this step runs as root when the service is installed
+    execSync.mockReturnValue(Buffer.from('Status: active'))
+
+    await createRules(8581, '51826; touch /tmp/owned', 'createUfwRules')
+
+    expect(execFileSync.mock.calls.map(([, args]) => args)).toEqual([
+      ['allow', '8581/tcp'],
+    ])
+    // Only the status check goes through a shell, and it holds no value from the config
+    expect(execSync.mock.calls.map(([command]) => command)).toEqual(['/bin/echo -n "$(ufw status)" 2> /dev/null'])
+  })
+
+  it('does the same for firewall-cmd', async () => {
+    execSync.mockReturnValue(Buffer.from('running'))
+
+    await createRules(8581, '$(reboot)', 'createFirewallCmdRules')
+
+    expect(execFileSync.mock.calls.map(([command, args]) => [command, args])).toEqual([
+      [
+        'firewall-cmd',
+        ['--permanent', '--add-port=8581/tcp'],
+      ],
+    ])
+  })
+
+  it.each([
+    [
+      [8581, 51826],
+      [8581, 51826],
+    ],
+    [
+      [8581, '51826'],
+      [8581, 51826],
+    ],
+    [
+      [8581, 8581],
+      [8581],
+    ],
+    [
+      [8581, undefined],
+      [8581],
+    ],
+    [
+      [
+        Number.NaN,
+        0,
+        65536,
+        1.5,
+        '80/tcp',
+        '-1',
+        null,
+        {},
+      ],
+      [],
+    ],
+  ])('takes the port numbers out of %j', (values, expected) => {
+    expect(firewallPorts(...values)).toEqual(expected)
   })
 })

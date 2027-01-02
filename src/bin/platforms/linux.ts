@@ -21,6 +21,24 @@ const NODESOURCE_SOURCES = '/etc/apt/sources.list.d/nodesource.sources'
 const NODESOURCE_OLD_KEYRING = '/usr/share/keyrings/nodesource.gpg'
 const NODESOURCE_CURRENT_KEYRING = '/etc/apt/keyrings/nodes'
 
+/**
+ * The ports to open in the firewall, out of the values given: each one only if it is a port number.
+ * A value from config.json can be any text, and these reach a command that runs as root.
+ * @param values - the ui port and the bridge port, as found
+ */
+export function firewallPorts(...values: unknown[]): number[] {
+  const ports: number[] = []
+  for (const value of values) {
+    const port = typeof value === 'string' && /^\d{1,5}$/.test(value)
+      ? Number(value)
+      : value
+    if (typeof port === 'number' && Number.isInteger(port) && port >= 1 && port <= 65535 && !ports.includes(port)) {
+      ports.push(port)
+    }
+  }
+  return ports
+}
+
 export class LinuxInstaller extends BasePlatform {
   private get systemdServiceName() {
     return this.hbService.serviceName.toLowerCase()
@@ -855,14 +873,11 @@ export class LinuxInstaller extends BasePlatform {
       const currentConfig = await readJson(process.env.UIX_CONFIG_PATH)
       const bridgePort = currentConfig.bridge?.port
 
-      // Add ui rule
-      execSync(`ufw allow ${this.hbService.uiPort}/tcp 2> /dev/null`)
-      this.hbService.logger.log(`Added firewall rule to allow inbound traffic on port ${this.hbService.uiPort}/tcp`)
-
-      // Add bridge rule
-      if (bridgePort) {
-        execSync(`ufw allow ${bridgePort}/tcp 2> /dev/null`)
-        this.hbService.logger.log(`Added firewall rule to allow inbound traffic on port ${bridgePort}/tcp`)
+      // The ui port and the bridge port. The command runs as root and the bridge port is read from config.json,
+      // which can hold any text: only a port number is used, and it is passed as an argument, not through a shell
+      for (const port of firewallPorts(this.hbService.uiPort, bridgePort)) {
+        execFileSync('ufw', ['allow', `${port}/tcp`], { stdio: 'ignore' })
+        this.hbService.logger.log(`Added firewall rule to allow inbound traffic on port ${port}/tcp`)
       }
     } catch (e) {
       this.hbService.logger.warn('WARNING: failed to allow ports through firewall.')
@@ -884,14 +899,10 @@ export class LinuxInstaller extends BasePlatform {
       const currentConfig = await readJson(process.env.UIX_CONFIG_PATH)
       const bridgePort = currentConfig.bridge?.port
 
-      // Add ui rule
-      execSync(`firewall-cmd --permanent --add-port=${this.hbService.uiPort}/tcp 2> /dev/null`)
-      this.hbService.logger.log(`Added firewall rule to allow inbound traffic on port ${this.hbService.uiPort}/tcp`)
-
-      // Add bridge rule
-      if (bridgePort) {
-        execSync(`firewall-cmd --permanent --add-port=${bridgePort}/tcp 2> /dev/null`)
-        this.hbService.logger.log(`Added firewall rule to allow inbound traffic on port ${bridgePort}/tcp`)
+      // The ui port and the bridge port: see createUfwRules
+      for (const port of firewallPorts(this.hbService.uiPort, bridgePort)) {
+        execFileSync('firewall-cmd', ['--permanent', `--add-port=${port}/tcp`], { stdio: 'ignore' })
+        this.hbService.logger.log(`Added firewall rule to allow inbound traffic on port ${port}/tcp`)
       }
 
       // Reload the firewall
