@@ -16,15 +16,16 @@ import { AptPackageService } from '../../src/modules/platform-tools/linux/apt-pa
 
 import '../../src/global-defaults.js'
 
-// The file that only the packages with both jobs have
-const installed = vi.hoisted(() => ({ channelScript: false }))
+// The files that only newer packages have
+const installed = vi.hoisted(() => ({ channelScript: false, checkScript: false }))
 vi.mock('fs-extra/esm', async (importOriginal) => {
   const original = await importOriginal<typeof import('fs-extra/esm')>()
   return {
     ...original,
-    pathExistsSync: (path: string) => path === '/usr/lib/homebridge/package-channel'
-      ? installed.channelScript
-      : original.pathExistsSync(path),
+    pathExistsSync: (path: string) => ({
+      '/usr/lib/homebridge/package-channel': installed.channelScript,
+      '/usr/lib/homebridge/system-update-check': installed.checkScript,
+    })[path] ?? original.pathExistsSync(path),
   }
 })
 
@@ -450,6 +451,7 @@ describe('whether the apt package can update itself', () => {
   afterEach(async () => {
     process.env = { ...environment }
     installed.channelScript = false
+    installed.checkScript = false
     await rm(folder, { recursive: true, force: true })
   })
 
@@ -492,5 +494,33 @@ describe('whether the apt package can update itself', () => {
 
     expect(config.canUpdateAptPackage).toBe(expected)
     expect((config.uiSettings(true) as any).env.canUpdateAptPackage).toBe(expected)
+  })
+
+  it.each([
+    [
+      true,
+      { HOMEBRIDGE_APT_PACKAGE: '1' },
+      true,
+      expect.any(String),
+    ],
+    [
+      false,
+      { HOMEBRIDGE_APT_PACKAGE: '1' },
+      false,
+      undefined,
+    ],
+    [true, {}, false, undefined],
+  ])('looks for system updates only with the job for it (%s, %o)', (checkScript, env, expected, systemName) => {
+    Object.assign(process.env, env)
+    installed.channelScript = true
+    installed.checkScript = checkScript
+
+    const config = new ConfigService()
+
+    expect(config.canCheckSystemUpdates).toBe(expected)
+    expect((config.uiSettings(true) as any).env).toMatchObject({
+      canCheckSystemUpdates: expected,
+      systemName,
+    })
   })
 })

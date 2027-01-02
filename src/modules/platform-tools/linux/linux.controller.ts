@@ -6,6 +6,7 @@ import { JwtAuthGuard } from '../../../core/auth/guards/jwt-auth.guard.js'
 import { AptPackageChannelDto } from './apt-package.dto.js'
 import { AptPackageService } from './apt-package.service.js'
 import { LinuxService } from './linux.service.js'
+import { SystemUpdatesService } from './system-updates.service.js'
 
 @ApiTags('Platform - Linux')
 @ApiBearerAuth()
@@ -15,6 +16,7 @@ export class LinuxController {
   constructor(
     @Inject(LinuxService) private readonly linuxServer: LinuxService,
     @Inject(AptPackageService) private readonly aptPackageService: AptPackageService,
+    @Inject(SystemUpdatesService) private readonly systemUpdatesService: SystemUpdatesService,
   ) {}
 
   @UseGuards(AdminGuard)
@@ -57,5 +59,19 @@ export class LinuxController {
   @Put('apt-package-channel')
   setAptPackageChannel(@Body() { channel }: AptPackageChannelDto) {
     return this.aptPackageService.setChannel(channel)
+  }
+
+  @UseGuards(AdminGuard)
+  @ApiOperation({ summary: 'Return the updates that are waiting for the system itself, without the homebridge apt package.' })
+  @Get('system-updates')
+  getSystemUpdates() {
+    return this.systemUpdatesService.getUpdates()
+  }
+
+  @UseGuards(AdminGuard)
+  @ApiOperation({ summary: 'Look for system updates now. This does not install anything.' })
+  @Put('check-system-updates')
+  checkSystemUpdates() {
+    return this.systemUpdatesService.startCheck()
   }
 }

@@ -32,6 +32,8 @@ export interface EnvInterface {
   runningInSynologyPackage: boolean
   runningInPackageMode: boolean
   canUpdateAptPackage: boolean
+  canCheckSystemUpdates: boolean
+  systemName?: string
   runningOnRaspberryPi: boolean
   runningOnRaspbianImage: boolean
   canShutdownRestartHost: boolean

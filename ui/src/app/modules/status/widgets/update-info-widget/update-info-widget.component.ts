@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common'
-import { ChangeDetectionStrategy, Component, computed, createEnvironmentInjector, DestroyRef, EnvironmentInjector, inject, input, OnInit, signal } from '@angular/core'
+import { ChangeDetectionStrategy, Component, computed, createEnvironmentInjector, DestroyRef, effect, EnvironmentInjector, inject, input, OnInit, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { Router, RouterLink } from '@angular/router'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal'
@@ -22,6 +22,8 @@ import { AptPackageModalComponent } from '@/app/modules/status/widgets/update-in
 import { AptPackageService } from '@/app/modules/status/widgets/update-info-widget/apt-package.service'
 import { HbV2ModalComponent } from '@/app/modules/status/widgets/update-info-widget/hb-v2-modal/hb-v2-modal.component'
 import { NodeVersionModalComponent } from '@/app/modules/status/widgets/update-info-widget/node-version-modal/node-version-modal.component'
+import { SystemUpdatesModalComponent } from '@/app/modules/status/widgets/update-info-widget/system-updates-modal/system-updates-modal.component'
+import { SystemUpdatesService } from '@/app/modules/status/widgets/update-info-widget/system-updates.service'
 import {
   AptPackageDetails,
   DockerDetails,
@@ -56,6 +58,7 @@ export class UpdateInfoWidgetComponent implements OnInit {
   private $plugin = inject(ManagePluginsService)
   private $router = inject(Router)
   private $settings = inject(SettingsService)
+  private $systemUpdates = inject(SystemUpdatesService)
   private $toastr = inject(ToastrService)
   private $translate = inject(TranslateService)
   private $ws = inject(WsService)
@@ -96,6 +99,13 @@ export class UpdateInfoWidgetComponent implements OnInit {
       : 0),
   )
 
+  /** Whether to show the updates of the system itself. On until the user turns it off, and only for those who can do something with it. */
+  public readonly showSystemUpdates = computed(() =>
+    Boolean(this.$settings.env.canCheckSystemUpdates && this.isAdmin && this.widget().showSystemUpdates !== false))
+
+  public readonly systemUpdates = this.$systemUpdates.systemUpdates
+  public readonly systemUpdatesState = this.$systemUpdates.state
+
   // Other properties
   private io!: IoNamespace
   public packageVersion = this.$settings.env.packageVersion
@@ -105,6 +115,7 @@ export class UpdateInfoWidgetComponent implements OnInit {
   public runningInAptPackage = this.$settings.env.canUpdateAptPackage
   /** Whether Homebridge, the UI and Node.js are in the row of the package they come with: the Docker image or the apt package. */
   public showPackage = this.runningInDocker || this.runningInAptPackage
+  public systemName = this.$settings.env.systemName
   public isAdmin = this.$auth.user.admin
   public nodeUpdatePolicy: NodeUpdatePolicy = 'all'
   public homebridgeUpdatePolicy: HomebridgeUpdatePolicy = 'all'
@@ -119,6 +130,16 @@ export class UpdateInfoWidgetComponent implements OnInit {
   }
 
   public homebridgeUiUpdatePolicy: HomebridgeUiUpdatePolicy = 'all'
+
+  constructor() {
+    // Also when the user turns it on in the settings of the widget
+    effect(() => {
+      if (this.showSystemUpdates()) {
+        void this.$systemUpdates.load()
+      }
+    })
+    this.destroyRef.onDestroy(() => this.$systemUpdates.stop())
+  }
 
   public ngOnInit(): void {
     this.io = this.$ws.getExistingNamespace('status')
@@ -136,6 +157,10 @@ export class UpdateInfoWidgetComponent implements OnInit {
   }
 
   private async loadAllData(): Promise<void> {
+    if (this.showSystemUpdates()) {
+      void this.$systemUpdates.load()
+    }
+
     let overview: VersionOverview
     try {
       overview = await firstValueFrom(this.io.request('get-version-overview'))
@@ -351,6 +376,17 @@ export class UpdateInfoWidgetComponent implements OnInit {
       : 'fa-check-circle green-text'
   }
 
+  public getSystemUpdatesIconClass(): string {
+    switch (this.systemUpdatesState()) {
+      case 'checking':
+        return 'fa-circle-notch fa-spin primary-text'
+      case 'unknown':
+        return 'fa-exclamation-circle orange-text'
+      default:
+        return this.getUpdateIconClass(this.systemUpdatesState() === 'updates')
+    }
+  }
+
   private async checkHomebridgeVersion(): Promise<void> {
     try {
       const response = await firstValueFrom(this.io.request('homebridge-version-check'))
@@ -470,6 +506,13 @@ export class UpdateInfoWidgetComponent implements OnInit {
       size: 'lg',
       backdrop: 'static',
       injector,
+    })
+  }
+
+  public systemUpdatesModal(): void {
+    this.$modal.open(SystemUpdatesModalComponent, {
+      size: 'lg',
+      backdrop: 'static',
     })
   }
 

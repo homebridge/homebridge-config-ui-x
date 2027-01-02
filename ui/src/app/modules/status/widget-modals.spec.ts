@@ -443,6 +443,7 @@ describe('the dashboard widget modals', () => {
       const cases: Array<[string, any]> = [
         ['showNpmVersion', true],
         ['dockerExpanded', true],
+        ['showSystemUpdates', false],
         ['timeFormat', 'H:mm'],
         ['dateFormat', 'EEEE'],
         ['refreshInterval', 30],
@@ -551,6 +552,31 @@ describe('the dashboard widget modals', () => {
       // All off until the user turns them on
       expect(fields.some(field => field.checked)).toBe(false)
       expect(modal.hasChanges).toBe(false)
+    })
+  })
+
+  describe('the system updates setting', () => {
+    const env = { canCheckSystemUpdates: true, systemName: 'Debian' }
+    const checkbox = () => controlElement.querySelector<HTMLInputElement>('#showSystemUpdates')!
+
+    it('is on until the user turns it off', async () => {
+      const modal = await openControl({ component: 'UpdateInfoWidgetComponent' }, { env })
+
+      expect(checkbox().checked).toBe(true)
+      expect(modal.hasChanges).toBe(false)
+
+      checkbox().click()
+      expect(modal.widget.showSystemUpdates).toBe(false)
+      expect(modal.hasChanges).toBe(true)
+
+      checkbox().click()
+      expect(modal.hasChanges).toBe(false)
+    })
+
+    it('stays off', async () => {
+      await openControl({ component: 'UpdateInfoWidgetComponent', showSystemUpdates: false }, { env })
+
+      expect(checkbox().checked).toBe(false)
     })
   })
 

@@ -53,6 +53,11 @@ export class WidgetControlComponent implements OnInit {
       ? 'APT'
       : null
 
+  /** The system whose updates the widget can show, or null when it cannot look for them. */
+  public readonly systemName = this.$settings.env.canCheckSystemUpdates
+    ? this.$settings.env.systemName
+    : null
+
   // Signals
   public readonly searching = signal<boolean>(false)
   public readonly networkInterfaces = signal<string[]>([])
@@ -94,6 +99,7 @@ export class WidgetControlComponent implements OnInit {
     const o = this.originalWidget
     return w.showNpmVersion !== o.showNpmVersion
       || w.dockerExpanded !== o.dockerExpanded
+      || (w.showSystemUpdates !== false) !== (o.showSystemUpdates !== false)
       || w.location?.id !== o.location?.id
       || w.timeFormat !== o.timeFormat
       || w.dateFormat !== o.dateFormat

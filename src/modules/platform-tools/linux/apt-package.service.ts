@@ -162,7 +162,7 @@ export class AptPackageService {
    * The package allows the service user to start its jobs with a polkit rule. Polkit before 0.106, such as on Debian 11 and
    * Ubuntu 22.04, does not read those rules, and refuses it. (The versions are 0.105, 0.106 to 0.120, and then 121.)
    */
-  private async canStartJobs(): Promise<boolean> {
+  public async canStartJobs(): Promise<boolean> {
     if (process.getuid?.() === 0) {
       return true
     }

@@ -72,6 +72,31 @@ export interface AptPackageDetails {
   canStartJobs: boolean
 }
 
+/**
+ * One update of the system that Homebridge runs on
+ */
+export interface SystemUpdate {
+  name: string
+  currentVersion: string
+  latestVersion: string
+  isSecurity: boolean
+}
+
+export interface SystemUpdates {
+  /** Null during a check, and when they could not be counted. */
+  updates: SystemUpdate[] | null
+  /** Whether the system says which updates fix security problems. */
+  securityMarks: 'all' | 'some' | 'none'
+  /** When the lists that the updates are counted from are from. */
+  listsDate: string | null
+  /** The lists are so old that no updates in them does not mean that there are none. */
+  isOutdated: boolean
+  isChecking: boolean
+  hasCheckFailed: boolean
+  /** Whether the system lets the UI look for updates. */
+  canCheck: boolean
+}
+
 export interface DockerDetails {
   currentVersion?: string
   latestVersion: string | null
@@ -172,6 +197,7 @@ export interface Widget {
   showNpmVersion?: boolean // update info widget
   // The name is from when only docker had the row. It stays, as it is in the saved layouts of users
   dockerExpanded?: boolean // update info widget, for docker and apt
+  showSystemUpdates?: boolean // update info widget, on unless it is false
   showToolbar?: boolean // homebridge logs widget
 }
 

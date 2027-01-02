@@ -16,6 +16,7 @@ import { ConfigService } from '../../src/core/config/config.service.js'
 import { AptPackageService } from '../../src/modules/platform-tools/linux/apt-package.service.js'
 import { LinuxModule } from '../../src/modules/platform-tools/linux/linux.module.js'
 import { LinuxService } from '../../src/modules/platform-tools/linux/linux.service.js'
+import { SystemUpdatesService } from '../../src/modules/platform-tools/linux/system-updates.service.js'
 
 // Several tests below restore the real LinuxService implementation and call it
 // with the default `sudo -n shutdown -r now` / `-h now` commands. On a
@@ -160,6 +161,23 @@ describe('PlatformToolsLinux (e2e)', () => {
     expect(res.statusCode).toBe(200)
     expect(res.json()).toEqual({ channel: 'beta' })
     expect((await app.inject({ method: 'GET', path })).statusCode).toBe(401)
+  })
+
+  it.each([
+    ['GET', 'system-updates', 'getUpdates'],
+    ['PUT', 'check-system-updates', 'startCheck'],
+  ] as const)('%s /platform-tools/linux/%s', async (method, name, call) => {
+    vi.spyOn(app.get(SystemUpdatesService), call).mockResolvedValue({ updates: [] } as any)
+    const path = `/platform-tools/linux/${name}`
+    const res = await app.inject({
+      method,
+      path,
+      headers: { authorization },
+    })
+
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toEqual({ updates: [] })
+    expect((await app.inject({ method, path })).statusCode).toBe(401)
   })
 
   describe('PUT /platform-tools/linux/apt-package-channel', () => {

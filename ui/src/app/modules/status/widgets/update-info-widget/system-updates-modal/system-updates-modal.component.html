@@ -1,0 +1,146 @@
+<div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="system-updates-modal-title">
+  <div class="modal-header">
+    <h5 class="modal-title" id="system-updates-modal-title">
+      {{ 'status.widget.info.system_title' | translate: { name: systemName } }}
+    </h5>
+    <button
+      type="button"
+      class="btn-close"
+      data-bs-dismiss="modal"
+      [attr.aria-label]="'form.button_close' | translate"
+      (click)="dismissModal()"
+    ></button>
+  </div>
+  <div class="modal-body">
+    <div class="text-center">
+      <i aria-hidden="true" [class]="`fab ${icon} primary-text mb-3 icon-xl`"></i>
+      <h5 class="mb-3" aria-live="polite">
+        @switch (state()) {
+          @case ('checking') {
+            {{ 'status.homebridge.checking' | translate }}
+          }
+          @case ('updates') {
+            {{
+              (updates().length === 1
+                ? 'status.widget.info.system_updates_one'
+                : 'status.widget.info.system_updates_many'
+              ) | translate: { count: updates().length }
+            }}
+          }
+          @case ('up-to-date') {
+            {{ 'status.homebridge.up_to_date' | translate }}
+          }
+          @default {
+            {{ 'accessories.control.unknown' | translate }}
+          }
+        }
+      </h5>
+    </div>
+    <ul class="mb-0">
+      <li>{{ 'status.widget.info.system_message' | translate }}</li>
+      @if (state() === 'updates') {
+        @switch (systemUpdates()!.securityMarks) {
+          @case ('all') {
+            <li>{{ 'status.widget.info.system_security' | translate: { count: securityCount() } }}</li>
+          }
+          @case ('some') {
+            <li>{{ 'status.widget.info.system_security_some' | translate: { count: securityCount() } }}</li>
+          }
+          @default {
+            <li>{{ 'status.widget.info.system_security_none' | translate }}</li>
+          }
+        }
+      }
+    </ul>
+    @if (systemUpdates(); as details) {
+      <ul class="list-group list-group-box mt-3 mb-0">
+        @if (state() === 'updates') {
+          <li class="list-group-item text-start">
+            <button
+              type="button"
+              class="btn btn-link p-0 border-0 w-100 d-flex justify-content-between align-items-center text-decoration-none primary-text"
+              aria-controls="system-updates-list"
+              [attr.aria-expanded]="showUpdates()"
+              (click)="showUpdates.set(!showUpdates())"
+            >
+              {{
+                (showUpdates() ? 'status.widget.info.system_hide_list' : 'status.widget.info.system_show_list')
+                  | translate
+              }}
+              <i
+                class="fas grey-text"
+                aria-hidden="true"
+                [class.fa-chevron-down]="!showUpdates()"
+                [class.fa-chevron-up]="showUpdates()"
+              ></i>
+            </button>
+            @if (showUpdates()) {
+              <ul class="list-unstyled mt-2 mb-0" id="system-updates-list">
+                @for (update of updates(); track update.name) {
+                  <li class="py-1 text-break">
+                    {{ update.name }}
+                    @if (update.isSecurity) {
+                      <i class="fas fa-shield-halved orange-text ms-1" aria-hidden="true"></i>
+                      <span class="visually-hidden">{{ 'status.widget.info.system_security_mark' | translate }}</span>
+                    }
+                    <small class="grey-text d-block"
+                      >{{ update.currentVersion }} &rarr; {{ update.latestVersion }}</small
+                    >
+                  </li>
+                }
+              </ul>
+            }
+          </li>
+        }
+        <li class="list-group-item d-flex justify-content-between align-items-center text-start">
+          <div class="me-3">
+            @if (details.listsDate) {
+              {{ 'status.widget.info.system_lists_date' | translate }}
+              <small class="grey-text d-block"
+                >{{ details.listsDate | date: 'mediumDate' }} {{ details.listsDate | date: 'shortTime' }}</small
+              >
+            } @else {
+              {{ 'status.widget.info.system_lists_none' | translate }}
+            }
+            @if (details.hasCheckFailed) {
+              <small class="d-block">
+                <i class="fas fa-exclamation-circle orange-text me-1" aria-hidden="true"></i
+                >{{ 'status.widget.info.system_check_failed' | translate }}
+              </small>
+            } @else if (details.isOutdated && details.listsDate && !details.isChecking) {
+              <small class="d-block">
+                <i class="fas fa-exclamation-circle orange-text me-1" aria-hidden="true"></i
+                >{{ 'status.widget.info.system_lists_old' | translate }}
+              </small>
+            }
+          </div>
+          @if (details.canCheck) {
+            <button
+              type="button"
+              class="btn btn-elegant btn-sm m-0 flex-shrink-0"
+              [disabled]="details.isChecking"
+              (click)="check()"
+            >
+              {{ 'status.widget.info.system_check_now' | translate }}
+            </button>
+          }
+        </li>
+        @if (state() === 'updates' || !details.canCheck) {
+          <li class="list-group-item text-start grey-text small">
+            {{ 'status.widget.info.system_manual' | translate }}
+            <span class="d-flex align-items-center mt-1">
+              <code class="text-break">{{ command }}</code>
+              <app-copy-button class="ms-2 flex-shrink-0" [text]="command" />
+            </span>
+            <span class="d-block mt-1">{{ 'status.widget.info.system_manual_note' | translate }}</span>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+  <div class="modal-footer justify-content-start">
+    <button type="button" class="btn btn-elegant" data-bs-dismiss="modal" (click)="dismissModal()">
+      {{ 'form.button_close' | translate }}
+    </button>
+  </div>
+</div>

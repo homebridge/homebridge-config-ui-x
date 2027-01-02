@@ -1,4 +1,4 @@
-import type { FakeIoNamespace, FakeModalService, FakeSettings, FakeToastr, FakeWs } from '@/testing'
+import type { FakeApi, FakeIoNamespace, FakeModalService, FakeSettings, FakeToastr, FakeWs } from '@/testing'
 
 import { NgTemplateOutlet } from '@angular/common'
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core'
@@ -17,10 +17,11 @@ import { AptPackageModalComponent } from '@/app/modules/status/widgets/update-in
 import { AptPackageService } from '@/app/modules/status/widgets/update-info-widget/apt-package.service'
 import { HbV2ModalComponent } from '@/app/modules/status/widgets/update-info-widget/hb-v2-modal/hb-v2-modal.component'
 import { NodeVersionModalComponent } from '@/app/modules/status/widgets/update-info-widget/node-version-modal/node-version-modal.component'
+import { SystemUpdatesModalComponent } from '@/app/modules/status/widgets/update-info-widget/system-updates-modal/system-updates-modal.component'
 import { UpdateInfoWidgetComponent } from '@/app/modules/status/widgets/update-info-widget/update-info-widget.component'
 import { AptPackageDetails } from '@/app/modules/status/widgets/widgets.interfaces'
 import { environment } from '@/environments/environment'
-import { fakeWs, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
+import { fakeApi, fakeWs, makeAuth, makeSettings, modalServiceSpy, toastrStub } from '@/testing'
 import { provideFakes, provideTestTranslate } from '@/testing/providers'
 
 const SPINNER = 'fa-circle-notch fa-spin primary-text'
@@ -162,6 +163,7 @@ describe('UpdateInfoWidgetComponent', () => {
    */
   describe('the version overview it loads', () => {
     let settings: FakeSettings
+    let api: FakeApi
     let toastr: FakeToastr
     let modal: FakeModalService
     let ws: FakeWs
@@ -204,8 +206,9 @@ describe('UpdateInfoWidgetComponent', () => {
      * @param options.fails - make the overview request fail
      * @param options.expanded - whether the row of the package is expanded, off unless said otherwise
      * @param options.saved - other saved settings of the widget, such as one that a beta had
+     * @param options.showSystemUpdates - whether the line of the system is turned on
      */
-    function create(options: { payload?: Record<string, any>, env?: Record<string, any>, admin?: boolean, fails?: boolean, expanded?: boolean, saved?: Record<string, any> } = {}) {
+    function create(options: { payload?: Record<string, any>, env?: Record<string, any>, admin?: boolean, fails?: boolean, expanded?: boolean, showSystemUpdates?: boolean, saved?: Record<string, any> } = {}) {
       TestBed.resetTestingModule()
       toastr = toastrStub()
       modal = modalServiceSpy()
@@ -236,6 +239,7 @@ describe('UpdateInfoWidgetComponent', () => {
           provideRouter([]),
           provideTestTranslate(),
           provideFakes({
+            api,
             settings,
             toastr,
             modal,
@@ -259,6 +263,7 @@ describe('UpdateInfoWidgetComponent', () => {
       fixture.componentRef.setInput('widget', {
         $saveWidgetsEvent: saveWidgets,
         dockerExpanded: options.expanded,
+        showSystemUpdates: options.showSystemUpdates,
         ...options.saved,
       })
       fixture.detectChanges()
@@ -274,6 +279,7 @@ describe('UpdateInfoWidgetComponent', () => {
     }
 
     beforeEach(() => {
+      api = fakeApi()
       vi.spyOn(console, 'error').mockImplementation(() => {})
       vi.mocked(console.error).mockClear()
     })
@@ -603,6 +609,176 @@ describe('UpdateInfoWidgetComponent', () => {
         widget.dockerUpdateModal()
 
         expect(modal.dataFor(INFORMATION_MODAL_DATA)?.subtitle).toBe('accessories.control.unknown')
+      })
+    })
+
+    describe('the updates of the system', () => {
+      const env = { canCheckSystemUpdates: true, systemName: 'Raspberry Pi OS' }
+      const url = '/platform-tools/linux/system-updates'
+      const update = {
+        name: 'openssl',
+        currentVersion: '3.5.1',
+        latestVersion: '3.5.4',
+        isSecurity: true,
+      }
+      const details = {
+        updates: [
+          update,
+          { ...update, name: 'libc6' },
+        ],
+        securityMarks: 'some',
+        listsDate: '2027-01-01T06:12:00Z',
+        isOutdated: false,
+        isChecking: false,
+        hasCheckFailed: false,
+        canCheck: true,
+      }
+      const line = () => element.querySelector('.hb-system')
+      const lineText = () => line()!.textContent!.replace(/\s+/g, ' ').trim()
+      const iconClasses = () => [
+        ...line()!.querySelector('i')!.classList,
+      ]
+
+      async function show(overrides: Record<string, any> = {}, options: Parameters<typeof create>[0] = {}) {
+        api.respond('get', url, {
+          ...details,
+          ...overrides,
+        })
+        create({ env, ...options })
+        await settle()
+        detectChanges()
+      }
+
+      it.each([
+        [
+          'updates',
+          {},
+          'status.widget.info.system_updates_many',
+          UPDATE,
+        ],
+        [
+          'one update',
+          {
+            updates: [update],
+          },
+          'status.widget.info.system_updates_one',
+          UPDATE,
+        ],
+        [
+          'updates in an old list',
+          { isOutdated: true },
+          'status.widget.info.system_updates_many',
+          UPDATE,
+        ],
+        [
+          'no updates',
+          { updates: [] },
+          'status.homebridge.up_to_date',
+          UP_TO_DATE,
+        ],
+        [
+          'no updates in an old list',
+          { updates: [], isOutdated: true },
+          'accessories.control.unknown',
+          WARNING,
+        ],
+        [
+          'updates that could not be counted',
+          { updates: null },
+          'accessories.control.unknown',
+          WARNING,
+        ],
+        [
+          'a check that is running',
+          { updates: null, isChecking: true },
+          'status.homebridge.checking',
+          SPINNER,
+        ],
+      ])('shows %s', async (_label, overrides, expected, icon) => {
+        await show(overrides)
+
+        expect(lineText()).toBe(`Raspberry Pi OS ${expected}`)
+        expect(iconClasses()).toEqual(expect.arrayContaining(icon.split(' ')))
+      })
+
+      it('does not say that all is well when the request failed', async () => {
+        api.fail('get', url, new Error('offline'))
+        create({ env })
+        await settle()
+        detectChanges()
+
+        expect(lineText()).toContain('accessories.control.unknown')
+        expect(toastr.error).not.toHaveBeenCalled()
+      })
+
+      it.each([
+        [
+          'an install that cannot look for them',
+          { env: {} },
+        ],
+        [
+          'a user who is not an admin',
+          { admin: false },
+        ],
+        [
+          'a widget with the line turned off',
+          { showSystemUpdates: false },
+        ],
+      ])('does not show or load them for %s', async (_label, options) => {
+        await show({}, options)
+
+        expect(line()).toBeNull()
+        expect(api.calls).toEqual([])
+      })
+
+      it('is not inside the outline of the package', async () => {
+        await show({}, {
+          env: { ...env, canUpdateAptPackage: true },
+          expanded: true,
+        })
+
+        expect(line()).not.toBeNull()
+        expect(element.querySelector('.hb-package .hb-system')).toBeNull()
+      })
+
+      it('opens the window from the name and from the number', async () => {
+        await show()
+
+        const buttons = [
+          ...line()!.querySelectorAll('button'),
+        ]
+        expect(buttons).toHaveLength(2)
+        buttons.forEach(button => button.click())
+
+        expect(modal.open).toHaveBeenCalledTimes(2)
+        expect(modal.open).toHaveBeenCalledWith(SystemUpdatesModalComponent, expect.anything())
+      })
+
+      it('asks again until the check is done, and stops when the widget is gone', async () => {
+        vi.useFakeTimers()
+        try {
+          await show({ updates: null, isChecking: true })
+          expect(api.callsTo('get', url)).toHaveLength(1)
+
+          await vi.advanceTimersByTimeAsync(5000)
+          expect(api.callsTo('get', url)).toHaveLength(2)
+
+          api.respond('get', url, details)
+          await vi.advanceTimersByTimeAsync(5000)
+          detectChanges()
+          expect(lineText()).toContain('system_updates_many')
+
+          await vi.advanceTimersByTimeAsync(60000)
+          expect(api.callsTo('get', url)).toHaveLength(3)
+
+          await show({ updates: null, isChecking: true })
+          const before = api.callsTo('get', url).length
+          TestBed.resetTestingModule()
+          await vi.advanceTimersByTimeAsync(60000)
+          expect(api.callsTo('get', url)).toHaveLength(before)
+        } finally {
+          vi.useRealTimers()
+        }
       })
     })
 

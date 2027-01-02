@@ -26,6 +26,7 @@
     [class.mt-1]="!showPackage"
     [class.mt-2]="showPackage"
     [class.hb-package-layout]="showPackage"
+    [class.hb-with-system]="showSystemUpdates()"
   >
     @if (showPackage) {
       <!-- The Docker image or APT package: an outline around the versions that come with it, which expand -->
@@ -112,6 +113,55 @@
       </div>
       <div class="hb-status-item hb-status-item-quarter mb-1">
         <ng-container [ngTemplateOutlet]="nodejsItem" />
+      </div>
+    }
+    @if (showSystemUpdates()) {
+      <!-- The system itself, such as Raspberry Pi OS -->
+      <div class="hb-status-item hb-status-item-quarter hb-system mb-1">
+        <div class="hb-version-item d-flex ps-3 py-1">
+          <div class="mb-0 d-flex align-items-center">
+            <i aria-hidden="true" [class]="`fas fa-lg ${getSystemUpdatesIconClass()}`"></i>
+          </div>
+          <div class="hb-version-text align-self-center px-3">
+            <div>
+              <button
+                type="button"
+                class="btn btn-link p-0 text-decoration-none card-link card-link-title"
+                (click)="systemUpdatesModal()"
+              >
+                {{ systemName }}
+              </button>
+            </div>
+            <div>
+              @switch (systemUpdatesState()) {
+                @case ('checking') {
+                  <span class="grey-text small">{{ 'status.homebridge.checking' | translate }}</span>
+                }
+                @case ('updates') {
+                  @let updateCount = systemUpdates()!.updates!.length;
+                  <button
+                    type="button"
+                    class="btn btn-link p-0 text-decoration-none primary-text small"
+                    (click)="systemUpdatesModal()"
+                  >
+                    {{
+                      (updateCount === 1
+                        ? 'status.widget.info.system_updates_one'
+                        : 'status.widget.info.system_updates_many'
+                      ) | translate: { count: updateCount }
+                    }}
+                  </button>
+                }
+                @case ('up-to-date') {
+                  <span class="grey-text small">{{ 'status.homebridge.up_to_date' | translate }}</span>
+                }
+                @default {
+                  <span class="grey-text small">{{ 'accessories.control.unknown' | translate }}</span>
+                }
+              }
+            </div>
+          </div>
+        </div>
       </div>
     }
     <!-- Plugins -->

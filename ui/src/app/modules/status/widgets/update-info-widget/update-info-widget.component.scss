@@ -38,9 +38,43 @@
   min-width: max(25%, 225px);
 }
 
+// The two borders between the package and the row below it, so that the space there
+// is the same as between the other rows
+@mixin below-package {
+  .hb-system,
+  .hb-plugins {
+    margin-top: -2px;
+  }
+}
+
+@mixin one-line {
+  .hb-package {
+    display: flex;
+    flex: 4 1 0;
+    width: auto;
+    margin-right: 0;
+  }
+
+  .hb-system,
+  .hb-plugins {
+    flex: 1 1 0;
+    width: auto;
+    margin-left: 0;
+  }
+
+  // Its version is the longest one, such as v2.0.32-beta.20261226
+  .hb-package-header {
+    flex: 1.4 1 0;
+  }
+
+  .hb-package-items {
+    flex: 3 1 0;
+  }
+}
+
 // Homebridge from the Docker image or the APT package. The outline shows that
-// Homebridge, the UI and Node.js belong to the package. Plugins do not, so they
-// are outside it, in line with the rows inside.
+// Homebridge, the UI and Node.js belong to the package. The system and the plugins
+// do not, so they are outside it, in line with the rows inside.
 //
 // The layout follows the width of the widget, not of the screen: the user can
 // make the widget any width. A narrow widget has everything below each other. A
@@ -50,6 +84,7 @@
   container-type: inline-size;
 
   .hb-package,
+  .hb-system,
   .hb-plugins {
     width: calc(100% - 1rem);
     min-width: 0;
@@ -77,14 +112,6 @@
     text-align: start;
   }
 
-  @container (max-width: 999.98px) {
-    // The two borders between the package and the plugins, so that the space there
-    // is the same as between the other rows
-    .hb-plugins {
-      margin-top: -2px;
-    }
-  }
-
   @container (max-width: 216px) {
     .hb-version-text {
       padding-left: 0.5rem !important;
@@ -98,28 +125,37 @@
     }
   }
 
-  // Wide enough for all of it on one line
-  @container (min-width: 1000px) {
-    .hb-package {
-      display: flex;
-      flex: 4 1 0;
-      width: auto;
-      margin-right: 0;
+  // All of it on one line needs more room when the system is there too
+  &:not(.hb-with-system) {
+    @container (max-width: 999.98px) {
+      @include below-package;
     }
 
-    .hb-plugins {
-      flex: 1 1 0;
-      width: auto;
-      margin-left: 0;
+    @container (min-width: 1000px) {
+      @include one-line;
+    }
+  }
+
+  &.hb-with-system {
+    @container (max-width: 1279.98px) {
+      @include below-package;
     }
 
-    // Its version is the longest one, such as v2.0.32-beta.20261226
-    .hb-package-header {
-      flex: 1.4 1 0;
+    // The system and the plugins next to each other, below the columns of the package
+    @container (min-width: 576px) and (max-width: 1279.98px) {
+      .hb-system,
+      .hb-plugins {
+        width: calc((100% - 1rem) / 3);
+        margin-right: 0;
+      }
+
+      .hb-plugins {
+        margin-left: 0;
+      }
     }
 
-    .hb-package-items {
-      flex: 3 1 0;
+    @container (min-width: 1280px) {
+      @include one-line;
     }
   }
 }

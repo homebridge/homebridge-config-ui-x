@@ -17,6 +17,7 @@ import { satisfies } from 'semver'
 import { uiBasePath } from '../base-path.js'
 import { FEATURE_FLAGS } from '../feature-flags/feature-flags.registry.js'
 import { activeWebRoot } from '../web-root.js'
+import { readLinuxSystem } from './linux-system.js'
 
 const WALLPAPER_EXTENSIONS = new Set([
   '.avif',
@@ -72,6 +73,12 @@ export class ConfigService {
     && !this.runningInDocker
     && !this.runningInSynologyPackage
     && pathExistsSync('/usr/lib/homebridge/package-channel')
+
+  // Newer apt packages than those also have a job to look for updates of the system itself
+  public canCheckSystemUpdates = this.canUpdateAptPackage && pathExistsSync('/usr/lib/homebridge/system-update-check')
+  public linuxSystem = this.canCheckSystemUpdates
+    ? readLinuxSystem()
+    : null
 
   public runningInLinux = (!this.runningInDocker && !this.runningInSynologyPackage && !this.runningInPackageMode && platform() === 'linux')
   public runningInFreeBSD = (platform() === 'freebsd')
@@ -275,6 +282,8 @@ export class ConfigService {
         runningInSynologyPackage: this.runningInSynologyPackage,
         runningInPackageMode: this.runningInPackageMode,
         canUpdateAptPackage: this.canUpdateAptPackage,
+        canCheckSystemUpdates: this.canCheckSystemUpdates,
+        systemName: this.linuxSystem?.name,
         runningInLinux: this.runningInLinux,
         runningInFreeBSD: this.runningInFreeBSD,
         runningOnRaspberryPi: this.runningOnRaspberryPi,
