@@ -36,6 +36,7 @@ export const ADD_PLUGINS_TEXTS = {
   sensors: 'accessories.categories.sensors',
   energy: 'plugins.add.energy',
   garden: 'plugins.add.garden',
+  voice: 'plugins.add.voice',
   popular: 'plugins.add.popular',
   new: 'plugins.add.new',
   found: 'plugins.add.found',

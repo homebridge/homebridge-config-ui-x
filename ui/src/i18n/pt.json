@@ -727,6 +727,7 @@
   "plugins.add.types": "O que pretende adicionar?",
   "plugins.add.unavailable": "Não foi possível carregar a página. Pode procurar plugins aqui.",
   "plugins.add.unknown_name": "Este plugin não está na lista. Se for novo, pode já estar no npm.",
+  "plugins.add.voice": "Controlo por voz",
   "plugins.add.works_with": "Funciona com",
   "plugins.bridge.action_error_restart": "Falha ao reiniciar a(s) ponte(s) secundária(s).",
   "plugins.bridge.action_error_start": "Falha ao iniciar a(s) ponte(s) secundária(s).",

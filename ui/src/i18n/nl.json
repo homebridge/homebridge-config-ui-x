@@ -727,6 +727,7 @@
   "plugins.add.types": "Wat wil je toevoegen?",
   "plugins.add.unavailable": "De pagina kon niet worden geladen. Je kunt hier naar plugins zoeken.",
   "plugins.add.unknown_name": "Deze plugin staat niet in de lijst. Als hij nieuw is, kan hij al op npm staan.",
+  "plugins.add.voice": "Spraakbesturing",
   "plugins.add.works_with": "Werkt met",
   "plugins.bridge.action_error_restart": "Herstarten van child bridge(s) mislukt.",
   "plugins.bridge.action_error_start": "Starten van child bridge(s) mislukt.",
