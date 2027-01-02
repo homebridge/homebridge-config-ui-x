@@ -23,7 +23,8 @@ const PARTIAL_LINE_FLUSH_MS = 50
 
 @Injectable()
 export class LogService {
-  private command: string[]
+  // The command that follows the log. `undefined` for the native method, `null` when the log is not set up
+  private command?: string[] | null
   private useNative = false
   private nativeTail: Tail
   private activeClients = new WeakSet<EventEmitter>()
@@ -41,17 +42,18 @@ export class LogService {
    */
   public setLogMethod() {
     this.useNative = false
-    if (typeof this.configService.ui.log !== 'object') {
+    const log = this.configService.ui.log
+    if (typeof log !== 'object') {
       this.logNotConfigured()
-    } else if (this.configService.ui.log.method === 'file' && this.configService.ui.log.path) {
-      this.logFromFile()
-    } else if (this.configService.ui.log.method === 'native' && this.configService.ui.log.path) {
+    } else if (log.method === 'file' && log.path) {
+      this.logFromFile(log.path)
+    } else if (log.method === 'native' && log.path) {
       this.useNative = true
       this.command = undefined
-    } else if (this.configService.ui.log.method === 'systemd') {
-      this.logFromSystemd()
-    } else if (this.configService.ui.log.method === 'custom' && this.configService.ui.log.command) {
-      this.logFromCommand()
+    } else if (log.method === 'systemd') {
+      this.logFromSystemd(log.service)
+    } else if (log.method === 'custom' && log.command) {
+      this.logFromCommand(log.command)
     } else {
       this.logNotConfigured()
     }
@@ -84,12 +86,12 @@ export class LogService {
     }
 
     if (this.command) {
-      client.emit('stdout', cyan(`Loading logs using ${this.configService.ui.log.method} method...\r\n`))
+      client.emit('stdout', cyan(`Loading logs using ${this.configService.ui.log?.method} method...\r\n`))
       client.emit('stdout', cyan(`CMD: ${this.command.join(' ')}\r\n\r\n`))
-      this.tailLog(client, size)
+      this.tailLog(client, size, this.command)
     } else if (this.useNative) {
       client.emit('stdout', cyan('Loading logs using native method...\r\n'))
-      client.emit('stdout', cyan(`File: ${this.configService.ui.log.path}\r\n\r\n`))
+      client.emit('stdout', cyan(`File: ${this.configService.ui.log?.path}\r\n\r\n`))
       this.tailLogFromFileNative(client)
     } else {
       client.emit('stdout', red('Cannot show logs. The log option is not configured correctly in your Homebridge config.json file.\r\n\r\n'))
@@ -105,8 +107,8 @@ export class LogService {
    * @param client
    * @param size
    */
-  private tailLog(client: EventEmitter, size: TermSize) {
-    const command = [...this.command]
+  private tailLog(client: EventEmitter, size: TermSize, logCommand: string[]) {
+    const command = [...logCommand]
     // Per-client closure flag. A shared instance-level `ending` would
     // let one client's disconnect suppress the "tail exited" diagnostic
     // for every other client's tail process.
@@ -172,7 +174,8 @@ export class LogService {
       client.on('disconnect', onEnd)
     } else {
       // PTY mode for non-Windows platforms
-      const term = this.nodePtyService.spawn(command.shift(), command, {
+      // The program is always the first item of the command (see the logFrom... functions)
+      const term = this.nodePtyService.spawn(command.shift()!, command, {
         name: 'xterm-color',
         cols: size.cols,
         rows: size.rows,
@@ -235,11 +238,11 @@ export class LogService {
   /**
    * Construct the logs from file command
    */
-  private logFromFile() {
+  private logFromFile(path: string) {
     let command: string[]
     if (platform() === 'win32') {
       // Windows - use powershell to tail log
-      command = ['powershell.exe', '-command', `Get-Content -Path '${this.configService.ui.log.path}' -Wait -Tail 200`]
+      command = ['powershell.exe', '-command', `Get-Content -Path '${path}' -Wait -Tail 200`]
     } else {
       // Linux / macos etc
       command = [
@@ -247,7 +250,7 @@ export class LogService {
         '-n',
         '500',
         '-f',
-        this.configService.ui.log.path,
+        path,
       ]
 
       // Sudo mode is requested in plugin config
@@ -262,7 +265,7 @@ export class LogService {
   /**
    * Construct the logs from systemd command
    */
-  private logFromSystemd() {
+  private logFromSystemd(service: string | undefined) {
     const command = [
       'journalctl',
       '-o',
@@ -271,7 +274,7 @@ export class LogService {
       '500',
       '-f',
       '-u',
-      this.configService.ui.log.service || 'homebridge',
+      service || 'homebridge',
     ]
 
     // Sudo mode is requested in plugin config
@@ -286,9 +289,11 @@ export class LogService {
    * Logs from a file without spawning a child_process
    */
   private async tailLogFromFileNative(client: EventEmitter) {
-    if (!existsSync(this.configService.ui.log.path)) {
+    // The native method is only chosen with a path (see setLogMethod). No path is handled like a missing file
+    const logPath = this.configService.ui.log?.path ?? ''
+    if (!existsSync(logPath)) {
       client.emit('stdout', '\n\r')
-      client.emit('stdout', red(`No log file exists at path: ${this.configService.ui.log.path}\n\r`))
+      client.emit('stdout', red(`No log file exists at path: ${logPath}\n\r`))
     }
 
     // The socket can leave while the file is checked below, before its clean-up handler exists: note it here
@@ -303,7 +308,7 @@ export class LogService {
     // far from the end, or at the start of a shorter file.
     let logStartPosition: number
     try {
-      const logStats = await stat(this.configService.ui.log.path)
+      const logStats = await stat(logPath)
       client.removeListener('end', markDisconnected)
       client.removeListener('disconnect', markDisconnected)
       if (disconnected) {
@@ -326,7 +331,7 @@ export class LogService {
     }
 
     if (!this.nativeTail) {
-      this.nativeTail = new Tail(this.configService.ui.log.path, {
+      this.nativeTail = new Tail(logPath, {
         fromBeginning: false,
         useWatchFile: true,
         fsWatchOptions: {
@@ -380,7 +385,7 @@ export class LogService {
 
     // The read starts once the session can end, so a read that fails has
     // `onEnd` to call.
-    const logStream = createReadStream(this.configService.ui.log.path, { start: logStartPosition })
+    const logStream = createReadStream(logPath, { start: logStartPosition })
 
     logStream.on('data', (buffer) => {
       this.emitMessage(client, buffer.toString('utf8').split('\n').join('\n\r'))
@@ -412,8 +417,8 @@ export class LogService {
   /**
    * Construct the logs from custom command
    */
-  private logFromCommand() {
-    this.command = this.configService.ui.log.command.split(' ')
+  private logFromCommand(command: string) {
+    this.command = command.split(' ')
   }
 
   /**
