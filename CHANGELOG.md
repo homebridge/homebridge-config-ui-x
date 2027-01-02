@@ -94,6 +94,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - refactor: read the ui's own folder through one helper that checks it is set
 - refactor(core): make the core folder and main.ts pass with strict null checks
 - fix(backup): say that no file was sent when a restore request has none
+- refactor(backup): make the backup folder pass with strict null checks
 
 ### Homebridge Dependencies
 

@@ -26,7 +26,6 @@ import { fileURLToPath } from 'node:url'
 const NOT_YET_STRICT = [
   'src/bin/',
   'src/modules/accessories/',
-  'src/modules/backup/',
   'src/modules/child-bridges/',
   'src/modules/config-editor/',
   'src/modules/custom-plugins/',

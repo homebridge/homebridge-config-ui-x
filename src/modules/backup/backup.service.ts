@@ -2,7 +2,7 @@ import type { MultipartFile } from '@fastify/multipart'
 import type { FastifyReply } from 'fastify'
 import type { } from 'unzipper'
 
-import type { HomebridgeConfig } from '../../core/config/config.interfaces.js'
+import type { HomebridgeConfig, PlatformConfig } from '../../core/config/config.interfaces.js'
 import type { HomebridgePlugin } from '../plugins/plugins.interfaces.js'
 
 import { EventEmitter } from 'node:events'
@@ -86,7 +86,7 @@ export const BACKUP_EXCLUDED_NAMES = new Set([
 
 @Injectable()
 export class BackupService {
-  private restoreDirectory: string
+  private restoreDirectory?: string
 
   constructor(
     @Inject(ConfigService) private readonly configService: ConfigService,
@@ -682,28 +682,28 @@ export class BackupService {
     }
     // A restore that fails part-way must free the slot, or every later upload is refused (409) until a restart
     try {
-      return await this.runRestoreFromBackup(client, autoRestart)
+      return await this.runRestoreFromBackup(this.restoreDirectory, client, autoRestart)
     } catch (e) {
       await this.removeRestoreDirectory()
       throw e
     }
   }
 
-  private async runRestoreFromBackup(client: EventEmitter, autoRestart: boolean) {
+  private async runRestoreFromBackup(restoreDirectory: string, client: EventEmitter, autoRestart: boolean) {
     // Check info.json exists
-    if (!await pathExists(resolve(this.restoreDirectory, 'info.json'))) {
+    if (!await pathExists(resolve(restoreDirectory, 'info.json'))) {
       await this.removeRestoreDirectory()
       throw new Error('Uploaded file is not a valid Homebridge Backup Archive.')
     }
 
     // Check plugins.json exists
-    if (!await pathExists(resolve(this.restoreDirectory, 'plugins.json'))) {
+    if (!await pathExists(resolve(restoreDirectory, 'plugins.json'))) {
       await this.removeRestoreDirectory()
       throw new Error('Uploaded file is not a valid Homebridge Backup Archive.')
     }
 
     // Check storage exists
-    if (!await pathExists(resolve(this.restoreDirectory, 'storage'))) {
+    if (!await pathExists(resolve(restoreDirectory, 'storage'))) {
       await this.removeRestoreDirectory()
       throw new Error('Uploaded file is not a valid Homebridge Backup Archive.')
     }
@@ -713,14 +713,14 @@ export class BackupService {
     // catches anything that slipped through (e.g. fs-extra dereferencing a
     // dir entry whose contents are symlinks).
     try {
-      await this.assertNoSymlinks(this.restoreDirectory)
+      await this.assertNoSymlinks(restoreDirectory)
     } catch (err) {
       await this.removeRestoreDirectory()
       throw err
     }
 
     // Load info.json
-    const backupInfo = await readJson(resolve(this.restoreDirectory, 'info.json'))
+    const backupInfo = await readJson(resolve(restoreDirectory, 'info.json'))
 
     // Display backup archive information
     client.emit('stdout', cyan('Backup Archive Information\r\n'))
@@ -736,10 +736,10 @@ export class BackupService {
 
     // Files that should not be restored (but may exist in older backup archives)
     const restoreFilter = [
-      join(this.restoreDirectory, 'storage', 'package.json'),
-      join(this.restoreDirectory, 'storage', 'package-lock.json'),
-      join(this.restoreDirectory, 'storage', '.npmrc'),
-      join(this.restoreDirectory, 'storage', 'docker-compose.yml'),
+      join(restoreDirectory, 'storage', 'package.json'),
+      join(restoreDirectory, 'storage', 'package-lock.json'),
+      join(restoreDirectory, 'storage', '.npmrc'),
+      join(restoreDirectory, 'storage', 'docker-compose.yml'),
     ]
 
     // Resolve the real path of the storage directory (in case it's a symbolic link)
@@ -748,7 +748,7 @@ export class BackupService {
     // Restore files
     client.emit('stdout', yellow(`Restoring Homebridge storage to ${storagePath}\r\n`))
     await new Promise(res => setTimeout(res, 100))
-    await copy(resolve(this.restoreDirectory, 'storage'), storagePath, {
+    await copy(resolve(restoreDirectory, 'storage'), storagePath, {
       filter: async (filePath) => {
         if (restoreFilter.includes(filePath) || BACKUP_EXCLUDED_NAMES.has(basename(filePath))) {
           client.emit('stdout', `Skipping ${basename(filePath)}\r\n`)
@@ -776,7 +776,7 @@ export class BackupService {
 
     // Restore plugins
     client.emit('stdout', cyan('\r\nRestoring plugins...\r\n'))
-    const plugins: HomebridgePlugin[] = (await readJson(resolve(this.restoreDirectory, 'plugins.json')))
+    const plugins: HomebridgePlugin[] = (await readJson(resolve(restoreDirectory, 'plugins.json')))
       .filter((x: HomebridgePlugin) => ![
         'homebridge-config-ui-x',
       ].includes(x.name) && x.publicPackage) // list of plugins not to restore
@@ -885,22 +885,22 @@ export class BackupService {
     }
     // A restore that fails part-way must free the slot, or every later upload is refused (409) until a restart
     try {
-      return await this.runRestoreHbfxBackup(client)
+      return await this.runRestoreHbfxBackup(this.restoreDirectory, client)
     } catch (e) {
       await this.removeRestoreDirectory()
       throw e
     }
   }
 
-  private async runRestoreHbfxBackup(client: EventEmitter) {
+  private async runRestoreHbfxBackup(restoreDirectory: string, client: EventEmitter) {
     // Check package.json exists
-    if (!await pathExists(resolve(this.restoreDirectory, 'package.json'))) {
+    if (!await pathExists(resolve(restoreDirectory, 'package.json'))) {
       await this.removeRestoreDirectory()
       throw new Error('Uploaded file is not a valid HBFX Backup Archive.')
     }
 
     // Check config.json exists
-    if (!await pathExists(resolve(this.restoreDirectory, 'etc', 'config.json'))) {
+    if (!await pathExists(resolve(restoreDirectory, 'etc', 'config.json'))) {
       await this.removeRestoreDirectory()
       throw new Error('Uploaded file is not a valid HBFX Backup Archive.')
     }
@@ -908,14 +908,14 @@ export class BackupService {
     // Defence-in-depth — reject the archive if any extracted entry is a
     // symlink.
     try {
-      await this.assertNoSymlinks(this.restoreDirectory)
+      await this.assertNoSymlinks(restoreDirectory)
     } catch (err) {
       await this.removeRestoreDirectory()
       throw err
     }
 
     // Load package.json
-    const backupInfo = await readJson(resolve(this.restoreDirectory, 'package.json'))
+    const backupInfo = await readJson(resolve(restoreDirectory, 'package.json'))
 
     // Display backup archive information
     client.emit('stdout', cyan('Backup Archive Information\r\n'))
@@ -932,7 +932,7 @@ export class BackupService {
 
     // Restore files
     client.emit('stdout', yellow(`Restoring Homebridge storage to ${storagePath}\r\n`))
-    await copy(resolve(this.restoreDirectory, 'etc'), resolve(storagePath), {
+    await copy(resolve(restoreDirectory, 'etc'), resolve(storagePath), {
       filter: (filePath) => {
         if (
           [
@@ -951,7 +951,7 @@ export class BackupService {
     })
 
     // Restore accessories
-    const sourceAccessoriesPath = resolve(this.restoreDirectory, 'etc', 'accessories')
+    const sourceAccessoriesPath = resolve(restoreDirectory, 'etc', 'accessories')
     const targetAccessoriesPath = resolve(storagePath, 'accessories')
     if (await pathExists(sourceAccessoriesPath)) {
       await copy(sourceAccessoriesPath, targetAccessoriesPath, {
@@ -966,7 +966,7 @@ export class BackupService {
     }
 
     // Load source config.json
-    const sourceConfig = await readJson(resolve(this.restoreDirectory, 'etc', 'config.json'))
+    const sourceConfig = await readJson(resolve(restoreDirectory, 'etc', 'config.json'))
 
     // Map hbfx plugins to homebridge plugins
     const pluginMap = {
@@ -1002,7 +1002,7 @@ export class BackupService {
     }
 
     // Clone elements from the source config that we care about
-    const targetConfig: HomebridgeConfig = JSON.parse(JSON.stringify({
+    const targetConfig: HomebridgeConfig & { platforms: PlatformConfig[] } = JSON.parse(JSON.stringify({
       bridge: sourceConfig.bridge,
       accessories: sourceConfig.accessories?.map((x: any) => {
         delete x.plugin_map
