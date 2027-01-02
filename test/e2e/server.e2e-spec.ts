@@ -1686,6 +1686,22 @@ describe('ServerController (e2e)', () => {
     })
   })
 
+  it.each([
+    '/server/pairings',
+    '/server/pairings/accessories',
+    '/server/matter-accessories',
+  ])('DELETE %s answers 400 when the request has no list', async (path) => {
+    const res = await app.inject({
+      method: 'DELETE',
+      path,
+      headers: {
+        authorization,
+      },
+    })
+
+    expect(res.statusCode).toBe(400)
+  })
+
   it('DELETE /server/pairings/:deviceId/accessories', async () => {
     const res = await app.inject({
       method: 'DELETE',

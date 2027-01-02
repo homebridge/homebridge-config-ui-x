@@ -934,7 +934,10 @@ export class ServerService {
   /**
    * Remove multiple device pairings
    */
-  public async deleteDevicesPairing(bridges: { id: string, resetPairingInfo: boolean }[]) {
+  public async deleteDevicesPairing(bridges: { id: string, resetPairingInfo: boolean }[] | undefined) {
+    if (!Array.isArray(bridges)) {
+      throw new BadRequestException('A list of bridges is required.')
+    }
     if (bridges.some(x => !RE_DEVICE_ID.test(x.id))) {
       throw new BadRequestException('Invalid device ID.')
     }
@@ -978,7 +981,10 @@ export class ServerService {
    * Remove multiple devices' accessories
    * @param bridges - Array of bridge objects with id and optional protocol ('hap', 'matter', or 'both')
    */
-  public async deleteDevicesAccessories(bridges: { id: string, protocol?: 'hap' | 'matter' | 'both' }[]): Promise<void> {
+  public async deleteDevicesAccessories(bridges: { id: string, protocol?: 'hap' | 'matter' | 'both' }[] | undefined): Promise<void> {
+    if (!Array.isArray(bridges)) {
+      throw new BadRequestException('A list of bridges is required.')
+    }
     if (bridges.some(x => !RE_DEVICE_ID.test(x.id))) {
       throw new BadRequestException('Invalid device ID.')
     }
@@ -1279,7 +1285,10 @@ export class ServerService {
    * @param accessories - Array of objects containing deviceId and uuid to remove
    * @returns Success status object
    */
-  public async deleteMatterAccessories(accessories: { deviceId: string, uuid: string }[]): Promise<{ ok: boolean }> {
+  public async deleteMatterAccessories(accessories: { deviceId: string, uuid: string }[] | undefined): Promise<{ ok: boolean }> {
+    if (!Array.isArray(accessories)) {
+      throw new BadRequestException('A list of accessories is required.')
+    }
     // Matter device IDs are always 12 hex chars; reject anything else (before
     // restarting Homebridge) so a request-supplied value can't traverse out of
     // the matter storage dir.
