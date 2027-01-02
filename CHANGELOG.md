@@ -60,6 +60,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(status): always show the docker image again, and let docker and apt packages expand (#3257)
 - feat(status): show the apt package in the same way as the docker image
 - fix(status): show the version of the docker image, not of the apt package inside it
+- feat(plugins): add plugins page to browse and install plugins, in place of search and statistics
 
 ### Other Changes
 
