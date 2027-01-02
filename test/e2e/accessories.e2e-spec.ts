@@ -895,6 +895,45 @@ describe('AccessoriesController (e2e)', () => {
     client.emit('disconnect')
   })
 
+  it('service.connect ignores an accessory-control message for a HAP service that names no characteristic', async () => {
+    const { EventEmitter } = await import('node:events')
+    const client = new EventEmitter() as any
+    client.emit = vi.fn(client.emit.bind(client))
+
+    const monitor = new EventEmitter() as any
+    monitor.finish = vi.fn()
+    vi.spyOn(accessoriesService.hapClient, 'monitorCharacteristics').mockResolvedValue(monitor)
+    vi.spyOn(accessoriesService.hapClient, 'refreshInstances').mockImplementation(() => undefined)
+    const setCharacteristic = vi.fn().mockResolvedValue(undefined)
+    hapClientMock.mockResolvedValue((mockedServices as any[]).map(s => ({
+      ...s,
+      // A plain function, not a mock: the service calls it again 1.5 seconds after the change below, and by then
+      // the next test has reset every mock
+      refreshCharacteristics: async () => undefined,
+      setCharacteristic,
+    })) as any)
+    const uniqueId = (mockedServices as any[])[0].uniqueId
+    expect(uniqueId).toBeTruthy()
+
+    await accessoriesService.connect(client)
+
+    // No characteristic and no value: there is nothing to set
+    client.emit('accessory-control', {
+      set: { uniqueId },
+    })
+    await new Promise(res => setTimeout(res, 50))
+    expect(setCharacteristic).not.toHaveBeenCalled()
+
+    // A complete message still goes through
+    client.emit('accessory-control', {
+      set: { uniqueId, iid: 10, value: true },
+    })
+    await new Promise(res => setTimeout(res, 50))
+    expect(setCharacteristic).toHaveBeenCalledWith(10, true)
+
+    client.emit('disconnect')
+  })
+
   it('service.connect shares one characteristic monitor across clients', async () => {
     // Regression: each client used to call hapClient.monitorCharacteristics(),
     // and every call finishes the previous monitor - so opening the

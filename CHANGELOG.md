@@ -101,6 +101,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(status): give the network use for a socket request with no data, not an error
 - refactor(status): make the status folder pass with strict null checks
 - refactor(update-all): make the update all folder pass with strict null checks
+- fix(accessories): ignore a control message for a hap service that names no characteristic
 
 ### Homebridge Dependencies
 

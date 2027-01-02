@@ -383,10 +383,12 @@ export class AccessoriesService {
           }
         } else {
           // HAP accessory (existing logic)
-          const service = services.find(x => x.uniqueId === msg.set.uniqueId)
-          if (service && 'serviceCharacteristics' in service) {
+          // A message for a HAP service must name the characteristic and its new value
+          const { iid, uniqueId, value } = msg.set
+          const service = services.find(x => x.uniqueId === uniqueId)
+          if (service && 'serviceCharacteristics' in service && iid !== undefined && value !== undefined) {
             try {
-              await service.setCharacteristic(msg.set.iid, msg.set.value)
+              await service.setCharacteristic(iid, value)
               const hapServices = await this.loadAccessories()
 
               // Do a refresh to check if any accessories changed after this action
