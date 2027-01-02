@@ -502,6 +502,25 @@ describe('BackupController (e2e)', () => {
     expect((backupService as any).restoreDirectory).toBeUndefined()
   })
 
+  it.each(['/backup/restore', '/backup/restore/hbfx'])('POST %s says so when the request has no file', async (path) => {
+    // A form with a text field only
+    const payload = new FormData()
+    payload.append('note', 'no file here')
+    const headers = payload.getHeaders()
+    headers.authorization = authorization
+
+    const res = await app.inject({
+      method: 'POST',
+      path,
+      headers,
+      payload,
+    })
+
+    expect(res.statusCode).toBeGreaterThanOrEqual(400)
+    expect(res.json().message).toBe('No file was sent.')
+    expect((backupService as any).restoreDirectory).toBeUndefined()
+  })
+
   describe('a restore that does not finish', () => {
     const upload = async () => {
       const res = await app.inject({
