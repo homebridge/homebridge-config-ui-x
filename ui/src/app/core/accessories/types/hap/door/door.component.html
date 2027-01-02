@@ -20,7 +20,6 @@
   [attr.aria-label]="srText"
   (longClick)="onLongClick()"
   (shortClick)="onClick()"
-  (keydown.enter)="onClick()"
   (keydown.space)="$event.preventDefault(); onClick()"
 >
   <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">

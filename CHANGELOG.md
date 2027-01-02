@@ -55,6 +55,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(plugins): offer to restart homebridge when settings on the main bridge changed (#3255)
 - fix(ui): tell screen readers when a form field is not valid, not only show a red border
 - fix(plugins): read the homebridge version from disk when npm cannot be reached
+- fix(accessories): act once, not twice, when enter is pressed on an accessory tile
 
 ### Other Changes
 
