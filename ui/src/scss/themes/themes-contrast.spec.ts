@@ -11,7 +11,12 @@ import { describe, expect, it } from 'vitest'
  * against what it is drawn on. A new theme is checked too, as the list of themes comes from the style files.
  */
 const sources = import.meta.glob<string>(
-  ['/src/scss/themes/*.scss', '/src/scss/components/toastr.scss', '/src/scss/components/json-schema-form.scss'],
+  [
+    '/src/scss/themes/*.scss',
+    '/src/scss/components/toastr.scss',
+    '/src/scss/components/json-schema-form.scss',
+    '/src/app/shared/layout/sidebar/sidebar.component.scss',
+  ],
   { query: '?raw', import: 'default', eager: true },
 )
 
@@ -99,6 +104,7 @@ const light = parse(compile('/src/scss/themes/themes-light.scss'))
 const dark = parse(compile('/src/scss/themes/themes-dark.scss'))
 const toasts = parse(compile('/src/scss/components/toastr.scss'))
 const pluginForm = parse(compile('/src/scss/components/json-schema-form.scss'))
+const menu = parse(compile('/src/app/shared/layout/sidebar/sidebar.component.scss'))
 
 /** The names of the themes of a style file: orange, red and so on */
 function themesOf(rules: Rules, prefix: string): string[] {
@@ -380,6 +386,55 @@ describe('the contrast of the themes', () => {
 
     expect(ratio(`rgb(${shade.join(', ')})`, '#2b2b2b')).toBeGreaterThanOrEqual(NEEDED)
     expect(ratio(closer, '#2b2b2b')).toBeLessThan(NEEDED)
+  })
+
+  describe('the menu', () => {
+    const ROW = '.sidebar .link-wrapper .link .link-row'
+
+    it.each(LIGHT_THEMES)('shows the icon of the open page in the light %s theme', (theme) => {
+      const icon = colour(light, `.config-ui-x-${theme}`, `${ROW}.active i`, 'text')
+      const bar = colour(light, `.config-ui-x-${theme}`, '.sidebar', 'background')
+
+      expect(ratio(icon, bar)).toBeGreaterThanOrEqual(NEEDED_FOR_A_SHAPE)
+    })
+
+    it('keeps the theme colour of the open page icon, only as much lighter as it has to be', () => {
+      // One step back towards the theme colour and the icon would not stand out from the menu any more
+      const bar = colour(light, '.config-ui-x-deep-purple', '.sidebar', 'background')
+      const shade = rgb(colour(light, '.config-ui-x-deep-purple', `${ROW}.active i`, 'text'))
+      const step = ([0x67, 0x3A, 0xB7] as const).map((from, at) => shade[at] - Math.ceil((255 - from) / 100))
+
+      expect(ratio(`rgb(${step.join(', ')})`, bar)).toBeLessThan(NEEDED_FOR_A_SHAPE)
+    })
+
+    /**
+     * How strong a selector is: the number of its classes, attributes and states. Angular adds one attribute to
+     * each part of a selector of a component, which makes a rule of the menu component stronger than it looks.
+     */
+    const strength = (selector: string, ofComponent = false) => (selector.match(/\.[\w-]+|:[\w-]+|\[[^\]]+\]/g) ?? []).length
+      + (ofComponent
+        ? selector.trim().split(/\s+/).length
+        : 0)
+
+    it('colours the row under the mouse: the themes win over the plain button look of the menu component', () => {
+      // A row is a button, and the menu component takes the grey of a button away. That rule must stay the weaker one
+      const plain = [
+        ...menu.entries(),
+      ]
+        .filter(([selector, declarations]) => selector.endsWith('.link-row') && declarations.has('background'))
+        .map(([selector]) => selector)
+      const themes = [
+        ...LIGHT_THEMES.map(theme => [light, `.config-ui-x-${theme} ${ROW}:hover`] as const),
+        ...DARK_THEMES.map(theme => [dark, `.config-ui-x-dark-mode-${theme} ${ROW}:hover`] as const),
+      ]
+
+      expect(plain).toHaveLength(1)
+      expect(themes).toHaveLength(LIGHT_THEMES.length + DARK_THEMES.length)
+      for (const [rules, hover] of themes) {
+        expect(rules.get(hover)?.get('background')).toBeDefined()
+        expect(strength(plain[0], true)).toBeLessThan(strength(hover))
+      }
+    })
   })
 
   describe('a radio button in the settings of a plugin', () => {

@@ -12,6 +12,10 @@
   // The menu, the header on a phone and a badge, which all carry white text
   $bar: contrast.darker($primary-dark, #ffffff);
 
+  // The icon of the open page in the menu: the theme colour, or the nearest lighter shade of it that stands out from
+  // the menu. An icon is a shape, not text, so it needs 3 to 1
+  $bar-icon: contrast.shade($primary, $bar, #ffffff, 3);
+
   .config-ui-x-#{$name} {
     pre {
       background-color: #eaeaea;
@@ -62,7 +66,7 @@
 
             &.active {
               i {
-                color: $primary;
+                color: $bar-icon;
               }
             }
 

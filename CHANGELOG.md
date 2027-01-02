@@ -74,6 +74,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(settings): show a red border and a text under the scheduled restart field for a wrong value
 - fix(settings): show and check the same limits for the matter port and the terminal buffer
 - fix(settings): show under the homebridge port field when the port is out of range
+- fix(ui): colour the menu row under the mouse again and show the open page's icon in light themes
 
 ### Other Changes
 

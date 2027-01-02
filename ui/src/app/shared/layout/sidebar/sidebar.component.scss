@@ -33,6 +33,18 @@
   --fa-beat-scale: 1.5;
 }
 
+// Reset native <button> chrome so the row looks identical regardless of element type. Keeps focus outline + cursor
+// from default-button rules. This rule stays out of `.sidebar` below, with one class only: the themes colour the row
+// under the mouse (`.link-row:hover` in `scss/themes`), and a reset nested in `.sidebar` would win over them
+.link-row {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  width: 100%;
+}
+
 .sidebar {
   position: fixed;
   inset-inline-start: 0;
@@ -67,15 +79,6 @@
 
     .link {
       .link-row {
-        // Reset native <button> chrome so the row looks identical regardless of
-        // element type. Keeps focus outline + cursor from default-button rules.
-        background: transparent;
-        border: 0;
-        color: inherit;
-        font: inherit;
-        text-align: start;
-        width: 100%;
-
         display: flex;
         align-items: center;
         padding: 15px 10px 15px 10px;
