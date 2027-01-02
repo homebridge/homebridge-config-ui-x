@@ -782,7 +782,8 @@ export class LinuxInstaller extends BasePlatform {
       // Refuse to interpolate an unvalidated username into the sudoers line.
       // A crafted `--user` value could otherwise inject a trailing entry
       // (e.g. `foo, /bin/sh`) and grant NOPASSWD to arbitrary binaries.
-      if (!RE_OS_USERNAME.test(this.hbService.asUser)) {
+      // install() has checked in checkForRoot() that there is a user
+      if (!RE_OS_USERNAME.test(this.hbService.asUser!)) {
         this.hbService.logger.warn(
           `WARNING: Refusing to write /etc/sudoers entry — invalid username "${this.hbService.asUser}".`,
         )

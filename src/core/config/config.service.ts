@@ -58,7 +58,7 @@ export class ConfigService {
 
   // The module path of the Homebridge install hb-service launched, sent over
   // IPC at startup — only set when running under hb-service
-  public runningHomebridgeModulePath: string
+  public runningHomebridgeModulePath?: string
 
   // Server env
   public minimumNodeVersion = '22.12.0'

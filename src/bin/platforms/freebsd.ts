@@ -243,7 +243,8 @@ export class FreeBSDInstaller extends BasePlatform {
     try {
       // Refuse to interpolate an unvalidated username into the sudoers line —
       // a crafted `--user` could otherwise inject `, /bin/sh` and grant NOPASSWD.
-      if (!RE_OS_USERNAME.test(this.hbService.asUser)) {
+      // install() has checked in checkForRoot() that there is a user
+      if (!RE_OS_USERNAME.test(this.hbService.asUser!)) {
         this.hbService.logger.warn(
           `WARNING: Refusing to write /usr/local/etc/sudoers entry — invalid username "${this.hbService.asUser}".`,
         )

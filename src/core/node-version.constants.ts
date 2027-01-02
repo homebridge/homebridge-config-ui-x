@@ -59,12 +59,12 @@ export const NODE_REQUIREMENTS: NodeRequirement[] = [
  * Anything that cannot be worked out counts as unsupported, so the system stays on a working version.
  */
 export function isNodeMajorSupported(
-  major: number,
+  major: number | undefined,
   arch: string = process.arch,
   platform: string = process.platform,
   osRelease: string = release(),
 ): boolean {
-  if (!Number.isInteger(major)) {
+  if (major === undefined || !Number.isInteger(major)) {
     return false
   }
 
@@ -86,9 +86,9 @@ export const NODE_KNOWN_MAJORS = [22, 24, 26]
 /**
  * Check if a major version of Node.js is one Homebridge knows about (see NODE_KNOWN_MAJORS)
  */
-export function isNodeMajorKnown(major: number): boolean {
+export function isNodeMajorKnown(major: number | undefined): boolean {
   // In the list, not "up to the newest": odd majors (23, 25) are short-lived releases Homebridge does not support
-  return NODE_KNOWN_MAJORS.includes(major)
+  return major !== undefined && NODE_KNOWN_MAJORS.includes(major)
 }
 
 /**

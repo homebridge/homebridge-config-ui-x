@@ -63,7 +63,7 @@ export class HomebridgeServiceHelper {
   public usingCustomStoragePath = false
   public allowRunRoot = false
   public enableHbServicePluginManagement = false
-  public asUser: string
+  public asUser?: string
   public addGroup: string
   public _logger: Logger
   public logFile: WriteStream | NodeJS.WriteStream
