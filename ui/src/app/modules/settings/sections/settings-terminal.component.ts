@@ -153,7 +153,7 @@ export class SettingsTerminalComponent extends SettingsSectionComponent {
   }
 
   private async uiTerminalBufferSizeSave(value: number): Promise<void> {
-    if (value && (typeof value !== 'number' || value < 0 || Number.isInteger(value) === false)) {
+    if (value && (typeof value !== 'number' || value < this.fromZero.min || Number.isInteger(value) === false)) {
       this.uiTerminalBufferSizeIsInvalid.set(true)
       return
     }

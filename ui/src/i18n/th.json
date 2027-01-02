@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "เฉพาะอุปกรณ์ภายนอก (Matter)",
   "settings.matter.externals_only_desc": "เมื่อเปิดใช้งาน จะไม่ประกาศโหนดบริดจ์ Matter แต่ปลั๊กอินยังคงเผยแพร่อุปกรณ์เสริม Matter ภายนอกได้",
   "settings.matter.port": "พอร์ต",
-  "settings.matter.port_desc": "ค่านี้ต้องอยู่ระหว่าง 1025 ถึง 65533 และต้องไม่ซ้ำกับพอร์ตอื่นๆ ที่กำหนดค่าไว้",
+  "settings.matter.port_desc": "ค่านี้ต้องอยู่ระหว่าง {{min}} ถึง {{max}} และต้องไม่ซ้ำกับพอร์ตอื่นๆ ที่กำหนดค่าไว้",
   "settings.matter.port_range_desc": "ช่วงพอร์ตที่ใช้กำหนดพอร์ต Matter ให้กับบริดจ์ย่อย",
   "settings.matter.port_reserved": "พอร์ต 5353, 8080 และ 8443 ถูกสงวนไว้และไม่สามารถใช้งานได้",
   "settings.matter.requires_hap": "เปิดใช้งาน HAP บนบริดจ์หลักก่อนปิดใช้งาน Matter — ต้องมีอย่างน้อยหนึ่งโปรโตคอล",

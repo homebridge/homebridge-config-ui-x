@@ -27,6 +27,11 @@ import { BackupService } from '../backup/backup.service.js'
 import { ChildBridgesService } from '../child-bridges/child-bridges.service.js'
 import { PluginsService } from '../plugins/plugins.service.js'
 
+// The Matter port of a bridge: what Homebridge itself takes (`validatePort` in its `matter/configValidator.ts`).
+// The page reads the same two numbers from `ui/src/app/core/port-limits.ts`
+const MATTER_PORT_MIN = 1025
+const MATTER_PORT_MAX = 65534
+
 export interface ConfigEditorRestartInfo<T> {
   config: T
   affectedBridges: ChildBridgeMetadata[]
@@ -1629,10 +1634,10 @@ export class ConfigEditorService implements OnApplicationBootstrap {
       if (
         typeof matterConfig.port !== 'number'
         || !Number.isInteger(matterConfig.port)
-        || matterConfig.port < 1024
-        || matterConfig.port > 65535
+        || matterConfig.port < MATTER_PORT_MIN
+        || matterConfig.port > MATTER_PORT_MAX
       ) {
-        throw new BadRequestException('Port must be an integer between 1024 and 65535')
+        throw new BadRequestException(`Port must be an integer between ${MATTER_PORT_MIN} and ${MATTER_PORT_MAX}`)
       }
 
       // Check for reserved ports

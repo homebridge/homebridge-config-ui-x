@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Samo zunanji (Matter)",
   "settings.matter.externals_only_desc": "Ko je vklopljeno, vozlišče mostu Matter ni oglaševano, vtičniki pa lahko še vedno objavljajo zunanje dodatke Matter.",
   "settings.matter.port": "Vrata",
-  "settings.matter.port_desc": "Vrednost mora biti med 1025 in 65533 in se razlikovati od vseh drugih nastavljenih vrat.",
+  "settings.matter.port_desc": "Vrednost mora biti med {{min}} in {{max}} in se razlikovati od vseh drugih nastavljenih vrat.",
   "settings.matter.port_range_desc": "Obseg vrat, iz katerega se otroškim mostovom dodelijo vrata Matter.",
   "settings.matter.port_reserved": "Vrata 5353, 8080 in 8443 so rezervirana in jih ni mogoče uporabiti",
   "settings.matter.requires_hap": "Preden onemogočite Matter, na glavnem mostu omogočite HAP – potreben je vsaj en protokol.",

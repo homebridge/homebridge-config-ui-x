@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Nur externe Geräte (Matter)",
   "settings.matter.externals_only_desc": "Wenn aktiviert, wird der Matter-Bridge-Knoten nicht angekündigt, aber Plugins können weiterhin externe Matter-Geräte veröffentlichen.",
   "settings.matter.port": "Port",
-  "settings.matter.port_desc": "Dieser muss zwischen 1025 und 65533 liegen und darf nicht mit einem anderen konfigurierten Port übereinstimmen.",
+  "settings.matter.port_desc": "Dieser muss zwischen {{min}} und {{max}} liegen und darf nicht mit einem anderen konfigurierten Port übereinstimmen.",
   "settings.matter.port_range_desc": "Der Portbereich zur Zuweisung von Matter-Ports an Child-Bridges.",
   "settings.matter.port_reserved": "Die Ports 5353, 8080 und 8443 sind reserviert und können nicht verwendet werden",
   "settings.matter.requires_hap": "Aktiviere HAP auf der Hauptbridge, bevor du Matter deaktivierst – mindestens ein Protokoll ist erforderlich.",

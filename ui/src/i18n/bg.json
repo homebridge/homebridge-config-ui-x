@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Само външни (Matter)",
   "settings.matter.externals_only_desc": "Когато е включено, Matter възелът на бриджа не се рекламира, но добавките все пак могат да публикуват външни Matter аксесоари.",
   "settings.matter.port": "Порт",
-  "settings.matter.port_desc": "Трябва да е между 1025 и 65533 и да е различен от всеки друг зададен порт.",
+  "settings.matter.port_desc": "Трябва да е между {{min}} и {{max}} и да е различен от всеки друг зададен порт.",
   "settings.matter.port_range_desc": "Обхватът от портове, от който се задават Matter портове на дъщерните бриджове.",
   "settings.matter.port_reserved": "Портове 5353, 8080 и 8443 са запазени и не могат да се използват",
   "settings.matter.requires_hap": "Включете HAP на основния бридж, преди да изключите Matter — нужен е поне един протокол.",

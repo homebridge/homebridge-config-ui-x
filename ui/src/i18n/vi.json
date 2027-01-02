@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Chỉ phụ kiện bên ngoài (Matter)",
   "settings.matter.externals_only_desc": "Khi bật, node bridge Matter sẽ không được quảng bá nhưng plugin vẫn có thể công bố phụ kiện Matter bên ngoài.",
   "settings.matter.port": "Cổng",
-  "settings.matter.port_desc": "Phải nằm trong khoảng 1025 đến 65533 và không trùng với cổng đã cấu hình khác.",
+  "settings.matter.port_desc": "Phải nằm trong khoảng {{min}} đến {{max}} và không trùng với cổng đã cấu hình khác.",
   "settings.matter.port_range_desc": "Dải cổng dùng để cấp cổng Matter cho các child bridge.",
   "settings.matter.port_reserved": "Các cổng 5353, 8080 và 8443 được dành riêng và không thể sử dụng",
   "settings.matter.requires_hap": "Hãy bật HAP trên bridge chính trước khi tắt Matter — cần ít nhất một giao thức.",

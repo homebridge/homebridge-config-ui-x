@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Yalnızca Harici (Matter)",
   "settings.matter.externals_only_desc": "Açık olduğunda Matter köprü düğümü yayınlanmaz, ancak eklentiler yine de harici Matter aksesuarları yayınlayabilir.",
   "settings.matter.port": "Port",
-  "settings.matter.port_desc": "1025 ile 65533 arasında olmalı ve yapılandırılmış diğer portlardan farklı olmalıdır.",
+  "settings.matter.port_desc": "{{min}} ile {{max}} arasında olmalı ve yapılandırılmış diğer portlardan farklı olmalıdır.",
   "settings.matter.port_range_desc": "Alt köprülere Matter portları atamak için kullanılan port aralığı.",
   "settings.matter.port_reserved": "5353, 8080 ve 8443 portları ayrılmıştır ve kullanılamaz",
   "settings.matter.requires_hap": "Matter'ı devre dışı bırakmadan önce ana köprüde HAP'ı etkinleştirin — en az bir protokol gereklidir.",

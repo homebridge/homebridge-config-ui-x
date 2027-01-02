@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Externes uniquement (Matter)",
   "settings.matter.externals_only_desc": "Lorsque cette option est activée, le nœud du Pont Matter n'est pas diffusé, mais les plugins peuvent toujours publier des accessoires Matter externes.",
   "settings.matter.port": "Port",
-  "settings.matter.port_desc": "Doit être compris entre 1025 et 65533, et différent de tout autre port configuré.",
+  "settings.matter.port_desc": "Doit être compris entre {{min}} et {{max}}, et différent de tout autre port configuré.",
   "settings.matter.port_range_desc": "La plage de ports utilisée pour attribuer des ports Matter aux Ponts secondaires.",
   "settings.matter.port_reserved": "Les ports 5353, 8080 et 8443 sont réservés et ne peuvent pas être utilisés",
   "settings.matter.requires_hap": "Activez HAP sur le Pont principal avant de désactiver Matter — au moins un protocole est requis.",

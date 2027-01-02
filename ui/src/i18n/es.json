@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Solo externos (Matter)",
   "settings.matter.externals_only_desc": "Cuando está activado, el nodo del puente Matter no se anuncia, pero los plugins aún pueden publicar accesorios Matter externos.",
   "settings.matter.port": "Puerto",
-  "settings.matter.port_desc": "Debe estar entre 1025 y 65533, y ser único respecto a cualquier otro puerto configurado.",
+  "settings.matter.port_desc": "Debe estar entre {{min}} y {{max}}, y ser único respecto a cualquier otro puerto configurado.",
   "settings.matter.port_range_desc": "El rango de puertos usado para asignar puertos Matter a los puentes hijo.",
   "settings.matter.port_reserved": "Los puertos 5353, 8080 y 8443 están reservados y no se pueden usar",
   "settings.matter.requires_hap": "Habilita HAP en el puente principal antes de deshabilitar Matter: se requiere al menos un protocolo.",

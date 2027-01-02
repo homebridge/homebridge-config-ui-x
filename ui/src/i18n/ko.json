@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "외부 액세서리만 (Matter)",
   "settings.matter.externals_only_desc": "켜면 Matter Bridge 노드는 광고되지 않지만, 플러그인은 여전히 외부 Matter 액세서리를 게시할 수 있습니다.",
   "settings.matter.port": "포트",
-  "settings.matter.port_desc": "1025에서 65533 사이여야 하며, 구성된 다른 포트와 달라야 합니다.",
+  "settings.matter.port_desc": "{{min}}에서 {{max}} 사이여야 하며, 구성된 다른 포트와 달라야 합니다.",
   "settings.matter.port_range_desc": "하위 Bridge에 Matter 포트를 할당하는 데 사용하는 포트 범위입니다.",
   "settings.matter.port_reserved": "5353, 8080, 8443 포트는 예약되어 있어 사용할 수 없습니다",
   "settings.matter.requires_hap": "Matter를 비활성화하기 전에 메인 Bridge에서 HAP를 활성화하세요. 최소 하나의 프로토콜이 필요합니다.",

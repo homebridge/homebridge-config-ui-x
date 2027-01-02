@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Vain ulkoiset (Matter)",
   "settings.matter.externals_only_desc": "Kun tämä on päällä, Matter-siltasolmua ei mainosteta, mutta laajennukset voivat silti julkaista ulkoisia Matter-laitteita.",
   "settings.matter.port": "Portti",
-  "settings.matter.port_desc": "On oltava väliltä 1025–65533, eikä se saa olla sama kuin mikään muu määritetty portti.",
+  "settings.matter.port_desc": "On oltava väliltä {{min}}–{{max}}, eikä se saa olla sama kuin mikään muu määritetty portti.",
   "settings.matter.port_range_desc": "Porttialue, josta lapsisilloille annetaan Matter-portit.",
   "settings.matter.port_reserved": "Portit 5353, 8080 ja 8443 ovat varattuja, eikä niitä voi käyttää",
   "settings.matter.requires_hap": "Ota HAP käyttöön pääsillalla ennen kuin poistat Matterin käytöstä – vähintään yksi protokolla vaaditaan.",

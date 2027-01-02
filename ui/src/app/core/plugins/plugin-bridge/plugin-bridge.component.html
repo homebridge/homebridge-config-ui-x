@@ -612,9 +612,9 @@
                       id="bridge-hap-port"
                       type="number"
                       class="form-control custom-input font-monospace"
-                      min="1025"
-                      max="65533"
                       aria-describedby="bridge-hap-port-error"
+                      [attr.min]="hapPortLimits.min"
+                      [attr.max]="hapPortLimits.max"
                       [class.is-invalid]="getHapPortValidationError(selectedBlock())"
                       [attr.aria-invalid]="!!getHapPortValidationError(selectedBlock())"
                       [(ngModel)]="configBlocks()[+selectedBlock()]._bridge.port"
@@ -622,6 +622,7 @@
                     <app-field-error
                       id="bridge-hap-port-error"
                       [text]="getHapPortValidationError(selectedBlock()) ? 'settings.matter.port_desc' : null"
+                      [params]="hapPortLimits"
                     />
                   </div>
                 </li>
@@ -835,10 +836,10 @@
                       id="bridge-matter-port"
                       type="number"
                       class="form-control custom-input font-monospace"
-                      min="1024"
-                      max="65535"
                       placeholder="e.g. 5540"
                       aria-describedby="bridge-matter-port-error"
+                      [attr.min]="matterPortLimits.min"
+                      [attr.max]="matterPortLimits.max"
                       [class.is-invalid]="getMatterPortValidationError(selectedBlock())"
                       [attr.aria-invalid]="!!getMatterPortValidationError(selectedBlock())"
                       [(ngModel)]="configBlocks()[+selectedBlock()]._bridge.matter.port"

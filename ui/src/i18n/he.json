@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "אביזרים חיצוניים בלבד (Matter)",
   "settings.matter.externals_only_desc": "כשמופעל, צומת ה-Bridge של Matter אינו מפורסם, אבל תוספים עדיין יכולים לפרסם אביזרי Matter חיצוניים.",
   "settings.matter.port": "פורט",
-  "settings.matter.port_desc": "חייב להיות בין 1025 ל-65533, ושונה מכל פורט מוגדר אחר.",
+  "settings.matter.port_desc": "חייב להיות בין {{min}} ל-{{max}}, ושונה מכל פורט מוגדר אחר.",
   "settings.matter.port_range_desc": "טווח הפורטים שמשמש להקצאת פורטי Matter ל-Child Bridges.",
   "settings.matter.port_reserved": "הפורטים 5353, 8080 ו-8443 שמורים ולא ניתן להשתמש בהם",
   "settings.matter.requires_hap": "הפעל HAP ב-Bridge הראשי לפני השבתת Matter — נדרש לפחות פרוטוקול אחד.",

@@ -1,5 +1,7 @@
 import { TranslateService } from '@ngx-translate/core'
 
+import { MATTER_PORT_MAX, MATTER_PORT_MIN } from '@/app/core/port-limits'
+
 /**
  * JSON-schema fragment for a bridge's `matter` field, shared between the main
  * bridge schema (config-editor) and the child bridge schema so the two cannot
@@ -40,9 +42,9 @@ export function createMatterSchema(translate: TranslateService, isProtocolExtern
       port: {
         type: 'number',
         title: translate.instant('settings.matter.port'),
-        description: translate.instant('settings.matter.port_desc'),
-        minimum: 1025,
-        maximum: 65534,
+        description: translate.instant('settings.matter.port_desc', { min: MATTER_PORT_MIN, max: MATTER_PORT_MAX }),
+        minimum: MATTER_PORT_MIN,
+        maximum: MATTER_PORT_MAX,
       },
       ...isProtocolExternalsOnlyEnabled
         ? {

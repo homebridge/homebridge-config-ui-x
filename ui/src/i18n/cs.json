@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Pouze externí (Matter)",
   "settings.matter.externals_only_desc": "Když je zapnuto, uzel mostu Matter se nezveřejňuje, ale pluginy mohou dál zveřejňovat externí příslušenství Matter.",
   "settings.matter.port": "Port",
-  "settings.matter.port_desc": "Musí být mezi 1025 a 65533 a lišit se od všech ostatních nastavených portů.",
+  "settings.matter.port_desc": "Musí být mezi {{min}} a {{max}} a lišit se od všech ostatních nastavených portů.",
   "settings.matter.port_range_desc": "Rozsah portů, ze kterého se podřízeným mostům přidělují porty Matter.",
   "settings.matter.port_reserved": "Porty 5353, 8080 a 8443 jsou vyhrazené a nelze je použít",
   "settings.matter.requires_hap": "Než vypnete Matter, povolte na hlavním mostu HAP — je vyžadován alespoň jeden protokol.",

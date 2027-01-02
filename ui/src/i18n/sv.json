@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Endast externa (Matter)",
   "settings.matter.externals_only_desc": "När detta är på annonseras inte Matter-bryggnoden, men plugins kan fortfarande publicera externa Matter-tillbehör.",
   "settings.matter.port": "Port",
-  "settings.matter.port_desc": "Den måste vara mellan 1025 och 65533 och skilja sig från alla andra konfigurerade portar.",
+  "settings.matter.port_desc": "Den måste vara mellan {{min}} och {{max}} och skilja sig från alla andra konfigurerade portar.",
   "settings.matter.port_range_desc": "Portintervallet som används för att tilldela Matter-portar till underbryggor.",
   "settings.matter.port_reserved": "Portarna 5353, 8080 och 8443 är reserverade och kan inte användas",
   "settings.matter.requires_hap": "Aktivera HAP på huvudbryggan innan du inaktiverar Matter — minst ett protokoll krävs.",

@@ -72,6 +72,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(plugins): show radio buttons in plugin settings in dark mode, with space before the text
 - fix(plugins): show the description of a list or group in plugin settings small and grey
 - fix(settings): show a red border and a text under the scheduled restart field for a wrong value
+- fix(settings): show and check the same limits for the matter port and the terminal buffer
 
 ### Other Changes
 

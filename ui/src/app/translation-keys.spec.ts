@@ -31,7 +31,19 @@ const NOT_KEYS = new Set([
   'toast.info',
 ])
 
+const languages = import.meta.glob<string>('/src/i18n/*.json', { query: '?raw', import: 'default', eager: true })
+
 describe('translation keys', () => {
+  it('names the limits of a port by their places in every language, so a text cannot say another number than the check', () => {
+    const wrong = Object.entries(languages).filter(([, source]) => {
+      const text: string = JSON.parse(source)['settings.matter.port_desc']
+      return !text.includes('{{min}}') || !text.includes('{{max}}') || /\d/.test(text)
+    })
+
+    expect(Object.keys(languages).length).toBeGreaterThanOrEqual(29)
+    expect(wrong.map(([path]) => path)).toEqual([])
+  })
+
   it('has an english string for every key the ui uses', () => {
     const keys = new Set(Object.keys(JSON.parse(english['/src/i18n/en.json'])))
     // Only strings that start like a real key are checked, so paths and other dotted text are not

@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Только внешние (Matter)",
   "settings.matter.externals_only_desc": "Если включено, узел моста Matter не объявляется в сети, но плагины по-прежнему могут публиковать внешние аксессуары Matter.",
   "settings.matter.port": "Порт",
-  "settings.matter.port_desc": "Значение должно быть от 1025 до 65533 и отличаться от любого другого настроенного порта.",
+  "settings.matter.port_desc": "Значение должно быть от {{min}} до {{max}} и отличаться от любого другого настроенного порта.",
   "settings.matter.port_range_desc": "Диапазон портов, из которого назначаются порты Matter для дочерних мостов.",
   "settings.matter.port_reserved": "Порты 5353, 8080 и 8443 зарезервированы и не могут быть использованы",
   "settings.matter.requires_hap": "Включите HAP на основном мосту, прежде чем отключать Matter: требуется хотя бы один протокол.",

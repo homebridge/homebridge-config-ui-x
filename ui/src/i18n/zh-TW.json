@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "僅限外部配件（Matter）",
   "settings.matter.externals_only_desc": "啟用後，不會廣播 Matter 橋接器節點，但外掛程式仍可發布外部 Matter 配件。",
   "settings.matter.port": "連接埠",
-  "settings.matter.port_desc": "連接埠必須介於 1025 至 65533，且不得與其他已設定的連接埠重複。",
+  "settings.matter.port_desc": "連接埠必須介於 {{min}} 至 {{max}}，且不得與其他已設定的連接埠重複。",
   "settings.matter.port_range_desc": "用於為子橋接器分配 Matter 連接埠的範圍。",
   "settings.matter.port_reserved": "連接埠 5353、8080 與 8443 為保留連接埠，無法使用",
   "settings.matter.requires_hap": "停用 Matter 前，請先在主要橋接器上啟用 HAP，因為至少必須啟用一種通訊協定。",

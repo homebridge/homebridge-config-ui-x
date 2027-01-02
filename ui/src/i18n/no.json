@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Bare eksterne (Matter)",
   "settings.matter.externals_only_desc": "Når dette er på, blir ikke Matter-bridgenoden annonsert, men plugins kan fortsatt publisere eksternt Matter-tilbehør.",
   "settings.matter.port": "Port",
-  "settings.matter.port_desc": "Denne må være mellom 1025 og 65533, og forskjellig fra alle andre konfigurerte porter.",
+  "settings.matter.port_desc": "Denne må være mellom {{min}} og {{max}}, og forskjellig fra alle andre konfigurerte porter.",
   "settings.matter.port_range_desc": "Portområdet som brukes til å tildele Matter-porter til child bridges.",
   "settings.matter.port_reserved": "Portene 5353, 8080 og 8443 er reservert og kan ikke brukes",
   "settings.matter.requires_hap": "Slå på HAP på hovedbridgen før du slår av Matter – minst én protokoll må være på.",

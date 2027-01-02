@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Csak külső kiegészítők (Matter)",
   "settings.matter.externals_only_desc": "Bekapcsolva a Matter bridge-csomópont nem lesz meghirdetve, de a pluginek továbbra is közzétehetnek külső Matter-kiegészítőket.",
   "settings.matter.port": "Port",
-  "settings.matter.port_desc": "1025 és 65533 között kell lennie, és el kell térnie minden más beállított porttól.",
+  "settings.matter.port_desc": "{{min}} és {{max}} között kell lennie, és el kell térnie minden más beállított porttól.",
   "settings.matter.port_range_desc": "A gyermek bridge-ek Matter-portjainak kiosztására használt porttartomány.",
   "settings.matter.port_reserved": "Az 5353-as, 8080-as és 8443-as port foglalt, nem használható",
   "settings.matter.requires_hap": "A Matter kikapcsolása előtt kapcsolja be a HAP-ot a fő bridge-en — legalább egy protokoll szükséges.",

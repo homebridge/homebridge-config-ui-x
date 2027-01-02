@@ -177,10 +177,9 @@
                     <input
                       class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
                       type="number"
-                      min="10000"
-                      max="100000"
                       step="10000"
                       aria-describedby="setting-terminal-buffer-error"
+                      [attr.min]="fromZero.min"
                       [formControl]="uiTerminalBufferSizeFormControl"
                       [attr.aria-label]="'settings.terminal.buffer_size' | translate"
                       [class.is-invalid]="uiTerminalBufferSizeIsInvalid()"

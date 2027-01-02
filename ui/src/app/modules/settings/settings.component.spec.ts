@@ -3309,11 +3309,39 @@ describe('SettingsComponent', () => {
         await change('matterPortFormControl', 443)
         const [min, max] = numbersIn(errorText('setting-matter-port-error'))
 
-        expect([min, max]).toEqual([1024, 65535])
+        // What Homebridge itself takes as a Matter port: it refuses 1024 and 65535
+        expect([min, max]).toEqual([1025, 65534])
         expect(await refuses('matterPortFormControl', min, 'setting-matter-port-error')).toBe(false)
         expect(await refuses('matterPortFormControl', min - 1, 'setting-matter-port-error')).toBe(true)
         expect(await refuses('matterPortFormControl', max, 'setting-matter-port-error')).toBe(false)
         expect(await refuses('matterPortFormControl', max + 1, 'setting-matter-port-error')).toBe(true)
+      })
+
+      it('for the grey text and the arrows of the matter port, which name the same limits as the check', async () => {
+        await openAll(true)
+        await change('matterPortFormControl', 443)
+        const limits = numbersIn(errorText('setting-matter-port-error'))
+        const field: HTMLInputElement = fixture.nativeElement.querySelector('[aria-describedby="setting-matter-port-error"]')
+
+        expect(numbersIn(field.closest('li')!.querySelector('small.grey-text')!.textContent)).toEqual(limits)
+        expect([
+          Number(field.min),
+          Number(field.max),
+        ]).toEqual(limits)
+      })
+
+      it('for the arrows of the terminal buffer size, which start where the check starts and have no end', async () => {
+        await openAll(true)
+        const id = 'setting-terminal-buffer-error'
+        await change('uiTerminalBufferSizeFormControl', -5)
+        const [lowest] = numbersIn(errorText(id))
+        const field: HTMLInputElement = fixture.nativeElement.querySelector(`[aria-describedby="${id}"]`)
+
+        expect(Number(field.min)).toBe(lowest)
+        expect(field.hasAttribute('max')).toBe(false)
+        // A number that the old arrows did not reach is a valid one
+        expect(await refuses('uiTerminalBufferSizeFormControl', 5000, id)).toBe(false)
+        expect(await refuses('uiTerminalBufferSizeFormControl', 200000, id)).toBe(false)
       })
 
       it.each([

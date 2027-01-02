@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "外部アクセサリのみ（Matter）",
   "settings.matter.externals_only_desc": "オンにするとMatterブリッジノードは公開されませんが、プラグインは外部Matterアクセサリを公開できます。",
   "settings.matter.port": "ポート",
-  "settings.matter.port_desc": "1025〜65533の範囲で、設定済みの他のポートと異なる必要があります。",
+  "settings.matter.port_desc": "{{min}}〜{{max}}の範囲で、設定済みの他のポートと異なる必要があります。",
   "settings.matter.port_range_desc": "子ブリッジにMatterポートを割り当てるためのポート範囲です。",
   "settings.matter.port_reserved": "ポート5353、8080、8443は予約済みのため使用できません",
   "settings.matter.requires_hap": "Matterを無効にする前にメインブリッジでHAPを有効にしてください。少なくとも1つのプロトコルが必要です。",

@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "仅外部配件（Matter）",
   "settings.matter.externals_only_desc": "开启后，Matter 网桥节点不会被广播，但插件仍可发布外部 Matter 配件。",
   "settings.matter.port": "端口",
-  "settings.matter.port_desc": "必须在 1025 到 65533 之间，且不能与其他已配置的端口相同。",
+  "settings.matter.port_desc": "必须在 {{min}} 到 {{max}} 之间，且不能与其他已配置的端口相同。",
   "settings.matter.port_range_desc": "用于为子网桥分配 Matter 端口的端口范围。",
   "settings.matter.port_reserved": "端口 5353、8080 和 8443 为保留端口，无法使用",
   "settings.matter.requires_hap": "请先在主网桥上启用 HAP，再禁用 Matter——至少需要启用一种协议。",

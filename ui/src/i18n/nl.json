@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Alleen Externe Accessoires (Matter)",
   "settings.matter.externals_only_desc": "Wanneer ingeschakeld, wordt de Matter bridge node niet geadverteerd, maar plugins kunnen nog steeds externe Matter accessoires publiceren.",
   "settings.matter.port": "Poort",
-  "settings.matter.port_desc": "Dit moet liggen tussen 1025 en 65533, en mag niet gelijk zijn aan een andere geconfigureerde poort.",
+  "settings.matter.port_desc": "Dit moet liggen tussen {{min}} en {{max}}, en mag niet gelijk zijn aan een andere geconfigureerde poort.",
   "settings.matter.port_range_desc": "Het poortbereik dat wordt gebruikt om Matter poorten toe te wijzen aan child bridges.",
   "settings.matter.port_reserved": "Poorten 5353, 8080 en 8443 zijn gereserveerd en kunnen niet worden gebruikt",
   "settings.matter.requires_hap": "Schakel HAP in op de hoofd bridge voordat u Matter uitschakelt — er is minimaal één protocol vereist.",

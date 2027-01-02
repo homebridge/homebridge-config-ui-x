@@ -104,17 +104,17 @@
             <div class="setting-row-inner d-block d-md-flex justify-content-between align-items-center">
               <span>
                 {{ 'settings.matter.port' | translate }}<br />
-                <small class="grey-text pe-2">{{ 'settings.matter.port_desc' | translate }}</small>
+                <small class="grey-text pe-2">{{ 'settings.matter.port_desc' | translate: matterPortLimits }}</small>
               </span>
               <div class="my-3 my-md-0 ps-0 ps-md-5 w-auto">
                 <div class="d-flex align-items-center">
                   <input
                     class="form-control custom-input resp-input order-1 order-md-2 font-monospace"
                     type="number"
-                    min="1024"
-                    max="65535"
                     placeholder="5540"
                     aria-describedby="setting-matter-port-error"
+                    [attr.min]="matterPortLimits.min"
+                    [attr.max]="matterPortLimits.max"
                     [formControl]="matterPortFormControl"
                     [attr.aria-label]="'settings.matter.port' | translate"
                     [class.is-invalid]="matterPortIsInvalid()"

@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Само надворешни (Matter)",
   "settings.matter.externals_only_desc": "Кога е вклучено, Matter bridge јазолот не се објавува, но плагините сè уште можат да објавуваат надворешни Matter уреди.",
   "settings.matter.port": "Порт",
-  "settings.matter.port_desc": "Мора да биде помеѓу 1025 и 65533 и различен од секој друг конфигуриран порт.",
+  "settings.matter.port_desc": "Мора да биде помеѓу {{min}} и {{max}} и различен од секој друг конфигуриран порт.",
   "settings.matter.port_range_desc": "Опсегот на портови што се користи за доделување Matter портови на child bridge-овите.",
   "settings.matter.port_reserved": "Портовите 5353, 8080 и 8443 се резервирани и не може да се користат",
   "settings.matter.requires_hap": "Овозможете HAP на главниот bridge пред да го оневозможите Matter — потребен е барем еден протокол.",

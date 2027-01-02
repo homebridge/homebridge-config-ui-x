@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Tylko zewnętrzne (Matter)",
   "settings.matter.externals_only_desc": "Po włączeniu węzeł mostka Matter nie jest rozgłaszany, ale wtyczki nadal mogą publikować zewnętrzne akcesoria Matter.",
   "settings.matter.port": "Port",
-  "settings.matter.port_desc": "Wartość musi mieścić się w zakresie od 1025 do 65533 i różnić się od wszystkich innych skonfigurowanych portów.",
+  "settings.matter.port_desc": "Wartość musi mieścić się w zakresie od {{min}} do {{max}} i różnić się od wszystkich innych skonfigurowanych portów.",
   "settings.matter.port_range_desc": "Zakres portów używany do przydzielania portów Matter mostkom podrzędnym.",
   "settings.matter.port_reserved": "Porty 5353, 8080 i 8443 są zarezerwowane i nie można ich używać",
   "settings.matter.requires_hap": "Włącz HAP na głównym mostku, zanim wyłączysz Matter — wymagany jest co najmniej jeden protokół.",

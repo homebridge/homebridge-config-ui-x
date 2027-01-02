@@ -1,5 +1,7 @@
 import { TranslateService } from '@ngx-translate/core'
 
+import { MATTER_PORT_MAX, MATTER_PORT_MIN } from '@/app/core/port-limits'
+
 /** Which items belong to which section of the settings page */
 export const SETTINGS_SECTION_ITEMS: Record<string, string[]> = {
   general: [
@@ -163,7 +165,7 @@ export function getSettingsItemsContent(translate: TranslateService): Record<str
 
     // Matter section
     'setting-matter-enabled': `${translate.instant('common.labels.enabled')} ${translate.instant('settings.matter.enabled_desc')}`,
-    'setting-matter-port': `${translate.instant('settings.matter.port')} ${translate.instant('settings.matter.port_desc')}`,
+    'setting-matter-port': `${translate.instant('settings.matter.port')} ${translate.instant('settings.matter.port_desc', { min: MATTER_PORT_MIN, max: MATTER_PORT_MAX })}`,
     'setting-matter-port-range': `${translate.instant('settings.network.port_range')} ${translate.instant('settings.matter.port_range_desc')}`,
     'setting-matter-disable-ipv4': `${translate.instant('settings.matter.disable_ipv4')} ${translate.instant('settings.matter.disable_ipv4_desc')}`,
 

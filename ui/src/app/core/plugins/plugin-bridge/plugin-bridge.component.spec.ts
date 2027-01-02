@@ -3149,6 +3149,7 @@ describe('pluginBridgeComponent', () => {
       return {
         modal: fixture.componentInstance,
         error: (id: string) => page.querySelector(`#${id}`)?.textContent.trim(),
+        field: (id: string) => page.querySelector<HTMLInputElement>(`#${id}`)!,
         detectChanges: () => fixture.detectChanges(),
       }
     }
@@ -3215,10 +3216,34 @@ describe('pluginBridgeComponent', () => {
         return !!page.modal.getMatterPortValidationError('0')
       }
 
+      // What Homebridge itself takes as a Matter port: it refuses 1024 and 65535
+      expect(limits).toEqual({ min: 1025, max: 65534 })
       expect(check(limits.min)).toBe(false)
       expect(check(limits.min - 1)).toBe(true)
       expect(check(limits.max)).toBe(false)
       expect(check(limits.max + 1)).toBe(true)
+      const field = page.field('bridge-matter-port')
+      expect([
+        Number(field.min),
+        Number(field.max),
+      ]).toEqual([limits.min, limits.max])
+    })
+
+    it('names the lowest and highest bridge port that the check takes', async () => {
+      const page = await openPage({ port: 80 })
+      TestBed.inject(TranslateService).setTranslation('en', { 'settings.matter.port_desc': '{{min}} to {{max}}' })
+      page.detectChanges()
+      const [min, max] = page.error('bridge-hap-port-error')!.split(' to ').map(Number)
+      const check = (port: number) => {
+        page.modal.configBlocks()[0]._bridge.port = port
+        return !!page.modal.getHapPortValidationError('0')
+      }
+
+      expect([min, max]).toEqual([1025, 65533])
+      expect(check(min)).toBe(false)
+      expect(check(min - 1)).toBe(true)
+      expect(check(max)).toBe(false)
+      expect(check(max + 1)).toBe(true)
     })
   })
 })

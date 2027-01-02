@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Només externs (Matter)",
   "settings.matter.externals_only_desc": "Quan està activat, el node del pont Matter no s'anuncia, però els plugins encara poden publicar accessoris Matter externs.",
   "settings.matter.port": "Port",
-  "settings.matter.port_desc": "Ha d'estar entre 1025 i 65533 i ser diferent de qualsevol altre port configurat.",
+  "settings.matter.port_desc": "Ha d'estar entre {{min}} i {{max}} i ser diferent de qualsevol altre port configurat.",
   "settings.matter.port_range_desc": "El rang de ports que es fa servir per assignar ports Matter als ponts fills.",
   "settings.matter.port_reserved": "Els ports 5353, 8080 i 8443 estan reservats i no es poden fer servir",
   "settings.matter.requires_hap": "Activa HAP al pont principal abans de desactivar Matter — cal com a mínim un protocol.",

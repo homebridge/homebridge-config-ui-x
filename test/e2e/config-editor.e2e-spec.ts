@@ -2834,7 +2834,7 @@ describe('ConfigEditorController (e2e)', () => {
     })
 
     expect(res.statusCode).toBe(400)
-    expect(res.body).toContain('Port must be an integer between 1024 and 65535')
+    expect(res.body).toContain('Port must be an integer between 1025 and 65534')
   })
 
   it('PUT /config-editor/matter (should reject invalid port - too high)', async () => {
@@ -2852,7 +2852,25 @@ describe('ConfigEditorController (e2e)', () => {
     })
 
     expect(res.statusCode).toBe(400)
-    expect(res.body).toContain('Port must be an integer between 1024 and 65535')
+    expect(res.body).toContain('Port must be an integer between 1025 and 65534')
+  })
+
+  it.each([
+    [1024, 400],
+    [1025, 200],
+    [65534, 200],
+    [65535, 400],
+  ])('PUT /config-editor/matter (port %i is answered with %i, as homebridge takes 1025 to 65534)', async (port, statusCode) => {
+    const res = await app.inject({
+      method: 'PUT',
+      path: '/config-editor/matter',
+      headers: {
+        authorization,
+      },
+      payload: { port },
+    })
+
+    expect(res.statusCode).toBe(statusCode)
   })
 
   it('PUT /config-editor/matter (should reject reserved ports)', async () => {

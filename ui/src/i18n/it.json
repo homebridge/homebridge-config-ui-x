@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Solo esterni (Matter)",
   "settings.matter.externals_only_desc": "Se attivo, il nodo bridge Matter non viene annunciato, ma i plugin possono comunque pubblicare accessori Matter esterni.",
   "settings.matter.port": "Porta",
-  "settings.matter.port_desc": "Deve essere compresa tra 1025 e 65533 e diversa da qualsiasi altra porta configurata.",
+  "settings.matter.port_desc": "Deve essere compresa tra {{min}} e {{max}} e diversa da qualsiasi altra porta configurata.",
   "settings.matter.port_range_desc": "L'intervallo di porte usato per assegnare le porte Matter ai bridge figli.",
   "settings.matter.port_reserved": "Le porte 5353, 8080 e 8443 sono riservate e non possono essere usate",
   "settings.matter.requires_hap": "Abilita HAP sul bridge principale prima di disabilitare Matter — è richiesto almeno un protocollo.",

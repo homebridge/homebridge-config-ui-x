@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Hanya Eksternal (Matter)",
   "settings.matter.externals_only_desc": "Jika aktif, node Bridge Matter tidak diiklankan, tetapi plugin tetap dapat menerbitkan aksesori Matter eksternal.",
   "settings.matter.port": "Port",
-  "settings.matter.port_desc": "Nilai ini harus antara 1025 dan 65533, dan berbeda dari port lain yang sudah dikonfigurasi.",
+  "settings.matter.port_desc": "Nilai ini harus antara {{min}} dan {{max}}, dan berbeda dari port lain yang sudah dikonfigurasi.",
   "settings.matter.port_range_desc": "Rentang port yang digunakan untuk menetapkan port Matter ke Bridge anak.",
   "settings.matter.port_reserved": "Port 5353, 8080, dan 8443 sudah dicadangkan dan tidak dapat digunakan",
   "settings.matter.requires_hap": "Aktifkan HAP pada Bridge utama sebelum menonaktifkan Matter — setidaknya satu protokol diperlukan.",

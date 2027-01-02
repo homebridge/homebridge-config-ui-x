@@ -1035,7 +1035,7 @@
   "settings.matter.externals_only": "Apenas Externos (Matter)",
   "settings.matter.externals_only_desc": "Quando ativo, o nó da ponte Matter não é anunciado, mas os plugins podem continuar a publicar acessórios Matter externos.",
   "settings.matter.port": "Porta",
-  "settings.matter.port_desc": "Tem de estar entre 1025 e 65533 e ser diferente de qualquer outra porta configurada.",
+  "settings.matter.port_desc": "Tem de estar entre {{min}} e {{max}} e ser diferente de qualquer outra porta configurada.",
   "settings.matter.port_range_desc": "O intervalo de portas usado para atribuir portas Matter às pontes secundárias.",
   "settings.matter.port_reserved": "As portas 5353, 8080 e 8443 estão reservadas e não podem ser usadas",
   "settings.matter.requires_hap": "Ative o HAP na ponte principal antes de desativar o Matter — é necessário pelo menos um protocolo.",

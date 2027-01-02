@@ -18,6 +18,7 @@ import { RestartHomebridgeComponent } from '@/app/core/components/restart-homebr
 import { PLUGIN_BRIDGE_MODAL_DATA } from '@/app/core/modal-data-tokens'
 import { Plugin } from '@/app/core/plugins/manage-plugins.interfaces'
 import { ManagePluginsService } from '@/app/core/plugins/manage-plugins.service'
+import { MATTER_PORT_MAX, MATTER_PORT_MIN, MATTER_RESERVED_PORTS, PORT_MAX, PORT_MIN } from '@/app/core/port-limits'
 import {
   RE_COLON,
   RE_CONSECUTIVE_DASHES,
@@ -30,11 +31,6 @@ import {
 } from '@/app/core/regex.constants'
 import { SettingsService } from '@/app/core/ui/settings.service'
 import { ChildBridgesService } from '@/app/core/utilities/child-bridges.service'
-
-// The Matter port of a child bridge: the lowest and highest number, and the ports that Matter keeps for itself
-const MATTER_PORT_MIN = 1024
-const MATTER_PORT_MAX = 65535
-const MATTER_RESERVED_PORTS = [5353, 8080, 8443]
 
 @Component({
   selector: 'app-plugin-bridge',
@@ -52,6 +48,7 @@ const MATTER_RESERVED_PORTS = [5353, 8080, 8443]
 })
 export class PluginBridgeComponent implements OnInit {
   // The numbers for the text under the Matter port
+  protected readonly hapPortLimits = { min: PORT_MIN, max: PORT_MAX }
   protected readonly matterPortLimits = { min: MATTER_PORT_MIN, max: MATTER_PORT_MAX }
 
   // 1. Injected Dependencies
@@ -1236,7 +1233,7 @@ export class PluginBridgeComponent implements OnInit {
       return false // Empty is valid (optional - will be auto-allocated)
     }
 
-    if (typeof port !== 'number' || !Number.isInteger(port) || port < 1025 || port > 65533) {
+    if (typeof port !== 'number' || !Number.isInteger(port) || port < PORT_MIN || port > PORT_MAX) {
       return true
     }
 
