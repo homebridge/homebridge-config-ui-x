@@ -113,6 +113,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(platform-tools): answer 400, not a server error, for a log download with no log setting
 - refactor(plugins): make the plugins folder pass with strict null checks
 - refactor: say in the types where a node version, a run-as user or a homebridge path can be missing
+- test: make the server tests pass with strict null checks
 
 ### Homebridge Dependencies
 

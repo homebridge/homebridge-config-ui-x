@@ -518,7 +518,7 @@ describe('UsersController (e2e)', () => {
     })
 
     let authFile: UserDto[] = await readJson(authFilePath)
-    const otpSecret = authFile[0].otpSecret
+    const otpSecret = authFile[0].otpSecret!
     const code = await generate({ secret: otpSecret })
     const payload: UserActivateOtpDto = {
       code,

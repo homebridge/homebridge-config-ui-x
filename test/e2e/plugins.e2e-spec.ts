@@ -21,12 +21,14 @@ import { gt as semverGt } from 'semver'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { AuthModule } from '../../src/core/auth/auth.module.js'
+import { uiBasePath } from '../../src/core/base-path.js'
 import { ConfigService } from '../../src/core/config/config.service.js'
 import { HomebridgeIpcService } from '../../src/core/homebridge-ipc/homebridge-ipc.service.js'
 import { ChildBridgesService } from '../../src/modules/child-bridges/child-bridges.service.js'
 import { HomebridgeUpdateActionDto } from '../../src/modules/plugins/plugins.dto.js'
 import { PluginsModule } from '../../src/modules/plugins/plugins.module.js'
 import { findCmdUnsafeArgument, latestStableInSameMajor, PluginsService } from '../../src/modules/plugins/plugins.service.js'
+import { testConfigPath, testStoragePath } from '../env.js'
 
 vi.mock('node:child_process', async () => {
   const actual = await vi.importActual<typeof import('node:child_process')>('node:child_process')
@@ -1087,7 +1089,7 @@ describe('PluginController (e2e)', () => {
         installedVersion: '1.0.0',
       }, true)
 
-      expect(plugin.links.author).toBe('https://github.com/repo-owner')
+      expect(plugin.links!.author).toBe('https://github.com/repo-owner')
       expect(plugin.author).toBe('npm-user')
     } finally {
       getSpy.mockRestore()
@@ -1117,9 +1119,9 @@ describe('PluginController (e2e)', () => {
       }, true)
 
       expect(curated.author).toBe('curated handle')
-      expect(curated.links.author).toBe('https://github.com/curated%20handle')
+      expect(curated.links!.author).toBe('https://github.com/curated%20handle')
       expect(npmOnly.author).toBe('npm user')
-      expect(npmOnly.links.author).toBe('https://www.npmjs.com/~npm%20user')
+      expect(npmOnly.links!.author).toBe('https://www.npmjs.com/~npm%20user')
     } finally {
       getSpy.mockRestore()
       ;(pluginsService as any).pluginAuthors = pluginAuthors
@@ -1987,7 +1989,7 @@ describe('PluginController (e2e)', () => {
           },
         ],
       }
-      await writeFile(process.env.UIX_CONFIG_PATH, JSON.stringify(config, null, 2))
+      await writeFile(testConfigPath(), JSON.stringify(config, null, 2))
 
       vi.spyOn(childBridgesService, 'getChildBridges').mockResolvedValue([
         { plugin: 'homebridge-mock-plugin', username: '0E:AA:BB:CC:DD:EE' } as any,
@@ -2074,7 +2076,7 @@ describe('PluginController (e2e)', () => {
           },
         ],
       }
-      await writeFile(process.env.UIX_CONFIG_PATH, JSON.stringify(config, null, 2))
+      await writeFile(testConfigPath(), JSON.stringify(config, null, 2))
 
       const res = await app.inject({
         method: 'GET',
@@ -2100,7 +2102,7 @@ describe('PluginController (e2e)', () => {
 
     it('attaches an empty config array when the plugin has no saved blocks', async () => {
       // config.json mock has no blocks for homebridge-mock-plugin or -two
-      await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+      await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
       const res = await app.inject({
         method: 'GET',
@@ -2412,7 +2414,7 @@ describe('PluginController (e2e)', () => {
           },
         ],
       }
-      await writeFile(process.env.UIX_CONFIG_PATH, JSON.stringify(config, null, 2))
+      await writeFile(testConfigPath(), JSON.stringify(config, null, 2))
 
       const result = await pluginsService.getPluginChildBridgeUsernames('homebridge-mock-plugin')
 
@@ -2443,7 +2445,7 @@ describe('PluginController (e2e)', () => {
           },
         ],
       }
-      await writeFile(process.env.UIX_CONFIG_PATH, JSON.stringify(config, null, 2))
+      await writeFile(testConfigPath(), JSON.stringify(config, null, 2))
 
       const result = await pluginsService.getPluginChildBridgeUsernames('homebridge-mock-plugin')
 
@@ -2484,7 +2486,7 @@ describe('PluginController (e2e)', () => {
           },
         ],
       }
-      await writeFile(process.env.UIX_CONFIG_PATH, JSON.stringify(config, null, 2))
+      await writeFile(testConfigPath(), JSON.stringify(config, null, 2))
 
       const result = await pluginsService.getPluginChildBridgeUsernames('homebridge-mock-plugin')
 
@@ -2518,7 +2520,7 @@ describe('PluginController (e2e)', () => {
           },
         ],
       }
-      await writeFile(process.env.UIX_CONFIG_PATH, JSON.stringify(config, null, 2))
+      await writeFile(testConfigPath(), JSON.stringify(config, null, 2))
 
       const result = await pluginsService.getPluginChildBridgeUsernames('homebridge-mock-plugin-two')
 
@@ -2553,7 +2555,7 @@ describe('PluginController (e2e)', () => {
           },
         ],
       }
-      await writeFile(process.env.UIX_CONFIG_PATH, JSON.stringify(config, null, 2))
+      await writeFile(testConfigPath(), JSON.stringify(config, null, 2))
 
       const result = await pluginsService.getPluginChildBridgeUsernames('homebridge-mock-plugin')
 
@@ -2565,7 +2567,7 @@ describe('PluginController (e2e)', () => {
   describe('POST /plugins/update/:pluginName (restart behavior)', () => {
     beforeEach(async () => {
       // Reset the config to a known state before each test
-      await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+      await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
     })
 
     it('should restart child bridge when plugin is in child bridge', async () => {
@@ -2593,7 +2595,7 @@ describe('PluginController (e2e)', () => {
           },
         ],
       }
-      await writeFile(process.env.UIX_CONFIG_PATH, JSON.stringify(config, null, 2))
+      await writeFile(testConfigPath(), JSON.stringify(config, null, 2))
 
       // Mock the update and restart methods BEFORE making the request
       const managePluginSpy = vi.spyOn(pluginsService as any, 'managePlugin').mockResolvedValue(true)
@@ -2661,7 +2663,7 @@ describe('PluginController (e2e)', () => {
           },
         ],
       }
-      await writeFile(process.env.UIX_CONFIG_PATH, JSON.stringify(config, null, 2))
+      await writeFile(testConfigPath(), JSON.stringify(config, null, 2))
 
       const managePluginSpy = vi.spyOn(pluginsService as any, 'managePlugin').mockResolvedValue(true)
       const getPluginAliasSpy = vi.spyOn(pluginsService, 'getPluginAlias').mockResolvedValue({
@@ -2714,7 +2716,7 @@ describe('PluginController (e2e)', () => {
           },
         ],
       }
-      await writeFile(process.env.UIX_CONFIG_PATH, JSON.stringify(config, null, 2))
+      await writeFile(testConfigPath(), JSON.stringify(config, null, 2))
 
       const managePluginSpy = vi.spyOn(pluginsService as any, 'managePlugin').mockResolvedValue(true)
       const restartChildBridgeSpy = vi.spyOn(childBridgesService, 'restartChildBridge').mockReturnValue({ ok: true })
@@ -3199,8 +3201,8 @@ describe('PluginController (e2e)', () => {
     let runningPath: string
 
     beforeEach(async () => {
-      runningPath = resolve(process.env.UIX_BASE_PATH)
-      shadowPath = resolve(process.env.UIX_STORAGE_PATH, 'fake-ui', 'node_modules', 'homebridge-config-ui-x')
+      runningPath = resolve(uiBasePath())
+      shadowPath = resolve(testStoragePath(), 'fake-ui', 'node_modules', 'homebridge-config-ui-x')
       await mkdir(shadowPath, { recursive: true })
       await writeFile(join(shadowPath, 'package.json'), JSON.stringify({
         name: 'homebridge-config-ui-x',
@@ -3259,7 +3261,7 @@ describe('PluginController (e2e)', () => {
     })
 
     it('falls back to the first match when none of them is the running install', async () => {
-      const otherPath = resolve(process.env.UIX_STORAGE_PATH, 'fake-ui-2', 'node_modules', 'homebridge-config-ui-x')
+      const otherPath = resolve(testStoragePath(), 'fake-ui-2', 'node_modules', 'homebridge-config-ui-x')
       await mkdir(otherPath, { recursive: true })
       await writeFile(join(otherPath, 'package.json'), JSON.stringify({
         name: 'homebridge-config-ui-x',
@@ -3425,8 +3427,8 @@ describe('PluginController (e2e)', () => {
     let shadowParent: string
 
     beforeEach(async () => {
-      runningParent = dirname(resolve(process.env.UIX_BASE_PATH))
-      shadowParent = resolve(process.env.UIX_STORAGE_PATH, 'fake-ui-plugins', 'node_modules')
+      runningParent = dirname(resolve(uiBasePath()))
+      shadowParent = resolve(testStoragePath(), 'fake-ui-plugins', 'node_modules')
 
       // the plugin list dedupes in favour of the non-global copy, so the shadow
       // comes first - exactly the order manageUi used to take blindly
@@ -3485,7 +3487,7 @@ describe('PluginController (e2e)', () => {
       ;(pluginsService as any).installedPlugins = [
         {
           name: configService.name,
-          installPath: resolve(process.env.UIX_BASE_PATH, '..'),
+          installPath: resolve(uiBasePath(), '..'),
           globalInstall: true,
         },
       ]
@@ -3540,7 +3542,7 @@ describe('PluginController (e2e)', () => {
   })
 
   it('closing the app waits for an npm run in progress, so it is never killed part-way', async () => {
-    let finish: () => void
+    let finish!: () => void
     const order: string[] = []
     void (pluginsService as any).queuePackageOperation(() => new Promise<void>((resolve) => {
       finish = () => {
@@ -3562,7 +3564,7 @@ describe('PluginController (e2e)', () => {
   it('closing the app waits only for the run in progress, and drops the queued ones', async () => {
     // Regression: it waited for every queued run (each up to 30 minutes), while hb-service had already stopped
     // Homebridge, so all accessories stayed offline for the whole queue (decided by BP: the run in progress only)
-    let finish: () => void
+    let finish!: () => void
     const order: string[] = []
     const first = (pluginsService as any).queuePackageOperation(() => new Promise<void>((resolve) => {
       finish = () => {
@@ -3592,7 +3594,7 @@ describe('PluginController (e2e)', () => {
 
   it('removes a synology @eaDir folder from the plugin folder before npm runs', async () => {
     const configService = app.get(ConfigService)
-    const eaDir = resolve(configService.customPluginPath, '@eaDir')
+    const eaDir = resolve(configService.customPluginPath!, '@eaDir')
     await mkdir(eaDir, { recursive: true })
     await writeFile(join(eaDir, 'SYNO@.fileindexdb'), 'x')
 
@@ -3622,7 +3624,7 @@ describe('PluginController (e2e)', () => {
       const configService = app.get(ConfigService)
       const before = configService.ui.homebridgeUpdatePolicy
       configService.ui.homebridgeUpdatePolicy = 'major'
-      const installPath = resolve(process.env.UIX_STORAGE_PATH, 'fake-homebridge-major', 'node_modules', 'homebridge')
+      const installPath = resolve(testStoragePath(), 'fake-homebridge-major', 'node_modules', 'homebridge')
       await mkdir(installPath, { recursive: true })
       await writeFile(join(installPath, 'package.json'), JSON.stringify({ name: 'homebridge', version: '2.5.0' }))
       vi.spyOn(pluginsService as any, 'getInstalledModules').mockResolvedValue([
@@ -3643,7 +3645,7 @@ describe('PluginController (e2e)', () => {
       } finally {
         configService.ui.homebridgeUpdatePolicy = before
         vi.restoreAllMocks()
-        await remove(resolve(process.env.UIX_STORAGE_PATH, 'fake-homebridge-major'))
+        await remove(resolve(testStoragePath(), 'fake-homebridge-major'))
       }
     })
   })
@@ -3654,7 +3656,7 @@ describe('PluginController (e2e)', () => {
 
     beforeEach(async () => {
       configService = app.get(ConfigService)
-      fakeInstallPath = resolve(process.env.UIX_STORAGE_PATH, 'fake-homebridge', 'node_modules', 'homebridge')
+      fakeInstallPath = resolve(testStoragePath(), 'fake-homebridge', 'node_modules', 'homebridge')
       await mkdir(fakeInstallPath, { recursive: true })
       await writeFile(join(fakeInstallPath, 'package.json'), JSON.stringify({ name: 'homebridge', version: '2.1.1' }))
 
@@ -3674,7 +3676,7 @@ describe('PluginController (e2e)', () => {
       // (the reporter had an apt install plus one under the plugin path). Without
       // the guard, this disk scan overwrote the real running version, so the UI
       // showed one version on load and another after a refresh.
-      configService.runningHomebridgeModulePath = resolve(process.env.UIX_STORAGE_PATH, 'some-other-homebridge')
+      configService.runningHomebridgeModulePath = resolve(testStoragePath(), 'some-other-homebridge')
       configService.homebridgeVersion = '1.9.0'
 
       await pluginsService.getHomebridgePackage()
@@ -3683,8 +3685,8 @@ describe('PluginController (e2e)', () => {
     })
 
     it('uses the running install when two Homebridge installations are discovered', async () => {
-      const runningInstallPath = resolve(process.env.UIX_STORAGE_PATH, 'running-homebridge', 'node_modules', 'homebridge')
-      const runningModulePath = resolve(process.env.UIX_STORAGE_PATH, 'running-homebridge-link')
+      const runningInstallPath = resolve(testStoragePath(), 'running-homebridge', 'node_modules', 'homebridge')
+      const runningModulePath = resolve(testStoragePath(), 'running-homebridge-link')
       await mkdir(runningInstallPath, { recursive: true })
       await writeFile(join(runningInstallPath, 'package.json'), JSON.stringify({ name: 'homebridge', version: '1.9.0' }))
       await remove(runningModulePath)
@@ -3756,13 +3758,13 @@ describe('PluginController (e2e)', () => {
       configService = app.get(ConfigService)
 
       // The copy the base path scan can see, standing in for the stale second install
-      scannedPath = resolve(process.env.UIX_STORAGE_PATH, 'plugins', 'node_modules', 'homebridge')
+      scannedPath = resolve(testStoragePath(), 'plugins', 'node_modules', 'homebridge')
       await mkdir(scannedPath, { recursive: true })
       await writeFile(join(scannedPath, 'package.json'), JSON.stringify({ name: 'homebridge', version: '2.1.1' }))
 
       // The one hb-service actually launched, in an /opt/homebridge style location
       // that is not among the scanned base paths
-      unscannedPath = resolve(process.env.UIX_STORAGE_PATH, 'opt-homebridge', 'lib', 'node_modules', 'homebridge')
+      unscannedPath = resolve(testStoragePath(), 'opt-homebridge', 'lib', 'node_modules', 'homebridge')
       await mkdir(unscannedPath, { recursive: true })
       await writeFile(join(unscannedPath, 'package.json'), JSON.stringify({ name: 'homebridge', version: '1.9.0' }))
 
@@ -3771,7 +3773,7 @@ describe('PluginController (e2e)', () => {
 
     afterEach(async () => {
       configService.runningHomebridgeModulePath = undefined
-      await remove(resolve(process.env.UIX_STORAGE_PATH, 'opt-homebridge'))
+      await remove(resolve(testStoragePath(), 'opt-homebridge'))
       await remove(scannedPath)
     })
 
@@ -3794,7 +3796,7 @@ describe('PluginController (e2e)', () => {
     })
 
     it('resolves the running path through a symlink without listing it twice', async () => {
-      const linkPath = resolve(process.env.UIX_STORAGE_PATH, 'opt-homebridge-link')
+      const linkPath = resolve(testStoragePath(), 'opt-homebridge-link')
       await remove(linkPath)
       await symlink(unscannedPath, linkPath, 'junction')
       configService.runningHomebridgeModulePath = linkPath
@@ -3808,7 +3810,7 @@ describe('PluginController (e2e)', () => {
     })
 
     it('leaves the scan alone when the running path has no package.json', async () => {
-      const emptyPath = resolve(process.env.UIX_STORAGE_PATH, 'opt-homebridge', 'empty')
+      const emptyPath = resolve(testStoragePath(), 'opt-homebridge', 'empty')
       await mkdir(emptyPath, { recursive: true })
       configService.runningHomebridgeModulePath = emptyPath
 
@@ -3819,7 +3821,7 @@ describe('PluginController (e2e)', () => {
     })
 
     it('leaves the scan alone when the running path does not exist', async () => {
-      configService.runningHomebridgeModulePath = resolve(process.env.UIX_STORAGE_PATH, 'does-not-exist', 'homebridge')
+      configService.runningHomebridgeModulePath = resolve(testStoragePath(), 'does-not-exist', 'homebridge')
 
       const modules = await getInstalledModules()
 
@@ -3835,7 +3837,7 @@ describe('PluginController (e2e)', () => {
 
     it('updates homebridge and asks for a homebridge restart, doing none itself', async () => {
       const update = vi.spyOn(pluginsService, 'updateHomebridgePackage').mockResolvedValue(undefined as any)
-      const restart = vi.spyOn(homebridgeIpcService, 'restartHomebridge').mockImplementation(() => undefined)
+      const restart = vi.spyOn(homebridgeIpcService, 'restartHomebridge').mockImplementation(() => undefined as any)
       const uiRestart = vi.spyOn(pluginsService as any, 'scheduleUiRestart')
 
       const result = await pluginsService.performPackageUpdate('homebridge', '2.4.0', client)

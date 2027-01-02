@@ -18,6 +18,7 @@ import { ConfigService } from '../../src/core/config/config.service.js'
 import { getStartupConfig } from '../../src/core/config/config.startup.js'
 import { SpaFilter } from '../../src/core/spa/spa.filter.js'
 import { normalizeWebRoot, serveUnderWebRoot, setBaseHref, stripWebRoot } from '../../src/core/web-root.js'
+import { testConfigPath } from '../env.js'
 
 import '../../src/global-defaults.js'
 
@@ -181,7 +182,7 @@ describe('the web root setting', () => {
     const development = process.env.UIX_DEVELOPMENT
 
     async function startupWith(ui: Record<string, unknown>) {
-      await writeFile(process.env.UIX_CONFIG_PATH, JSON.stringify({
+      await writeFile(testConfigPath(), JSON.stringify({
         bridge: {},
         platforms: [
           { platform: 'config', ...ui },
@@ -268,7 +269,7 @@ describe('the web root setting', () => {
 
     afterAll(async () => {
       await app.close()
-      await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+      await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
     })
 
     async function login(path: string) {
@@ -369,7 +370,7 @@ describe('the web root setting', () => {
 
     it('keeps the web root it started with until a restart, so a saved change cannot break the open page', () => {
       const config = structuredClone(configService.homebridgeConfig)
-      config.platforms.find(x => x.platform === 'config').webRoot = '/elsewhere'
+      config.platforms!.find(x => x.platform === 'config')!.webRoot = '/elsewhere'
 
       configService.parseConfig(config)
 

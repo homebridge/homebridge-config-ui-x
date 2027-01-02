@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { devServerCorsConfig } from '../../src/core/cors.config.js'
 
-function allows(origin: string | undefined): boolean {
+function allows(origin: string | undefined): boolean | undefined {
   let result: boolean | undefined
   devServerCorsConfig.origin(origin, (_err, allow) => {
     result = allow

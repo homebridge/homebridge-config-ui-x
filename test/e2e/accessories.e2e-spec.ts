@@ -2,6 +2,8 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify'
 import type { TestingModule } from '@nestjs/testing'
 import type { MockInstance } from 'vitest'
 
+import type { HomebridgeConfig } from '../../src/core/config/config.interfaces.js'
+
 import { Buffer } from 'node:buffer'
 import os from 'node:os'
 import { resolve } from 'node:path'
@@ -1039,7 +1041,7 @@ describe('AccessoriesController (e2e)', () => {
     monitor.finish = vi.fn()
     vi.spyOn(accessoriesService.hapClient, 'monitorCharacteristics').mockResolvedValue(monitor)
     vi.spyOn(accessoriesService.hapClient, 'refreshInstances').mockImplementation(() => undefined)
-    let finishLoad: (value: any) => void
+    let finishLoad!: (value: any) => void
     hapClientMock.mockReturnValueOnce(new Promise((resolve) => {
       finishLoad = resolve
     }) as any)
@@ -1082,7 +1084,7 @@ describe('AccessoriesController (e2e)', () => {
    * appeared on the Accessories page (#2936).
    */
   describe('per-child-bridge pins (#2936)', () => {
-    const originalConfig = { platforms: undefined, accessories: undefined, username: undefined }
+    const originalConfig: Pick<HomebridgeConfig, 'accessories' | 'platforms'> & { username?: string } = { platforms: undefined, accessories: undefined, username: undefined }
 
     beforeEach(() => {
       originalConfig.platforms = configService.homebridgeConfig.platforms
@@ -1093,7 +1095,7 @@ describe('AccessoriesController (e2e)', () => {
     afterEach(() => {
       configService.homebridgeConfig.platforms = originalConfig.platforms
       configService.homebridgeConfig.accessories = originalConfig.accessories
-      configService.homebridgeConfig.bridge.username = originalConfig.username
+      configService.homebridgeConfig.bridge.username = originalConfig.username!
     })
 
     it('collects the pin of every child bridge that sets one', () => {

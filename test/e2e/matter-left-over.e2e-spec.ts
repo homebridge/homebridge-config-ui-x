@@ -12,6 +12,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { AuthModule } from '../../src/core/auth/auth.module.js'
 import { HomebridgeIpcService } from '../../src/core/homebridge-ipc/homebridge-ipc.service.js'
 import { ServerModule } from '../../src/modules/server/server.module.js'
+import { testConfigPath } from '../env.js'
 
 import '../../src/global-defaults.js'
 
@@ -75,7 +76,7 @@ describe('left-over matter storage (e2e)', () => {
   async function configWith(...platforms: object[]) {
     const config = await readJson(resolve(__dirname, '../mocks', 'config.json'))
     config.platforms.push(...platforms)
-    await writeJson(process.env.UIX_CONFIG_PATH, config)
+    await writeJson(testConfigPath(), config)
   }
 
   async function pairings(): Promise<any[]> {
@@ -128,12 +129,12 @@ describe('left-over matter storage (e2e)', () => {
     await remove(resolve(storagePath, 'persist'))
     await remove(resolve(storagePath, 'accessories'))
     await copy(resolve(__dirname, '../mocks', 'persist'), resolve(storagePath, 'persist'))
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
   })
 
   afterAll(async () => {
     await remove(matterPath)
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
     await app.close()
   })
 
@@ -506,7 +507,7 @@ describe('left-over matter storage (e2e)', () => {
       ['with a port', 51900],
       ['with no port in config.json', undefined],
     ])('gets a new username and pin when it is reset (%s)', async (_case, port) => {
-      vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined)
+      vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined as any)
       await configWith(childBridge({ port }))
       const folder = await matterFolder(ID, { accessories: ACCESSORIES, commissioned: true })
 
@@ -521,14 +522,14 @@ describe('left-over matter storage (e2e)', () => {
 
       expect(res.statusCode).toBe(204)
       expect(await pathExists(folder)).toBe(false)
-      const { _bridge } = (await readJson(process.env.UIX_CONFIG_PATH)).platforms.find(block => block.platform === 'MockVacuums')
+      const { _bridge } = (await readJson(testConfigPath())).platforms.find(block => block.platform === 'MockVacuums')
       expect(_bridge.username).not.toBe(USERNAME)
       expect(_bridge.pin).toBeTruthy()
     })
   })
 
   it('removes the whole folder of a left-over node, pairing included', async () => {
-    vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined)
+    vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined as any)
     const folder = await matterFolder('AABBCCDDEE16', { commissioned: true })
 
     const res = await app.inject({

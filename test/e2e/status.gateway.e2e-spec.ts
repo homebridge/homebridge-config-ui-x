@@ -793,17 +793,17 @@ describe('StatusGateway (e2e)', () => {
       expect(releases).toHaveLength(4)
 
       // Check stable tagging
-      const stable = releases.find(r => r.version === '2025-12-15')
+      const stable = releases.find(r => r.version === '2025-12-15')!
       expect(stable.isLatestStable).toBe(true)
       expect(stable.isTest).toBe(false)
 
       // Check beta tagging
-      const beta = releases.find(r => r.version === 'beta-2025-12-20')
+      const beta = releases.find(r => r.version === 'beta-2025-12-20')!
       expect(beta.testTag).toBe('beta')
       expect(beta.isTest).toBe(true)
 
       // Check test tagging
-      const test = releases.find(r => r.version === 'test-2025-12-18')
+      const test = releases.find(r => r.version === 'test-2025-12-18')!
       expect(test.testTag).toBe('test')
       expect(test.isTest).toBe(true)
 

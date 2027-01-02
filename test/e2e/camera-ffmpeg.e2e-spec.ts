@@ -185,7 +185,7 @@ describe('webRTCBridge with ffmpeg and keyframes', () => {
     }
     await browser.setLocalDescription(await browser.createOffer())
     browsers.push(browser)
-    return { sdp: browser.localDescription.sdp, browser }
+    return { sdp: browser.localDescription!.sdp, browser }
   }
 
   function makeStream(options: { audio?: Array<{ codec: 'opus' | 'aac-eld', sampleRates: number[] }>, video?: Array<'h264' | 'h265'> } = {}) {
@@ -236,8 +236,8 @@ describe('webRTCBridge with ffmpeg and keyframes', () => {
     const { SrtcpSession, RtcpPacketConverter } = await import('werift')
     const session = new SrtcpSession({
       keys: {
-        localMasterKey: setupKeys.key,
-        localMasterSalt: setupKeys.salt,
+        localMasterKey: setupKeys.key!,
+        localMasterSalt: setupKeys.salt!,
         remoteMasterKey: Buffer.alloc(16, 1),
         remoteMasterSalt: Buffer.alloc(14, 2),
       },

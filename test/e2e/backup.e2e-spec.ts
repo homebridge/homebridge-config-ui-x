@@ -42,6 +42,7 @@ import { BackupGateway } from '../../src/modules/backup/backup.gateway.js'
 import { BackupModule } from '../../src/modules/backup/backup.module.js'
 import { BackupService } from '../../src/modules/backup/backup.service.js'
 import { PluginsService } from '../../src/modules/plugins/plugins.service.js'
+import { testStoragePath } from '../env.js'
 
 import '../../src/global-defaults.js'
 
@@ -127,7 +128,7 @@ describe('BackupController (e2e)', () => {
   beforeEach(async () => {
     // Clean up large test files to prevent them from slowing down subsequent tests
     // (e.g. scheduled backup jobs that would otherwise include these files)
-    emptyDirSync(resolve(process.env.UIX_STORAGE_PATH, 'largefile'))
+    emptyDirSync(resolve(testStoragePath(), 'largefile'))
 
     // Mock functions
     postBackupRestoreRestartFn = vi.fn()
@@ -434,13 +435,13 @@ describe('BackupController (e2e)', () => {
       secretKey: 'f'.repeat(64),
     }))
     const secretsBefore = await readFile(secretsFilePath, 'utf8')
-    await remove(resolve(process.env.UIX_STORAGE_PATH, 'startup.sh'))
+    await remove(resolve(testStoragePath(), 'startup.sh'))
     vi.spyOn(pluginsService, 'managePlugin').mockResolvedValue(true)
 
     await backupGateway.doRestore(new EventEmitter())
 
-    expect(await pathExists(resolve(process.env.UIX_STORAGE_PATH, 'startup.sh'))).toBe(false)
-    expect(await pathExists(resolve(process.env.UIX_STORAGE_PATH, 'node_modules', 'homebridge-evil'))).toBe(false)
+    expect(await pathExists(resolve(testStoragePath(), 'startup.sh'))).toBe(false)
+    expect(await pathExists(resolve(testStoragePath(), 'node_modules', 'homebridge-evil'))).toBe(false)
     expect(await readFile(secretsFilePath, 'utf8')).toBe(secretsBefore)
   })
 

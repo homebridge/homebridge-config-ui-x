@@ -16,6 +16,7 @@ import { AuthModule } from '../../src/core/auth/auth.module.js'
 import { ConfigService } from '../../src/core/config/config.service.js'
 import { HbServiceModule } from '../../src/modules/platform-tools/hb-service/hb-service.module.js'
 import { HbServiceService } from '../../src/modules/platform-tools/hb-service/hb-service.service.js'
+import { testStoragePath } from '../env.js'
 
 describe('PlatformToolsHbService (e2e)', () => {
   let app: NestFastifyApplication
@@ -195,7 +196,7 @@ describe('PlatformToolsHbService (e2e)', () => {
     // Regression: `pipe` does not pass a read error on, so the colour-stripping stream never ended or failed
     const service = app.get(HbServiceService)
     const logBefore = configService.ui.log
-    const folder = resolve(process.env.UIX_STORAGE_PATH, 'not-a-log-file')
+    const folder = resolve(testStoragePath(), 'not-a-log-file')
     await ensureDir(folder)
     configService.ui.log = { method: 'file', path: folder } as any
     try {

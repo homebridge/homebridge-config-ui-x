@@ -253,7 +253,7 @@ describe('PlatformToolsTerminal (e2e)', () => {
     const clientA = new MockWsEventEmitter()
     const clientB = new MockWsEventEmitter()
 
-    let exitHandlerB: (info: { exitCode: number }) => void
+    let exitHandlerB!: (info: { exitCode: number }) => void
     const termA = {
       ...mockTerm,
       onExit: vi.fn(),

@@ -13,6 +13,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { AuthModule } from '../../src/core/auth/auth.module.js'
 import { CustomPluginsModule } from '../../src/modules/custom-plugins/custom-plugins.module.js'
+import { testStoragePath } from '../env.js'
 
 describe('CustomPluginsController (e2e)', () => {
   let app: NestFastifyApplication
@@ -73,7 +74,7 @@ describe('CustomPluginsController (e2e)', () => {
   })
 
   it('GET /plugins/custom-plugins/homebridge-hue/dump-file (dump file exists)', async () => {
-    await writeJson(resolve(process.env.UIX_STORAGE_PATH, 'homebridge-hue.json.gz'), {})
+    await writeJson(resolve(testStoragePath(), 'homebridge-hue.json.gz'), {})
 
     const res = await app.inject({
       method: 'GET',
@@ -87,7 +88,7 @@ describe('CustomPluginsController (e2e)', () => {
   })
 
   it('GET /plugins/custom-plugins/homebridge-hue/dump-file (dump file missing)', async () => {
-    await remove(resolve(process.env.UIX_STORAGE_PATH, 'homebridge-hue.json.gz'))
+    await remove(resolve(testStoragePath(), 'homebridge-hue.json.gz'))
 
     const res = await app.inject({
       method: 'GET',
@@ -101,7 +102,7 @@ describe('CustomPluginsController (e2e)', () => {
   })
 
   it('GET /plugins/custom-plugins/homebridge-deconz/dump-file (dump file exists)', async () => {
-    await writeJson(resolve(process.env.UIX_STORAGE_PATH, 'homebridge-deconz.json.gz'), {})
+    await writeJson(resolve(testStoragePath(), 'homebridge-deconz.json.gz'), {})
 
     const res = await app.inject({
       method: 'GET',
@@ -115,7 +116,7 @@ describe('CustomPluginsController (e2e)', () => {
   })
 
   it('GET /plugins/custom-plugins/homebridge-deconz/dump-file (dump file missing)', async () => {
-    await remove(resolve(process.env.UIX_STORAGE_PATH, 'homebridge-deconz.json.gz'))
+    await remove(resolve(testStoragePath(), 'homebridge-deconz.json.gz'))
 
     const res = await app.inject({
       method: 'GET',

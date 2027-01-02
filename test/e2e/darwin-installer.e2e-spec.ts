@@ -64,7 +64,7 @@ describe('DarwinInstaller npm paths', () => {
         return `${binPath}/npm\n`
       }
       if (file === 'id') {
-        return Buffer.from(args[0] === '-u'
+        return Buffer.from(args![0] === '-u'
           ? '501\n'
           : '20\n')
       }
@@ -148,7 +148,7 @@ describe('DarwinInstaller npm paths', () => {
   it.each([globalPath, binPath])('repairs both directories when %s is unwritable', async (unwritable) => {
     const normal = command.getMockImplementation()!
     command.mockImplementation((file, args, options) => {
-      if (file === '/bin/test' && args[1] === unwritable) {
+      if (file === '/bin/test' && args![1] === unwritable) {
         throw new Error('Permission denied')
       }
       return normal(file, args, options)

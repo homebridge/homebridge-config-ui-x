@@ -259,7 +259,7 @@ describe('mDNS Service (e2e)', () => {
       const bonjour = new Bonjour()
 
       // Publish multiple services
-      const services = []
+      const services: ReturnType<typeof bonjour.publish>[] = []
       for (let i = 0; i < 3; i += 1) {
         const service = bonjour.publish({
           name: `Test Service ${i}`,

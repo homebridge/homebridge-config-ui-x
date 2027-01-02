@@ -1,7 +1,7 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify'
 import type { TestingModule } from '@nestjs/testing'
 
-import type { HomebridgeConfig } from '../../src/core/config/config.interfaces.js'
+import type { HomebridgeConfig, NormalisedConfig } from '../../src/core/config/config.interfaces.js'
 
 import { EventEmitter } from 'node:events'
 import { resolve } from 'node:path'
@@ -35,6 +35,7 @@ import { ChildBridgesService } from '../../src/modules/child-bridges/child-bridg
 import { ConfigEditorModule } from '../../src/modules/config-editor/config-editor.module.js'
 import { ConfigEditorService } from '../../src/modules/config-editor/config-editor.service.js'
 import { PluginsService } from '../../src/modules/plugins/plugins.service.js'
+import { testStoragePath } from '../env.js'
 
 describe('ConfigEditorController (e2e)', () => {
   let app: NestFastifyApplication
@@ -222,7 +223,7 @@ describe('ConfigEditorController (e2e)', () => {
   })
 
   it('POST /config-editor (missing required attributes)', async () => {
-    const currentConfig: HomebridgeConfig = await readJson(configFilePath)
+    const currentConfig: Partial<HomebridgeConfig> = await readJson(configFilePath)
 
     delete currentConfig.bridge
     delete currentConfig.accessories
@@ -692,7 +693,7 @@ describe('ConfigEditorController (e2e)', () => {
     })
 
     expect(res.statusCode).toBe(201)
-    const saved: HomebridgeConfig = await readJson(configFilePath)
+    const saved: NormalisedConfig = await readJson(configFilePath)
     expect(saved.platforms.map((p: any) => p.name ?? p.platform)).toEqual(['A', 'one', 'two', 'B', 'C'])
   })
 
@@ -732,7 +733,7 @@ describe('ConfigEditorController (e2e)', () => {
 
     expect(res.statusCode).toBe(201)
 
-    const updatedConfig: HomebridgeConfig = await readJson(configFilePath)
+    const updatedConfig: NormalisedConfig = await readJson(configFilePath)
     expect(updatedConfig.platforms).toHaveLength(4)
     expect(updatedConfig.platforms[2]).toEqual(mockConfig[0])
   })
@@ -797,7 +798,7 @@ describe('ConfigEditorController (e2e)', () => {
 
     expect(res.statusCode).toBe(201)
 
-    const updatedConfig: HomebridgeConfig = await readJson(configFilePath)
+    const updatedConfig: NormalisedConfig = await readJson(configFilePath)
     expect(updatedConfig.platforms).toHaveLength(1)
     expect(updatedConfig.platforms[0].platform).toBe('ExampleHomebridgePlugin')
   })
@@ -956,7 +957,7 @@ describe('ConfigEditorController (e2e)', () => {
     it('POST /config-editor/plugin/:pluginName scopes affectedBridges to that plugin', async () => {
       // A block with a `_bridge` is only saved once the version of Homebridge is known
       homebridgeConfigService.homebridgeVersion = '2.1.0'
-      const currentConfig: HomebridgeConfig = await readJson(configFilePath)
+      const currentConfig: NormalisedConfig = await readJson(configFilePath)
       currentConfig.platforms.push({
         platform: 'ExampleHomebridgePlugin',
         name: 'Block',
@@ -1017,7 +1018,7 @@ describe('ConfigEditorController (e2e)', () => {
       // Puts `before` into config.json, saves `after` as the plugin's blocks, and returns the usernames of the child
       // bridges to restart. An empty list is how the answer asks for a restart of Homebridge itself.
       async function save(before: Record<string, any>[], after: Record<string, any>[], pluginName = 'homebridge-mock-plugin'): Promise<string[]> {
-        const currentConfig: HomebridgeConfig = await readJson(configFilePath)
+        const currentConfig: NormalisedConfig = await readJson(configFilePath)
         for (const block of before) {
           if (block.accessory) {
             currentConfig.accessories.push(block as any)
@@ -1163,7 +1164,7 @@ describe('ConfigEditorController (e2e)', () => {
       })
 
       it('compares with the blocks as they are when its turn to write comes', async () => {
-        const currentConfig: HomebridgeConfig = await readJson(configFilePath)
+        const currentConfig: NormalisedConfig = await readJson(configFilePath)
         currentConfig.platforms.push(onMain, onFirst)
         await writeJson(configFilePath, currentConfig)
 
@@ -1327,7 +1328,7 @@ describe('ConfigEditorController (e2e)', () => {
       }
 
       /** What Homebridge answers when it is asked for its child bridges, null where it does not answer. */
-      function answerWith(bridges: Record<string, any>[] | null) {
+      function answerWith(bridges: (Record<string, any> | null)[] | null) {
         vi.spyOn(app.get(ChildBridgesService), 'askChildBridges').mockResolvedValue(bridges as any)
       }
 
@@ -1337,7 +1338,7 @@ describe('ConfigEditorController (e2e)', () => {
        * @param lists - the `plugins` and `disabledPlugins` lists, where the file has them
        */
       async function stand(blocks: Record<string, any>[], lists: Partial<HomebridgeConfig> = {}) {
-        const config: HomebridgeConfig = await readJson(configFilePath)
+        const config: NormalisedConfig = await readJson(configFilePath)
         await writeJson(configFilePath, {
           ...config,
           ...lists,
@@ -1367,7 +1368,7 @@ describe('ConfigEditorController (e2e)', () => {
        * @param lists - the file's other lists, `accessories`, `disabledPlugins` and `plugins`, where the save changes them
        */
       async function saveFile(blocks: Record<string, any>[], query = '?include=restart-info', lists: Partial<HomebridgeConfig> = {}) {
-        const config: HomebridgeConfig = await readJson(configFilePath)
+        const config: NormalisedConfig = await readJson(configFilePath)
         const res = await app.inject({
           method: 'POST',
           path: `/config-editor${query}`,
@@ -1453,8 +1454,8 @@ describe('ConfigEditorController (e2e)', () => {
           await writeJson(schemaPath, schema)
           await writeJson(translatedSchemaPath, { ...translatedSchema, liveConfig: true })
           await stand([block])
-          const config: HomebridgeConfig = await readJson(configFilePath)
-          config.platforms.find(x => x.platform === 'config').lang = 'de'
+          const config: NormalisedConfig = await readJson(configFilePath)
+          config.platforms.find(x => x.platform === 'config')!.lang = 'de'
           await writeJson(configFilePath, config)
 
           expect((await savePlugin([changed])).restartRequired).toBe(true)
@@ -1807,7 +1808,7 @@ describe('ConfigEditorController (e2e)', () => {
         })
 
         it('notes the change where it asks nothing and the file it replaces cannot be read', async () => {
-          const config: HomebridgeConfig = await readJson(configFilePath)
+          const config: NormalisedConfig = await readJson(configFilePath)
           await writeFile(configFilePath, '{ "bridge": ')
 
           const res = await app.inject({
@@ -1875,7 +1876,7 @@ describe('ConfigEditorController (e2e)', () => {
         })
 
         it('lists nothing where the file it replaces cannot be read', async () => {
-          const config: HomebridgeConfig = await readJson(configFilePath)
+          const config: NormalisedConfig = await readJson(configFilePath)
           await writeFile(configFilePath, '{ "bridge": ')
 
           const res = await app.inject({
@@ -2057,7 +2058,7 @@ describe('ConfigEditorController (e2e)', () => {
 
       expect(res.statusCode).toBe(200)
 
-      const config: HomebridgeConfig = await readJson(configFilePath)
+      const config: NormalisedConfig = await readJson(configFilePath)
       const uiBlock = config.platforms.find((p: any) => p.platform === 'config')
       expect((uiBlock as any).theme).toBe('red')
     })
@@ -2077,7 +2078,7 @@ describe('ConfigEditorController (e2e)', () => {
 
       expect(res.statusCode).toBe(200)
 
-      const config: HomebridgeConfig = await readJson(configFilePath)
+      const config: NormalisedConfig = await readJson(configFilePath)
       const uiBlock = config.platforms.find((p: any) => p.platform === 'config') as any
       expect(uiBlock.terminal.fontSize).toBe(14)
     })
@@ -2132,7 +2133,7 @@ describe('ConfigEditorController (e2e)', () => {
 
     it('still saves other changes when config.json has an older custom restart command', async () => {
       // A command from before the allowlist is kept, so the user is not locked out of every save
-      const config: HomebridgeConfig = await readJson(configFilePath)
+      const config: NormalisedConfig = await readJson(configFilePath)
       const uiBlock = config.platforms.find((p: any) => p.platform === 'config') as any
       uiBlock.restart = 'sudo -n systemctl restart homebridge && echo restarted'
       await writeJson(configFilePath, config)
@@ -2196,7 +2197,7 @@ describe('ConfigEditorController (e2e)', () => {
 
       expect(res.statusCode).toBe(200)
 
-      const config: HomebridgeConfig = await readJson(configFilePath)
+      const config: NormalisedConfig = await readJson(configFilePath)
       const uiBlock = config.platforms.find((p: any) => p.platform === 'config') as any
       expect(uiBlock.theme).toBe('green')
       expect(uiBlock.lang).toBe('fr')
@@ -2220,13 +2221,13 @@ describe('ConfigEditorController (e2e)', () => {
       expect(res.body).toContain('Cannot update the platform property.')
 
       // The whole batch must be rejected — theme should not have been written.
-      const config: HomebridgeConfig = await readJson(configFilePath)
+      const config: NormalisedConfig = await readJson(configFilePath)
       const uiBlock = config.platforms.find((p: any) => p.platform === 'config') as any
       expect(uiBlock.theme).not.toBe('blue')
     })
 
     it('rejects forbidden prototype-chain keys', async () => {
-      const before: HomebridgeConfig = await readJson(configFilePath)
+      const before: NormalisedConfig = await readJson(configFilePath)
       const beforeUi = before.platforms.find((p: any) => p.platform === 'config') as any
       const beforeTheme = beforeUi.theme
 
@@ -2247,13 +2248,13 @@ describe('ConfigEditorController (e2e)', () => {
       expect(res.statusCode).toBe(400)
 
       // Whole batch must be rejected — theme should not have been written.
-      const config: HomebridgeConfig = await readJson(configFilePath)
+      const config: NormalisedConfig = await readJson(configFilePath)
       const uiBlock = config.platforms.find((p: any) => p.platform === 'config') as any
       expect(uiBlock.theme).toBe(beforeTheme)
     })
 
     it('rejects a dot-path that traverses a forbidden segment', async () => {
-      const before: HomebridgeConfig = await readJson(configFilePath)
+      const before: NormalisedConfig = await readJson(configFilePath)
       const beforeUi = before.platforms.find((p: any) => p.platform === 'config') as any
       const beforeCleanup = beforeUi.cleanup
 
@@ -2270,14 +2271,14 @@ describe('ConfigEditorController (e2e)', () => {
 
       expect(res.statusCode).toBe(400)
 
-      const after: HomebridgeConfig = await readJson(configFilePath)
+      const after: NormalisedConfig = await readJson(configFilePath)
       const afterUi = after.platforms.find((p: any) => p.platform === 'config') as any
       expect(afterUi.cleanup).toEqual(beforeCleanup)
       expect(afterUi.cleanup?.hax).toBeUndefined()
     })
 
     it('rejects a dot-path that traverses an inherited key', async () => {
-      const before: HomebridgeConfig = await readJson(configFilePath)
+      const before: NormalisedConfig = await readJson(configFilePath)
       const beforeUi = before.platforms.find((p: any) => p.platform === 'config') as any
 
       const res = await app.inject({
@@ -2293,7 +2294,7 @@ describe('ConfigEditorController (e2e)', () => {
 
       expect(res.statusCode).toBe(400)
 
-      const after: HomebridgeConfig = await readJson(configFilePath)
+      const after: NormalisedConfig = await readJson(configFilePath)
       const afterUi = after.platforms.find((p: any) => p.platform === 'config') as any
       expect(afterUi.toString).toBe(beforeUi.toString)
       expect(Object.hasOwn(afterUi, 'toString')).toBe(false)
@@ -2320,7 +2321,7 @@ describe('ConfigEditorController (e2e)', () => {
       expect(a.statusCode).toBe(200)
       expect(b.statusCode).toBe(200)
 
-      const config: HomebridgeConfig = await readJson(configFilePath)
+      const config: NormalisedConfig = await readJson(configFilePath)
       const uiBlock = config.platforms.find((p: any) => p.platform === 'config') as any
       expect(uiBlock.parallelA?.value).toBe(1)
       expect(uiBlock.parallelB?.value).toBe(2)
@@ -2559,7 +2560,7 @@ describe('ConfigEditorController (e2e)', () => {
       configEditorService.setAccessoryControlInstanceBlacklist(['0E:02:9A:9D:44:45']),
     ])
 
-    const savedConfig: HomebridgeConfig = await readJson(configFilePath)
+    const savedConfig: NormalisedConfig = await readJson(configFilePath)
     const uiBlock = savedConfig.platforms.find(x => x.platform === 'config') as any
 
     expect(savedConfig.disabledPlugins).toContain('homebridge-mock-plugin')
@@ -2575,7 +2576,7 @@ describe('ConfigEditorController (e2e)', () => {
     // supported state (ConfigService falls back to a stub at startup), but the
     // ui mutation endpoints dereferenced the block unconditionally and each
     // returned a 500 TypeError in that state.
-    const currentConfig: HomebridgeConfig = await readJson(configFilePath)
+    const currentConfig: NormalisedConfig = await readJson(configFilePath)
     currentConfig.platforms = currentConfig.platforms.filter(x => x.platform !== 'config')
     await writeJson(configFilePath, currentConfig)
 
@@ -2593,7 +2594,7 @@ describe('ConfigEditorController (e2e)', () => {
     expect(res.statusCode).toBe(200)
 
     // the block was created and carries the new bridge entry
-    const savedConfig: HomebridgeConfig = await readJson(configFilePath)
+    const savedConfig: NormalisedConfig = await readJson(configFilePath)
     const uiBlock = savedConfig.platforms.find(x => x.platform === 'config') as any
     expect(uiBlock).toBeTruthy()
     expect(uiBlock.bridges).toEqual([
@@ -3123,7 +3124,7 @@ describe('ConfigEditorController (e2e)', () => {
     ],
   ])('PUT %s refuses a body without a true or false enabled (%j)', async (path, payload) => {
     // An empty body used to turn HAP off (enabled undefined) and restart Homebridge
-    const restart = vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined)
+    const restart = vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined as any)
     try {
       const res = await app.inject({
         method: 'PUT',
@@ -3165,7 +3166,7 @@ describe('ConfigEditorController (e2e)', () => {
   it('PUT /config-editor/hap keeps a save made while Homebridge restarts', async () => {
     // The HAP and Matter switches restart Homebridge first. They used to read config.json before that wait and
     // write the whole old copy after it, undoing any other save in between.
-    let release: () => void
+    let release!: () => void
     const restart = vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose')
       .mockImplementation(() => new Promise<void>((r) => {
         release = r
@@ -3191,7 +3192,7 @@ describe('ConfigEditorController (e2e)', () => {
       restart.mockRestore()
     }
 
-    const config: HomebridgeConfig = await readJson(configFilePath)
+    const config: NormalisedConfig = await readJson(configFilePath)
     expect(config.bridge.hap).toBe(false)
     expect((config.platforms.find((p: any) => p.platform === 'config') as any).theme).toBe('purple')
   })
@@ -3610,10 +3611,10 @@ describe('ConfigEditorController (e2e)', () => {
     expect(res.statusCode).toBe(200)
 
     // Verify it was saved to config.json
-    let config: HomebridgeConfig = await readJson(configFilePath)
+    let config: NormalisedConfig = await readJson(configFilePath)
     const uiPlatform = config.platforms.find(p => p.platform === 'config')
     expect(uiPlatform).toBeTruthy()
-    expect(uiPlatform.scheduledRestartCron).toBe('0 4 * * *')
+    expect(uiPlatform!.scheduledRestartCron).toBe('0 4 * * *')
 
     // Test 2: Should update scheduledRestartCron to different value
     res = await app.inject({
@@ -3632,7 +3633,7 @@ describe('ConfigEditorController (e2e)', () => {
 
     config = await readJson(configFilePath)
     const uiPlatform2 = config.platforms.find(p => p.platform === 'config')
-    expect(uiPlatform2.scheduledRestartCron).toBe('0 6 * * *')
+    expect(uiPlatform2!.scheduledRestartCron).toBe('0 6 * * *')
 
     // Test 3: Should remove scheduledRestartCron when set to null
     res = await app.inject({
@@ -3651,7 +3652,7 @@ describe('ConfigEditorController (e2e)', () => {
 
     config = await readJson(configFilePath)
     const uiPlatform3 = config.platforms.find(p => p.platform === 'config')
-    expect(uiPlatform3.scheduledRestartCron).toBeUndefined()
+    expect(uiPlatform3!.scheduledRestartCron).toBeUndefined()
 
     // Test 4: Should remove scheduledRestartCron when set to empty string
     // First set it
@@ -3684,7 +3685,7 @@ describe('ConfigEditorController (e2e)', () => {
 
     config = await readJson(configFilePath)
     const uiPlatform4 = config.platforms.find(p => p.platform === 'config')
-    expect(uiPlatform4.scheduledRestartCron).toBeUndefined()
+    expect(uiPlatform4!.scheduledRestartCron).toBeUndefined()
   })
 
   it('DELETE /config-editor/matter (should remove Matter config and storage)', async () => {
@@ -3701,7 +3702,7 @@ describe('ConfigEditorController (e2e)', () => {
     })
 
     // Create mock Matter storage directory
-    const matterStoragePath = resolve(process.env.UIX_STORAGE_PATH, 'matter', '67E41F0EA05D')
+    const matterStoragePath = resolve(testStoragePath(), 'matter', '67E41F0EA05D')
     await ensureDir(matterStoragePath)
     await writeJson(resolve(matterStoragePath, 'test.json'), { test: true })
 
@@ -3774,8 +3775,8 @@ describe('ConfigEditorController (e2e)', () => {
     expect(putRes.statusCode).toBe(200)
 
     const config: HomebridgeConfig = await readJson(configFilePath)
-    expect(config.matterPorts.start).toBe(5530)
-    expect(config.matterPorts.end).toBe(5541)
+    expect(config.matterPorts!.start).toBe(5530)
+    expect(config.matterPorts!.end).toBe(5541)
 
     // Verify GET returns the saved values
     const getRes = await app.inject({

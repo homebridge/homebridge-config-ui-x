@@ -6,6 +6,7 @@ import process from 'node:process'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { getStartupConfig } from '../../src/core/config/config.startup.js'
+import { testConfigPath } from '../env.js'
 
 describe('the start-up config', () => {
   let dir: string
@@ -22,7 +23,7 @@ describe('the start-up config', () => {
   })
 
   it('starts without ssl, instead of not at all, when a configured ssl file is missing', async () => {
-    await writeFile(process.env.UIX_CONFIG_PATH, JSON.stringify({
+    await writeFile(testConfigPath(), JSON.stringify({
       bridge: {},
       platforms: [
         {

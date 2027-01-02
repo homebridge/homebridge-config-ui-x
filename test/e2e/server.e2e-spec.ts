@@ -1,7 +1,7 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify'
 import type { TestingModule } from '@nestjs/testing'
 
-import type { HomebridgeConfig } from '../../src/core/config/config.interfaces.js'
+import type { HomebridgeConfig, NormalisedConfig } from '../../src/core/config/config.interfaces.js'
 
 import { Buffer } from 'node:buffer'
 import { networkInterfaces } from 'node:os'
@@ -24,6 +24,7 @@ import { HomebridgeIpcService } from '../../src/core/homebridge-ipc/homebridge-i
 import { ChildBridgesService } from '../../src/modules/child-bridges/child-bridges.service.js'
 import { ServerModule } from '../../src/modules/server/server.module.js'
 import { ServerService } from '../../src/modules/server/server.service.js'
+import { testConfigPath, testStoragePath } from '../env.js'
 
 import '../../src/global-defaults.js'
 
@@ -374,7 +375,7 @@ describe('ServerController (e2e)', () => {
   })
 
   it('exposes Matter commissioning QR data on Matter externals', async () => {
-    const matterPath = resolve(process.env.UIX_STORAGE_PATH, 'matter')
+    const matterPath = resolve(testStoragePath(), 'matter')
     await copy(resolve(__dirname, '../mocks', 'matter'), matterPath)
 
     const res = await app.inject({
@@ -400,7 +401,7 @@ describe('ServerController (e2e)', () => {
   describe('GET /server/accessory-overview', () => {
     it('bundles cached HAP accessories, matter accessories and pairings into one payload', async () => {
       // Copy mock Matter storage so matterAccessories is non-empty
-      const matterPath = resolve(process.env.UIX_STORAGE_PATH, 'matter')
+      const matterPath = resolve(testStoragePath(), 'matter')
       await copy(resolve(__dirname, '../mocks', 'matter'), matterPath)
 
       const res = await app.inject({
@@ -433,7 +434,7 @@ describe('ServerController (e2e)', () => {
 
     it('returns an empty matter array when the matter store is missing', async () => {
       // No matter mock copied — accessories + persist are restored by beforeEach
-      const matterPath = resolve(process.env.UIX_STORAGE_PATH, 'matter')
+      const matterPath = resolve(testStoragePath(), 'matter')
       await remove(matterPath)
 
       const res = await app.inject({
@@ -496,7 +497,7 @@ describe('ServerController (e2e)', () => {
   })
 
   it('GET /server/pairings/:deviceId refuses an id that is a path', async () => {
-    const outside = resolve(process.env.UIX_STORAGE_PATH, 'outside.json')
+    const outside = resolve(testStoragePath(), 'outside.json')
     await writeJson(outside, { secret: 'not a pairing' })
     try {
       const res = await app.inject({
@@ -858,7 +859,7 @@ describe('ServerController (e2e)', () => {
   })
 
   it('GET /server/port/new (should skip the external accessory ports range)', async () => {
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
     const config: HomebridgeConfig = await readJson(configService.configPath)
     config.ports = { start: 30000, end: 59999 }
     await writeJson(configService.configPath, config)
@@ -871,18 +872,18 @@ describe('ServerController (e2e)', () => {
       },
     })
 
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
     expect(res.statusCode).toBe(200)
     expect(res.json().port).toBe(60000)
   })
 
   it('GET /server/port/new (should skip ports already in the config)', async () => {
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
-    const config: HomebridgeConfig = await readJson(configService.configPath)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
+    const config: NormalisedConfig = await readJson(configService.configPath)
     config.ports = { start: 30000, end: 59995 }
     config.bridge.port = 59996
-    config.platforms.find(x => x.platform === 'config').port = 59997
+    config.platforms.find(x => x.platform === 'config')!.port = 59997
     config.platforms.push({
       platform: 'TestPlatform',
       _bridge: { username: '02:00:00:00:00:01', port: 59998 },
@@ -902,18 +903,18 @@ describe('ServerController (e2e)', () => {
       },
     })
 
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
     expect(res.statusCode).toBe(200)
     expect(res.json().port).toBe(60000)
   })
 
   it('GET /server/port/new (should skip a port written as text in the config)', async () => {
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
-    const config: HomebridgeConfig = await readJson(configService.configPath)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
+    const config: NormalisedConfig = await readJson(configService.configPath)
     config.ports = { start: 30000, end: 59998 }
     config.bridge.port = 51826
-    config.platforms.find(x => x.platform === 'config').port = 8581
+    config.platforms.find(x => x.platform === 'config')!.port = 8581
     config.platforms.push({
       platform: 'TestPlatform',
       _bridge: { username: '02:00:00:00:00:01', port: '59999' as any },
@@ -928,7 +929,7 @@ describe('ServerController (e2e)', () => {
       },
     })
 
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
     // 59999 is taken, even though it was written as "59999"
     expect(res.statusCode).toBe(200)
@@ -936,7 +937,7 @@ describe('ServerController (e2e)', () => {
   })
 
   it('GET /server/port/new (should return an error when no port is available)', async () => {
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
     const config: HomebridgeConfig = await readJson(configService.configPath)
     config.ports = { start: 30000, end: 60000 }
     await writeJson(configService.configPath, config)
@@ -949,7 +950,7 @@ describe('ServerController (e2e)', () => {
       },
     })
 
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
     expect(res.statusCode).toBe(500)
     expect(res.json().message).toContain('No available child bridge ports')
@@ -976,7 +977,7 @@ describe('ServerController (e2e)', () => {
 
     // Two things to ensure:
     // 1. The wallpaper was saved to the correct location
-    const wallpaperPath = resolve(process.env.UIX_STORAGE_PATH, 'ui-wallpaper.png')
+    const wallpaperPath = resolve(testStoragePath(), 'ui-wallpaper.png')
     expect(await pathExists(wallpaperPath)).toBe(true)
 
     // 2. The wallpaper was set in the config
@@ -1086,7 +1087,7 @@ describe('ServerController (e2e)', () => {
     expect(deleteRes.statusCode).toBe(204)
 
     // Check the wallpaper file was removed
-    const wallpaperPath = resolve(process.env.UIX_STORAGE_PATH, 'ui-wallpaper.png')
+    const wallpaperPath = resolve(testStoragePath(), 'ui-wallpaper.png')
     expect(await pathExists(wallpaperPath)).toBe(false)
 
     // Check the config file was updated
@@ -1096,7 +1097,7 @@ describe('ServerController (e2e)', () => {
 
   it('GET /server/matter-accessories (should return empty array when no Matter storage)', async () => {
     // Ensure no Matter directory exists
-    const matterPath = resolve(process.env.UIX_STORAGE_PATH, 'matter')
+    const matterPath = resolve(testStoragePath(), 'matter')
     await remove(matterPath)
 
     const res = await app.inject({
@@ -1114,7 +1115,7 @@ describe('ServerController (e2e)', () => {
 
   it('GET /server/matter-accessories (should return accessories from all devices)', async () => {
     // Copy mock Matter storage
-    const matterPath = resolve(process.env.UIX_STORAGE_PATH, 'matter')
+    const matterPath = resolve(testStoragePath(), 'matter')
     await copy(resolve(__dirname, '../mocks', 'matter'), matterPath)
 
     const res = await app.inject({
@@ -1142,7 +1143,7 @@ describe('ServerController (e2e)', () => {
 
   it('DELETE /server/matter-accessories/:deviceId/:uuid (should remove single Matter accessory)', async () => {
     // Setup: Copy mock Matter storage
-    const matterPath = resolve(process.env.UIX_STORAGE_PATH, 'matter')
+    const matterPath = resolve(testStoragePath(), 'matter')
     await copy(resolve(__dirname, '../mocks', 'matter'), matterPath)
 
     const deviceId = '67E41F0EA05D'
@@ -1214,7 +1215,7 @@ describe('ServerController (e2e)', () => {
 
   it('DELETE /server/matter-accessories/:deviceId/:uuid (should return 404 if uuid not found)', async () => {
     // Setup: Copy mock Matter storage
-    const matterPath = resolve(process.env.UIX_STORAGE_PATH, 'matter')
+    const matterPath = resolve(testStoragePath(), 'matter')
     await copy(resolve(__dirname, '../mocks', 'matter'), matterPath)
 
     const deviceId = '67E41F0EA05D'
@@ -1236,7 +1237,7 @@ describe('ServerController (e2e)', () => {
 
   it('DELETE /server/matter-accessories (should remove multiple Matter accessories)', async () => {
     // Setup: Copy mock Matter storage
-    const matterPath = resolve(process.env.UIX_STORAGE_PATH, 'matter')
+    const matterPath = resolve(testStoragePath(), 'matter')
     await copy(resolve(__dirname, '../mocks', 'matter'), matterPath)
 
     const accessoriesToDelete = [
@@ -1313,7 +1314,7 @@ describe('ServerController (e2e)', () => {
   })
 
   it('GET /server/port/new/matter (should skip a Matter port written as text)', async () => {
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
     const config = await readJson(configService.configPath)
     config.matterPorts = { start: 5530, end: 5531 }
     config.bridge.matter = { port: '5530' }
@@ -1327,14 +1328,14 @@ describe('ServerController (e2e)', () => {
       },
     })
 
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
     expect(res.statusCode).toBe(200)
     expect(res.json().port).toBe(5531)
   })
 
   it('GET /server/port/new/matter (should skip a HAP port inside the Matter range)', async () => {
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
     const config = await readJson(configService.configPath)
     // a matterPorts range that overlaps the main bridge's HAP port
     config.matterPorts = { start: 51826, end: 51827 }
@@ -1350,7 +1351,7 @@ describe('ServerController (e2e)', () => {
       },
     })
 
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
     expect(res.statusCode).toBe(200)
     expect(res.json().port).toBe(51827)
@@ -1376,7 +1377,7 @@ describe('ServerController (e2e)', () => {
     await writeJson(configService.configPath, config)
 
     // Create Matter storage for this bridge
-    const matterPath = resolve(process.env.UIX_STORAGE_PATH, 'matter', deviceId)
+    const matterPath = resolve(testStoragePath(), 'matter', deviceId)
     await ensureDir(matterPath)
     await writeJson(resolve(matterPath, 'test.json'), { test: true })
 
@@ -1443,7 +1444,7 @@ describe('ServerController (e2e)', () => {
     await writeJson(configService.configPath, config)
 
     // Create Matter storage
-    const matterPath = resolve(process.env.UIX_STORAGE_PATH, 'matter', '0E029A9D4445')
+    const matterPath = resolve(testStoragePath(), 'matter', '0E029A9D4445')
     await ensureDir(matterPath)
     await writeJson(resolve(matterPath, 'test.json'), { test: true })
 
@@ -1529,7 +1530,7 @@ describe('ServerController (e2e)', () => {
   })
 
   it('DELETE /server/cached-accessories (bulk - rejects unsafe cacheFile)', async () => {
-    const authFilePath = resolve(process.env.UIX_STORAGE_PATH, 'auth.json')
+    const authFilePath = resolve(testStoragePath(), 'auth.json')
     const authBefore = await readJson(authFilePath)
     expect(authBefore).toBeDefined()
 
@@ -1550,7 +1551,7 @@ describe('ServerController (e2e)', () => {
   })
 
   it('DELETE /server/cached-accessories (bulk - checks the names before stopping homebridge)', async () => {
-    const restart = vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined)
+    const restart = vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined as any)
     try {
       const res = await app.inject({
         method: 'DELETE',
@@ -1576,12 +1577,12 @@ describe('ServerController (e2e)', () => {
   })
 
   it('DELETE /server/cached-accessories (bulk - a missing cache file is skipped, the others are still done)', async () => {
-    const accessoriesPath = resolve(process.env.UIX_STORAGE_PATH, 'accessories')
+    const accessoriesPath = resolve(testStoragePath(), 'accessories')
     await writeJson(resolve(accessoriesPath, 'cachedAccessories'), [
       { UUID: 'keep-me' },
       { UUID: 'remove-me' },
     ])
-    const restart = vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined)
+    const restart = vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined as any)
     try {
       const res = await app.inject({
         method: 'DELETE',
@@ -1600,7 +1601,7 @@ describe('ServerController (e2e)', () => {
   })
 
   it('DELETE /server/pairings/:deviceId stops homebridge once, not twice', async () => {
-    const restart = vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined)
+    const restart = vi.spyOn(app.get(HomebridgeIpcService), 'restartAndWaitForClose').mockResolvedValue(undefined as any)
     try {
       const res = await app.inject({
         method: 'DELETE',
@@ -1649,7 +1650,7 @@ describe('ServerController (e2e)', () => {
     })
 
     afterEach(async () => {
-      await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+      await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
     })
 
     it('DELETE /server/pairings/:deviceId still gives a child bridge a new username and pin', async () => {
@@ -1896,7 +1897,7 @@ describe('ServerController (e2e)', () => {
 
   it('POST /server/ssl/validate (no SSL configured)', async () => {
     // Reset config to have a proper platforms array with config platform
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
     const res = await app.inject({
       method: 'POST',
@@ -1913,7 +1914,7 @@ describe('ServerController (e2e)', () => {
 
   it('POST /server/ssl/selfsigned/generate', async () => {
     // Reset config to ensure config platform block exists
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
     const res = await app.inject({
       method: 'POST',
@@ -1939,7 +1940,7 @@ describe('ServerController (e2e)', () => {
 
   it('POST /server/ssl/selfsigned/generate (selfsigned mode)', async () => {
     // Reset config
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
     const res = await app.inject({
       method: 'POST',
@@ -1964,7 +1965,7 @@ describe('ServerController (e2e)', () => {
 
   it('POST /server/ssl/validate (after self-signed generated in keycert mode)', async () => {
     // Reset config
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
     // First generate a self-signed cert in keycert mode
     const genRes = await app.inject({
@@ -1996,7 +1997,7 @@ describe('ServerController (e2e)', () => {
   })
 
   it('POST /server/ssl/keycert (no files uploaded)', async () => {
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
     const payload = new FormData()
 
@@ -2014,7 +2015,7 @@ describe('ServerController (e2e)', () => {
   })
 
   it('POST /server/ssl/keycert (key + cert upload completes)', async () => {
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
     // Generate a matching key/cert pair to upload
     const genRes = await app.inject({
@@ -2060,7 +2061,7 @@ describe('ServerController (e2e)', () => {
   }, 10000)
 
   it('POST /server/ssl/pfx (pfx + passphrase upload completes)', async () => {
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
     const genRes = await app.inject({
       method: 'POST',
@@ -2125,7 +2126,7 @@ describe('ServerController (e2e)', () => {
   }, 20000)
 
   it('POST /server/ssl/validate (selfsigned mode)', async () => {
-    await copy(resolve(__dirname, '../mocks', 'config.json'), process.env.UIX_CONFIG_PATH)
+    await copy(resolve(__dirname, '../mocks', 'config.json'), testConfigPath())
 
     // Set selfsigned mode in config
     const config = await readJson(configService.configPath)

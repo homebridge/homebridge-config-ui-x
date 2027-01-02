@@ -626,12 +626,12 @@ describe('Kiosk (e2e)', () => {
       await get()
       expect(writes).toHaveBeenCalledTimes(1)
       await writes.mock.results[0].value
-      const first = (await kioskService.getDevice(created.id)).lastSeenAt
+      const first = (await kioskService.getDevice(created.id))!.lastSeenAt
       expect(first).toBeTruthy()
-      expect((await kioskService.getDevice(created.id)).lastSeenIp).toBe('10.0.0.7')
+      expect((await kioskService.getDevice(created.id))!.lastSeenIp).toBe('10.0.0.7')
       await get()
       expect(writes).toHaveBeenCalledTimes(1)
-      expect((await kioskService.getDevice(created.id)).lastSeenAt).toBe(first)
+      expect((await kioskService.getDevice(created.id))!.lastSeenAt).toBe(first)
     })
   })
 

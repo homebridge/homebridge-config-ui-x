@@ -195,7 +195,7 @@ describe('PluginsSettingsUiController (e2e)', () => {
 
           expect(res.statusCode).toBe(403)
         } finally {
-          await authService.deleteUser(user.id)
+          await authService.deleteUser(user.id!)
         }
       })
 
@@ -674,7 +674,7 @@ describe('PluginsSettingsUiController (e2e)', () => {
           })
           const cookie = assetCookie(index)
 
-          await authService.updateUser(user.id, {
+          await authService.updateUser(user.id!, {
             name: user.name,
             username: user.username,
             admin: false,
@@ -687,7 +687,7 @@ describe('PluginsSettingsUiController (e2e)', () => {
 
           expect(denied.statusCode).toBe(401)
         } finally {
-          await authService.deleteUser(user.id)
+          await authService.deleteUser(user.id!)
         }
       })
 

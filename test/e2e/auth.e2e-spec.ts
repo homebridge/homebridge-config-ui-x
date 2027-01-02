@@ -26,6 +26,7 @@ import { ConfigService } from '../../src/core/config/config.service.js'
 import { Logger } from '../../src/core/logger/logger.service.js'
 import { PluginsSettingsUiTicketService } from '../../src/modules/custom-plugins/plugins-settings-ui/plugins-settings-ui-ticket.service.js'
 import { PluginsService } from '../../src/modules/plugins/plugins.service.js'
+import { testConfigPath, testStoragePath } from '../env.js'
 
 import '../../src/global-defaults.js'
 
@@ -1724,7 +1725,7 @@ describe('AuthController (e2e)', () => {
   })
 
   describe('the wallpaper route (no login needed)', () => {
-    const wallpaperFile = () => resolve(process.env.UIX_STORAGE_PATH, 'ui-wallpaper.png')
+    const wallpaperFile = () => resolve(testStoragePath(), 'ui-wallpaper.png')
 
     afterEach(async () => {
       delete configService.ui.wallpaper
@@ -1776,14 +1777,14 @@ describe('AuthController (e2e)', () => {
     it('accepts the name an upload with no file extension is saved as, and the other jpeg extensions', () => {
       // Regression: an upload named `photo` is saved as `ui-wallpaper`, which the new check refused, so that
       // wallpaper (and every existing install set to it) stopped showing
-      expect(configService.getWallpaperPath('ui-wallpaper')).toBe(resolve(process.env.UIX_STORAGE_PATH, 'ui-wallpaper'))
-      expect(configService.getWallpaperPath('photo.jfif')).toBe(resolve(process.env.UIX_STORAGE_PATH, 'photo.jfif'))
+      expect(configService.getWallpaperPath('ui-wallpaper')).toBe(resolve(testStoragePath(), 'ui-wallpaper'))
+      expect(configService.getWallpaperPath('photo.jfif')).toBe(resolve(testStoragePath(), 'photo.jfif'))
       expect(configService.getWallpaperPath('ui-wallpaper-x')).toBeUndefined()
     })
 
     it('accepts only a plain image file name in the storage folder', () => {
-      expect(configService.getWallpaperPath('ui-wallpaper.jpg')).toBe(resolve(process.env.UIX_STORAGE_PATH, 'ui-wallpaper.jpg'))
-      expect(configService.getWallpaperPath('my-photo.JPEG')).toBe(resolve(process.env.UIX_STORAGE_PATH, 'my-photo.JPEG'))
+      expect(configService.getWallpaperPath('ui-wallpaper.jpg')).toBe(resolve(testStoragePath(), 'ui-wallpaper.jpg'))
+      expect(configService.getWallpaperPath('my-photo.JPEG')).toBe(resolve(testStoragePath(), 'my-photo.JPEG'))
       expect(configService.getWallpaperPath('auth.json')).toBeUndefined()
       expect(configService.getWallpaperPath('/tmp/x.png')).toBeUndefined()
       expect(configService.getWallpaperPath(42)).toBeUndefined()
@@ -1837,22 +1838,22 @@ describe('AuthController (e2e)', () => {
         secretKey: 'b'.repeat(64),
       })
 
-      configService.parseConfig(await readJson(process.env.UIX_CONFIG_PATH))
+      configService.parseConfig(await readJson(testConfigPath()))
 
       expect(configService.secrets.secretKey).toBe(key)
       expect(configService.instanceId).toBe(instanceId)
     })
 
     it('sets a file it can not read aside instead of overwriting it', async () => {
-      const before = (await readdir(process.env.UIX_STORAGE_PATH)).filter(f => f.startsWith('.uix-secrets.corrupt-'))
+      const before = (await readdir(testStoragePath())).filter(f => f.startsWith('.uix-secrets.corrupt-'))
       await writeFile(secretsFilePath, '{ not json')
       const fresh = new ConfigService()
-      const after = (await readdir(process.env.UIX_STORAGE_PATH)).filter(f => f.startsWith('.uix-secrets.corrupt-'))
+      const after = (await readdir(testStoragePath())).filter(f => f.startsWith('.uix-secrets.corrupt-'))
       const added = after.filter(f => !before.includes(f))
       expect(added).toHaveLength(1)
-      expect(await readFile(resolve(process.env.UIX_STORAGE_PATH, added[0]), 'utf8')).toBe('{ not json')
+      expect(await readFile(resolve(testStoragePath(), added[0]), 'utf8')).toBe('{ not json')
       expect(fresh.secrets.secretKey).toMatch(/^[0-9a-f]{64}$/)
-      await remove(resolve(process.env.UIX_STORAGE_PATH, added[0]))
+      await remove(resolve(testStoragePath(), added[0]))
     })
   })
 
@@ -1937,7 +1938,7 @@ describe('AuthController (e2e)', () => {
   ])(
     'reads a session timeout of %j as %i seconds',
     async (value, seconds) => {
-      const config = await readJson(process.env.UIX_CONFIG_PATH)
+      const config = await readJson(testConfigPath())
       config.platforms.find((p: any) => p.platform === 'config').sessionTimeout = value
       const before = configService.ui.sessionTimeout
       try {

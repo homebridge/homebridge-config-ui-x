@@ -640,7 +640,7 @@ describe('webRTCBridge with werift', () => {
       debug: info,
       warn,
     })
-    const answer = await bridge.answer(browser.localDescription.sdp)
+    const answer = await bridge.answer(browser.localDescription!.sdp)
     expect(answer).toContain('m=video')
     expect(answer).toContain('H264')
     expect(answer).toContain('a=sendonly')

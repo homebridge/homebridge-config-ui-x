@@ -231,7 +231,7 @@ describe('UpdateAllController (e2e)', () => {
 
     await journalService.onModuleInit()
 
-    const journal = await journalService.read()
+    const journal = (await journalService.read())!
     expect(journal.finishedAt).toBeTruthy()
     expect(journal.items).toEqual([
       expect.objectContaining({ name: 'homebridge-done', status: 'ok' }),
@@ -270,9 +270,9 @@ describe('UpdateAllController (e2e)', () => {
     const lines = Array.from({ length: 100 }, (_, i) => `line ${i}`)
     await journalService.updateItem('homebridge-mock-plugin', 'ok', { logTail: lines })
 
-    const journal = await journalService.read()
+    const journal = (await journalService.read())!
     expect(journal.items[0].logTail).toHaveLength(30)
-    expect(journal.items[0].logTail.at(-1)).toBe('line 99')
+    expect(journal.items[0].logTail!.at(-1)).toBe('line 99')
   })
 
   it('a corrupt journal file reads as null rather than failing the endpoint', async () => {
@@ -570,7 +570,7 @@ describe('UpdateAllController (e2e)', () => {
     })
 
     const deferred = () => {
-      let resolve: () => void
+      let resolve!: () => void
       const promise = new Promise<void>((res) => {
         resolve = res
       })
@@ -1059,7 +1059,7 @@ describe('UpdateAllController (e2e)', () => {
 
       // a UI-only update needs no Homebridge restart at all
       expect(mockHomebridgeIpcService.restartHomebridge).not.toHaveBeenCalled()
-      expect((await journalService.read()).restart).toEqual({ homebridge: 'not-needed', ui: 'scheduled', childBridges: 'not-needed' })
+      expect((await journalService.read())!.restart).toEqual({ homebridge: 'not-needed', ui: 'scheduled', childBridges: 'not-needed' })
     })
 
     it('records a homebridge restart that could not be issued as failed', async () => {
@@ -1076,7 +1076,7 @@ describe('UpdateAllController (e2e)', () => {
         { name: 'homebridge-main', to: '1.1.0' },
       ])
 
-      expect((await journalService.read()).restart.homebridge).toBe('failed')
+      expect((await journalService.read())!.restart.homebridge).toBe('failed')
     })
 
     it('keeps restarting the remaining child bridges when one restart throws', async () => {
@@ -1088,10 +1088,10 @@ describe('UpdateAllController (e2e)', () => {
         plugin('homebridge-b'),
         plugin('homebridge-c'),
       ])
-      mockPluginsService.getPluginChildBridgeUsernames.mockImplementation(async (name: string) => [`0E:00:00:00:00:0${name.at(-1).toUpperCase()}`])
+      mockPluginsService.getPluginChildBridgeUsernames.mockImplementation(async (name: string) => [`0E:00:00:00:00:0${name.at(-1)!.toUpperCase()}`])
       mockPluginsService.performPackageUpdate.mockImplementation(async (name: string, version: string) => (
         okUpdate(name, version, {
-          childBridgeUsernames: [`0E:00:00:00:00:0${name.at(-1).toUpperCase()}`],
+          childBridgeUsernames: [`0E:00:00:00:00:0${name.at(-1)!.toUpperCase()}`],
         })
       ))
       mockChildBridgesService.restartChildBridge.mockImplementation((username: string) => {
@@ -1108,7 +1108,7 @@ describe('UpdateAllController (e2e)', () => {
 
       // every bridge was attempted, and the one failure is recorded
       expect(mockChildBridgesService.restartChildBridge).toHaveBeenCalledTimes(3)
-      expect((await journalService.read()).restart.childBridges).toBe('failed')
+      expect((await journalService.read())!.restart.childBridges).toBe('failed')
     })
 
     /**
@@ -1145,7 +1145,7 @@ describe('UpdateAllController (e2e)', () => {
       expect(mockChildBridgesService.restartChildBridge).not.toHaveBeenCalled()
       expect(mockHomebridgeIpcService.restartHomebridge).not.toHaveBeenCalled()
       expect(mockPluginsService.scheduleUiRestart).toHaveBeenCalledTimes(1)
-      expect((await journalService.read()).restart).toEqual({ homebridge: 'not-needed', ui: 'scheduled', childBridges: 'not-needed' })
+      expect((await journalService.read())!.restart).toEqual({ homebridge: 'not-needed', ui: 'scheduled', childBridges: 'not-needed' })
     })
 
     it('no restart of any kind when nothing updated successfully', async () => {
@@ -1167,7 +1167,7 @@ describe('UpdateAllController (e2e)', () => {
       expect(mockHomebridgeIpcService.restartHomebridge).not.toHaveBeenCalled()
       expect(mockChildBridgesService.restartChildBridge).not.toHaveBeenCalled()
       expect(mockPluginsService.scheduleUiRestart).not.toHaveBeenCalled()
-      expect((await journalService.read()).restart).toEqual({ homebridge: 'not-needed', ui: 'not-needed', childBridges: 'not-needed' })
+      expect((await journalService.read())!.restart).toEqual({ homebridge: 'not-needed', ui: 'not-needed', childBridges: 'not-needed' })
     })
 
     it('restarts only the child bridges when every updated plugin runs in one', async () => {
@@ -1186,7 +1186,7 @@ describe('UpdateAllController (e2e)', () => {
       expect(mockHomebridgeIpcService.restartHomebridge).not.toHaveBeenCalled()
       expect(mockChildBridgesService.restartChildBridge.mock.calls.map(x => x[0]).sort())
         .toEqual(['0E:AA:AA:AA:AA:AA', '0E:BB:BB:BB:BB:BB'])
-      expect((await journalService.read()).restart).toEqual({ homebridge: 'not-needed', ui: 'not-needed', childBridges: 'done' })
+      expect((await journalService.read())!.restart).toEqual({ homebridge: 'not-needed', ui: 'not-needed', childBridges: 'done' })
     })
 
     it('a full restart covers everything - no separate child bridge restarts on top', async () => {
@@ -1210,7 +1210,7 @@ describe('UpdateAllController (e2e)', () => {
 
       expect(mockHomebridgeIpcService.restartHomebridge).toHaveBeenCalledTimes(1)
       expect(mockChildBridgesService.restartChildBridge).not.toHaveBeenCalled()
-      expect((await journalService.read()).restart).toEqual({ homebridge: 'done', ui: 'not-needed', childBridges: 'not-needed' })
+      expect((await journalService.read())!.restart).toEqual({ homebridge: 'done', ui: 'not-needed', childBridges: 'not-needed' })
     })
 
     it('a failed Homebridge restart is recorded and does not block the journal write', async () => {
@@ -1226,7 +1226,7 @@ describe('UpdateAllController (e2e)', () => {
         { name: 'homebridge-main', to: '1.1.0' },
       ])
 
-      const journal = await journalService.read()
+      const journal = (await journalService.read())!
       expect(journal.finishedAt).toBeTruthy()
       expect(journal.restart).toEqual({ homebridge: 'failed', ui: 'not-needed', childBridges: 'not-needed' })
     })
@@ -1251,7 +1251,7 @@ describe('UpdateAllController (e2e)', () => {
     })
 
     const deferred = () => {
-      let resolve: () => void
+      let resolve!: () => void
       const promise = new Promise<void>((res) => {
         resolve = res
       })
@@ -1465,7 +1465,7 @@ describe('UpdateAllController (e2e)', () => {
       // the healthy subscriber still saw the whole run
       expect(received.map(x => x[0])).toEqual(['item-start', 'item-result', 'run-complete'])
       // and the run itself finished cleanly
-      const journal = await journalService.read()
+      const journal = (await journalService.read())!
       expect(journal.items[0].status).toBe('ok')
       expect(journal.finishedAt).toBeTruthy()
     })
@@ -1533,7 +1533,7 @@ describe('UpdateAllController (e2e)', () => {
 
       expect(res.statusCode).toBe(403)
     } finally {
-      await authService.deleteUser(user.id)
+      await authService.deleteUser(user.id!)
     }
   })
 })
