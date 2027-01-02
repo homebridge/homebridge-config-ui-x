@@ -414,8 +414,11 @@ export class HomebridgeServiceHelper {
     // Start homebridge
     this.startExitHandler()
 
-    // Start the ui
-    await this.runUi()
+    // Start the ui. If it failed to start, hb-service is about to exit (see runUi): starting Homebridge now would
+    // leave it running with nothing to look after it, holding its port when the service starts again
+    if (!await this.runUi()) {
+      return
+    }
 
     // Tell the ui what homebridge we are running initially (this is refreshed when Homebridge is restarted)
     if (this.ipcService && this.homebridgePackage) {
@@ -563,8 +566,9 @@ export class HomebridgeServiceHelper {
 
   /**
    * Start the user interface
+   * @returns whether it started. When it did not, the process exits a few seconds later
    */
-  private async runUi() {
+  private async runUi(): Promise<boolean> {
     try {
       // Import main module
       const main = await import('../main.js')
@@ -575,6 +579,7 @@ export class HomebridgeServiceHelper {
       // Extract services
       this.ipcService = ui.get(main.HomebridgeIpcService)
       this.closeUi = main.shutdownUi
+      return true
     } catch (e) {
       this.logger.log('The user interface threw an unhandled error.')
       console.error(e)
@@ -586,6 +591,7 @@ export class HomebridgeServiceHelper {
       if (this.homebridge) {
         this.homebridge.kill()
       }
+      return false
     }
   }
 
