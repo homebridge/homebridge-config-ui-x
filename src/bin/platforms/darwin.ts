@@ -8,6 +8,7 @@ import process from 'node:process'
 import { pathExists, remove } from 'fs-extra/esm'
 import { gte, lt } from 'semver'
 
+import { uiBasePath } from '../../core/base-path.js'
 import { RE_OS_USERNAME } from '../../core/regex.constants.js'
 import { BasePlatform } from '../base-platform.js'
 
@@ -119,7 +120,7 @@ export class DarwinInstaller extends BasePlatform {
       const npmGlobalPath = this.getGlobalNpmPath()
 
       execFileSync('npm', ['rebuild'], {
-        cwd: process.env.UIX_BASE_PATH,
+        cwd: uiBasePath(),
         stdio: 'inherit',
       })
       this.hbService.logger.success(`Rebuilt homebridge-config-ui-x for Node.js ${targetNodeVersion}.`)

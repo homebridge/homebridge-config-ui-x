@@ -14,6 +14,7 @@ import { Injectable } from '@nestjs/common'
 import { pathExists, pathExistsSync, readJson, readJSONSync, readJsonSync } from 'fs-extra/esm'
 import { satisfies } from 'semver'
 
+import { uiBasePath } from '../base-path.js'
 import { FEATURE_FLAGS } from '../feature-flags/feature-flags.registry.js'
 import { activeWebRoot } from '../web-root.js'
 
@@ -100,7 +101,7 @@ export class ConfigService {
   public startupScript = resolve(this.storagePath, 'startup.sh')
 
   // package.json
-  public package = readJsonSync(resolve(process.env.UIX_BASE_PATH, 'package.json'))
+  public package = readJsonSync(resolve(uiBasePath(), 'package.json'))
 
   // Startup settings
   public hbStartupSettings = pathExistsSync(resolve(this.storagePath, '.uix-hb-service-homebridge-startup.json'))
@@ -343,7 +344,7 @@ export class ConfigService {
     }
 
     // If the ui version has changed on disk, a restart is required
-    const currentPackage = await readJson(resolve(process.env.UIX_BASE_PATH, 'package.json'))
+    const currentPackage = await readJson(resolve(uiBasePath(), 'package.json'))
     if (currentPackage.version !== this.package.version) {
       return true
     }

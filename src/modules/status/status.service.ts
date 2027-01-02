@@ -32,6 +32,7 @@ import {
 } from 'systeminformation'
 
 import { getWsUser } from '../../core/auth/guards/ws-token.js'
+import { uiBasePath } from '../../core/base-path.js'
 import { ConfigService } from '../../core/config/config.service.js'
 import { HomebridgeIpcService } from '../../core/homebridge-ipc/homebridge-ipc.service.js'
 import { Logger } from '../../core/logger/logger.service.js'
@@ -522,7 +523,7 @@ export class StatusService {
       homebridgeStoragePath: this.configService.storagePath,
       homebridgeInsecureMode: this.configService.homebridgeInsecureMode,
       homebridgeCustomPluginPath: this.configService.customPluginPath,
-      homebridgePluginPath: resolve(process.env.UIX_BASE_PATH, '..'),
+      homebridgePluginPath: resolve(uiBasePath(), '..'),
       homebridgeRunningInDocker: this.configService.runningInDocker,
       homebridgeRunningInSynologyPackage: this.configService.runningInSynologyPackage,
       homebridgeRunningInPackageMode: this.configService.runningInPackageMode,

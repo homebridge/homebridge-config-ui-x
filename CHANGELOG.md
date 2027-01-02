@@ -91,6 +91,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - chore(accessories): remove an unused value from the matter door lock tile
 - chore: check the server code for strict null errors, folder by folder
 - fix(auth): answer 401, not a server error, when login is off and there is no admin user
+- refactor: read the ui's own folder through one helper that checks it is set
 
 ### Homebridge Dependencies
 

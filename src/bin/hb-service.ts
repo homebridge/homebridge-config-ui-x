@@ -32,6 +32,7 @@ import { Tail } from 'tail'
 import { extract } from 'tar'
 import { check as tcpCheck } from 'tcp-port-used'
 
+import { uiBasePath } from '../core/base-path.js'
 import { findRequestedNodeVersion, isNodeMajorKnown, isNodeMajorSupported, pickNodeUpdate } from '../core/node-version.constants.js'
 import { RE_COLON, RE_NON_SCOPED, RE_PLUGIN_NAME, RE_SCOPED, RE_SERVICE_NAME } from '../core/regex.constants.js'
 import { readConfigForCheck, writeConfigAtomically } from './config-file.js'
@@ -406,7 +407,7 @@ export class HomebridgeServiceHelper {
       await this.loadHomebridgeStartupOptions()
 
       // Get the standalone ui binary on this system
-      this.uiBinary = resolve(process.env.UIX_BASE_PATH, 'dist', 'bin', 'standalone.js')
+      this.uiBinary = resolve(uiBasePath(), 'dist', 'bin', 'standalone.js')
       this.logger.debug(`UI path: ${this.uiBinary}.`)
     } catch (e) {
       this.logger.log(e.message)
@@ -622,7 +623,7 @@ export class HomebridgeServiceHelper {
    */
   private async findHomebridgePath() {
     // Check the folder directly above
-    const nodeModules = resolve(process.env.UIX_BASE_PATH, '..')
+    const nodeModules = resolve(uiBasePath(), '..')
     if (await pathExists(resolve(nodeModules, 'homebridge', 'package.json'))) {
       this.homebridgeModulePath = resolve(nodeModules, 'homebridge')
     }

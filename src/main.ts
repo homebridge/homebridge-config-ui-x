@@ -15,6 +15,7 @@ import Bonjour from 'bonjour-service'
 
 import { AppModule } from './app.module.js'
 import { API_PREFIX } from './core/api.constants.js'
+import { uiBasePath } from './core/base-path.js'
 import { ConfigService } from './core/config/config.service.js'
 import { getStartupConfig } from './core/config/config.startup.js'
 import { devServerCorsConfig } from './core/cors.config.js'
@@ -135,7 +136,7 @@ async function bootstrap(): Promise<NestFastifyApplication> {
     res.header('Cache-Control', 'no-cache, no-store, must-revalidate')
     res.header('Pragma', 'no-cache')
     res.header('Expires', '0')
-    res.send(setBaseHref(await readFile(resolve(process.env.UIX_BASE_PATH, 'public/index.html'), 'utf-8'), startupConfig.webRoot))
+    res.send(setBaseHref(await readFile(resolve(uiBasePath(), 'public/index.html'), 'utf-8'), startupConfig.webRoot))
   })
 
   // (7) Serve static assets. Content-hashed build output (chunk-B3-qTyJy.js,
@@ -157,7 +158,7 @@ async function bootstrap(): Promise<NestFastifyApplication> {
   //
   // A file is sent as its gzip copy when the build wrote one and the browser
   // takes gzip (see staticAssetOptions).
-  app.useStaticAssets(staticAssetOptions(resolve(process.env.UIX_BASE_PATH, 'public')))
+  app.useStaticAssets(staticAssetOptions(resolve(uiBasePath(), 'public')))
 
   // Set prefix
   app.setGlobalPrefix(API_PREFIX)

@@ -9,6 +9,7 @@ import { copy, mkdirp, pathExists, readJson, remove } from 'fs-extra/esm'
 import { gte, parse } from 'semver'
 import { osInfo } from 'systeminformation'
 
+import { uiBasePath } from '../../core/base-path.js'
 import { isNodeV24SupportedArchitecture } from '../../core/node-version.constants.js'
 import { RE_OS_USERNAME } from '../../core/regex.constants.js'
 import { BasePlatform } from '../base-platform.js'
@@ -173,14 +174,14 @@ export class LinuxInstaller extends BasePlatform {
    * Find failed npm install temporary directories and attempt to remove them
    */
   public async beforeStart() {
-    if (['/usr/local/lib/node_modules', '/usr/lib/node_modules'].includes(dirname(process.env.UIX_BASE_PATH))) {
+    if (['/usr/local/lib/node_modules', '/usr/lib/node_modules'].includes(dirname(uiBasePath()))) {
       // systemd has a 90-second default timeout in the pre-start jobs
       // Terminate this task after 60 seconds to be safe
       setTimeout(() => {
         process.exit(0)
       }, 60000)
 
-      const modulesPath = dirname(process.env.UIX_BASE_PATH)
+      const modulesPath = dirname(uiBasePath())
       const temporaryDirectoriesToClean = (await readdir(modulesPath)).filter((x) => {
         return x.startsWith('.homebridge-')
       })
@@ -224,7 +225,7 @@ export class LinuxInstaller extends BasePlatform {
       }).toString('utf8')
 
       execSync('npm rebuild', {
-        cwd: process.env.UIX_BASE_PATH,
+        cwd: uiBasePath(),
         stdio: 'inherit',
       })
       this.hbService.logger.success(`Rebuilt homebridge-config-ui-x for Node.js ${targetNodeVersion}.`)

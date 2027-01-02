@@ -9,6 +9,7 @@ import { pipeline } from 'node:stream/promises'
 import axios from 'axios'
 import { pathExists, remove } from 'fs-extra/esm'
 
+import { uiBasePath } from '../../core/base-path.js'
 import { RE_SERVICE_NAME } from '../../core/regex.constants.js'
 import { BasePlatform } from '../base-platform.js'
 import { sha256OfFile } from '../node-download.js'
@@ -144,11 +145,11 @@ export class Win32Installer extends BasePlatform {
 
     try {
       execSync('npm rebuild', {
-        cwd: process.env.UIX_BASE_PATH,
+        cwd: uiBasePath(),
         stdio: 'inherit',
       })
 
-      this.hbService.logger.success(`Rebuilt modules in ${process.env.UIX_BASE_PATH} for Node.js ${process.version}.`)
+      this.hbService.logger.success(`Rebuilt modules in ${uiBasePath()} for Node.js ${process.version}.`)
     } catch (e) {
       console.error(e.toString())
       this.hbService.logger.error('ERROR: Failed Operation')

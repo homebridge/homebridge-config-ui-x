@@ -14,6 +14,7 @@ import { pathExists } from 'fs-extra/esm'
 import NodeCache from 'node-cache'
 import { firstValueFrom } from 'rxjs'
 
+import { uiBasePath } from '../../../core/base-path.js'
 import { ConfigService } from '../../../core/config/config.service.js'
 import { Logger } from '../../../core/logger/logger.service.js'
 import { DEV_SERVER_PORTS, RE_PATH_TRAVERSAL, RE_STATIC_ASSET_EXT } from '../../../core/regex.constants.js'
@@ -128,7 +129,7 @@ export class PluginsSettingsUiService {
       }
 
       // Fallback path (to serve static assets from the plugin ui public folder)
-      const fallbackPath = resolve(process.env.UIX_BASE_PATH, 'public', basename(filePath))
+      const fallbackPath = resolve(uiBasePath(), 'public', basename(filePath))
 
       if (await pathExists(filePath)) {
         // A plugin's own file is sent as it is. The static handler would otherwise send a `.gz` or `.br` file

@@ -7,6 +7,7 @@ import process from 'node:process'
 
 import { outputFile } from 'fs-extra/esm'
 
+import { uiBasePath } from '../../core/base-path.js'
 import { RE_OS_USERNAME } from '../../core/regex.constants.js'
 import { BasePlatform } from '../base-platform.js'
 
@@ -123,7 +124,7 @@ export class FreeBSDInstaller extends BasePlatform {
       const targetNodeVersion = execSync('node -v').toString('utf8').trim()
 
       execSync('npm rebuild', {
-        cwd: process.env.UIX_BASE_PATH,
+        cwd: uiBasePath(),
         stdio: 'inherit',
       })
 
@@ -139,7 +140,7 @@ export class FreeBSDInstaller extends BasePlatform {
         }
       }
 
-      this.hbService.logger.success(`Rebuilt modules in ${process.env.UIX_BASE_PATH} for Node.js ${targetNodeVersion}.`)
+      this.hbService.logger.success(`Rebuilt modules in ${uiBasePath()} for Node.js ${targetNodeVersion}.`)
     } catch (e) {
       console.error(e.toString())
       this.hbService.logger.error('ERROR: Failed Operation')
