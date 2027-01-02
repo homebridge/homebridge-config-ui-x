@@ -22,6 +22,7 @@ scripts/apply-patches.mjs
 scripts/generate-prerelease-notes.mjs
 scripts/npm-version-script.mjs
 scripts/verify-monaco-assets.mjs
+scripts/compress-ui-assets.mjs
 test
 
 # Logs

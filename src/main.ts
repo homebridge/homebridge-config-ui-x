@@ -20,7 +20,7 @@ import { getStartupConfig } from './core/config/config.startup.js'
 import { devServerCorsConfig } from './core/cors.config.js'
 import { Logger } from './core/logger/logger.service.js'
 import { SpaFilter } from './core/spa/spa.filter.js'
-import { setStaticAssetCacheHeaders } from './core/static-assets.js'
+import { staticAssetOptions } from './core/static-assets.js'
 import { serveUnderWebRoot, setBaseHref } from './core/web-root.js'
 
 import './env-setup.js'
@@ -154,11 +154,10 @@ async function bootstrap(): Promise<NestFastifyApplication> {
   // (v9 passed a node Response), while @nestjs/platform-fastify still vendors
   // the v9 signature in its FastifyStaticOptions type. Drop the cast once its
   // peer range covers v10.
-  app.useStaticAssets({
-    root: resolve(process.env.UIX_BASE_PATH, 'public'),
-    cacheControl: false,
-    setHeaders: setStaticAssetCacheHeaders,
-  })
+  //
+  // A file is sent as its gzip copy when the build wrote one and the browser
+  // takes gzip (see staticAssetOptions).
+  app.useStaticAssets(staticAssetOptions(resolve(process.env.UIX_BASE_PATH, 'public')))
 
   // Set prefix
   app.setGlobalPrefix(API_PREFIX)

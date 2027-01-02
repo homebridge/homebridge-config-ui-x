@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { createContext, runInContext } from 'node:vm'
+import { gzipSync } from 'node:zlib'
 
 import fastifyStatic from '@fastify/static'
 import { HttpService } from '@nestjs/axios'
@@ -16,12 +17,12 @@ import { FastifyAdapter } from '@nestjs/platform-fastify'
 import { Test } from '@nestjs/testing'
 import { copy, ensureDir, remove, writeFile } from 'fs-extra'
 import { of } from 'rxjs'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { API_PREFIX } from '../../src/core/api.constants.js'
 import { AuthModule } from '../../src/core/auth/auth.module.js'
 import { AuthService } from '../../src/core/auth/auth.service.js'
-import { setStaticAssetCacheHeaders } from '../../src/core/static-assets.js'
+import { staticAssetOptions } from '../../src/core/static-assets.js'
 import { PluginsSettingsUiModule } from '../../src/modules/custom-plugins/plugins-settings-ui/plugins-settings-ui.module.js'
 import { PluginsSettingsUiService } from '../../src/modules/custom-plugins/plugins-settings-ui/plugins-settings-ui.service.js'
 import { PluginsService } from '../../src/modules/plugins/plugins.service.js'
@@ -65,11 +66,7 @@ describe('PluginsSettingsUiController (e2e)', () => {
     }).overrideProvider(HttpService).useValue(httpService).compile()
 
     const adapter = new FastifyAdapter()
-    adapter.register(fastifyStatic, {
-      root: process.env.UIX_BASE_PATH,
-      cacheControl: false,
-      setHeaders: setStaticAssetCacheHeaders,
-    })
+    adapter.register(fastifyStatic, staticAssetOptions(process.env.UIX_BASE_PATH))
     app = moduleFixture.createNestApplication<NestFastifyApplication>(adapter)
     app.setGlobalPrefix(API_PREFIX)
 
@@ -590,6 +587,29 @@ describe('PluginsSettingsUiController (e2e)', () => {
         })
 
         expect(res.statusCode).toBe(200)
+        expect(res.headers['cache-control']).toBe('no-store, private')
+      })
+
+      it('sends a file of a plugin as it is, not a compressed file that lies next to it', async () => {
+        // The static handler sends `<name>.gz` in place of a file of the UI itself, where the build keeps the two
+        // the same. Nothing does that for a plugin: an old `.gz` left in its folder must not be what is shown
+        const gzPath = resolve(pluginsPath, 'homebridge-mock-plugin/homebridge-ui/public/chunk-ABCDEFGH.js.gz')
+        await writeFile(gzPath, gzipSync('window.anOldCopy = true'))
+        onTestFinished(() => remove(gzPath))
+
+        const index = await loadIndex()
+        const res = await app.inject({
+          method: 'GET',
+          path: `${API_PREFIX}/plugins/settings-ui/homebridge-mock-plugin/chunk-ABCDEFGH.js`,
+          headers: {
+            'cookie': assetCookie(index),
+            'accept-encoding': 'gzip, deflate, br',
+          },
+        })
+
+        expect(res.statusCode).toBe(200)
+        expect(res.headers['content-encoding']).toBeUndefined()
+        expect(res.body).toBe('window.hashedAssetLoaded = true')
         expect(res.headers['cache-control']).toBe('no-store, private')
       })
 

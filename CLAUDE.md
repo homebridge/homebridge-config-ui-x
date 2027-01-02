@@ -23,7 +23,8 @@ npm install && npm install --prefix ui
 npm run build               # build:server then build:ui
 npm run build:server        # tsc -p tsconfig.build.json → dist/
 npm run build:ui            # ng build production → public/ (prebuild regenerates the Font Awesome subset,
-                            # postbuild:ui checks the Monaco assets were copied)
+                            # postbuild:ui checks the Monaco assets were copied, then writes a .gz copy
+                            # next to each text file)
 
 # Dev (live reload, two processes via concurrently)
 npm run watch               # UI dev server on :4200, backend (hb-service + Homebridge) on :8581
@@ -150,6 +151,7 @@ Set by `hb-service`, the watch script, Docker/packages, or the user. Most are re
 - **A second copy of the UI can shadow the running one**: `getBasePaths()` searches `customPluginPath` first, so an old copy there wins a name lookup. For the UI's own version, use `UIX_BASE_PATH` (`getHomebridgeUiPackage()`), not a plugin-list search.
 - **Two `node_modules`**: if you change a dep in `ui/package.json`, run `npm install --prefix ui` — root `npm install` won't touch it.
 - **Built UI is gitignored but shipped on publish**: `public/` is the compiled UI. It is in `.gitignore`, so `npm run build:ui` won't show up in `git status` — don't expect (or try to commit) a `public/` diff. It still reaches the npm package: the release workflow (`.github/workflows/publish.yml`) runs `npm run build` before it packs the package (and `prepublishOnly` does the same for a publish by hand), and `.npmignore` (which npm uses in preference to `.gitignore` because it exists) does not exclude `public/`.
+- **Compressed copies of the UI**: `postbuild:ui` (`scripts/compress-ui-assets.mjs`) writes `<name>.gz` next to each text file in `public/`, and the server sends the copy when the browser takes gzip (`staticAssetOptions()` in `src/core/static-assets.ts`). The server never compresses by itself. A file changed in `public/` by hand is not what a browser gets until the copy is made again (`node scripts/compress-ui-assets.mjs`). Plugin settings pages are sent as they are, never as a `.gz` file next to them.
 - **Translations**: `ui/src/i18n/en.json` is the source of truth; other locales are synced from it via `npm run lang-sync`. Don't hand-edit non-English files for new keys.
 - **Patched dependencies**: `scripts/apply-patches.mjs` runs from `prepare` in `ui/` (it skips quietly on production installs). Patches live in `ui/patches/` (`@ng-formworks/*`), named with the exact version. The root package has none. If you bump one of those packages, re-create the patch or it will fail to apply.
 - **Install-script allow-list**: both `package.json` files have an `allowScripts` block — npm's install-script approval, one `true`/`false` per package (`false` denies). A new package with an install script makes npm prompt; approve it with `npm install-scripts approve <pkg>`.

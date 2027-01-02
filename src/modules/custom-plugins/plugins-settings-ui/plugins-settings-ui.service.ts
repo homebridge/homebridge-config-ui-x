@@ -131,6 +131,9 @@ export class PluginsSettingsUiService {
       const fallbackPath = resolve(process.env.UIX_BASE_PATH, 'public', basename(filePath))
 
       if (await pathExists(filePath)) {
+        // A plugin's own file is sent as it is. The static handler would otherwise send a `.gz` or `.br` file
+        // that lies next to it in the plugin's folder, which nothing keeps the same as the file itself
+        delete reply.request.headers['accept-encoding']
         return reply.sendFile(basename(filePath), dirname(filePath))
       } else if (RE_STATIC_ASSET_EXT.test(fallbackPath) && await pathExists(fallbackPath)) {
         return reply.sendFile(basename(fallbackPath), dirname(fallbackPath))
