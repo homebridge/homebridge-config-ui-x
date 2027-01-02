@@ -38,6 +38,18 @@ const CONFIG_SAVING_CHECK = 'configSaving.check'
 // never answers, and one that keeps asking us for something never goes quiet. The save must not wait on such a page for good.
 const CONFIG_SAVING_TIMEOUT_MS = 1000
 
+// What a plugin's page posts at the first click, key press or typed character on it. The server writes the script that posts it, in
+// plugins-settings-ui.service.ts, and it spells this name the same.
+const USER_INPUT = 'userInput'
+
+/**
+ * The config as a save sends it. A key with the value undefined is not sent, and a page takes a setting out by giving it that value, so a setting
+ * that was put in and taken out again leaves the config as it was.
+ */
+function asSent(config: Record<string, unknown>[]): Record<string, unknown>[] {
+  return JSON.parse(JSON.stringify(config))
+}
+
 @Component({
   selector: 'app-custom-plugins',
   imports: [
@@ -50,6 +62,12 @@ const CONFIG_SAVING_TIMEOUT_MS = 1000
   templateUrl: './custom-plugins.component.html',
   styleUrl: './custom-plugins.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // A click, key press or typed character anywhere in this window. The plugin's page is a document of its own, and tells us of its own in a message.
+  host: {
+    '(pointerdown)': 'onUserInput()',
+    '(keydown)': 'onUserInput()',
+    '(input)': 'onUserInput()',
+  },
 })
 export class CustomPluginsComponent implements OnInit, OnDestroy {
   // 1. Injected Dependencies
@@ -96,8 +114,11 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
   public readonly strictValidation = signal(false)
 
   // 5. Other Properties
-  // Config updates mutate the existing blocks, including nested settings.
-  private savedConfig = structuredClone(this.pluginConfig)
+  // What the unsaved changes are counted from: the config as it was last saved, or as it stood when the user first did something in this window.
+  // It is a copy, as a config update changes the blocks we hold, nested settings too.
+  private savedConfig = asSent(this.pluginConfig)
+  // Whether the user has clicked, pressed a key or typed in this window or in the plugin's page
+  private userHasActed = false
   private io!: IoNamespace
   private basePath = ''
   private iframe!: HTMLIFrameElement
@@ -256,7 +277,7 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
     this.saveInProgress.set(true)
     try {
       // An iframe can stage another edit while its save is in flight.
-      const submitted = structuredClone(this.pluginConfig)
+      const submitted = asSent(this.pluginConfig)
       const response = await this.$api.post<ConfigSaveResponse>(
         `/config-editor/plugin/${encodeURIComponent(plugin.name)}?include=restart-info`,
         submitted,
@@ -290,15 +311,32 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * The user's first click, key press or typed character, in this window or in the plugin's page. What the config holds by then is not the user's doing: a
+   * page can hand over a config of its own as it opens, and a form fills in the defaults of its schema as it is drawn. The unsaved changes are counted
+   * from here, or every close of such a page would ask about changes the user never made.
+   */
+  public onUserInput(): void {
+    if (!this.userHasActed) {
+      this.userHasActed = true
+      this.savedConfig = asSent(this.pluginConfig)
+    }
+  }
+
   public async dismissModal(): Promise<void> {
     if (this.saveInProgress()) {
       return
     }
 
-    if (!isEqual(this.pluginConfig, this.savedConfig)) {
+    // A form reports an edit only after a pause in the typing, and a close inside that pause would not see it.
+    this.askFormsForHeldEdits()
+
+    if (this.userHasActed && !isEqual(asSent(this.pluginConfig), this.savedConfig)) {
+      // The same size as this window, so it covers the top of it, as the question of the config editor covers its page
       const prompt = this.$modal.open(this.unsavedChanges(), {
         ariaLabelledBy: 'unsaved-changes-title',
-        centered: true,
+        size: 'lg',
+        backdrop: 'static',
       })
       // A plugin can close its own settings while the prompt is open.
       const unregister = this.destroyRef.onDestroy(() => prompt.dismiss())
@@ -504,6 +542,10 @@ export class CustomPluginsComponent implements OnInit, OnDestroy {
         }
         case CONFIG_SAVING: {
           this.pendingQuestions.get(e.data.requestId)?.(true)
+          break
+        }
+        case USER_INPUT: {
+          this.onUserInput()
           break
         }
         case 'config.schema': {

@@ -395,6 +395,87 @@ describe('PluginsSettingsUiController (e2e)', () => {
           expect(parent.postMessage.mock.calls).toEqual([answer])
         })
       })
+
+      describe('telling the UI of the first thing the user does on the page', () => {
+        const touch = [
+          { action: 'userInput' },
+          '*',
+        ]
+
+        // Run the inline scripts of the served page over a stand-in window, whose parent stands for the UI, and keep the listeners they add for
+        // the user's clicks and keys.
+        async function runInlineScripts() {
+          const { body } = await loadIndex()
+          const parent = {
+            postMessage: vi.fn(),
+          }
+          const listeners: Array<{ type: string, listener: () => void, options?: { capture?: boolean, once?: boolean } }> = []
+          const context = createContext({
+            window: {
+              parent,
+              addEventListener: (type: string, listener: () => void, options?: { capture?: boolean, once?: boolean }) => {
+                listeners.push({ type, listener, options })
+              },
+            },
+          })
+          for (const [, script] of body.matchAll(/<script>(.*?)<\/script>/gs)) {
+            runInContext(script, context)
+          }
+
+          return {
+            parent,
+            listeners,
+            // The user does something on the page, and the window hears of it as a browser would have it: a listener added for one time only is gone after it.
+            user: (type: string) => {
+              for (const entry of listeners.filter(x => x.type === type)) {
+                entry.listener()
+                if (entry.options?.once) {
+                  listeners.splice(listeners.indexOf(entry), 1)
+                }
+              }
+            },
+          }
+        }
+
+        it.each([
+          'pointerdown',
+          'keydown',
+          'click',
+          'input',
+        ])('tells the UI of a first %s', async (type) => {
+          const { parent, user } = await runInlineScripts()
+
+          user(type)
+
+          expect(parent.postMessage.mock.calls).toEqual([touch])
+        })
+
+        it('tells it once, however often the user clicks', async () => {
+          const { parent, user } = await runInlineScripts()
+
+          user('pointerdown')
+          user('pointerdown')
+          user('pointerdown')
+
+          expect(parent.postMessage.mock.calls).toEqual([touch])
+        })
+
+        it('hears the event on its way down to the page, ahead of the page itself', async () => {
+          // What the page posts on a click has to reach the UI after the news of the click, or the change would count as the page's own.
+          const { listeners } = await runInlineScripts()
+
+          const forInput = listeners.filter(x => x.type !== 'load' && x.type !== 'message')
+
+          expect(forInput).toHaveLength(4)
+          expect(forInput.every(x => x.options?.capture === true)).toBe(true)
+        })
+
+        it('says nothing as long as the user does nothing', async () => {
+          const { parent } = await runInlineScripts()
+
+          expect(parent.postMessage).not.toHaveBeenCalled()
+        })
+      })
     })
 
     describe('origin handling', () => {

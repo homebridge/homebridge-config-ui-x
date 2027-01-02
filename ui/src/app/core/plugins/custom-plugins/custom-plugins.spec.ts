@@ -190,6 +190,11 @@ describe('the custom plugin ui', () => {
       return event
     }
 
+    /** The user does something on the plugin's page, and the page tells us of the first click, key press or typed character. */
+    async function userActs() {
+      await post({ action: 'userInput' })
+    }
+
     /** Every message sent back to the plugin's page. */
     function replies() {
       return pluginWindow.postMessage.mock.calls.map(call => call[0])
@@ -1745,6 +1750,7 @@ describe('the custom plugin ui', () => {
       it('uses the same page handshake when saving from the close prompt', async () => {
         await open({ arrange: acceptSaves })
         await ready()
+        await userActs()
         await post({
           action: 'config.update',
           pluginConfig: [
@@ -2360,6 +2366,7 @@ describe('the custom plugin ui', () => {
       it('keeps the session on cancel and discards only on request', async () => {
         await open()
         await ready()
+        await userActs()
         await post({
           action: 'config.update',
           pluginConfig: [
@@ -2385,6 +2392,7 @@ describe('the custom plugin ui', () => {
       it('respects a plugin disabling Save while the prompt is open', async () => {
         await open()
         await ready()
+        await userActs()
         await post({
           action: 'config.update',
           pluginConfig: [
@@ -2403,6 +2411,7 @@ describe('the custom plugin ui', () => {
       it('closes immediately after reverting an edit', async () => {
         await open()
         await ready()
+        await userActs()
         await post({
           action: 'config.update',
           pluginConfig: [
@@ -2425,6 +2434,7 @@ describe('the custom plugin ui', () => {
           arrange: () => api.fail('post', /config-editor\/plugin/, new Error('disk full')),
         })
         await ready()
+        await userActs()
         await post({
           action: 'config.update',
           pluginConfig: [
@@ -2442,6 +2452,158 @@ describe('the custom plugin ui', () => {
         await component.dismissModal()
         expect(modal.open).toHaveBeenCalledTimes(1)
         expect(activeModal.dismiss).toHaveBeenCalled()
+      })
+
+      /**
+       * ⚠️ **Only what the user changed counts.** A page can hand over a config of its own as it opens (a first block on a first setup, or defaults it
+       * fills in), and a form fills in the defaults of its schema as it is drawn. Counted from the moment the window opened, every close of such a page
+       * asked about changes the user never made. So the changes are counted from the first thing the user does.
+       */
+      describe('telling the user\'s changes from the page\'s own', () => {
+        it('closes without a question when the user changed nothing', async () => {
+          await open()
+          await ready()
+          await userActs()
+
+          await component.dismissModal()
+
+          expect(modal.open).not.toHaveBeenCalled()
+          expect(activeModal.dismiss).toHaveBeenCalled()
+        })
+
+        it('does not count a config the page hands over before the user has done anything', async () => {
+          await open()
+          await ready()
+          await post({
+            action: 'config.update',
+            pluginConfig: [
+              { name: 'Example', interval: 60 },
+            ],
+          })
+          await userActs()
+
+          await component.dismissModal()
+
+          expect(modal.open).not.toHaveBeenCalled()
+          expect(activeModal.dismiss).toHaveBeenCalled()
+        })
+
+        it('does not count it either when the user never does anything', async () => {
+          await open({ pluginConfig: [] })
+          await ready()
+          await post({
+            action: 'config.update',
+            pluginConfig: [
+              { name: 'Example' },
+            ],
+          })
+
+          await component.dismissModal()
+
+          expect(modal.open).not.toHaveBeenCalled()
+          expect(activeModal.dismiss).toHaveBeenCalled()
+        })
+
+        it('does not count the defaults a form fills in as it is drawn', async () => {
+          await open()
+          await ready()
+          // The generated form writes into the block we hold
+          component.pluginConfig[0].interval = 60
+          await userActs()
+
+          await component.dismissModal()
+
+          expect(modal.open).not.toHaveBeenCalled()
+          expect(activeModal.dismiss).toHaveBeenCalled()
+        })
+
+        it('asks about a change the user makes after the page handed over a config of its own', async () => {
+          await open()
+          await ready()
+          await post({
+            action: 'config.update',
+            pluginConfig: [
+              { name: 'Example', interval: 60 },
+            ],
+          })
+          await userActs()
+          await post({
+            action: 'config.update',
+            pluginConfig: [
+              { name: 'Changed', interval: 60 },
+            ],
+          })
+
+          const closing = component.dismissModal()
+          await settle()
+          expect(modal.open).toHaveBeenCalledTimes(1)
+          expect(activeModal.dismiss).not.toHaveBeenCalled()
+
+          modal.lastOpened()!.ref.close('discard')
+          await closing
+          expect(activeModal.dismiss).toHaveBeenCalled()
+        })
+
+        it.each(['pointerdown', 'keydown', 'input'])('counts from a first %s in the window itself', async (type) => {
+          // The forms this window draws are not in the plugin's page, and the page tells us nothing of a click on them
+          await open()
+          await ready()
+          fixture.nativeElement.querySelector('.modal-body').dispatchEvent(new Event(type, { bubbles: true }))
+          component.pluginConfig[0].name = 'Typed'
+
+          const closing = component.dismissModal()
+          await settle()
+          expect(modal.open).toHaveBeenCalledTimes(1)
+
+          modal.lastOpened()!.ref.dismiss()
+          await closing
+          expect(activeModal.dismiss).not.toHaveBeenCalled()
+        })
+
+        it('does not count a setting that was put in and taken out again', async () => {
+          await open()
+          await ready()
+          await userActs()
+          await post({
+            action: 'config.update',
+            pluginConfig: [
+              { name: 'Example', extra: true },
+            ],
+          })
+          // A page takes a setting out by giving it the value undefined, and a save does not send such a key
+          await post({
+            action: 'config.update',
+            pluginConfig: [
+              { name: 'Example', extra: undefined },
+            ],
+          })
+
+          await component.dismissModal()
+
+          expect(modal.open).not.toHaveBeenCalled()
+          expect(activeModal.dismiss).toHaveBeenCalled()
+        })
+
+        it('takes in an edit a form still holds', async () => {
+          // A form reports an edit only after a pause in the typing, and a close can come inside that pause
+          await open()
+          await ready()
+          await userActs()
+          ;(component as any).schemaForms = () => [
+            {
+              reportHeldEdit: () => {
+                component.pluginConfig[0].name = 'Typed'
+              },
+            },
+          ]
+
+          const closing = component.dismissModal()
+          await settle()
+          expect(modal.open).toHaveBeenCalledTimes(1)
+
+          modal.lastOpened()!.ref.dismiss()
+          await closing
+        })
       })
     })
 

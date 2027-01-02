@@ -120,14 +120,25 @@
 <ng-template #unsavedChanges let-modal>
   <div class="modal-header">
     <h5 class="modal-title" id="unsaved-changes-title">{{ 'config.label_unsaved_changes' | translate }}</h5>
+    <button
+      type="button"
+      class="btn-close"
+      [attr.aria-label]="'form.button_close' | translate"
+      (click)="modal.dismiss()"
+    ></button>
   </div>
-  <div class="modal-body text-center">{{ plugin.displayName || plugin.name }}</div>
+  <div class="modal-body text-center">
+    <i class="fas fa-triangle-exclamation orange-text mb-3 icon-xl"></i>
+    <p class="mb-0 text-center">{{ 'config.message_unsaved_changes' | translate }}</p>
+  </div>
   <div class="modal-footer justify-content-between">
-    <button type="button" class="btn btn-elegant" ngbAutofocus (click)="modal.dismiss()">
-      {{ 'form.button_cancel' | translate }}
-    </button>
+    <div class="text-start">
+      <button type="button" class="btn btn-elegant" ngbAutofocus (click)="modal.dismiss()">
+        {{ 'form.button_cancel' | translate }}
+      </button>
+    </div>
     <div class="text-end">
-      <button type="button" class="btn btn-danger" (click)="modal.close('discard')">
+      <button type="button" class="btn btn-danger me-2" (click)="modal.close('discard')">
         {{ 'form.button_discard' | translate }}
       </button>
       <button
