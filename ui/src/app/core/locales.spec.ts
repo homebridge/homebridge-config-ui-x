@@ -27,7 +27,8 @@ import { provideAppTranslation } from '@/app/core/providers/translation.provider
  *   schema is shipped, translated, and unreachable.
  *
  * ⚠️ The last two lists are read out of the source files rather than imported,
- * because both are literals buried inside a component. Each regex asserts it
+ * because both are literals buried inside other code (a template, and the
+ * function that builds the schema). Each regex asserts it
  * matched something first — a moved block has to fail loudly here rather than
  * quietly check an empty list.
  */
@@ -43,9 +44,9 @@ describe('the supported locales', () => {
     .map(path => path.split('/').pop()!.replace('.json', ''))
     .sort()
 
-  /** The source of the two components carrying a hand-written language list. */
+  /** The source of the two files carrying a hand-written language list. */
   const sources = import.meta.glob<string>(
-    ['/src/app/modules/settings/settings.component.html', '/src/app/modules/config-editor/config-editor.component.ts'],
+    ['/src/app/modules/settings/settings.component.html', '/src/app/core/helpers/homebridge-config-schema.helper.ts'],
     { query: '?raw', import: 'default', eager: true },
   )
 
@@ -270,7 +271,7 @@ describe('the supported locales', () => {
       // config that way
       // Sliced by hand rather than matched with one regex: the pair of lazy
       // wildcards that needs is the shape the linter rejects for backtracking
-      const ts = source('config-editor.component.ts')
+      const ts = source('homebridge-config-schema.helper.ts')
       const start = ts.indexOf('description: \'The language used for the UI.\'')
       expect(start, 'the language schema could not be found').toBeGreaterThan(-1)
       // The list closes with a `],` at the same indent as its `oneOf: [` line.
@@ -292,7 +293,7 @@ describe('the supported locales', () => {
     it('names each language once in each list', () => {
       for (const [name, pattern] of [
         ['settings.component.html', /<option value="([\w-]+)"/g],
-        ['config-editor.component.ts', /enum: \['([\w-]+)'\]/g],
+        ['homebridge-config-schema.helper.ts', /enum: \['([\w-]+)'\]/g],
       ] as const) {
         const values = [
           ...source(name).matchAll(pattern),
