@@ -142,98 +142,25 @@ jobs:
       runs_on: ${{ matrix.os == 'macos-26' && vars.MACOS26_RUNNER || matrix.os }}
       node_version: ${{ matrix.node }}
 
+  # Builds and publishes in publish.yml: two jobs there, and only the one that publishes the packed file
+  # can get a publish token. `id-token: write` here only allows that job to ask for it.
   publish:
     needs: [determine-release-type, build_and_test, validate_service_starts]
     # Runs only when every build, test and hb-service job passed
     if: needs.determine-release-type.outputs.release_type != 'none'
     name: Publish to npm (${{ needs.determine-release-type.outputs.npm_tag }})
-    # Never cancelled once started; a second run's publish on this branch waits for it.
+    # Never cancelled once started; a second run's publish on this branch waits for it. This covers both jobs
+    # of publish.yml, so a second run only works out its version once the first has published.
     concurrency:
       group: ${{ github.workflow }}-publish-${{ github.ref }}
       cancel-in-progress: false
-    runs-on: ubuntu-latest
     permissions:
       id-token: write
       contents: read
-    outputs:
-      npm_version: ${{ steps.get-published-version.outputs.version }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          registry-url: 'https://registry.npmjs.org'
-
-      # npm 11.5.1 is the first version that can publish with OIDC. Stay on npm 11, so a new major
-      # version of npm is not picked up by the job that publishes without anyone looking at it first.
-      - name: Upgrade npm for OIDC support
-        run: npm install -g npm@^11.5.1
-
-      - name: Install dependencies
-        run: npm i && cd ui && npm i
-
-      - name: Handle prerelease versioning
-        if: needs.determine-release-type.outputs.release_type == 'beta' || needs.determine-release-type.outputs.release_type == 'alpha'
-        env:
-          REF: ${{ github.ref }}
-          RELEASE_TYPE: ${{ needs.determine-release-type.outputs.release_type }}
-        run: |
-          # Set the base version. The script is kept in this repo: this job can publish to npm, so it
-          # must not run code that is downloaded from somewhere else at the time of the run.
-          node scripts/npm-version-script.mjs "$REF" "$RELEASE_TYPE"
-
-          # Add prerelease suffix
-          npm version pre --preid="$RELEASE_TYPE" --no-git-tag-version
-
-      - name: Get package version
-        id: get-published-version
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "Package version: $VERSION"
-
-      - name: Generate pre-release notes
-        if: needs.determine-release-type.outputs.release_type == 'beta' || needs.determine-release-type.outputs.release_type == 'alpha'
-        run: |
-          node scripts/generate-prerelease-notes.mjs \
-            --version "${{ steps.get-published-version.outputs.version }}" \
-            --type "${{ needs.determine-release-type.outputs.release_type }}" \
-            --output "${{ runner.temp }}/prerelease-notes.md"
-
-      - name: Upload pre-release notes
-        if: needs.determine-release-type.outputs.release_type == 'beta' || needs.determine-release-type.outputs.release_type == 'alpha'
-        uses: actions/upload-artifact@v7
-        with:
-          name: prerelease-notes-${{ steps.get-published-version.outputs.version }}
-          path: ${{ runner.temp }}/prerelease-notes.md
-          retention-days: 1
-          overwrite: true
-
-      - name: Build
-        run: npm run build
-
-      - name: Publish to npm with OIDC
-        env:
-          NPM_TAG: ${{ needs.determine-release-type.outputs.npm_tag }}
-        run: npm publish --tag "$NPM_TAG" --provenance --access public
-
-      - name: Add publish summary
-        run: |
-          {
-            echo "## Published Homebridge UI"
-            echo
-            echo "| Property | Value |"
-            echo "| --- | --- |"
-            echo '| Version | `v${{ steps.get-published-version.outputs.version }}` |'
-            echo '| Release type | `${{ needs.determine-release-type.outputs.release_type }}` |'
-            echo '| npm tag | `${{ needs.determine-release-type.outputs.npm_tag }}` |'
-            echo '| Package | [View on npm](https://www.npmjs.com/package/homebridge-config-ui-x/v/${{ steps.get-published-version.outputs.version }}) |'
-          } >> "$GITHUB_STEP_SUMMARY"
+    uses: ./.github/workflows/publish.yml
+    with:
+      release_type: ${{ needs.determine-release-type.outputs.release_type }}
+      npm_tag: ${{ needs.determine-release-type.outputs.npm_tag }}
 
   pre-release:
     needs: [determine-release-type, publish]

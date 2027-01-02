@@ -55,6 +55,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(hb-service): rebuild the plugins in the storage folder too with `rebuild --all`
 - ci: run the version script from this repo when publishing, not a downloaded one
 - ci: give the workflow tokens read access only, except in the jobs that write a release
+- ci: build the package in a job that cannot publish, and publish only the packed file
 
 ### Homebridge Dependencies
 

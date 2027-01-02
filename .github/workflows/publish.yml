@@ -1,0 +1,160 @@
+name: Publish to npm
+
+# Called by release.yml, once every build, test and hb-service job has passed.
+#
+# Two jobs, so that the job that can publish to npm installs and builds nothing:
+# - build: installs the dependencies, sets the version, lints, builds and packs the package. It has
+#   read access only and cannot get a publish token, whatever a dependency or a build tool does.
+# - publish: publishes the packed file, as it is. It runs no code from the repo or its dependencies.
+#
+# release.yml runs this workflow one at a time per branch, so two runs never work out the same version.
+# npm checks the name of the workflow that calls this one (release.yml) for trusted publishing.
+
+on:
+  workflow_call:
+    inputs:
+      release_type:
+        description: The kind of release, `latest`, `beta` or `alpha`.
+        required: true
+        type: string
+      npm_tag:
+        description: The npm tag to publish with, e.g. `beta`.
+        required: true
+        type: string
+    outputs:
+      npm_version:
+        description: The version that was published, e.g. `5.31.1-beta.3`.
+        value: ${{ jobs.build.outputs.version }}
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build and pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.get-published-version.outputs.version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # npm ci installs exactly what the lockfiles name, and fails if they do not match package.json
+      - name: Install dependencies
+        run: npm ci && npm ci --prefix ui
+
+      - name: Handle prerelease versioning
+        if: inputs.release_type == 'beta' || inputs.release_type == 'alpha'
+        env:
+          REF: ${{ github.ref }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
+        run: |
+          # Set the base version. The script is kept in this repo, not downloaded at the time of the run.
+          node scripts/npm-version-script.mjs "$REF" "$RELEASE_TYPE"
+
+          # Add prerelease suffix
+          npm version pre --preid="$RELEASE_TYPE" --no-git-tag-version
+
+      - name: Get package version
+        id: get-published-version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Package version: $VERSION"
+
+      - name: Generate pre-release notes
+        if: inputs.release_type == 'beta' || inputs.release_type == 'alpha'
+        env:
+          VERSION: ${{ steps.get-published-version.outputs.version }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
+        run: |
+          node scripts/generate-prerelease-notes.mjs \
+            --version "$VERSION" \
+            --type "$RELEASE_TYPE" \
+            --output "$RUNNER_TEMP/prerelease-notes.md"
+
+      - name: Upload pre-release notes
+        if: inputs.release_type == 'beta' || inputs.release_type == 'alpha'
+        uses: actions/upload-artifact@v7
+        with:
+          name: prerelease-notes-${{ steps.get-published-version.outputs.version }}
+          path: ${{ runner.temp }}/prerelease-notes.md
+          retention-days: 1
+          overwrite: true
+
+      # What `prepublishOnly` does. It does not run for a packed file, so it is done here.
+      - name: Lint
+        run: npm run lint
+
+      # After the version is set: the UI build reads the version from package.json
+      - name: Build
+        run: npm run build
+
+      - name: Pack
+        run: npm pack --ignore-scripts
+
+      - name: Upload the packed package
+        uses: actions/upload-artifact@v7
+        with:
+          name: npm-package-${{ steps.get-published-version.outputs.version }}
+          path: homebridge-config-ui-x-${{ steps.get-published-version.outputs.version }}.tgz
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  publish:
+    needs: build
+    name: Publish to npm (${{ inputs.npm_tag }})
+    runs-on: ubuntu-latest
+    # Only what npm needs to give this job a publish token. No checkout, no install and no build happen here.
+    permissions:
+      id-token: write
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+
+      # npm 11.5.1 is the first version that can publish with OIDC. Stay on npm 11, so a new major
+      # version of npm is not picked up by the job that publishes without anyone looking at it first.
+      - name: Upgrade npm for OIDC support
+        run: npm install -g npm@^11.5.1
+
+      - name: Download the packed package
+        uses: actions/download-artifact@v8
+        with:
+          name: npm-package-${{ needs.build.outputs.version }}
+
+      # A packed file is published as it is: npm runs no scripts of the package for it
+      - name: Publish to npm with OIDC
+        env:
+          NPM_TAG: ${{ inputs.npm_tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: npm publish "./homebridge-config-ui-x-$VERSION.tgz" --tag "$NPM_TAG" --provenance --access public
+
+      - name: Add publish summary
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
+          NPM_TAG: ${{ inputs.npm_tag }}
+        run: |
+          {
+            echo "## Published Homebridge UI"
+            echo
+            echo "| Property | Value |"
+            echo "| --- | --- |"
+            echo "| Version | \`v$VERSION\` |"
+            echo "| Release type | \`$RELEASE_TYPE\` |"
+            echo "| npm tag | \`$NPM_TAG\` |"
+            echo "| Package | [View on npm](https://www.npmjs.com/package/homebridge-config-ui-x/v/$VERSION) |"
+          } >> "$GITHUB_STEP_SUMMARY"
