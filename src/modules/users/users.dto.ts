@@ -7,7 +7,10 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  MaxLength,
 } from 'class-validator'
+
+import { USER_FIELD_LIMITS } from '../../core/auth/auth.dto.js'
 
 // The app's ValidationPipe uses `skipMissingProperties`, so a required field needs @IsDefined: without it a missing
 // field passes and the handler fails later with a 500
@@ -16,6 +19,7 @@ export class UserActivateOtpDto {
   @IsDefined()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(USER_FIELD_LIMITS.otp)
   @ApiProperty({ type: String })
   code: string
 }
@@ -24,6 +28,7 @@ export class UserDeactivateOtpDto {
   @IsDefined()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(USER_FIELD_LIMITS.password)
   @ApiProperty({ type: String })
   password: string
 }
@@ -36,12 +41,14 @@ export class UserDto {
   @IsString()
   @IsNotEmpty()
   @IsDefined()
+  @MaxLength(USER_FIELD_LIMITS.name)
   @ApiProperty({ type: String })
   name: string
 
   @IsString()
   @IsNotEmpty()
   @IsDefined()
+  @MaxLength(USER_FIELD_LIMITS.name)
   @ApiProperty({ type: String })
   username: string
 
@@ -51,6 +58,7 @@ export class UserDto {
 
   @IsString()
   @IsOptional()
+  @MaxLength(USER_FIELD_LIMITS.password)
   @ApiProperty({ writeOnly: true, type: String })
   password?: string
 
@@ -81,12 +89,14 @@ export class UserUpdatePasswordDto {
   @IsDefined()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(USER_FIELD_LIMITS.password)
   @ApiProperty({ type: String })
   currentPassword: string
 
   @IsDefined()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(USER_FIELD_LIMITS.password)
   @ApiProperty({ type: String })
   newPassword: string
 }

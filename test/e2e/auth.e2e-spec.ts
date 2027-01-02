@@ -768,6 +768,55 @@ describe('AuthController (e2e)', () => {
     expect(res.json()).not.toHaveProperty('access_token')
   })
 
+  it.each([
+    [
+      'username',
+      {
+        username: 'a'.repeat(256),
+        password: 'admin',
+      },
+    ],
+    [
+      'password',
+      {
+        username: 'admin',
+        password: 'a'.repeat(1025),
+      },
+    ],
+    [
+      'otp',
+      {
+        username: 'admin',
+        password: 'admin',
+        otp: '1'.repeat(17),
+      },
+    ],
+  ])('POST /auth/login (a %s far longer than any real one)', async (field, payload) => {
+    const res = await app.inject({
+      method: 'POST',
+      path: '/auth/login',
+      payload,
+    })
+
+    expect(res.statusCode).toBe(400)
+    expect(res.body).toContain(`${field} must be shorter than or equal to`)
+    expect(res.json()).not.toHaveProperty('access_token')
+  })
+
+  it('POST /auth/login (a password of the longest length allowed is still checked)', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      path: '/auth/login',
+      payload: {
+        username: 'admin',
+        password: 'a'.repeat(1024),
+      },
+    })
+
+    // Wrong, not refused for its length
+    expect(res.statusCode).toBe(403)
+  })
+
   it('POST /auth/noauth (auth enabled)', async () => {
     const res = await app.inject({
       method: 'POST',

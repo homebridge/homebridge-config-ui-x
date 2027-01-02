@@ -91,6 +91,48 @@ describe('UsersController (e2e)', () => {
     expect(res.statusCode).toBe(401)
   })
 
+  it.each([
+    [
+      'name',
+      {
+        name: 'a'.repeat(256),
+        username: 'long',
+        password: 'test',
+        admin: false,
+      },
+    ],
+    [
+      'username',
+      {
+        name: 'Long',
+        username: 'a'.repeat(256),
+        password: 'test',
+        admin: false,
+      },
+    ],
+    [
+      'password',
+      {
+        name: 'Long',
+        username: 'long',
+        password: 'a'.repeat(1025),
+        admin: false,
+      },
+    ],
+  ])('POST /users (a %s far longer than any real one)', async (field, payload) => {
+    const res = await app.inject({
+      method: 'POST',
+      path: '/users',
+      headers: {
+        authorization,
+      },
+      payload,
+    })
+
+    expect(res.statusCode).toBe(400)
+    expect(res.body).toContain(`${field} must be shorter than or equal to`)
+  })
+
   it('POST /users', async () => {
     const payload: UserDto = {
       name: 'Tester',

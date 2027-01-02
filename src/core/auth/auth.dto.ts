@@ -1,21 +1,34 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsDefined, IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator'
+import { IsDefined, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator'
+
+/**
+ * The longest a name, a password and a one-time code can be. Nobody has values this long, so these change nothing
+ * for a real user: they stop a request from making the server hash, compare or store a megabyte of text.
+ */
+export const USER_FIELD_LIMITS = {
+  name: 255,
+  password: 1024,
+  otp: 16,
+} as const
 
 export class AuthDto {
   @IsDefined()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(USER_FIELD_LIMITS.name)
   @ApiProperty({ type: String })
   readonly username: string
 
   @IsDefined()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(USER_FIELD_LIMITS.password)
   @ApiProperty({ type: String })
   readonly password: string
 
   @IsString()
   @IsOptional()
+  @MaxLength(USER_FIELD_LIMITS.otp)
   @ApiProperty({ required: false, type: String })
   readonly otp?: string
 }

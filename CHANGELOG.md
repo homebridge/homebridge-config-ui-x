@@ -74,6 +74,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(hb-service): download nssm.exe from one fixed release and check it against its checksum
 - test: block the network in the backend tests, and give the plugin tests fake npm answers
 - fix(hb-service): only pass a port number to the firewall command when the service is installed
+- fix(auth): refuse a name, password or code that is far longer than any real one
 
 ### Homebridge Dependencies
 
