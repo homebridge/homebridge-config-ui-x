@@ -1,14 +1,27 @@
 import { execFileSync, execSync } from 'node:child_process'
 import { createWriteStream } from 'node:fs'
+import { rename } from 'node:fs/promises'
 import { arch } from 'node:os'
 import { resolve } from 'node:path'
 import process from 'node:process'
+import { pipeline } from 'node:stream/promises'
 
 import axios from 'axios'
 import { pathExists, remove } from 'fs-extra/esm'
 
 import { RE_SERVICE_NAME } from '../../core/regex.constants.js'
 import { BasePlatform } from '../base-platform.js'
+import { sha256OfFile } from '../node-download.js'
+
+// The release of https://github.com/homebridge/nssm that is downloaded, and the SHA-256 of each of its files.
+// nssm.exe is run as an administrator to create the service, so only these exact files are accepted.
+// For a new release: change the version, and copy the new values from its release page (the "sha256:" of each file).
+export const NSSM_VERSION = 'v2.25.1'
+export const NSSM_SHA256: Record<string, string> = {
+  arm64: 'ffb543939a15fac2ed6a5073f5bf7c3297baa5468c42ead4bddf679e20710465',
+  ia32: '45b802f7dfd930a7f7d56b65e7e2d08cedaea17395c58f051ea1649c0f4b79ea',
+  x64: '3055392a1d8410bef36ba819bc28c0cfd410a58808ebf2004049e07a082b5432',
+}
 
 export class Win32Installer extends BasePlatform {
   /**
@@ -183,41 +196,43 @@ export class Win32Installer extends BasePlatform {
    * This is used to create the Windows Services
    *
    * https://github.com/homebridge/nssm/releases/download/v2.25.1/nssm_arm64.exe
-   * https://github.com/homebridge/nssm/releases/latest/download/nssm_arm64.exe
    */
   private async downloadNssm(): Promise<string> {
-    const downloadUrl = `https://github.com/homebridge/nssm/releases/latest/download/nssm_${arch()}.exe`
     const nssmPath = resolve(this.hbService.storagePath, 'nssm.exe')
 
     if (await pathExists(nssmPath)) {
       return nssmPath
     }
 
-    const nssmFile = createWriteStream(nssmPath)
+    const expected = NSSM_SHA256[arch()]
+    if (!expected) {
+      this.hbService.logger.error(`Failed to download nssm: there is no build of it for ${arch()}.`)
+      process.exit(1)
+    }
+
+    const downloadUrl = `https://github.com/homebridge/nssm/releases/download/${NSSM_VERSION}/nssm_${arch()}.exe`
+
+    // Downloaded beside its final name, so nssm.exe only exists once the file has been checked
+    const tempPath = `${nssmPath}.download`
 
     this.hbService.logger.log(`Downloading NSSM from ${downloadUrl}`)
 
-    return new Promise((res, rej) => {
-      axios({
-        method: 'GET',
-        url: downloadUrl,
-        responseType: 'stream',
-      })
-        .then((response) => {
-          response.data.pipe(nssmFile).on('finish', () => {
-            return res(nssmPath)
-          }).on('error', (err: any) => {
-            return rej(err)
-          })
-        })
-        .catch(async (e) => {
-          // Cleanup
-          nssmFile.close()
-          await remove(nssmPath)
-          this.hbService.logger.error(`Failed to download nssm: ${e.message}`)
-          process.exit(0)
-        })
-    })
+    try {
+      const response = await axios.get(downloadUrl, { responseType: 'stream' })
+      await pipeline(response.data, createWriteStream(tempPath))
+
+      if (await sha256OfFile(tempPath) !== expected) {
+        throw new Error('the downloaded file does not match its checksum, so it was not used.')
+      }
+
+      await rename(tempPath, nssmPath)
+      return nssmPath
+    } catch (e) {
+      // Cleanup
+      await remove(tempPath)
+      this.hbService.logger.error(`Failed to download nssm: ${e.message}`)
+      process.exit(1)
+    }
   }
 
   /**
