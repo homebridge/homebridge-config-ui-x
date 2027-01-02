@@ -389,6 +389,25 @@ describe('PlatformToolsHbService (e2e)', () => {
     expect(await readFile(logFilePath, 'utf8')).toBe('')
   })
 
+  it.each([
+    ['GET', '/platform-tools/hb-service/log/download'],
+    ['PUT', '/platform-tools/hb-service/log/truncate'],
+  ] as const)('%s %s answers 400 when the UI has no log setting', async (method, path) => {
+    // As when the UI runs without hb-service and config.json has no log block
+    configService.ui.log = undefined
+
+    const res = await app.inject({
+      method,
+      path,
+      headers: {
+        authorization,
+      },
+    })
+
+    expect(res.statusCode).toBe(400)
+    expect(res.json().message).toBe('Log file not found on disk.')
+  })
+
   afterAll(async () => {
     await app.close()
   })

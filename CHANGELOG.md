@@ -110,6 +110,7 @@ All notable changes to `homebridge-config-ui-x` will be documented in this file.
 - fix(server): say that no file was sent when a wallpaper upload has none
 - refactor(server): make the server folder pass with strict null checks
 - refactor(bin): make hb-service and its installers pass with strict null checks
+- fix(platform-tools): answer 400, not a server error, for a log download with no log setting
 
 ### Homebridge Dependencies
 

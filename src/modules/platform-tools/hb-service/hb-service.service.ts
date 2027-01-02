@@ -84,14 +84,16 @@ export class HbServiceService {
    * Stream the full log file to the client
    */
   async downloadLogFile(shouldRemoveColour: boolean) {
-    if (!await pathExists(this.configService.ui.log.path)) {
-      this.logger.error(`Cannot download log file ${this.configService.ui.log.path} as it does not exist.`)
+    // There is no log setting when the UI runs without hb-service and config.json has no log block
+    const logPath = this.configService.ui.log?.path
+    if (!logPath || !await pathExists(logPath)) {
+      this.logger.error(`Cannot download log file ${logPath} as it does not exist.`)
       throw new BadRequestException('Log file not found on disk.')
     }
     try {
-      await access(this.configService.ui.log.path, constants.R_OK)
+      await access(logPath, constants.R_OK)
     } catch (e) {
-      this.logger.error(`Cannot download log file as missing read permissions on ${this.configService.ui.log.path}.`)
+      this.logger.error(`Cannot download log file as missing read permissions on ${logPath}.`)
       throw new BadRequestException('Cannot read log file. Check the log file permissions.')
     }
 
@@ -100,7 +102,7 @@ export class HbServiceService {
     // string chunks holding multi-byte characters can stall a chunked response
     // under backpressure (https://github.com/nodejs/node/issues/66781).
     if (!shouldRemoveColour) {
-      return createReadStream(this.configService.ui.log.path)
+      return createReadStream(logPath)
     }
 
     // Color codes are stripped chunk by chunk, so a code that a chunk boundary
@@ -125,7 +127,7 @@ export class HbServiceService {
     })
 
     // `pipe` does not pass a read error on: without this, a read that fails part-way leaves the download hanging
-    const source = createReadStream(this.configService.ui.log.path, { encoding: 'utf8' })
+    const source = createReadStream(logPath, { encoding: 'utf8' })
     source.on('error', error => removeColor.destroy(error))
     return source.pipe(removeColor)
   }
@@ -134,18 +136,19 @@ export class HbServiceService {
    * Truncate the log file
    */
   async truncateLogFile(username?: string) {
-    if (!await pathExists(this.configService.ui.log.path)) {
-      this.logger.error(`Cannot truncate log file ${this.configService.ui.log.path} as it does not exist.`)
+    const logPath = this.configService.ui.log?.path
+    if (!logPath || !await pathExists(logPath)) {
+      this.logger.error(`Cannot truncate log file ${logPath} as it does not exist.`)
       throw new BadRequestException('Log file not found on disk.')
     }
     try {
-      await access(this.configService.ui.log.path, constants.R_OK | constants.W_OK)
+      await access(logPath, constants.R_OK | constants.W_OK)
     } catch (e) {
-      this.logger.error(`Cannot truncate log file as missing write permissions on ${this.configService.ui.log.path}.`)
+      this.logger.error(`Cannot truncate log file as missing write permissions on ${logPath}.`)
       throw new BadRequestException('Cannot access file. Check the log file permissions.')
     }
 
-    await truncate(this.configService.ui.log.path)
+    await truncate(logPath)
 
     setTimeout(() => {
       this.logger.warn(`Homebridge log truncated by ${username || 'user'}.`)
