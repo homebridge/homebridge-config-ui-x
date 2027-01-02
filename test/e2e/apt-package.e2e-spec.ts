@@ -467,6 +467,12 @@ describe('whether the apt package can update itself', () => {
       false,
     ],
     [
+      'the docker image, which is made from the package',
+      { HOMEBRIDGE_APT_PACKAGE: '1', HOMEBRIDGE_CONFIG_UI: '1' },
+      true,
+      false,
+    ],
+    [
       'the synology package',
       { HOMEBRIDGE_APT_PACKAGE: '1', HOMEBRIDGE_SYNOLOGY_PACKAGE: '1' },
       true,
