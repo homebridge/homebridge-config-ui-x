@@ -2,7 +2,7 @@ import type { MultipartFile } from '@fastify/multipart'
 import type { NetworkInterfaceData } from 'systeminformation/common/types'
 
 import type { ResolvedBindEntry } from '../../core/bridge-bind.js'
-import type { AccessoryConfig, HomebridgeConfig, PlatformConfig } from '../../core/config/config.interfaces.js'
+import type { AccessoryConfig, HomebridgeConfig, NormalisedConfig, PlatformConfig } from '../../core/config/config.interfaces.js'
 import type { BridgeHapConfig, NetworkOverviewEntry, StoredMatterAccessory } from '../../core/matter/matter.interfaces.js'
 
 import { Buffer } from 'node:buffer'
@@ -601,7 +601,7 @@ export class ServerService {
     const childBridgeBlocks = [
       ...(configFile.accessories || []),
       ...(configFile.platforms || []),
-    ].filter(block => typeof block?._bridge?.username === 'string')
+    ].filter((block): block is typeof block & { _bridge: NonNullable<PlatformConfig['_bridge']> } => typeof block?._bridge?.username === 'string')
 
     for (const deviceId of matterDirs) {
       try {
@@ -767,7 +767,7 @@ export class ServerService {
    */
   public async getDevicePairingById(
     deviceId: string,
-    configFile = null,
+    configFile: NormalisedConfig | null = null,
     externalAttribution: Map<string, { plugin: string, displayName?: string, category?: number, port?: number }> | null = null,
   ) {
     // The id comes from the url (decoded, so `..%2F..%2Fx` is `../../x`): a 12 hex digit id only, as the
@@ -795,20 +795,20 @@ export class ServerService {
 
     const username = ServerService.hexToMac(deviceId)
     const isMain = this.configService.homebridgeConfig.bridge.username.toUpperCase() === username.toUpperCase()
-    const pluginBlock = [
+    const blocks: (AccessoryConfig | PlatformConfig | { _bridge: HomebridgeConfig['bridge'], name?: string })[] = [
       ...configFile.accessories,
       ...configFile.platforms,
       { _bridge: configFile.bridge },
     ]
+    const pluginBlock = blocks
       .find((block: any) => block._bridge?.username?.toUpperCase() === username.toUpperCase())
 
-    try {
-      device._category = Object.entries(Categories).find(([, value]) => value === device.category)[0].toLowerCase()
-    } catch (e) {
-      device._category = 'Other'
-    }
+    const category = Object.entries(Categories).find(([, value]) => value === device.category)
+    device._category = category
+      ? category[0].toLowerCase()
+      : 'Other'
 
-    device.name = pluginBlock?._bridge.name || pluginBlock?.name || device.displayName
+    device.name = pluginBlock?._bridge?.name || pluginBlock?.name || device.displayName
     device._id = deviceId
     device._username = username
     device._main = isMain
@@ -906,7 +906,7 @@ export class ServerService {
         }
 
         // Remove the matter configuration from the bridge
-        delete pluginBlock._bridge.matter
+        delete pluginBlock._bridge?.matter
         this.logger.warn(`Bridge ${id} Matter configuration removed from config.json.`)
 
         // Save the config file
@@ -1033,7 +1033,7 @@ export class ServerService {
     const cachedAccessoryFiles = (await readdir(cachedAccessoriesDir))
       .filter(x => x.match(RE_CACHED_ACCESSORIES_EXACT) || x === 'cachedAccessories')
 
-    const cachedAccessories = []
+    const cachedAccessories: any[] = []
 
     await Promise.all(cachedAccessoryFiles.map(async (x) => {
       const accessories = await readJson(join(cachedAccessoriesDir, x))
@@ -1049,7 +1049,7 @@ export class ServerService {
   /**
    * Remove a single cached accessory
    */
-  public async deleteCachedAccessory(uuid: string, cacheFile: string) {
+  public async deleteCachedAccessory(uuid: string, cacheFile?: string) {
     cacheFile = basename(cacheFile || 'cachedAccessories')
 
     if (cacheFile !== 'cachedAccessories' && !RE_CACHED_ACCESSORIES_EXACT.test(cacheFile)) {
@@ -1091,7 +1091,7 @@ export class ServerService {
   /**
    * Remove multiple cached accessories
    */
-  public async deleteCachedAccessories(accessories: { uuid: string, cacheFile: string }[]) {
+  public async deleteCachedAccessories(accessories: { uuid: string, cacheFile: string }[] | undefined) {
     if (!Array.isArray(accessories)) {
       throw new BadRequestException('A list of accessories is required.')
     }
@@ -1105,10 +1105,12 @@ export class ServerService {
       if (accessoryCacheFile !== 'cachedAccessories' && !RE_CACHED_ACCESSORIES_EXACT.test(accessoryCacheFile)) {
         throw new BadRequestException(`Invalid cache file name: ${accessoryCacheFile}.`)
       }
-      if (!accessoriesByCacheFile.has(accessoryCacheFile)) {
-        accessoriesByCacheFile.set(accessoryCacheFile, [])
+      let inCacheFile = accessoriesByCacheFile.get(accessoryCacheFile)
+      if (!inCacheFile) {
+        inCacheFile = []
+        accessoriesByCacheFile.set(accessoryCacheFile, inCacheFile)
       }
-      accessoriesByCacheFile.get(accessoryCacheFile).push({ uuid })
+      inCacheFile.push({ uuid })
     }
 
     this.logger.warn(`Shutting down Homebridge before removing cached accessories ${accessories.map(x => x.uuid).join(', ')}.`)
@@ -1305,10 +1307,12 @@ export class ServerService {
     const accessoriesByBridge = new Map<string, { uuid: string }[]>()
 
     for (const { deviceId, uuid } of accessories) {
-      if (!accessoriesByBridge.has(deviceId)) {
-        accessoriesByBridge.set(deviceId, [])
+      let onBridge = accessoriesByBridge.get(deviceId)
+      if (!onBridge) {
+        onBridge = []
+        accessoriesByBridge.set(deviceId, onBridge)
       }
-      accessoriesByBridge.get(deviceId).push({ uuid })
+      onBridge.push({ uuid })
     }
 
     // Process each bridge's accessories
@@ -1414,7 +1418,7 @@ export class ServerService {
    * Returns a list of network adapters on the current host
    */
   public async getSystemNetworkInterfaces(): Promise<NetworkInterfaceData[]> {
-    const fromCache: NetworkInterfaceData[] = this.serverServiceCache.get('network-interfaces')
+    const fromCache: NetworkInterfaceData[] | undefined = this.serverServiceCache.get('network-interfaces')
 
     const interfaces = fromCache || (await networkInterfaces()).filter((adapter: any) => {
       return !adapter.internal
@@ -1548,7 +1552,7 @@ export class ServerService {
   private getExternalAccessoryPortRange(config: HomebridgeConfig): { start: number, end: number } | undefined {
     const start = config.ports?.start
     const end = config.ports?.end
-    if (!Number.isInteger(start) || !Number.isInteger(end) || start > end) {
+    if (typeof start !== 'number' || typeof end !== 'number' || !Number.isInteger(start) || !Number.isInteger(end) || start > end) {
       return undefined
     }
 
@@ -1651,8 +1655,8 @@ export class ServerService {
     const config = await this.configEditorService.getConfigFile()
 
     // config.ports may not exist
-    let start: number
-    let end: number
+    let start: number | undefined
+    let end: number | undefined
 
     if (config.ports && typeof config.ports === 'object') {
       if (config.ports.start) {
@@ -1701,7 +1705,7 @@ export class ServerService {
   /**
    * Set the usable ports in the config file
    */
-  public async setUsablePorts(value: { start?: number, end?: number }) {
+  public async setUsablePorts(value: { start?: number | null, end?: number | null }) {
     // 1. Get the current config
     let config = await this.configEditorService.getConfigFile()
 
@@ -1719,13 +1723,13 @@ export class ServerService {
     if ('end' in value && (typeof value.end !== 'number' || value.end < 1025 || value.end > 65533)) {
       throw new BadRequestException('Port end must be a number between 1025 and 65533.')
     }
-    if ('start' in value && 'end' in value && value.start >= value.end) {
+    if (typeof value.start === 'number' && typeof value.end === 'number' && value.start >= value.end) {
       throw new BadRequestException('Ports start must be less than end.')
     }
-    if ('start' in value && !('end' in value) && config.ports?.end && value.start >= config.ports.end) {
+    if (typeof value.start === 'number' && !('end' in value) && config.ports?.end && value.start >= config.ports.end) {
       throw new BadRequestException('Ports start must be less than end.')
     }
-    if ('end' in value && !('start' in value) && config.ports?.start && config.ports.start >= value.end) {
+    if (typeof value.end === 'number' && !('start' in value) && config.ports?.start && config.ports.start >= value.end) {
       throw new BadRequestException('Ports start must be less than end.')
     }
 
@@ -1766,10 +1770,12 @@ export class ServerService {
       if (!port) {
         return
       }
-      if (!portMap.has(port)) {
-        portMap.set(port, [])
+      let users = portMap.get(port)
+      if (!users) {
+        users = []
+        portMap.set(port, users)
       }
-      portMap.get(port).push(`${label} (${protocol})`)
+      users.push(`${label} (${protocol})`)
     }
 
     const readMatterDiagnostics = async (username: string): Promise<{ commissioned: boolean, deviceCount: number }> => {
@@ -1877,10 +1883,10 @@ export class ServerService {
 
     // Mark conflicting ports
     for (const entry of entries) {
-      if (portMap.get(entry.port)?.length > 1) {
+      if ((portMap.get(entry.port)?.length ?? 0) > 1) {
         entry.status = 'conflict'
       }
-      if (entry.matterPort && portMap.get(entry.matterPort)?.length > 1) {
+      if (entry.matterPort && (portMap.get(entry.matterPort)?.length ?? 0) > 1) {
         entry.status = 'conflict'
       }
     }

@@ -27,7 +27,6 @@ const NOT_YET_STRICT = [
   'src/bin/',
   'src/modules/platform-tools/',
   'src/modules/plugins/',
-  'src/modules/server/',
   'test/',
 ]
 
